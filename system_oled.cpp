@@ -1,3 +1,13 @@
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
 // System message/reboot display state
 volatile bool rebootPending = false;
 volatile bool firmwareReadyMessageActive = false;
@@ -878,6 +888,22 @@ void oledTask(void *parameter)
       }
       vTaskDelay(SLICE);
     }
+  }
+
+  // Credits screen after the (possibly custom) boot logo
+  {
+    const char* lines[] = { "ESP32 MMDVM Hotspot", "(c) 2025-2026", "PD2EMC & PD8JO", "Non-commercial use" };
+    const int   rows[]  = { 6, 24, 36, 52 };
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    for (int i = 0; i < 4; i++) {
+      int x = (display.width() - (int)strlen(lines[i]) * 6) / 2;
+      display.setCursor(x < 0 ? 0 : x, rows[i]);
+      display.print(lines[i]);
+    }
+    display.display();
+    vTaskDelay(2000 / portTICK_PERIOD_MS);
   }
 
   // Clear display

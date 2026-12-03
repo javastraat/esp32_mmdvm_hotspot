@@ -179,7 +179,15 @@ Configuration can be exported as a `key=value` text file and re-imported, or sav
 
 ## License
 
-Amateur radio use. See LICENSE file for details.
+**Amateur Radio Non-Commercial License** — Copyright (c) 2025-2026 PD2EMC and PD8JO.
+
+- **Free for every licensed radio amateur** to use, study, modify and share, non-commercially.
+- **Keep the credits:** PD2EMC & PD8JO must stay credited, and modified versions are shared under the same license, with source.
+- **No commercial use without our written consent.** This includes selling the software, and selling hotspots or other hardware with it installed, by any manufacturer, seller or distributor, in any country or marketplace.
+
+Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+For commercial licensing, contact the authors.
  # ESP32 MMDVM Hotspot
 
  A modular, web-configurable, multi-mode digital voice and paging hotspot for amateur radio, built on ESP32 with FreeRTOS. Supports DMR, D-STAR, YSF, P25, NXDN, POCSAG, DAPNET, MQTT, WireGuard VPN, and more.
@@ -241,34 +249,15 @@ Amateur radio use. See LICENSE file for details.
 
 ## License
 
-**Amateur Radio Non-Commercial License**
+**Amateur Radio Non-Commercial License** — Copyright (c) 2025-2026 PD2EMC and PD8JO.
 
-This project is open source for amateur radio use only. 
+- **Free for every licensed radio amateur** to use, study, modify and share, non-commercially.
+- **Keep the credits:** PD2EMC & PD8JO must stay credited, and modified versions are shared under the same license, with source.
+- **No commercial use without our written consent.** This includes selling the software, and selling hotspots or other hardware with it installed, by any manufacturer, seller or distributor, in any country or marketplace.
 
-**You are free to:**
-- Use the software for amateur radio operations
-- Study, modify, and improve the code
-- Share and distribute modifications
-- Contribute improvements back to the project
+Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-**Under the following conditions:**
-- **Non-Commercial:** You may NOT use this software for commercial purposes
-- **Amateur Radio Only:** This software is intended exclusively for licensed amateur radio operators
-- **Attribution:** You must give appropriate credit to the original authors (PD2EMC & PD8JO)
-- **Share Alike:** If you modify and distribute this software, you must use the same license
-
-**Specifically prohibited:**
-- Commercial sale of this software or derivatives
-- Commercial hardware products using this software without explicit permission
-- Use by unlicensed individuals for radio transmission
-- Any commercial exploitation of the codebase
-
-**Legal Requirements:**
-- Valid amateur radio license required for operation
-- Compliance with local radio regulations mandatory
-- Proper station identification required per your jurisdiction
-
-For commercial licensing inquiries, contact the authors.
+For commercial licensing, contact the authors.
 
 ## Resources and Documentation
 

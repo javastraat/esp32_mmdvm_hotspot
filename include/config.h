@@ -1,4 +1,14 @@
 /*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
  * ESP32 RTOS MMDVM Configuration
  * Place all configuration parameters here
  */
@@ -8,7 +18,7 @@
 
 // Firmware version
 //#define FIRMWARE_VERSION "20260221_ESP32"
-#define FIRMWARE_VERSION "20260402_ESP32_BETA"
+#define FIRMWARE_VERSION "20261203_ESP32_BETA"
 
 // ========================================
 // Default User Settings
@@ -335,7 +345,7 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 #define FOOTER_LINK4_TEXT "pd8jo.nl"
 #define FOOTER_LINK4_URL "https://pd8jo.nl"
 // Copyright text
-#define COPYRIGHT_TEXT "&copy; 2026 by PD2EMC & PD8JO" // Footer copyright text
+#define COPYRIGHT_TEXT "&copy; 2025-2026 PD2EMC & PD8JO" // Footer copyright text
 
 // ========================================
 // FIRMWARE OTA CONFIGURATION

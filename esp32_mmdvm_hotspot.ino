@@ -1,4 +1,14 @@
 /*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
  * ============================================================================
  * ESP32 RTOS MMDVM - Multi-Mode Digital Voice Modem
  * ============================================================================
@@ -74,6 +84,7 @@ POCSAG protocol task (initPocsagTask)
 #include "system/system_arduinoota.h"
 #include "system/service_wireguard.h"
 #include "system/system_espnow.h"
+#include "system/system_origin.h"
 
 // MMDVM Protocol modules
 #include "mmdvm/mmdvm_dmr.h"
@@ -936,6 +947,7 @@ void setup()
   addLogMessage("");
   addLogMessage("==========================================");
   addLogMessage("ESP32 MMDVM Web Server - Modular RTOS");
+  logOriginBanner();
   addLogMessage("==========================================");
   addLogMessage("");
 
@@ -1125,7 +1137,8 @@ void setup()
  */
 void loop()
 {
-  // Nothing here! RTOS tasks do all the work.
+  // RTOS tasks do all the work.
   // This loop is actually part of the "idle" task.
+  pollOriginSerialCommand();
   vTaskDelay(1000 / portTICK_PERIOD_MS);
 }

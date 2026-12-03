@@ -1,4 +1,14 @@
 /*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
  * Web Server System Module Implementation
  */
 
@@ -31,6 +41,8 @@
 #include "web/pages/system_littlefs.h"
 #include "web/pages/system_firmware.h"
 #include "web/pages/system_info.h"
+#include "web/pages/system_license.h"
+#include "system/system_origin.h"
 #include "web/pages/service_mqtt.h"
 #include "web/pages/service_wireguard.h"
 #include "web/pages/system_sdcard.h"
@@ -249,6 +261,11 @@ void webServerTask(void *parameter) {
   registerRadioRoutes();
   registerPocsagRoutes();
   registerWifiRoutes();
+  // Origin header on every response (added before auth, so 401 replies carry it too)
+  server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
+    srv.sendHeader("X-Powered-By", ORIGIN_POWERED_BY);
+    return next();
+  });
   // Global auth middleware - protects all routes when webEnabled is true
   server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
     if (webEnabled && !srv.authenticate(webUsername.c_str(), webPassword.c_str())) {
@@ -313,6 +330,10 @@ void webServerTask(void *parameter) {
   server.on("/system-serialmonitor", handleSystemSerial);
   server.on("/system-status", handleSystemStatus);
   server.on("/system-info", handleSystemInfo);
+  server.on("/license", handleSystemLicense);
+  server.on("/api/origin", []() {   // unlisted: not linked from any page
+    server.send(200, "application/json", getOriginJson());
+  });
   server.on("/system-hardware", handleSystemHardware);
   server.on("/system-network", handleSystemNetwork);
   server.on("/system-modem", handleSystemModem);
@@ -468,6 +489,12 @@ void handleSystemInfo()
 {
   requestCount++;
   server.send(200, "text/html", getSystemInfoPageHTML());
+}
+
+void handleSystemLicense()
+{
+  requestCount++;
+  server.send(200, "text/html", getSystemLicensePageHTML());
 }
 
 void handleSystemHardware()

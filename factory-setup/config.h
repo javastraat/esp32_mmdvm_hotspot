@@ -1,4 +1,14 @@
 /*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
  * config.h - Factory Setup Configuration
  *
  * Minimal configuration for bootstrap firmware
@@ -28,7 +38,7 @@
 #define OTA_TIMEOUT 30000  // OTA download timeout in milliseconds
 
 // ===== Footer Links =====
-#define COPYRIGHT_TEXT "&copy; 2026 by PD2EMC & PD8JO"
+#define COPYRIGHT_TEXT "&copy; 2025-2026 PD2EMC & PD8JO"
 #define FOOTER_LINK1_URL "https://einstein.amsterdam"
 #define FOOTER_LINK1_TEXT "einstein.amsterdam"
 #define FOOTER_LINK2_URL "https://pd8jo.nl"
