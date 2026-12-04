@@ -198,6 +198,7 @@ void registerNvsRoutes()
       { "cwid_boot",   CWID_AT_BOOT },
       { "eth_enabled", ETH_ENABLED },
       { "eth_debug", ETH_DEBUG },
+      { "modem_debug", MMDVM_DEBUG },
       { "wg_en", WG_ENABLED },
       { "dns_fb_en", DNS_FALLBACK_ENABLED },
       { "mdns_en", ENABLE_MDNS },

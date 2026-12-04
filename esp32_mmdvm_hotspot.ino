@@ -293,6 +293,7 @@ int mmdvmBootPin = MMDVM_BOOT_PIN;
 int mmdvmResetPin = MMDVM_RESET_PIN;
 int mmdvmWakeupPin = MMDVM_WAKEUP_PIN;
 int mmdvmBaudrate = MMDVM_SERIAL_BAUD;
+bool mmdvmDebug = MMDVM_DEBUG;
 
 // MMDVM RF Calibration Settings (loaded from NVS or config.h)
 int mmdvmTxDelay = MMDVM_TX_DELAY;
@@ -530,6 +531,7 @@ void loadSettings()
     mmdvmResetPin = preferences.getInt("mmdvm_rst", MMDVM_RESET_PIN);
     mmdvmWakeupPin = preferences.getInt("mmdvm_wakeup", MMDVM_WAKEUP_PIN);
     mmdvmBaudrate = preferences.getInt("mmdvm_baud", MMDVM_SERIAL_BAUD);
+    mmdvmDebug = preferences.getBool("modem_debug", MMDVM_DEBUG);
 
     // MMDVM RF Calibration Settings
     mmdvmTxDelay = preferences.getInt("mmdvm_txdly", MMDVM_TX_DELAY);
@@ -669,6 +671,7 @@ void loadSettings()
     preferences.putInt("mmdvm_rst", MMDVM_RESET_PIN);
     preferences.putInt("mmdvm_wakeup", MMDVM_WAKEUP_PIN);
     preferences.putInt("mmdvm_baud", MMDVM_SERIAL_BAUD);
+    preferences.putBool("modem_debug", MMDVM_DEBUG);
 
     // Hardware Settings
     preferences.putInt("led_pin", LED_PIN);
@@ -918,6 +921,7 @@ void saveSettings()
   preferences.putInt("mmdvm_rst", mmdvmResetPin);
   preferences.putInt("mmdvm_wakeup", mmdvmWakeupPin);
   preferences.putInt("mmdvm_baud", mmdvmBaudrate);
+  preferences.putBool("modem_debug", mmdvmDebug);
 
   // MMDVM RF Calibration Settings
   preferences.putInt("mmdvm_txdly", mmdvmTxDelay);
