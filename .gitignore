@@ -36,3 +36,6 @@ evidence/
 
 # Private planning
 todo.md
+
+# PlatformIO build output
+.pio/
