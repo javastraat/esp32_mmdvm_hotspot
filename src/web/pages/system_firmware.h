@@ -25,6 +25,7 @@
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
 #include "include/config.h"
+#include "src/system/system_fwcheck.h"
 
 // External references
 extern String firmwareVersion;
@@ -58,43 +59,26 @@ String getSystemFirmwarePageHTML()
   const esp_partition_t *running = esp_ota_get_running_partition();
   size_t running_size = running ? running->size : 0;
   size_t sketch_size = ESP.getSketchSize();
-  size_t ota_url_size = 0;
-  String ota_url = OTA_FIRMWARE_RTOS_URL;
-  String ota_url_beta = OTA_FIRMWARE_RTOS_URL_BETA;
-  // Auto-switch OToA URL based on current version containing _BETA
-  if (String(firmwareVersion).indexOf("_BETA") != -1) {
-    ota_url = ota_url_beta;
-  }
   bool isBetaVersion = String(firmwareVersion).indexOf("_BETA") != -1;
-  String latestVersion = "N/A";
-  /* Try to get OTA file size and latest version from server */
-  #if ARDUINO_ARCH_ESP32
-  {
-    // Get OTA file size (Content-Length)
-    HTTPClient http;
-    http.begin(ota_url);
-    int httpCode = http.sendRequest("HEAD");
-    if (httpCode > 0) {
-      ota_url_size = http.getSize();
-    }
-    http.end();
-    // Get latest version string
-    String versionUrl = isBetaVersion ? String(OTA_VERSION_BETA_URL) : String(OTA_VERSION_URL);
-    http.begin(versionUrl);
-    httpCode = http.GET();
-    if (httpCode == 200) {
-      latestVersion = http.getString();
-      latestVersion.trim();
-    }
-    http.end();
+  // Remote info comes from the background check (src/system/system_fwcheck.*): no HTTPS while
+  // building this page. Starts a new check when there is no result or it is older than 60 min.
+  requestRemoteFirmwareCheck(false);
+  RemoteFirmwareInfo remote = getRemoteFirmwareInfo();
+  size_t ota_url_size = remote.otaSize;
+  String latestVersion = remote.checked ? remote.latestVersion : String("checking...");
+  String remoteStatus;
+  if (remote.running) {
+    remoteStatus = "checking GitHub...";
+  } else if (remote.checked) {
+    remoteStatus = "checked " + String((millis() - remote.checkedAtMs) / 60000UL) + " min ago";
   }
-  #endif
   html += "<div class='metric'><span class='metric-label'>Chip Model:</span><span class='metric-value'>" + String(ESP.getChipModel()) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Partition Size:</span><span class='metric-value'>" + String(running_size) + " bytes</span></div>";
   html += "<div class='metric'><span class='metric-label'>Version:</span><span class='metric-value'>" + firmwareVersion + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(__DATE__) + " " + String(__TIME__) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Firmware Size:</span><span class='metric-value'>" + String(sketch_size) + " bytes</span></div>";
-  html += "<div class='metric'><span class='metric-label'>Remote Firmware Info:</span><span class='metric-value'></span></div>";
+  html += "<div class='metric'><span class='metric-label'>Remote Firmware Info:</span><span class='metric-value'>" + remoteStatus +
+          " <a href='#' onclick=\"fetch('/api/firmware-check',{method:'POST'}).then(function(){setTimeout(function(){location.reload();},6000);});this.textContent='checking...';return false;\">Check now</a></span></div>";
   
   //html += "<div style='margin-top:10px;font-size:0.85em;font-weight:bold;color:var(--text-color);'>Remote Firmware Info</div>";
   if (isBetaVersion) {
@@ -103,7 +87,10 @@ String getSystemFirmwarePageHTML()
     html += "<div class='metric'><span class='metric-label'>Latest Stable:</span><span class='metric-value'>" + latestVersion + "</span></div>";
   }
   html += "<div class='metric'><span class='metric-label'>OTA URL File Size:</span><span class='metric-value'>" + String(ota_url_size) + " bytes</span></div>";
-  if (ota_url_size > 0) {
+  if (!remote.checked) {
+    html += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>Checking for updates... reload in a few seconds</div></div>";
+    html += "<details style='margin-top:10px;' open>";
+  } else if (ota_url_size > 0) {
     if (sketch_size == ota_url_size) {
       html += "<div class='status-badge-wrap'><div class='status-badge badge-success'>ESP32 firmware up to date</div></div>";
       html += "<details style='margin-top:10px;'>";

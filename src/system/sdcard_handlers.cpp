@@ -20,6 +20,7 @@
 #include "src/system/system_eth.h"
 #include <vector>
 #include <algorithm>
+#include "src/system/system_heapdebug.h"
 
 // External runtime settings from main .ino
 extern String userCallsign;
@@ -960,6 +961,7 @@ void performCSVDownload()
     addLogMessage("[SD] Sending GET request...");
 
     int httpCode = http.GET();
+    HEAP_MARK("after GET sd download #1");
     addLogMessage("[SD] HTTP response code: " + String(httpCode));
 
     if (httpCode == HTTP_CODE_OK)
@@ -1194,6 +1196,7 @@ void performSQLiteDownload()
     addLogMessage("[SD] Sending GET request...");
 
     int httpCode = http.GET();
+    HEAP_MARK("after GET sd download #2");
     addLogMessage("[SD] HTTP response code: " + String(httpCode));
 
     if (httpCode == HTTP_CODE_OK)

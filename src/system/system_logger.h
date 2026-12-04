@@ -19,8 +19,8 @@
 #include <Arduino.h>
 #include "include/config.h"
 
-// Circular buffer for log messages (fixed char arrays — no heap allocation)
-extern char logBuffer[LOG_BUFFER_SIZE][LOG_LINE_MAX_LENGTH];
+// Circular buffer for log messages (allocated in initLogger(), PSRAM when available)
+extern char (*logBuffer)[LOG_LINE_MAX_LENGTH];
 extern int logBufferIndex;
 extern int logBufferCount;
 

@@ -42,3 +42,6 @@ todo.md
 
 # Editor settings (VS Code / PlatformIO IDE: contain local paths)
 .vscode/
+
+# PlatformIO temporary .ino conversion (only exists during a PlatformIO build)
+*.ino.cpp

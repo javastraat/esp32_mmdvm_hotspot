@@ -24,6 +24,7 @@
 #include "include/config.h"            // OTA URLs, MMDVM_RX_PIN, OTA_TIMEOUT …
 #include <HTTPClient.h>
 #include <Update.h>
+#include "src/system/system_heapdebug.h"
 
 // Runtime MMDVM pin/baud variables (defined in esp32-rtos-mmdvm.ino)
 extern int mmdvmRxPin;
@@ -91,6 +92,7 @@ void registerOtaRoutes()
       http.setTimeout(OTA_TIMEOUT);
       http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
       int httpCode = http.GET();
+      HEAP_MARK("after GET ota #1");
 
       addLogMessage("[OTA] HTTP Response: " + String(httpCode));
 
@@ -374,6 +376,7 @@ void registerOtaRoutes()
     http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
 
     int httpCode = http.GET();
+    HEAP_MARK("after GET ota #2");
 
     if (httpCode == HTTP_CODE_OK) {
       int totalLen = http.getSize();

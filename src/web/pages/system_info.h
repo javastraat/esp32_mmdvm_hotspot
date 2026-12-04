@@ -112,7 +112,7 @@ String getSystemInfoPageHTML()
         bool include = (strstr(n, " Task") != NULL) || (strcmp(n, "DMR Database") == 0);
         if (include) {
           matched[matchCount].name = n;
-          matched[matchCount].freeBytes = (int)taskArray[i].usStackHighWaterMark * 4;
+          matched[matchCount].freeBytes = (int)taskArray[i].usStackHighWaterMark; // ESP-IDF: already in bytes
           matchCount++;
         }
       }
@@ -173,7 +173,7 @@ String getSystemInfoPageHTML()
       int si = (int)taskArray[i].eCurrentState;
       if (si < 0 || si > 5) si = 5;
 
-      int freeBytes = (int)taskArray[i].usStackHighWaterMark * 4;
+      int freeBytes = (int)taskArray[i].usStackHighWaterMark; // ESP-IDF: already in bytes
       String freeStr = (freeBytes >= 1024)
         ? String(freeBytes / 1024.0, 1) + " KB"
         : String(freeBytes) + " B";
