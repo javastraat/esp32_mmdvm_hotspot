@@ -131,8 +131,18 @@ void sendMMDVMCommand(uint8_t command, uint8_t *data, uint8_t dataLength)
  *   Byte 9: RF power level
  *   Bytes 10-13: POCSAG frequency (little-endian, 0 if unused)
  */
+extern int32_t mmdvmRxOffset;
+extern int32_t mmdvmTxOffset;
+
 void sendFrequency(uint32_t rxFreq, uint32_t txFreq, uint8_t rfPower)
 {
+  // Frequency correction (Modem Settings → RF Settings): only what is sent to the modem changes,
+  // the configured frequencies stay as they are
+  if (mmdvmRxOffset != 0 || mmdvmTxOffset != 0) {
+    rxFreq = (uint32_t)((int64_t)rxFreq + mmdvmRxOffset);
+    txFreq = (uint32_t)((int64_t)txFreq + mmdvmTxOffset);
+    addLogMessage("[MODEM] Frequency correction: RX " + String(mmdvmRxOffset) + " Hz, TX " + String(mmdvmTxOffset) + " Hz");
+  }
   uint8_t freqData[14];
   memset(freqData, 0, sizeof(freqData));
 

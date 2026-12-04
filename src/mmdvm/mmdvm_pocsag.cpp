@@ -200,22 +200,27 @@ void setModemPocsagMode()
   // Bytes 5-8: TX freq (little-endian) - use POCSAG freq
   // Byte 9: RF power level
   // Bytes 10-13: POCSAG freq (little-endian)
+  // Frequency correction (same as sendFrequency()): RX offset for bytes 1-4, TX offset for 5-8 / 10-13
+  extern int32_t mmdvmRxOffset;
+  extern int32_t mmdvmTxOffset;
+  uint32_t pocsagRx = (uint32_t)((int64_t)pocsagFreq + mmdvmRxOffset);
+  uint32_t pocsagTx = (uint32_t)((int64_t)pocsagFreq + mmdvmTxOffset);
   uint8_t freqData[14];
   memset(freqData, 0, sizeof(freqData));
   freqData[0]  = 0x00;
-  freqData[1]  = (pocsagFreq >>  0) & 0xFF;
-  freqData[2]  = (pocsagFreq >>  8) & 0xFF;
-  freqData[3]  = (pocsagFreq >> 16) & 0xFF;
-  freqData[4]  = (pocsagFreq >> 24) & 0xFF;
-  freqData[5]  = (pocsagFreq >>  0) & 0xFF;
-  freqData[6]  = (pocsagFreq >>  8) & 0xFF;
-  freqData[7]  = (pocsagFreq >> 16) & 0xFF;
-  freqData[8]  = (pocsagFreq >> 24) & 0xFF;
+  freqData[1]  = (pocsagRx >>  0) & 0xFF;
+  freqData[2]  = (pocsagRx >>  8) & 0xFF;
+  freqData[3]  = (pocsagRx >> 16) & 0xFF;
+  freqData[4]  = (pocsagRx >> 24) & 0xFF;
+  freqData[5]  = (pocsagTx >>  0) & 0xFF;
+  freqData[6]  = (pocsagTx >>  8) & 0xFF;
+  freqData[7]  = (pocsagTx >> 16) & 0xFF;
+  freqData[8]  = (pocsagTx >> 24) & 0xFF;
   freqData[9]  = dmrRfPower; // RF power level (from configured value)
-  freqData[10] = (pocsagFreq >>  0) & 0xFF;
-  freqData[11] = (pocsagFreq >>  8) & 0xFF;
-  freqData[12] = (pocsagFreq >> 16) & 0xFF;
-  freqData[13] = (pocsagFreq >> 24) & 0xFF;
+  freqData[10] = (pocsagTx >>  0) & 0xFF;
+  freqData[11] = (pocsagTx >>  8) & 0xFF;
+  freqData[12] = (pocsagTx >> 16) & 0xFF;
+  freqData[13] = (pocsagTx >> 24) & 0xFF;
 
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read(); // flush before SET_FREQ
   sendMMDVMCommand(CMD_SET_FREQ, freqData, 14);
