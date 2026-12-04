@@ -35,7 +35,7 @@
 #include "src/system/system_heapdebug.h"
 extern "C" {
 #include "miniz.h"   // ESP-IDF ROM miniz (esp_rom/include/miniz.h)
-                     // Provides tinfl_decompress_mem_to_mem() for raw DEFLATE
+                     // Provides tinfl_decompress() for raw DEFLATE
 }
 
 // Direct raw URL (avoids github.com redirect)
@@ -61,20 +61,15 @@ extern SemaphoreHandle_t  sdCardMutex;
 #define LE32(p) ((uint32_t)((p)[0] | ((p)[1]<<8) | ((p)[2]<<16) | ((p)[3]<<24)))
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Internal: do the actual download + extract
+// Step 1: download the ZIP. Runs in the web server task (its existing stack): an HTTPS connection
+// needs ~45 KB of internal RAM, which together with a separate task stack did not fit (HTTP -1).
+// Returns the buffer (malloc'd, > 4 KB → PSRAM) or nullptr on error (status already set).
 // ─────────────────────────────────────────────────────────────────────────────
-static void doBootlogosInstall(bool toLittleFS)
+static uint8_t *downloadBootlogosZip(size_t &zipSizeOut)
 {
-  bootlogosInstallActive   = true;
-  bootlogosInstallProgress = 0;
-  bootlogosFilesInstalled  = 0;
-  bootlogosInstallStatus   = "Connecting...";
-
-  addLogMessage("[Bootlogos] Install started → target: " +
-                String(toLittleFS ? "LittleFS" : "SD card"));
-
-  // ── 1. HTTP GET ──────────────────────────────────────────────────────────
+  zipSizeOut = 0;
   HTTPClient http;
+  http.setConnectTimeout(5000);
   http.setTimeout(30000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   http.begin(BOOTLOGOS_ZIP_URL);
@@ -86,7 +81,7 @@ static void doBootlogosInstall(bool toLittleFS)
     addLogMessage("[Bootlogos] HTTP error: " + String(httpCode));
     bootlogosInstallActive = false;
     http.end();
-    return;
+    return nullptr;
   }
 
   int zipContentLen = http.getSize();  // -1 if unknown
@@ -100,7 +95,7 @@ static void doBootlogosInstall(bool toLittleFS)
     addLogMessage("[Bootlogos] ERROR: malloc failed for " + String(bufLen) + " bytes");
     bootlogosInstallActive = false;
     http.end();
-    return;
+    return nullptr;
   }
 
   // ── 2. Stream into buffer ────────────────────────────────────────────────
@@ -130,7 +125,7 @@ static void doBootlogosInstall(bool toLittleFS)
         free(zipBuf);
         bootlogosInstallActive = false;
         http.end();
-        return;
+        return nullptr;
       }
       vTaskDelay(10 / portTICK_PERIOD_MS);
     }
@@ -146,9 +141,17 @@ static void doBootlogosInstall(bool toLittleFS)
     addLogMessage("[Bootlogos] ERROR: downloaded data too small to be a ZIP");
     free(zipBuf);
     bootlogosInstallActive = false;
-    return;
+    return nullptr;
   }
+  zipSizeOut = zipSize;
+  return zipBuf;
+}
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Step 2: extract the ZIP (separate task, no HTTPS connection open any more). Frees zipBuf.
+// ─────────────────────────────────────────────────────────────────────────────
+static void extractBootlogosZip(uint8_t *zipBuf, size_t zipSize, bool toLittleFS)
+{
   // ── 3. Create /bootlogos directory ──────────────────────────────────────
   bootlogosInstallStatus = "Extracting...";
 
@@ -245,18 +248,24 @@ static void doBootlogosInstall(bool toLittleFS)
 
     if (method == 8 && uncompSize > 0) {          // raw DEFLATE
       inflated = (uint8_t *)malloc(uncompSize);
-      if (inflated) {
-        size_t result = tinfl_decompress_mem_to_mem(
-          inflated, uncompSize, dataPtr, compSize,
-          TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-        if (result != TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
+      // Decompressor state (~11 KB) on the heap (> 4 KB → PSRAM), not on the task stack
+      tinfl_decompressor *decomp = inflated ? (tinfl_decompressor *)malloc(sizeof(tinfl_decompressor)) : nullptr;
+      if (inflated && decomp) {
+        tinfl_init(decomp);
+        size_t inBytes = compSize, outBytes = uncompSize;
+        tinfl_status st = tinfl_decompress(decomp, dataPtr, &inBytes, inflated, inflated, &outBytes,
+                                           TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+        free(decomp);
+        if (st == TINFL_STATUS_DONE) {
           writeData = inflated;
-          writeLen  = result;
+          writeLen  = outBytes;
         } else {
           free(inflated); inflated = nullptr;
           addLogMessage("[Bootlogos] WARNING: decompress failed for " + String(base));
         }
       } else {
+        if (decomp) free(decomp);
+        if (inflated) { free(inflated); inflated = nullptr; }
         addLogMessage("[Bootlogos] WARNING: malloc failed for " + String(base));
       }
     } else if (method != 0) {
@@ -339,14 +348,16 @@ static void handleBootlogosStatus()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Called from the web-server loop (non-blocking check)
-// Spawns a dedicated FreeRTOS task so the decompressor (tinfl ~11 KB stack)
-// doesn't overflow the 10 KB web-server task stack.
+// Called from the web-server loop. Downloads here (web server stack, no extra task during the
+// HTTPS connection), then extracts in a small task (8 KB stack; decompressor state in PSRAM).
 // ─────────────────────────────────────────────────────────────────────────────
-static void bootlogosInstallTask(void *param)
+struct BootlogosExtractJob { uint8_t *zipBuf; size_t zipSize; bool toLittleFS; };
+
+static void bootlogosExtractTask(void *param)
 {
-  bool toLittleFS = (bool)(intptr_t)param;
-  doBootlogosInstall(toLittleFS);
+  BootlogosExtractJob *job = (BootlogosExtractJob *)param;
+  extractBootlogosZip(job->zipBuf, job->zipSize, job->toLittleFS);
+  delete job;
   vTaskDelete(NULL);
 }
 
@@ -355,10 +366,26 @@ void performBootlogosInstall()
   if (!bootlogosInstallRequested) return;
   bootlogosInstallRequested = false;
   bool toLittleFS = (bootlogosInstallTarget == "littlefs");
-  xTaskCreate(bootlogosInstallTask, "BL Install",
-              24000,                          // 24 KB — tinfl needs ~11 KB alone
-              (void *)(intptr_t)toLittleFS,
-              1, NULL);
+
+  bootlogosInstallActive   = true;
+  bootlogosInstallProgress = 0;
+  bootlogosFilesInstalled  = 0;
+  bootlogosInstallStatus   = "Connecting...";
+  addLogMessage("[Bootlogos] Install started → target: " +
+                String(toLittleFS ? "LittleFS" : "SD card"));
+
+  size_t zipSize = 0;
+  uint8_t *zipBuf = downloadBootlogosZip(zipSize);
+  if (!zipBuf) return;                       // status/log already set
+
+  BootlogosExtractJob *job = new BootlogosExtractJob{zipBuf, zipSize, toLittleFS};
+  if (xTaskCreate(bootlogosExtractTask, "BL Install", 8192, job, 1, NULL) != pdPASS) {
+    delete job;
+    free(zipBuf);
+    bootlogosInstallStatus = "ERROR: could not start extract task";
+    addLogMessage("[Bootlogos] ERROR: extract task creation failed");
+    bootlogosInstallActive = false;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

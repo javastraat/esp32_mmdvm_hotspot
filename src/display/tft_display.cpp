@@ -239,10 +239,12 @@ static void bootScreenWithRecovery() {
 //   TX      = hotspot transmitting on RF (network traffic, e.g. a call on TG 91)
 //   RX      = hotspot receiving the user's radio (RF → network; not supported by the firmware yet)
 //   IDLE    = connected, nobody talking;  OFFLINE = DMR enabled but not logged in
-static int16_t drawStateBadge(bool transmitting, bool draw) {
+static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
   const char *state;
   uint16_t bg, fg;
-  if (transmitting) {
+  if (live && fromRf) {
+    state = "RX";      bg = RGB565(40, 170, 80);   fg = RGB565_WHITE;
+  } else if (live) {
     state = "TX";      bg = RGB565(230, 40, 40);   fg = RGB565_WHITE;
   } else if (modeDmrEnabled && !dmrLoggedIn) {
     state = "OFFLINE"; bg = C_ORANGE;              fg = RGB565_BLACK;
@@ -261,9 +263,11 @@ static int16_t drawStateBadge(bool transmitting, bool draw) {
   return x;
 }
 
-// Something on air right now (live call or POCSAG transmission)
-static bool transmittingNow() {
-  return getDmrCallInfo().active || getPocsagTxInfo().active;
+// State for the badge on the normal screens: live call (network → TX, own radio → RX) or POCSAG (TX)
+static void currentAirState(bool &live, bool &fromRf) {
+  DmrCallInfo call = getDmrCallInfo();
+  live = call.active || getPocsagTxInfo().active;
+  fromRf = call.active && !call.fromNetwork;
 }
 
 // Top bar of the normal screens. withBadge = also show TX / IDLE / OFFLINE (status and system
@@ -271,7 +275,11 @@ static bool transmittingNow() {
 static void drawHeader(const String &title, bool withBadge = false) {
   g->drawFastHLine(0, 20, g->width(), RGB565(30, 55, 70));   // page colour + divider, like the call screen
   int maxChars = 18;
-  if (withBadge) maxChars = max(1, (drawStateBadge(transmittingNow(), true) - 12) / 12);
+  if (withBadge) {
+    bool live, fromRf;
+    currentAirState(live, fromRf);
+    maxChars = max(1, (drawStateBadge(live, fromRf, true) - 12) / 12);
+  }
   g->setTextColor(RGB565_WHITE);
   g->setTextSize(2);
   g->setCursor(6, 3);
@@ -528,6 +536,7 @@ static void printFit(const String &text, int16_t x, int16_t y, uint8_t size, uin
 // What the call screen shows: a live call, the last heard station, or "listening" (nothing yet)
 struct CallView {
   bool     live;          // true = someone is talking now (bright, pulsing dot)
+  bool     fromRf;        // live call from the user's own radio (RX) instead of the network (TX)
   bool     empty;         // true = no call since boot (map + own position + status only)
   String   callsign, name, city, state, country;
   uint32_t talkgroup;
@@ -543,7 +552,7 @@ static void drawCallView(const CallView &v, int pulse) {
   g->drawFastHLine(0, 20, g->width(), C_GRID);
   String station = (userCallsign.length() ? userCallsign : String("NOCALL"));
   station.toUpperCase();
-  int16_t badgeX = drawStateBadge(v.live, true);
+  int16_t badgeX = drawStateBadge(v.live, v.fromRf, true);
   printFit(station, 6, 3, 2, RGB565_WHITE, max(1, (badgeX - 12) / 12));   // never under the badge
   drawBattery(g->width() - 6, 7);
 
@@ -614,7 +623,7 @@ static void drawCallView(const CallView &v, int pulse) {
 // Live call
 static void drawCallScreen(const DmrCallInfo &call, int pulse) {
   CallView v;
-  v.live = true; v.empty = false;
+  v.live = true; v.empty = false; v.fromRf = !call.fromNetwork;
   v.callsign = call.callsign.length() ? call.callsign : call.id;
   v.name = call.name; v.city = call.city; v.state = call.state; v.country = call.country;
   v.talkgroup = call.talkgroup; v.slot = call.slot; v.groupCall = call.groupCall;
@@ -629,7 +638,7 @@ static void drawCallScreen(const DmrCallInfo &call, int pulse) {
 static void drawLastHeardPage() {
   DmrLastHeard h = getDmrLastHeard();
   CallView v;
-  v.live = false; v.empty = !h.valid;
+  v.live = false; v.fromRf = false; v.empty = !h.valid;
   v.talkgroup = 0; v.slot = 0; v.groupCall = true;
   if (h.valid) {
     v.callsign = h.callsign; v.name = h.name; v.city = h.city; v.state = h.state; v.country = h.country;
