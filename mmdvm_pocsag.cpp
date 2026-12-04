@@ -11,7 +11,7 @@
 
 /*
  * MMDVM POCSAG Protocol Module Implementation
- * Based on MMDVMHost POCSAGControl.cpp protocol
+ * POCSAG encoding per ITU-R M.584-2; modem commands per the MMDVM serial protocol
  */
 
 #include "include/config.h"
@@ -46,7 +46,7 @@ extern uint8_t dmrColorCode;
 extern bool modeDstarEnabled, modeDmrEnabled, modeYsfEnabled;
 extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled;
 
-// POCSAG protocol constants (from MMDVMHost POCSAGDefines.h)
+// POCSAG protocol constants (ITU-R M.584-2)
 #define POCSAG_SYNC_WORD        0x7CD215D8U
 #define POCSAG_IDLE_WORD        0x7A89C197U
 #define POCSAG_FRAME_WORDS      17U   // 1 sync + 16 data words
@@ -61,42 +61,34 @@ extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled;
 #define FUNCTIONAL_ALPHANUMERIC  3U
 #endif
 
-// --- BCH and parity (from MMDVMHost POCSAGControl.cpp) ---
+// --- POCSAG codeword check bits (ITU-R M.584-2, Annex 1) ---
+// A codeword is 32 bits: bits 31..11 carry the 21 message bits (flag + 20),
+// bits 10..1 are BCH(31,21) check bits, bit 0 makes the total parity even.
+// BCH generator: g(x) = x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
+static constexpr uint32_t POCSAG_BCH_GENERATOR = 0x769U;
+
 static void addBCHAndParity(uint32_t &word)
-
-
 {
-  uint32_t temp = word;
-  for (unsigned int i = 0U; i < 21U; i++, temp <<= 1) {
-    if (temp & 0x80000000U)
-      temp ^= 0xED200000U;
+  // Remainder of (message · x^10) / g(x), computed on the 31-bit polynomial.
+  uint32_t poly = word >> 1;                     // message in bits 30..10, zeros below
+  poly &= ~0x3FFU;
+  for (int bit = 30; bit >= 10; --bit) {
+    if (poly & (1UL << bit))
+      poly ^= POCSAG_BCH_GENERATOR << (bit - 10);
   }
-  word |= (temp >> 21);
 
-  temp = word;
-  unsigned int parity = 0U;
-  for (unsigned int i = 0U; i < 32U; i++, temp <<= 1) {
-    if (temp & 0x80000000U)
-      parity++;
-  }
-  if ((parity % 2U) == 1U)
-    word |= 0x00000001U;
+  word = (word & 0xFFFFF800U) | (poly << 1);   // insert 10 check bits at 10..1
+  word |= (uint32_t)__builtin_parity(word);    // even parity over all 32 bits
 }
 
-// --- Build address word for a given RIC and functional code ---
+// --- Address codeword (ITU-R M.584-2) ---
+// bit 31 = 0 (address flag), bits 30..13 = RIC without its lowest 3 bits
+// (those select the frame in the batch), bits 12..11 = function bits:
+// 0 = numeric, 1 = alert 1, 2 = alert 2, 3 = alphanumeric.
 static uint32_t makeAddressWord(uint32_t ric, uint8_t functional)
 {
-  uint32_t word = 0x00000000U;
-
-  switch (functional) {
-    case FUNCTIONAL_ALPHANUMERIC: word = 0x00001800U; break;
-    case FUNCTIONAL_ALERT1:      word = 0x00000800U; break;
-    case FUNCTIONAL_ALERT2:      word = 0x00001000U; break;
-    case FUNCTIONAL_NUMERIC:
-    default: break;
-  }
-
-  word |= (ric / POCSAG_FRAME_ADDRESSES) << 13;
+  uint32_t functionBits = (functional <= 3U) ? functional : FUNCTIONAL_NUMERIC;
+  uint32_t word = ((ric >> 3) << 13) | (functionBits << 11);
   addBCHAndParity(word);
   return word;
 }
@@ -145,37 +137,28 @@ static std::vector<uint32_t> packNumeric(const String &message)
   return words;
 }
 
-// --- Pack ASCII message into 32-bit POCSAG data words (7 bits/char, LSB first) ---
+// --- Alphanumeric message (ITU-R M.584-2) ---
+// Characters are 7-bit, sent least significant bit first, as one continuous
+// bit stream spread over the 20 message bits (30..11) of data codewords
+// (bit 31 = 1 marks a data codeword).
 static std::vector<uint32_t> packASCII(const String &message)
 {
+  size_t chars = message.length();
+  if (chars > 80U) chars = 80U;
+  const size_t totalBits = chars * 7U;
+
   std::vector<uint32_t> words;
-  uint32_t word = 0x80000000U; // bit 31 = 1 marks data word
-  unsigned int n = 0U;
-
-  size_t msgLen = message.length();
-  if (msgLen > 80U) msgLen = 80U;
-
-  for (size_t i = 0U; i < msgLen; i++) {
-    unsigned char c = message[i];
-    for (unsigned int j = 0U; j < 7U; j++, c >>= 1) {
-      if (c & 0x01U)
-        word |= (1UL << (30U - n));
-      n++;
-      if (n == 20U) {
-        addBCHAndParity(word);
-        words.push_back(word);
-        word = 0x80000000U;
-        n = 0U;
-      }
+  for (size_t start = 0; start < totalBits; start += 20U) {
+    uint32_t word = 0x80000000U;
+    for (size_t k = 0; k < 20U && start + k < totalBits; k++) {
+      size_t bit = start + k;
+      uint8_t ch = (uint8_t)message[bit / 7U];
+      if ((ch >> (bit % 7U)) & 0x01U)
+        word |= (1UL << (30U - k));
     }
-  }
-
-  // Flush remaining bits
-  if (n > 0U) {
     addBCHAndParity(word);
     words.push_back(word);
   }
-
   return words;
 }
 
