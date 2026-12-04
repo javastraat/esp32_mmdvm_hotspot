@@ -69,6 +69,7 @@ POCSAG protocol task (initPocsagTask)
 
 // System modules
 #include "src/system/system_wifi.h"
+#include "src/system/system_tls_psram.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_webserver.h"
 #include "src/system/system_oled.h"
@@ -969,6 +970,9 @@ void setup()
   addLogMessage("ESP32 MMDVM Web Server - Modular RTOS");
   logOriginBanner();
   addLogMessage("==========================================");
+
+  // HTTPS (mbedTLS) buffers in PSRAM, before any network connection is made
+  initTlsPsram();
 #if HEAP_DEBUG
   heapDebugInit();
 #endif
