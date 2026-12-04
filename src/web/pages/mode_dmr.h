@@ -105,8 +105,7 @@ String getModeDmrPageHTML()
   html += "<div class='metric'><span class='metric-label'>RX Frequency (Hz):</span><input type='text' name='dmr_rx_freq' value='" + String(dmrRxFreq) + "' required maxlength='10' pattern='\\d{1,10}' title='Enter up to 10 digits'></div>";
   html += "<div class='metric'><span class='metric-label'>TX Frequency (Hz):</span><input type='text' name='dmr_tx_freq' value='" + String(dmrTxFreq) + "' required maxlength='10' pattern='\\d{1,10}' title='Enter up to 10 digits'></div>";
   html += "<div class='metric'><span class='metric-label'>Color Code (1-15):</span><input type='text' name='dmr_color_code' value='" + String(dmrColorCode) + "' required maxlength='2' pattern='1[0-5]|[1-9]' title='Enter 1-15'></div>";
-  html += "<div class='metric'><span class='metric-label'>RF Power (0-255):</span><input type='text' name='dmr_rf_power' value='" + String(dmrRfPower) + "' required maxlength='3' pattern='255|[0-9]{1,2}' title='Enter 0-255'></div>";
-  html += "<div class='action-buttons-vertical'>";
+  html += "<div class='metric'><span class='metric-label'>RF Power (0-255):</span><input type='text' name='dmr_rf_power' value='" + String(dmrRfPower) + "' required maxlength='3' pattern='25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2}' title='Enter 0-255'></div>";  html += "<div class='action-buttons-vertical'>";
   html += "<button class='btn btn-success' type='submit'>Save</button>";
   html += "<button class='btn btn-danger' type='button' onclick='resetDmrNetwork()'>Reset to Default</button>";
   html += "</div>";
