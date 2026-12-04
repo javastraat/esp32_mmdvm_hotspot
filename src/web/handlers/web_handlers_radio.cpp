@@ -30,6 +30,8 @@ extern uint8_t dmrRfPower;
 extern bool cwidEnabled;
 extern uint8_t cwidIntervalMin;
 extern bool cwidAtBoot;
+extern int32_t mmdvmRxOffset;
+extern int32_t mmdvmTxOffset;
 extern String userCallsign;
 extern volatile bool cwidTestRequested;
 extern void saveSettings();
@@ -63,13 +65,24 @@ void registerRadioRoutes()
       return;
     }
 
+    // Frequency correction (optional, Hz)
+    long rxOffset = server.hasArg("rxoffset") ? server.arg("rxoffset").toInt() : mmdvmRxOffset;
+    long txOffset = server.hasArg("txoffset") ? server.arg("txoffset").toInt() : mmdvmTxOffset;
+    if (rxOffset < -100000 || rxOffset > 100000 || txOffset < -100000 || txOffset > 100000) {
+      server.send(400, "text/plain", "ERROR: Frequency correction must be -100000..100000 Hz");
+      return;
+    }
+
     dmrRxFreq = rxFreq;
     dmrTxFreq = txFreq;
     dmrColorCode = colorCode;
     dmrRfPower = rfPower;
+    mmdvmRxOffset = rxOffset;
+    mmdvmTxOffset = txOffset;
     saveSettings();
 
-    addLogMessage("[Settings] RF settings updated: RX=" + String(dmrRxFreq) + " TX=" + String(dmrTxFreq) + " CC=" + String(dmrColorCode) + " Power=" + String(dmrRfPower));
+    addLogMessage("[Settings] RF settings updated: RX=" + String(dmrRxFreq) + " TX=" + String(dmrTxFreq) + " CC=" + String(dmrColorCode) + " Power=" + String(dmrRfPower) +
+                  " RXcorr=" + String(mmdvmRxOffset) + " TXcorr=" + String(mmdvmTxOffset));
     server.send(200, "text/plain", "RF settings saved: RX=" + String(rxFreq) + " Hz, TX=" + String(txFreq) + " Hz, CC=" + String(colorCode) + ", Power=" + String(rfPower)); });
 
   server.on("/api/reset-rf-settings", HTTP_POST, []()
@@ -78,6 +91,8 @@ void registerRadioRoutes()
     dmrTxFreq = DMR_TX_FREQ;
     dmrColorCode = DMR_COLOR_CODE;
     dmrRfPower = DMR_RF_POWER;
+    mmdvmRxOffset = MMDVM_RX_FREQ_OFFSET;
+    mmdvmTxOffset = MMDVM_TX_FREQ_OFFSET;
     saveSettings();
 
     addLogMessage("[Settings] RF settings reset to defaults");

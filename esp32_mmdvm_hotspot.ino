@@ -294,6 +294,8 @@ int mmdvmResetPin = MMDVM_RESET_PIN;
 int mmdvmWakeupPin = MMDVM_WAKEUP_PIN;
 int mmdvmBaudrate = MMDVM_SERIAL_BAUD;
 bool mmdvmDebug = MMDVM_DEBUG;
+int32_t mmdvmRxOffset = MMDVM_RX_FREQ_OFFSET;  // Hz, added to the RX frequency sent to the modem
+int32_t mmdvmTxOffset = MMDVM_TX_FREQ_OFFSET;  // Hz, added to the TX frequency sent to the modem
 
 // MMDVM RF Calibration Settings (loaded from NVS or config.h)
 int mmdvmTxDelay = MMDVM_TX_DELAY;
@@ -532,6 +534,8 @@ void loadSettings()
     mmdvmWakeupPin = preferences.getInt("mmdvm_wakeup", MMDVM_WAKEUP_PIN);
     mmdvmBaudrate = preferences.getInt("mmdvm_baud", MMDVM_SERIAL_BAUD);
     mmdvmDebug = preferences.getBool("modem_debug", MMDVM_DEBUG);
+    mmdvmRxOffset = preferences.getInt("rx_offset", MMDVM_RX_FREQ_OFFSET);
+    mmdvmTxOffset = preferences.getInt("tx_offset", MMDVM_TX_FREQ_OFFSET);
 
     // MMDVM RF Calibration Settings
     mmdvmTxDelay = preferences.getInt("mmdvm_txdly", MMDVM_TX_DELAY);
@@ -672,6 +676,8 @@ void loadSettings()
     preferences.putInt("mmdvm_wakeup", MMDVM_WAKEUP_PIN);
     preferences.putInt("mmdvm_baud", MMDVM_SERIAL_BAUD);
     preferences.putBool("modem_debug", MMDVM_DEBUG);
+    preferences.putInt("rx_offset", MMDVM_RX_FREQ_OFFSET);
+    preferences.putInt("tx_offset", MMDVM_TX_FREQ_OFFSET);
 
     // Hardware Settings
     preferences.putInt("led_pin", LED_PIN);
@@ -922,6 +928,8 @@ void saveSettings()
   preferences.putInt("mmdvm_wakeup", mmdvmWakeupPin);
   preferences.putInt("mmdvm_baud", mmdvmBaudrate);
   preferences.putBool("modem_debug", mmdvmDebug);
+  preferences.putInt("rx_offset", mmdvmRxOffset);
+  preferences.putInt("tx_offset", mmdvmTxOffset);
 
   // MMDVM RF Calibration Settings
   preferences.putInt("mmdvm_txdly", mmdvmTxDelay);

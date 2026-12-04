@@ -289,8 +289,8 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 
 // Frequency Settings (for software-defined MMDVM hats)
 #define MMDVM_FREQUENCY 434000000  // Frequency in Hz (e.g., 434 MHz)
-#define MMDVM_TX_FREQ_OFFSET 0     // TX frequency offset in Hz
-#define MMDVM_RX_FREQ_OFFSET 0     // RX frequency offset in Hz
+#define MMDVM_TX_FREQ_OFFSET 0     // TX frequency correction in Hz (default; adjustable in Modem Settings)
+#define MMDVM_RX_FREQ_OFFSET 0     // RX frequency correction in Hz (default; adjustable in Modem Settings)
 
 // DMR Network Settings (can be overridden via web interface or NVS)
 #define DMR_RX_FREQ 434000000 // RX Frequency in Hz (434 MHz)
