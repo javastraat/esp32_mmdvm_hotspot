@@ -1,5 +1,25 @@
 # ESP32 MMDVM Hotspot
 
+### A note about commercial use and the community
+
+It's honestly a shame that whoever developed and sells devices using this software never took the time to contact me.
+
+They could have reached out, discussed the project, and potentially obtained exclusive rights or worked with me directly. We could have joined forces and turned this into something truly great — perhaps one of the best DMR hotspot products available.
+
+I created this software because I love DMR, amateur radio and our hobby. This has always been a passion project, built and shared with the community, not a commercial venture.
+
+**The software remains free to use for licensed amateur radio operators.** That's not going to change.
+
+However, the firmware currently does not fully support the hardware used in some of these commercially sold devices, including the Chinese versions with ST7789 displays. Until I have had the opportunity to properly adapt, improve and test the software for that hardware, I cannot guarantee that it will work correctly on those devices.
+
+It's unfortunate that an opportunity for collaboration was missed. The door isn't necessarily closed, though. I would still welcome an honest conversation with anyone interested in working together to make this a truly great product.
+
+73 and keep the spirit of amateur radio alive!
+
+**PD2EMC**
+
+---
+
 <p align="center">
   <img src="images/esp32-mmdvm-logo.png" alt="ESP32 MMDVM Hotspot Logo" width="200"/>
 </p>
