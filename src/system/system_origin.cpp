@@ -14,6 +14,7 @@
 
 #include "src/system/system_origin.h"
 #include "src/system/system_logger.h"
+#include "src/boards/board.h"
 
 extern String firmwareVersion;
 
@@ -42,6 +43,8 @@ String getOriginJson() {
   json += "\"license\":\"" ORIGIN_LICENSE "\",";
   json += "\"url\":\"" ORIGIN_URL "\",";
   json += "\"firmware\":\"" + firmwareVersion + "\",";
+  json += "\"board\":\"" + String(BOARD.id) + "\",";
+  json += "\"board_name\":\"" + String(BOARD.name) + "\",";
   json += "\"build\":\"" __DATE__ " " __TIME__ "\",";
   json += "\"fingerprint\":\"" ORIGIN_FINGERPRINT "\",";
   json += "\"watermark\":\"" + String(getOriginWatermark()) + "\"";

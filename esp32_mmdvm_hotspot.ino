@@ -971,6 +971,7 @@ void setup()
   // Initialize firmware versions
   initFirmwareVersions();
   addLogMessage("[Setup] Firmware version: " + firmwareVersion);
+  addLogMessage("[Setup] Board: " + String(BOARD.name) + " (" + String(BOARD.id) + ")");
 
   // OLED display task
   if (oledEnabled)

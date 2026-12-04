@@ -214,39 +214,43 @@ const int WEB_SERVER_PORT = 80;
 // ========================================
 // HARDWARE CONFIGURATION
 // ========================================
+// Default pins come from the board profile (src/boards/, selected in src/boards/board.h).
+// The names below stay the same for the rest of the firmware. Actual pins are stored in NVS
+// and can be changed in the web UI (Hardware Settings).
+#include "src/boards/board.h"
 
 // Built-in LED pin
-const int LED_PIN = 38;
+const int LED_PIN = BOARD.ledPin;
 
 // Button pin for OLED toggle
-const int BUTTON_PIN = 0;
+const int BUTTON_PIN = BOARD.buttonPin;
 
 // OLED Configuration
 #define OLED_ENABLED true
-const int I2C_SDA_PIN = 17;
-const int I2C_SCL_PIN = 18;
-const int OLED_I2C_ADDRESS = 0x3C; // I2C address for OLED display (0x3C or 0x3D)
-const int OLED_WIDTH = 128;        // OLED display width
-const int OLED_HEIGHT = 64;        // OLED display height
+const int I2C_SDA_PIN = BOARD.i2cSdaPin;
+const int I2C_SCL_PIN = BOARD.i2cSclPin;
+const int OLED_I2C_ADDRESS = BOARD.oledI2cAddress; // I2C address for OLED display (0x3C or 0x3D)
+const int OLED_WIDTH = BOARD.oledWidth;           // OLED display width
+const int OLED_HEIGHT = BOARD.oledHeight;         // OLED display height
 
 // SD Card Configuration
 #define SDCARD_ENABLED true
-#define SPI_MISO_PIN 9
-#define SPI_MOSI_PIN 11
-#define SPI_SCLK_PIN 10
+#define SPI_MISO_PIN (BOARD.spiMisoPin)
+#define SPI_MOSI_PIN (BOARD.spiMosiPin)
+#define SPI_SCLK_PIN (BOARD.spiSclkPin)
 #define SD_MISO_PIN SPI_MISO_PIN
 #define SD_MOSI_PIN SPI_MOSI_PIN
 #define SD_SCLK_PIN SPI_SCLK_PIN
-#define SD_CS_PIN 12
+#define SD_CS_PIN (BOARD.sdCsPin)
 
 // Ethernet SPI Pins (W5500 module)
-const int ETH_MISO_PIN = 47;
-const int ETH_MOSI_PIN = 21;
-const int ETH_SCLK_PIN = 48;
-const int ETH_CS_PIN = 45;
-const int ETH_INT_PIN = 14;
-const int ETH_RST_PIN = -1;
-const int ETH_ADDR = 1;
+const int ETH_MISO_PIN = BOARD.ethMisoPin;
+const int ETH_MOSI_PIN = BOARD.ethMosiPin;
+const int ETH_SCLK_PIN = BOARD.ethSclkPin;
+const int ETH_CS_PIN = BOARD.ethCsPin;
+const int ETH_INT_PIN = BOARD.ethIntPin;
+const int ETH_RST_PIN = BOARD.ethRstPin;
+const int ETH_ADDR = BOARD.ethAddr;
 const int ETH_CONNECT_TIMEOUT = 90000; // 90 seconds timeout for Ethernet connection
 
 // ========================================
@@ -255,10 +259,10 @@ const int ETH_CONNECT_TIMEOUT = 90000; // 90 seconds timeout for Ethernet connec
 
 // MMDVM Serial Communication (Serial2)
 #define MMDVM_SERIAL_BAUD 115200
-const int MMDVM_RX_PIN = 44;    // ESP32 RX from MMDVM TX
-const int MMDVM_TX_PIN = 43;    // ESP32 TX to MMDVM RX
-const int MMDVM_BOOT_PIN = 4;   // BOOT0 pin for bootloader control
-const int MMDVM_RESET_PIN = 13; // RESET pin for modem reset
+const int MMDVM_RX_PIN = BOARD.mmdvmRxPin;       // ESP32 RX from MMDVM TX
+const int MMDVM_TX_PIN = BOARD.mmdvmTxPin;       // ESP32 TX to MMDVM RX
+const int MMDVM_BOOT_PIN = BOARD.mmdvmBootPin;   // BOOT0 pin for bootloader control
+const int MMDVM_RESET_PIN = BOARD.mmdvmResetPin; // RESET pin for modem reset
 
 // MMDVM Modem Firmware URLs
 #define MMDVM_FIRMWARE_SINGLE_V161_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw.bin"
@@ -266,7 +270,7 @@ const int MMDVM_RESET_PIN = 13; // RESET pin for modem reset
 #define MMDVM_FIRMWARE_SINGLE_V152_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/generic_gpio_fw152.bin"
 
 // MMDVM Modem Configuration
-const int MMDVM_WAKEUP_PIN = 13; // GPIO 13 keeps modem awake (continuous UART activity required)
+const int MMDVM_WAKEUP_PIN = BOARD.mmdvmWakeupPin; // keeps modem awake (continuous UART activity required)
 const int MMDVM_TX_DELAY = 20;    // TX delay (0-50)
 const int MMDVM_RX_LEVEL = 128;   // RX level (0-255)
 const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
