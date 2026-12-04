@@ -28,6 +28,7 @@
 #include "src/system/system_origin.h"
 #include "src/system/system_activity.h"
 #include "src/display/worldmap_data.h"
+#include "src/display/flags_data.h"
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -441,7 +442,7 @@ static void drawWorldMap() {
 }
 
 // Country name (from the DMR user database, same as the web flags) -> label point. Cached.
-static bool findCountry(const String &name, float &lat, float &lon) {
+static bool findCountry(const String &name, float &lat, float &lon, const char **iso = nullptr) {
   static String cachedName;
   static int cachedIdx = -1;
   if (name.length() == 0) return false;
@@ -455,6 +456,31 @@ static bool findCountry(const String &name, float &lat, float &lon) {
   if (cachedIdx < 0) return false;
   lat = WORLDMAP_COUNTRIES[cachedIdx].lat10 / 10.0f;
   lon = WORLDMAP_COUNTRIES[cachedIdx].lon10 / 10.0f;
+  if (iso) *iso = WORLDMAP_COUNTRIES[cachedIdx].iso;
+  return true;
+}
+
+// Small country flag (flag-icons, MIT; generated into flags_data.h by tools/make_flags.py).
+// RGB565 run-length encoded: [count][colour lo][colour hi]. Returns false if there is no flag.
+static bool drawFlag(const char *iso, int16_t x, int16_t y) {
+  if (!iso || !iso[0]) return false;
+  const FlagEntry *f = nullptr;
+  for (size_t i = 0; i < sizeof(FLAG_INDEX) / sizeof(FLAG_INDEX[0]); i++) {
+    if (FLAG_INDEX[i].iso[0] == iso[0] && FLAG_INDEX[i].iso[1] == iso[1]) { f = &FLAG_INDEX[i]; break; }
+  }
+  if (!f) return false;
+  int px = 0;
+  for (uint32_t i = f->offset; i < f->offset + f->length && px < FLAG_W * FLAG_H; i += 3) {
+    int run = FLAG_DATA[i];
+    uint16_t colour = FLAG_DATA[i + 1] | (FLAG_DATA[i + 2] << 8);
+    while (run > 0) {                                  // a run may continue on the next row
+      int col = px % FLAG_W, row = px / FLAG_W;
+      int n = min(run, FLAG_W - col);
+      g->drawFastHLine(x + col, y + row, n, colour);
+      px += n;
+      run -= n;
+    }
+  }
   return true;
 }
 
@@ -525,7 +551,8 @@ static void drawCallView(const CallView &v, int pulse) {
   drawWorldMap();
   float oLat, oLon, cLat, cLon, ox, oy, cx, cy;
   bool haveOwn = ownPosition(oLat, oLon) && mapInside(oLat);
-  bool haveCaller = !v.empty && findCountry(v.country, cLat, cLon) && mapInside(cLat);
+  const char *callerIso = nullptr;
+  bool haveCaller = !v.empty && findCountry(v.country, cLat, cLon, &callerIso) && mapInside(cLat);
   uint16_t accent = v.live ? C_ORANGE : RGB565(180, 140, 60);
   if (haveOwn && haveCaller) drawGreatCircle(oLat, oLon, cLat, cLon, accent);
   if (haveOwn) {
@@ -552,6 +579,10 @@ static void drawCallView(const CallView &v, int pulse) {
     if (v.talkgroup) route = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
     if (v.slot) route += (route.length() ? "  TS" : "TS") + String(v.slot);
     printFit(route, 6, 126, 2, accent, 15);
+    // Country flag at a fixed spot, right-aligned with the map edge (skipped if the TG text is too long)
+    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W;
+    int16_t routeEnd = 6 + (int16_t)min((int)route.length(), 15) * 12;
+    if (callerIso && routeEnd + 8 <= flagX) drawFlag(callerIso, flagX, 125);
   }
 
   // Right: caller panel
