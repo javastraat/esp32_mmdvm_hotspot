@@ -1,0 +1,68 @@
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * system_activity.h - Shared radio activity: current DMR call, DMR call history, POCSAG TX
+ *
+ * Written by the protocol modules (DMR, POCSAG), read by the displays (OLED, later TFT) and the
+ * web interface. All access goes through these functions and is protected by one mutex, so the
+ * DMR task, display task and web server task can use it at the same time.
+ * (Moved out of system_oled.cpp; behaviour unchanged.)
+ */
+
+#ifndef SYSTEM_ACTIVITY_H
+#define SYSTEM_ACTIVITY_H
+
+#include <Arduino.h>
+
+// How long a call / page stays on the display after the last update
+const unsigned long DMR_TX_USER_DISPLAY_TIMEOUT = 2000;  // ms after TX end
+const unsigned long POCSAG_TX_DISPLAY_TIMEOUT   = 5000;  // ms
+
+// Snapshot of the current DMR call (copy, safe to use without locking)
+struct DmrCallInfo {
+  bool          active;
+  String        callsign;      // empty while the lookup is pending (then show id)
+  String        id;            // DMR ID as text
+  String        name;
+  String        city;
+  String        state;
+  String        country;
+  unsigned long startMillis;   // millis() when the call started
+  unsigned long displayUntil;  // millis() after which the call is considered ended
+  uint32_t      talkgroup;     // destination ID (talkgroup or private ID), 0 = unknown
+  uint8_t       slot;          // 1 or 2, 0 = unknown
+  bool          groupCall;     // true = talkgroup, false = private call
+  bool          fromNetwork;   // true = network → RF (received from BrandMeister)
+};
+
+// Snapshot of the current POCSAG transmission (copy)
+struct PocsagTxInfo {
+  bool          active;
+  String        ric;
+  String        message;
+  unsigned long displayUntil;
+};
+
+// --- DMR ---
+void        setDmrTxUserInfo(const String& callsign, const String& id, const String& name,
+                             const String& city = "", const String& state = "", const String& country = "");
+void        setDmrCallRoute(uint32_t talkgroup, uint8_t slot, bool groupCall, bool fromNetwork);
+void        clearDmrTxUserInfo();
+DmrCallInfo getDmrCallInfo();
+String      getDmrActivityJson();       // current call + last 15 calls (web interface)
+
+// --- POCSAG ---
+void         setPocsagTxInfo(const String& ric, const String& message);
+void         clearPocsagTxDisplay();    // end of the on-screen display (history is kept)
+PocsagTxInfo getPocsagTxInfo();
+String       getPocsagTxHistoryJson();  // last 15 transmitted messages (web interface)
+
+#endif // SYSTEM_ACTIVITY_H

@@ -10,15 +10,9 @@
 
 // Needed for String type
 #include <Arduino.h>
-// Set DMR TX user info for OLED display
-void setDmrTxUserInfo(const String& callsign, const String& id, const String& name, const String& city = "", const String& state = "", const String& country = "");
-void clearDmrTxUserInfo();
-// Returns JSON with current DMR call state + last 15 call history
-String getDmrActivityJson();
-// Set POCSAG TX info for OLED display (shows RIC + message for ~3s) + records TX history
-void setPocsagTxInfo(const String& ric, const String& message);
-// Returns JSON with last 15 transmitted POCSAG messages
-String getPocsagTxHistoryJson();
+// DMR call / POCSAG data (setDmrTxUserInfo, getDmrActivityJson, setPocsagTxInfo, ...) moved to
+// system_activity.h; included here so existing callers keep working
+#include "src/system/system_activity.h"
 /*
  * OLED Display System Module
  * Handles OLED display updates and information display

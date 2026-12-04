@@ -1,0 +1,292 @@
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * system_activity.cpp - Shared radio activity (see system_activity.h)
+ */
+
+#include "src/system/system_activity.h"
+#include <time.h>
+
+// One mutex for all activity data (created on first use)
+static SemaphoreHandle_t activityMutex() {
+  static SemaphoreHandle_t m = xSemaphoreCreateMutex();
+  return m;
+}
+struct ActivityLock {
+  ActivityLock()  { xSemaphoreTake(activityMutex(), portMAX_DELAY); }
+  ~ActivityLock() { xSemaphoreGive(activityMutex()); }
+};
+
+// ===================================== DMR =====================================
+
+// DMR TX user info display state
+static bool dmrTxUserActive = false;
+static String dmrTxUserCallsign = "";
+static String dmrTxUserId = "";
+static String dmrTxUserName = "";
+static String dmrTxUserCity = "";
+static String dmrTxUserState = "";
+static String dmrTxUserCountry = "";
+static unsigned long dmrTxUserDisplayUntil = 0;
+static uint32_t dmrCallTalkgroup = 0;
+static uint8_t  dmrCallSlot = 0;
+static bool     dmrCallGroup = true;
+static bool     dmrCallFromNetwork = true;
+
+// DMR call history (Net→RF, last 15 calls)
+#define DMR_CALL_HISTORY_SIZE 15
+struct DmrCallEntry {
+  String callsign;
+  String id;
+  String name;
+  String city;
+  String country;
+  String time;       // "HH:MM:SS"
+  uint32_t durationSec = 0; // call length in seconds (backfilled on end)
+};
+static DmrCallEntry dmrCallHistory[DMR_CALL_HISTORY_SIZE];
+static int dmrCallHistoryCount = 0;
+static int dmrCallHistoryHead = 0; // next write position
+static unsigned long dmrCallStartMillis = 0; // millis() when current call started
+
+void setDmrTxUserInfo(const String& callsign, const String& id, const String& name, const String& city, const String& state, const String& country) {
+  ActivityLock lock;
+
+  // Detect new call by DMR ID change (not callsign), so a history entry is always
+  // created even when the user is not yet in the cache (callsign still empty).
+  bool isNewCall = (!dmrTxUserActive || id != dmrTxUserId);
+
+  if (isNewCall) {
+    // Late async lookup after call ended: update the last entry in place rather
+    // than creating a duplicate, if it belongs to the same DMR ID.
+    if (!dmrTxUserActive && callsign.length() > 0 && dmrCallHistoryCount > 0) {
+      int lastIdx = (dmrCallHistoryHead - 1 + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+      if (dmrCallHistory[lastIdx].id == id) {
+        dmrCallHistory[lastIdx].callsign = callsign;
+        if (name.length()    > 0) dmrCallHistory[lastIdx].name    = name;
+        if (city.length()    > 0) dmrCallHistory[lastIdx].city    = city;
+        if (country.length() > 0) dmrCallHistory[lastIdx].country = country;
+        // No new entry — just fall through to update current state
+        goto update_state;
+      }
+    }
+    // Backfill duration into the previous history entry
+    if (dmrTxUserActive && dmrCallHistoryCount > 0) {
+      int prevIdx = (dmrCallHistoryHead - 1 + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+      unsigned long elapsed = millis() - dmrCallStartMillis;
+      dmrCallHistory[prevIdx].durationSec = elapsed / 1000;
+    }
+    {
+      char timeBuf[9];
+      time_t now = time(nullptr);
+      struct tm* t = localtime(&now);
+      snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
+      // Use callsign if resolved, fall back to DMR ID as a placeholder
+      String display = callsign.length() > 0 ? callsign : id;
+      dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), 0};
+    }
+    dmrCallHistoryHead = (dmrCallHistoryHead + 1) % DMR_CALL_HISTORY_SIZE;
+    if (dmrCallHistoryCount < DMR_CALL_HISTORY_SIZE) dmrCallHistoryCount++;
+    dmrCallStartMillis = millis();
+  } else if (callsign.length() > 0 && dmrCallHistoryCount > 0) {
+    // Same ongoing call — lookup resolved or TA arrived. Update the history entry
+    // in place so name/city/country and the resolved callsign are shown immediately.
+    int lastIdx = (dmrCallHistoryHead - 1 + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+    if (dmrCallHistory[lastIdx].id == id) {
+      dmrCallHistory[lastIdx].callsign = callsign;
+      if (name.length()    > 0) dmrCallHistory[lastIdx].name    = name;
+      if (city.length()    > 0) dmrCallHistory[lastIdx].city    = city;
+      if (country.length() > 0) dmrCallHistory[lastIdx].country = country;
+    }
+  }
+
+update_state:
+  dmrTxUserCallsign = callsign;
+  dmrTxUserId = id;
+  dmrTxUserName = name;
+  dmrTxUserCity = city;
+  dmrTxUserState = state;
+  dmrTxUserCountry = country;
+  dmrTxUserActive = true;
+  // Always refresh the timeout on every frame, so display stays as long as TX is active
+  dmrTxUserDisplayUntil = millis() + DMR_TX_USER_DISPLAY_TIMEOUT;
+}
+
+void setDmrCallRoute(uint32_t talkgroup, uint8_t slot, bool groupCall, bool fromNetwork) {
+  ActivityLock lock;
+  dmrCallTalkgroup   = talkgroup;
+  dmrCallSlot        = slot;
+  dmrCallGroup       = groupCall;
+  dmrCallFromNetwork = fromNetwork;
+}
+
+// Helper: escape JSON string value
+static String dmrJsonEscape(const String& s) {
+  String out;
+  out.reserve(s.length());
+  for (int i = 0; i < (int)s.length(); i++) {
+    char c = s[i];
+    if (c == '"')       out += "\\\"";
+    else if (c == '\\') out += "\\\\";
+    else                out += c;
+  }
+  return out;
+}
+
+// Caller must hold the lock
+static void clearDmrTxUserInfoLocked() {
+  // Backfill duration into the last history entry (subtract the 2s display linger timeout)
+  if (dmrCallHistoryCount > 0) {
+    int prevIdx = (dmrCallHistoryHead - 1 + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+    unsigned long elapsed = millis() - dmrCallStartMillis;
+    uint32_t dur = (elapsed >= DMR_TX_USER_DISPLAY_TIMEOUT)
+                   ? (elapsed - DMR_TX_USER_DISPLAY_TIMEOUT) / 1000
+                   : 0;
+    dmrCallHistory[prevIdx].durationSec = dur;
+  }
+  dmrTxUserActive = false;
+  dmrTxUserCallsign = "";
+  dmrTxUserId = "";
+  dmrTxUserName = "";
+  dmrTxUserCity = "";
+  dmrTxUserState = "";
+  dmrTxUserCountry = "";
+  dmrTxUserDisplayUntil = 0;
+  dmrCallTalkgroup = 0;
+  dmrCallSlot = 0;
+}
+
+void clearDmrTxUserInfo() {
+  ActivityLock lock;
+  clearDmrTxUserInfoLocked();
+}
+
+DmrCallInfo getDmrCallInfo() {
+  ActivityLock lock;
+  DmrCallInfo info;
+  info.active       = dmrTxUserActive;
+  info.callsign     = dmrTxUserCallsign;
+  info.id           = dmrTxUserId;
+  info.name         = dmrTxUserName;
+  info.city         = dmrTxUserCity;
+  info.state        = dmrTxUserState;
+  info.country      = dmrTxUserCountry;
+  info.startMillis  = dmrCallStartMillis;
+  info.displayUntil = dmrTxUserDisplayUntil;
+  info.talkgroup    = dmrCallTalkgroup;
+  info.slot         = dmrCallSlot;
+  info.groupCall    = dmrCallGroup;
+  info.fromNetwork  = dmrCallFromNetwork;
+  return info;
+}
+
+// Returns JSON with current call state + last 15 call history
+String getDmrActivityJson() {
+  ActivityLock lock;
+  // Auto-clear if TX has been idle longer than the display timeout.
+  // Normally the OLED task does this, but if OLED is disabled we still
+  // need to reset the active flag so the web On Air badge goes back to IDLE.
+  if (dmrTxUserActive && dmrTxUserDisplayUntil > 0 && millis() > dmrTxUserDisplayUntil) {
+    clearDmrTxUserInfoLocked();
+  }
+  String json = "{";
+  json += "\"active\":" + String(dmrTxUserActive ? "true" : "false");
+  json += ",\"elapsed\":" + String(dmrTxUserActive ? (millis() - dmrCallStartMillis) / 1000UL : 0UL);
+  json += ",\"current\":{";
+  json += "\"callsign\":\"" + dmrJsonEscape(dmrTxUserCallsign) + "\"";
+  json += ",\"id\":\"" + dmrJsonEscape(dmrTxUserId) + "\"";
+  json += ",\"name\":\"" + dmrJsonEscape(dmrTxUserName) + "\"";
+  json += ",\"city\":\"" + dmrJsonEscape(dmrTxUserCity) + "\"";
+  json += ",\"country\":\"" + dmrJsonEscape(dmrTxUserCountry) + "\"";
+  json += "},\"history\":[";
+  for (int i = 0; i < dmrCallHistoryCount; i++) {
+    int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+    if (i > 0) json += ",";
+    json += "{\"callsign\":\"" + dmrJsonEscape(dmrCallHistory[idx].callsign) + "\"";
+    json += ",\"id\":\"" + dmrJsonEscape(dmrCallHistory[idx].id) + "\"";
+    json += ",\"name\":\"" + dmrJsonEscape(dmrCallHistory[idx].name) + "\"";
+    json += ",\"city\":\"" + dmrJsonEscape(dmrCallHistory[idx].city) + "\"";
+    json += ",\"country\":\"" + dmrJsonEscape(dmrCallHistory[idx].country) + "\"";
+    json += ",\"time\":\"" + dmrCallHistory[idx].time + "\"";
+    json += ",\"duration\":" + String(dmrCallHistory[idx].durationSec) + "}";
+  }
+  json += "]}";
+  return json;
+}
+
+// =================================== POCSAG ====================================
+
+// POCSAG TX info display state
+static bool pocsagTxDisplayActive = false;
+static String pocsagTxRic = "";
+static String pocsagTxMessage = "";
+static unsigned long pocsagTxDisplayUntil = 0;
+
+// POCSAG TX history (last 15 transmitted messages)
+#define POCSAG_TX_HISTORY_SIZE 15
+struct PocsagTxEntry {
+  String ric;
+  String message;
+  String time; // "HH:MM:SS"
+};
+static PocsagTxEntry pocsagTxHistory[POCSAG_TX_HISTORY_SIZE];
+static int pocsagTxHistoryCount = 0;
+static int pocsagTxHistoryHead  = 0; // next write slot
+
+void setPocsagTxInfo(const String& ric, const String& message) {
+  ActivityLock lock;
+  // Record in TX history
+  char timeBuf[9];
+  time_t now = time(nullptr);
+  struct tm* t = localtime(&now);
+  snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
+  pocsagTxHistory[pocsagTxHistoryHead] = {ric, message, String(timeBuf)};
+  pocsagTxHistoryHead = (pocsagTxHistoryHead + 1) % POCSAG_TX_HISTORY_SIZE;
+  if (pocsagTxHistoryCount < POCSAG_TX_HISTORY_SIZE) pocsagTxHistoryCount++;
+
+  pocsagTxRic = ric;
+  pocsagTxMessage = message;
+  pocsagTxDisplayActive = true;
+  pocsagTxDisplayUntil = millis() + POCSAG_TX_DISPLAY_TIMEOUT;
+}
+
+void clearPocsagTxDisplay() {
+  ActivityLock lock;
+  pocsagTxDisplayActive = false;
+}
+
+PocsagTxInfo getPocsagTxInfo() {
+  ActivityLock lock;
+  PocsagTxInfo info;
+  info.active       = pocsagTxDisplayActive;
+  info.ric          = pocsagTxRic;
+  info.message      = pocsagTxMessage;
+  info.displayUntil = pocsagTxDisplayUntil;
+  return info;
+}
+
+String getPocsagTxHistoryJson() {
+  ActivityLock lock;
+  String json = "{\"count\":" + String(pocsagTxHistoryCount) + ",\"items\":[";
+  for (int i = 0; i < pocsagTxHistoryCount; i++) {
+    // newest first
+    int idx = (pocsagTxHistoryHead - 1 - i + POCSAG_TX_HISTORY_SIZE) % POCSAG_TX_HISTORY_SIZE;
+    if (i > 0) json += ",";
+    String escapedMsg = pocsagTxHistory[idx].message;
+    escapedMsg.replace("\\", "\\\\");
+    escapedMsg.replace("\"", "\\\"");
+    json += "{\"ric\":\"" + pocsagTxHistory[idx].ric + "\"";
+    json += ",\"msg\":\"" + escapedMsg + "\"";
+    json += ",\"time\":\"" + pocsagTxHistory[idx].time + "\"}";
+  }
+  json += "]}";
+  return json;
+}
