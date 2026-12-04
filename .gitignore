@@ -33,3 +33,6 @@ esp32_mmdvm_hotspot/.DS_Store
 
 # Local evidence (not for publishing)
 evidence/
+
+# Private planning
+todo.md
