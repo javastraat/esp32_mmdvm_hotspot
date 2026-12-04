@@ -166,6 +166,31 @@ Reset: HIGH, 5 ms, LOW, 20 ms, HIGH, 150 ms. Then:
 
 Rotation 3 (landscape).
 
+### Comparison with the LilyGO T-Display-S3
+
+Checked on 2026-12-04 against LilyGO's official repository
+[Xinyuan-LilyGO/T-Display-S3](https://github.com/Xinyuan-LilyGO/T-Display-S3) (MIT license):
+`examples/factory/pin_config.h`, `lib/TFT_eSPI/User_Setups/Setup206_LilyGo_T_Display_S3.h` and
+`lib/TFT_eSPI/TFT_Drivers/ST7789_Init.h` (`INIT_SEQUENCE_3`, "TTGO ESP32 S3 T-Display").
+
+- **Display pins:** identical (D0–D7, CS, DC, WR, RD, RESET, backlight).
+- **Display init sequence:** identical, command for command, including all values and delays. The commercial
+  firmware uses LilyGO's TFT_eSPI setup unchanged.
+
+Differences are outside the display:
+
+| GPIO | LilyGO T-Display-S3 | Commercial 1.9" TFT device |
+|---|---|---|
+| 1, 2 | free | Rotary encoder B, A |
+| 14 | Button 2 | not used |
+| 15 | `PIN_POWER_ON`: must be HIGH for the display on battery power | MMDVM wakeup |
+| 16, 21 | Touch INT / RESET (touch version) | not used |
+| 17, 18 | I2C SCL / SDA (touch version) | MMDVM BOOT0 / RESET |
+| 11, 12, 13 | SD card on the expansion header (CLK, D0, CMD) | not used |
+
+So the commercial device is a T-Display-S3 design with an MMDVM modem and a rotary encoder added, and
+GPIO 15 reused for the modem.
+
 ### Factory settings
 
 | Setting | Value |
