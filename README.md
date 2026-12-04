@@ -262,7 +262,7 @@ For commercial licensing, contact the authors.
 
  ## Main Folders (excluding legacy, Python, and shell scripts)
 
- ### web/pages/
+ ### src/web/pages/
 
  #### Pages (UI Screens)
  - **main.h**: Main dashboard and landing page. Shows callsign, device hostname, feature highlights, and setup wizard for first-time users.
@@ -279,23 +279,26 @@ For commercial licensing, contact the authors.
  - **System Info**: System Hardware, Memory, Task Stack Usage, All Tasks.
  - **System Hardware**: LED & Button Settings, OLED Settings, SD Card Settings.
 
- ### system/
+ ### Source code layout
 
- - **system_*.h/cpp**: Core system modules for WiFi, Ethernet, webserver, OLED, SD card, logger, NTP, firmware, modem, etc.
- - **web_handlers_*.h/cpp**: HTTP API endpoint handlers for admin, config, WiFi, bootlogos, snapshots, and more.
+ - **esp32_mmdvm_hotspot.ino**: Main sketch (stays in the root, required by the Arduino IDE).
+ - **include/config.h**: Central configuration header for all system and hardware settings.
+ - **src/system/**: Core system modules (system_*.h/cpp) for WiFi, Ethernet, webserver, OLED, SD card, logger, NTP, firmware, modem, origin, plus the modem flasher and SD card handlers.
+ - **src/mmdvm/**: Digital voice and paging protocols (DMR, POCSAG, DAPNET, YSF, D-Star, P25, NXDN).
+ - **src/services/**: Network services: MQTT, Telegram, WireGuard, ESP-NOW, UniversalMesh.
+ - **src/web/handlers/**: HTTP API endpoint handlers (web_handlers_*.h/cpp) for admin, config, WiFi, bootlogos, snapshots, and more.
+ - **src/web/pages/**, **src/web/include/**, **src/web/api/**: Web UI pages, shared styles/navigation, and API pages.
+ - **src/wireguard/**, **lib/**: Third-party code (see THIRD_PARTY_NOTICES.md).
 
- ### include/
+ Every `#include` uses a path from the repository root (for example `"src/system/system_wifi.h"`), so the project builds the same way in the Arduino IDE, arduino-cli and PlatformIO.
 
- - **config.h**: Central configuration header for all system and hardware settings.
+ ### Other folders
 
- ### firmware/, mmdvm/, src/, images/, boards/, factory-setup/
-
- - **firmware/**: MMDVM modem firmware.
- - **mmdvm/**: Digital voice protocol implementations.
- - **src/**: Additional source code (e.g., WireGuard).
+ - **firmware/**: Firmware update files and MMDVM modem firmware.
  - **images/**: Bootlogos and UI assets.
- - **boards/**: Board definitions.
+ - **boards/**: Board definitions and partition tables.
  - **factory-setup/**: Factory setup sketches and configs.
+ - **test-sketches/**: Standalone test sketches (ESP-NOW receivers, T-Display-S3 screen test, ...).
 
  ## Web UI Features
 

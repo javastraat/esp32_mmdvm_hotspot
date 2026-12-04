@@ -138,7 +138,7 @@ static void saveHostname(const String& h) {
   p.end();
 }
 
-// ── Packet types — must match system/system_espnow.h ─────────────────────────
+// ── Packet types — must match src/services/system_espnow.h ─────────────────────────
 #define ESPNOW_TYPE_DMR_NET   0x10
 #define ESPNOW_TYPE_POCSAG    0x11
 #define POCSAG_MSG_MAX_LEN    80
