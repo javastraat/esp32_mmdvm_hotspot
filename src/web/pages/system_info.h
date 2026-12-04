@@ -55,6 +55,7 @@ String getSystemInfoPageHTML()
   html += "<div class='card'>";
   html += "<h3>System Hardware</h3>";
 
+  html += "<div class='metric'><span class='metric-label'>Board:</span><span class='metric-value'>" + String(BOARD.name) + " (" + String(BOARD.id) + ")</span></div>";
   html += "<div class='metric'><span class='metric-label'>Chip Model:</span><span class='metric-value'>" + String(ESP.getChipModel()) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Chip Revision:</span><span class='metric-value'>" + String(ESP.getChipRevision()) + "</span></div>";
 
