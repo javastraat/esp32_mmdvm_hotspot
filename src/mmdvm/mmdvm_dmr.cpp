@@ -39,6 +39,7 @@
 #include "src/system/system_oled.h"
 #include "src/services/system_espnow.h"
 #include "src/system/system_heapdebug.h"
+#include "src/mmdvm/dmr_lc.h"
 
 // SD card status from system_sdcard.h
 extern bool sdCardMounted;
@@ -117,6 +118,80 @@ volatile bool dmrTxActive = false;       // Modem is in DMR TX mode (extern in m
 // RF→Network receive state
 volatile bool dmrRfRxActive = false;     // Modem is receiving a DMR signal from RF
 static unsigned long dmrRfRxLastFrameMs = 0; // Timestamp of last CMD_DMR_DATA frame from modem
+
+extern bool mmdvmDebug;
+
+// Diagnostics for RF → network development ("Modem debug log" on): hex dump of the frames that matter
+// from the modem — data-sync frames (voice LC header, terminator, ...) and the first voice-sync frame
+// after them. Payload = control byte + 33-byte DMR burst; split over two log lines (128-char limit).
+// Control byte (MMDVM protocol): 0x40 = data sync (low nibble = data type), 0x20 = voice sync.
+static void logRfFrameForDebug(uint8_t slot, const uint8_t *payload, uint8_t length) {
+  static bool voiceLoggedSinceSync[3] = {true, true, true};
+  uint8_t ctrl = length > 0 ? payload[0] : 0;
+  bool dataSync = ctrl & 0x40, voiceSync = ctrl & 0x20;
+  if (dataSync) {
+    voiceLoggedSinceSync[slot] = false;
+  } else if (voiceSync && !voiceLoggedSinceSync[slot]) {
+    voiceLoggedSinceSync[slot] = true;
+  } else {
+    return;   // other voice frames: not logged (16 per second)
+  }
+  for (int part = 0; part < 2; part++) {
+    int from = part * 17, to = min((int)length, from + 17);
+    char line[96];
+    int n = snprintf(line, sizeof(line), "[MODEM-DBG] RF TS%u ctrl=%02X %d/2:", slot, ctrl, part + 1);
+    for (int i = from; i < to && n < (int)sizeof(line) - 4; i++)
+      n += snprintf(line + n, sizeof(line) - n, " %02X", payload[i]);
+    addLogMessage(String(line));
+  }
+}
+
+String getCachedDmrUserInfo(uint32_t dmrId);
+
+// ===== RF → network, step 1: understand what the user's radio sends (nothing is sent to the network yet)
+// Control byte (MMDVM protocol): 0x40 = data sync, low nibble = data type; 0x20 = voice sync.
+// Voice LC header → decode Full LC (src, dst) → show the call (displays, web) as RF/RX.
+static uint32_t rfCallSrc[3] = {0, 0, 0};
+static uint32_t rfCallDst[3] = {0, 0, 0};
+static bool     rfCallGroup[3] = {true, true, true};
+
+static void showRfCall(uint8_t slot) {
+  uint32_t src = rfCallSrc[slot];
+  String userInfo = getCachedDmrUserInfo(src);
+  String callsign, name, city, state, country;
+  parseDmrUserInfo(userInfo, callsign, name, city, state, country);
+  setDmrCallRoute(rfCallDst[slot], slot, rfCallGroup[slot], false);   // RF → (network)
+  setDmrTxUserInfo(callsign, String(src), name, city, state, country);
+}
+
+static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) {
+  if (length < 34) return;
+  uint8_t ctrl = payload[0];
+  const uint8_t *burst = payload + 1;
+  if (ctrl & 0x40) {                                   // data sync
+    uint8_t dataType = ctrl & 0x0F;
+    if (dataType == DMR_DT_VOICE_LC_HEADER || dataType == DMR_DT_TERMINATOR_WITH_LC) {
+      DmrFullLc lc;
+      bool ok = dmrDecodeFullLc(burst, dataType, lc);
+      bool header = (dataType == DMR_DT_VOICE_LC_HEADER);
+      addLogMessage(String("[DMR] RF ") + (header ? "start" : "end") + " TS" + String(slot) + ": " +
+                    String(lc.src) + " -> " + (lc.groupCall ? "TG " : "ID ") + String(lc.dst) +
+                    (ok ? (lc.rsReversed ? " (RS ok, reversed)" : " (RS ok)") : " (RS FAILED)"));
+      if (ok && header) {
+        bool newCall = (lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot]);
+        rfCallSrc[slot] = lc.src;
+        rfCallDst[slot] = lc.dst;
+        rfCallGroup[slot] = lc.groupCall;
+        if (newCall && getCachedDmrUserInfo(lc.src).isEmpty() && dmrLookupQueue != nullptr)
+          xQueueSend(dmrLookupQueue, &lc.src, 0);    // async lookup, like the network path
+        showRfCall(slot);
+      }
+      if (ok && !header) rfCallSrc[slot] = 0;        // terminator: call ends (display linger 2 s)
+    }
+  } else if (rfCallSrc[slot] != 0) {
+    showRfCall(slot);                                 // voice frame: keep the call on screen
+  }
+}
 static uint32_t netRxSrcId = 0;          // Current network RX source ID
 static uint32_t netRxDstId = 0;          // Current network RX dest ID
 static uint8_t netRxSlot = 0;            // Current slot being received
@@ -775,15 +850,19 @@ void dmrTask(void *parameter)
             switch (cmd)
             {
               case CMD_DMR_DATA1:
-                addLogMessage("[DMR] RF slot 1 data (" + String(frameLength - 3) + " bytes)");
-                dmrRfRxActive = true;
-                dmrRfRxLastFrameMs = millis();
-                break;
               case CMD_DMR_DATA2:
-                addLogMessage("[DMR] RF slot 2 data (" + String(frameLength - 3) + " bytes)");
+              {
+                uint8_t slot = (cmd == CMD_DMR_DATA1) ? 1 : 2;
+                if (mmdvmDebug) {
+                  logRfFrameForDebug(slot, &modemRxBuffer[3], frameLength - 3);
+                } else {
+                  addLogMessage("[DMR] RF slot " + String(slot) + " data (" + String(frameLength - 3) + " bytes)");
+                }
+                handleRfFrame(slot, &modemRxBuffer[3], frameLength - 3);
                 dmrRfRxActive = true;
                 dmrRfRxLastFrameMs = millis();
                 break;
+              }
             }
             modemRxPtr = 0;
           }
