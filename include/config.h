@@ -68,6 +68,9 @@
 // Ethernet Configuration
 #define ETH_ENABLED false // Set to true to enable Ethernet (can run alongside WiFi)
 #define ETH_DEBUG false   // Set to true to enable Ethernet debug messages
+#ifndef HEAP_DEBUG
+#define HEAP_DEBUG false  // Set to true to log internal heap usage ("[HEAP]" lines), diagnostics only
+#endif            // (or build the PlatformIO environment eth-elite-heapdebug)
 
 // Fallback DNS Server (added after DHCP, used if primary DNS fails)
 #define DNS_FALLBACK_ENABLED true
@@ -434,17 +437,17 @@ const int MMDVM_POCSAG_PRIORITY = 2; // Lower - paging is less time-critical
 
 // Task stack sizes (words - 1 word = 4 bytes on ESP32)
 // e.g., 10000 words = 40KB actual stack
-const int WIFI_TASK_STACK = 10000;
+const int WIFI_TASK_STACK = 7000;    // measured ~2.7 KB used (2026-12-04)
 const int ETH_TASK_STACK = 10000;
 const int WEBSERVER_TASK_STACK = 10000;
-const int SDCARD_TASK_STACK = 8000;
-const int OLED_TASK_STACK = 6000; // Increased for I2C operations
+const int SDCARD_TASK_STACK = 6000;  // measured ~2.7 KB used (2026-12-04)
+const int OLED_TASK_STACK = 5000;    // measured ~2.2 KB used, DMR off (2026-12-04)
 const int LED_TASK_STACK = 2000;
 const int SENSOR_TASK_STACK = 4000;
 const int NTP_TASK_STACK = 4096;
 const int MQTT_TASK_STACK = 4096;
 const int ARDUINO_OTA_TASK_STACK = 4096;
-const int MODEM_TASK_STACK = 12000; // Modem initialization needs more stack
+const int MODEM_TASK_STACK = 8000;   // measured ~2.2 KB used incl. init, DMR off (2026-12-04)
 // WireGuard Task Settings
 const int WG_TASK_STACK = 8192;
 

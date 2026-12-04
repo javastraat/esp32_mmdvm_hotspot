@@ -13,11 +13,14 @@
  */
 
 #include "src/system/system_logger.h"
+#include <esp_heap_caps.h>
 
 extern String mqttLoggerTaskTopic;
 
-// Circular buffer for log messages (fixed char arrays — no heap allocation)
-char logBuffer[LOG_BUFFER_SIZE][LOG_LINE_MAX_LENGTH];
+// Circular buffer for log messages: LOG_BUFFER_SIZE lines of LOG_LINE_MAX_LENGTH chars.
+// Allocated once in initLogger(), in PSRAM when available (6.4 KB less internal RAM),
+// otherwise in internal RAM. Used exactly like a 2D array: logBuffer[line][char].
+char (*logBuffer)[LOG_LINE_MAX_LENGTH] = nullptr;
 int logBufferIndex = 0;
 int logBufferCount = 0;
 
@@ -29,6 +32,15 @@ SemaphoreHandle_t logMutex = NULL;
  */
 void initLogger()
 {
+  // Allocate the buffer before the mutex: nothing touches logBuffer until logMutex exists
+  const size_t bytes = (size_t)LOG_BUFFER_SIZE * LOG_LINE_MAX_LENGTH;
+  logBuffer = (char (*)[LOG_LINE_MAX_LENGTH])heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM);
+  if (!logBuffer)
+    logBuffer = (char (*)[LOG_LINE_MAX_LENGTH])heap_caps_calloc(1, bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!logBuffer) {
+    Serial.println("[Logger] ERROR: could not allocate log buffer - web log disabled");
+    return;   // logMutex stays NULL: addLogMessage() then only prints to Serial
+  }
   logMutex = xSemaphoreCreateMutex();
   Serial.println("[Logger] Initialized - capturing last 50 messages");
 }

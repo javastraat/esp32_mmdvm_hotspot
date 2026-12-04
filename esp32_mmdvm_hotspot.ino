@@ -85,6 +85,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/services/service_wireguard.h"
 #include "src/services/system_espnow.h"
 #include "src/system/system_origin.h"
+#include "src/system/system_heapdebug.h"
 
 // MMDVM Protocol modules
 #include "src/mmdvm/mmdvm_dmr.h"
@@ -949,6 +950,9 @@ void setup()
   addLogMessage("ESP32 MMDVM Web Server - Modular RTOS");
   logOriginBanner();
   addLogMessage("==========================================");
+#if HEAP_DEBUG
+  heapDebugInit();
+#endif
   addLogMessage("");
 
   // Mount internal flash filesystem (LittleFS) for config snapshots.
@@ -1119,6 +1123,7 @@ void setup()
   addLogMessage("[Setup] All system modules initialized!");
   addLogMessage("[Setup] RTOS scheduler managing all tasks");
   addLogMessage("[Setup] --- System is up and running ---");
+  HEAP_MARK("setup done");
 }
 
 /*

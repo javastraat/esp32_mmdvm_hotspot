@@ -43,6 +43,8 @@
 #include "src/web/pages/system_info.h"
 #include "src/web/pages/system_license.h"
 #include "src/system/system_origin.h"
+#include "src/system/system_heapdebug.h"
+#include "src/system/system_fwcheck.h"
 #include "src/web/pages/service_mqtt.h"
 #include "src/web/pages/service_wireguard.h"
 #include "src/web/pages/system_sdcard.h"
@@ -266,6 +268,16 @@ void webServerTask(void *parameter) {
     srv.sendHeader("X-Powered-By", ORIGIN_POWERED_BY);
     return next();
   });
+#if HEAP_DEBUG
+  // Heap after every web request (page built and sent), tagged with the URL
+  server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
+    char where[64];
+    snprintf(where, sizeof(where), "web %s", srv.uri().c_str());  // before next(): uri() is cleared afterwards
+    bool handled = next();
+    heapDebugMark(where);
+    return handled;
+  });
+#endif
   // Global auth middleware - protects all routes when webEnabled is true
   server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
     if (webEnabled && !srv.authenticate(webUsername.c_str(), webPassword.c_str())) {
@@ -345,6 +357,10 @@ void webServerTask(void *parameter) {
   server.on("/system-sdcard", handleSystemSdcard);
   server.on("/system-database", handleSystemDatabase);
   server.on("/system-firmware", handleSystemFirmware);
+  server.on("/api/firmware-check", HTTP_POST, []() {   // "Check now" on the Firmware page
+    requestRemoteFirmwareCheck(true);
+    server.send(200, "text/plain", "Firmware check started");
+  });
   server.on("/system-admin", handleSystemAdmin);
   server.on("/system-backup", handleSystemBackup);
   server.on("/system-extra", handleSystemExtra);
@@ -385,6 +401,9 @@ void webServerTask(void *parameter) {
   while (true)
   {
     server.handleClient();
+
+    // Remote firmware check requested by the Firmware page (runs here, not in a separate task)
+    processRemoteFirmwareCheck();
 
     // Process captive portal DNS queries while AP is active
     if (softAPActive)

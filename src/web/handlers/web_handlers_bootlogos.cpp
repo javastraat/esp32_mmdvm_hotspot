@@ -32,6 +32,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
+#include "src/system/system_heapdebug.h"
 extern "C" {
 #include "miniz.h"   // ESP-IDF ROM miniz (esp_rom/include/miniz.h)
                      // Provides tinfl_decompress_mem_to_mem() for raw DEFLATE
@@ -79,6 +80,7 @@ static void doBootlogosInstall(bool toLittleFS)
   http.begin(BOOTLOGOS_ZIP_URL);
 
   int httpCode = http.GET();
+  HEAP_MARK("after GET bootlogos #1");
   if (httpCode != HTTP_CODE_OK) {
     bootlogosInstallStatus = "ERROR: HTTP " + String(httpCode);
     addLogMessage("[Bootlogos] HTTP error: " + String(httpCode));

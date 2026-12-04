@@ -38,6 +38,7 @@
 #include "include/config.h"
 #include "src/system/system_oled.h"
 #include "src/services/system_espnow.h"
+#include "src/system/system_heapdebug.h"
 
 // SD card status from system_sdcard.h
 extern bool sdCardMounted;
@@ -903,6 +904,7 @@ String lookupDmrUserInfo(uint32_t dmrId, String &source) {
       http.begin(secureClient, dmrApiUrl + String(dmrId));
       http.setTimeout(dmrApiTimeout);
       int httpCode = http.GET();
+      HEAP_MARK("after GET dmr id lookup #1");
       if (httpCode == 200) {
         String payload = http.getString();
         String callsign = "";
