@@ -1,18 +1,47 @@
 # ESP32 MMDVM Hotspot
 
-### A note about commercial use and the community
+### Commercial Use, Licensing & A Note to Device Manufacturers
 
-It's honestly a shame that whoever developed and sells devices using this software never took the time to contact me.
+**Nice device, not-so-nice story behind it.**
 
-They could have reached out, discussed the project, and potentially obtained exclusive rights or worked with me directly. We could have joined forces and turned this into something truly great — perhaps one of the best DMR hotspot products available.
+It is disappointing to see my software being used in commercially sold devices without anyone ever taking the time to contact me.
 
-I created this software because I love DMR, amateur radio and our hobby. This has always been a passion project, built and shared with the community, not a commercial venture.
+The manufacturer took my software, put it on their hardware and started selling it as part of a commercial product. Yet, apparently, they couldn't even be bothered to host and maintain their own firmware update files. Instead, their devices were pulling firmware updates directly from my original GitHub repository.
 
-**The software remains free to use for licensed amateur radio operators.** That's not going to change.
+This creates a problem for customers: try updating the device, and you may find that it no longer works as expected. My original firmware was never developed for the ST7789 display used in these devices, and does not provide proper support for that hardware.
 
-However, the firmware currently does not fully support the hardware used in some of these commercially sold devices, including the Chinese versions with ST7789 displays. Until I have had the opportunity to properly adapt, improve and test the software for that hardware, I cannot guarantee that it will work correctly on those devices.
+If your firmware gets corrupted or you need to investigate the alternative firmware developed for this hardware, you can find it here:
 
-It's unfortunate that an opportunity for collaboration was missed. The door isn't necessarily closed, though. I would still welcome an honest conversation with anyone interested in working together to make this a truly great product.
+https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica
+
+*(A backup of the seller's factory firmware, shared by a fellow radio amateur to help owners recover their devices. It was not made by us and is not supported by us.)*
+
+The original project and source code can be found here:
+
+https://github.com/javastraat/esp32_mmdvm_hotspot
+
+**A missed opportunity for collaboration**
+
+What makes this particularly unfortunate is that this could have been handled very differently.
+
+Whoever developed and manufactures these devices could simply have contacted me. We could have discussed a commercial licensing agreement, potentially arranged exclusive rights, and worked together to adapt and improve the software specifically for their hardware.
+
+Imagine what we could have achieved by working together. We could have made this one of the greatest DMR hotspot products available.
+
+I created this software because I love DMR, amateur radio and our hobby. This project has always been about contributing something useful to the amateur radio community, not about making money.
+
+**My licensing position remains simple:**
+
+- The original software remains free for licensed amateur radio operators to use.
+- Commercial use, redistribution and integration into products for sale require a separate agreement with me, subject to the project license (see [LICENSE](LICENSE)).
+- I am open to discussing commercial licensing, cooperation and even exclusive arrangements.
+- I want to see this project grow, but I also believe that the people putting their time and effort into developing software deserve recognition and respect.
+
+Until I have properly adapted, improved and tested the firmware for the ST7789-based hardware, I cannot guarantee that the original software will work on these commercially sold devices.
+
+**The door is still open.**
+
+I would genuinely welcome a conversation with the manufacturer. There is still an opportunity to turn this situation into something positive and build a fantastic product together.
 
 73 and keep the spirit of amateur radio alive!
 
