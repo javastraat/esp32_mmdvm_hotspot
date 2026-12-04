@@ -26,6 +26,8 @@
 #include <time.h>
 #include "src/system/system_logger.h"
 #include "src/system/system_origin.h"
+#include "src/system/system_activity.h"
+#include "src/display/worldmap_data.h"
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -37,6 +39,14 @@ extern bool dapnetEnabled, mqttEnabled;
 extern volatile bool dmrLoggedIn;
 extern volatile bool cwidTestRequested;
 extern Preferences preferences;
+extern String hotspotLatitude, hotspotLongitude;
+extern volatile bool arduinoOtaUpdateActive;      extern volatile int arduinoOtaProgress;
+extern volatile bool espFirmwareUpdateActive;     extern volatile int espFirmwareUpdateProgress;
+extern volatile bool modemFirmwareUpdateActive;   extern volatile int modemFirmwareUpdateProgress;
+extern volatile bool csvDownloadActive;           extern volatile int csvDownloadProgress;
+extern volatile bool sqliteDownloadActive;        extern volatile int sqliteDownloadProgress;
+extern volatile bool rebootPending;
+extern volatile bool firmwareReadyMessageActive;
 
 // ---------------------------------------------------------------------------------------------
 // Panel init (LilyGO T-Display-S3, TFT_eSPI INIT_SEQUENCE_3), verified on hardware 2026-12-04
@@ -93,8 +103,20 @@ static void setBacklight(uint8_t level) {
   if (BOARD.tftBacklightPin >= 0) ledcWrite(BOARD.tftBacklightPin, level);
 }
 
+// Snapshot for the web interface: the web server asks for a frame, the TFT task copies the next
+// complete frame into this PSRAM buffer right after drawing it (no half-drawn frames / tearing).
+static uint16_t *webSnapshot = nullptr;
+static volatile bool snapshotRequested = false;
+static volatile bool snapshotReady = false;
+
 static void flush() {
-  if (canvas) canvas->flush();
+  if (!canvas) return;
+  canvas->flush();
+  if (snapshotRequested && webSnapshot) {
+    memcpy(webSnapshot, canvas->getFramebuffer(), (size_t)canvas->width() * canvas->height() * 2);
+    snapshotRequested = false;
+    snapshotReady = true;
+  }
 }
 
 static void centerText(const String &text, int16_t y, uint8_t size, uint16_t colour) {
@@ -212,12 +234,47 @@ static void bootScreenWithRecovery() {
   }
 }
 
-static void drawHeader(const String &title) {
-  g->fillRect(0, 0, g->width(), 20, C_HEADER);
+// State badge centred in the top bar (Pi-Star style). Returns its left x.
+//   TX      = hotspot transmitting on RF (network traffic, e.g. a call on TG 91)
+//   RX      = hotspot receiving the user's radio (RF → network; not supported by the firmware yet)
+//   IDLE    = connected, nobody talking;  OFFLINE = DMR enabled but not logged in
+static int16_t drawStateBadge(bool transmitting, bool draw) {
+  const char *state;
+  uint16_t bg, fg;
+  if (transmitting) {
+    state = "TX";      bg = RGB565(230, 40, 40);   fg = RGB565_WHITE;
+  } else if (modeDmrEnabled && !dmrLoggedIn) {
+    state = "OFFLINE"; bg = C_ORANGE;              fg = RGB565_BLACK;
+  } else {
+    state = "IDLE";    bg = RGB565(60, 75, 85);    fg = RGB565_WHITE;
+  }
+  int16_t w = (int16_t)strlen(state) * 12 + 12;
+  int16_t x = g->width() / 2 - w / 2;
+  if (draw) {
+    g->fillRoundRect(x, 2, w, 16, 4, bg);
+    g->setTextSize(2);
+    g->setTextColor(fg);
+    g->setCursor(x + 6, 3);
+    g->print(state);
+  }
+  return x;
+}
+
+// Something on air right now (live call or POCSAG transmission)
+static bool transmittingNow() {
+  return getDmrCallInfo().active || getPocsagTxInfo().active;
+}
+
+// Top bar of the normal screens. withBadge = also show TX / IDLE / OFFLINE (status and system
+// screens), so a call is visible while browsing.
+static void drawHeader(const String &title, bool withBadge = false) {
+  g->drawFastHLine(0, 20, g->width(), RGB565(30, 55, 70));   // page colour + divider, like the call screen
+  int maxChars = 18;
+  if (withBadge) maxChars = max(1, (drawStateBadge(transmittingNow(), true) - 12) / 12);
   g->setTextColor(RGB565_WHITE);
   g->setTextSize(2);
   g->setCursor(6, 3);
-  g->print(title);
+  g->print(title.length() > (unsigned)maxChars ? title.substring(0, maxChars) : title);
   // Time (from NTP) right
   struct tm t;
   if (getLocalTime(&t, 0)) {
@@ -250,7 +307,7 @@ static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {
 static void drawStatusPage() {
   g->fillScreen(C_BG);
   String title = userCallsign.length() ? userCallsign : String("NOCALL");
-  drawHeader(title);
+  drawHeader(title, true);
 
   // DMR network
   g->setTextSize(1);
@@ -313,7 +370,7 @@ static void drawStatusPage() {
 // Page 2: system
 static void drawSystemPage() {
   g->fillScreen(C_BG);
-  drawHeader("SYSTEM");
+  drawHeader("SYSTEM", true);
   unsigned long up = millis() / 1000;
   char upBuf[24];
   snprintf(upBuf, sizeof(upBuf), "%lud %02lu:%02lu:%02lu", up / 86400, (up / 3600) % 24, (up / 60) % 60, up % 60);
@@ -343,15 +400,320 @@ static void drawSystemPage() {
   flush();
 }
 
+// --------------------------------- DMR call screen with world map ------------------------------
+// Layout based on André's (Brazil) mockup, adapted to 320x170. Map + country positions: Natural Earth
+// (public domain), generated into worldmap_data.h by tools/make_worldmap.py.
+
+static const int16_t MAP_X = 4, MAP_Y = 26;
+static const uint16_t C_GRID = RGB565(30, 55, 70);
+static const uint16_t C_LAND = RGB565(70, 120, 135);
+
+static void mapProject(float lat, float lon, float &x, float &y) {
+  x = MAP_X + (lon + 180.0f) / 360.0f * WORLDMAP_W;
+  y = MAP_Y + (WORLDMAP_LAT_TOP - lat) / (WORLDMAP_LAT_TOP - WORLDMAP_LAT_BOTTOM) * WORLDMAP_H;
+}
+
+static bool mapInside(float lat) {
+  return lat <= WORLDMAP_LAT_TOP && lat >= WORLDMAP_LAT_BOTTOM;
+}
+
+static void drawWorldMap() {
+  for (int lon = -180; lon <= 180; lon += 30) {
+    float x, y; mapProject(0, lon, x, y);
+    g->drawFastVLine((int16_t)x, MAP_Y, WORLDMAP_H, C_GRID);
+  }
+  for (int lat = 60; lat >= -60; lat -= 30) {
+    float x, y; mapProject(lat, 0, x, y);
+    g->drawFastHLine(MAP_X, (int16_t)y, WORLDMAP_W, C_GRID);
+  }
+  for (int row = 0; row < WORLDMAP_H; row++) {
+    const uint8_t *bits = WORLDMAP_BITS + row * WORLDMAP_ROW_BYTES;
+    int runStart = -1;
+    for (int col = 0; col <= WORLDMAP_W; col++) {
+      bool land = col < WORLDMAP_W && (bits[col >> 3] & (0x80 >> (col & 7)));
+      if (land && runStart < 0) runStart = col;
+      if (!land && runStart >= 0) {
+        g->drawFastHLine(MAP_X + runStart, MAP_Y + row, col - runStart, C_LAND);
+        runStart = -1;
+      }
+    }
+  }
+}
+
+// Country name (from the DMR user database, same as the web flags) -> label point. Cached.
+static bool findCountry(const String &name, float &lat, float &lon) {
+  static String cachedName;
+  static int cachedIdx = -1;
+  if (name.length() == 0) return false;
+  if (name != cachedName) {
+    cachedName = name;
+    cachedIdx = -1;
+    for (size_t i = 0; i < sizeof(WORLDMAP_COUNTRIES) / sizeof(WORLDMAP_COUNTRIES[0]); i++) {
+      if (strcasecmp(WORLDMAP_COUNTRIES[i].name, name.c_str()) == 0) { cachedIdx = (int)i; break; }
+    }
+  }
+  if (cachedIdx < 0) return false;
+  lat = WORLDMAP_COUNTRIES[cachedIdx].lat10 / 10.0f;
+  lon = WORLDMAP_COUNTRIES[cachedIdx].lon10 / 10.0f;
+  return true;
+}
+
+// Own position from the hotspot settings (Hotspot Config). 0.0 / 0.0 = not set.
+static bool ownPosition(float &lat, float &lon) {
+  lat = hotspotLatitude.toFloat();
+  lon = hotspotLongitude.toFloat();
+  return !(lat == 0.0f && lon == 0.0f);
+}
+
+// Dashed great-circle arc between two points
+static void drawGreatCircle(float lat1, float lon1, float lat2, float lon2, uint16_t colour) {
+  float va[3], vb[3];
+  auto toVec = [](float lat, float lon, float v[3]) {
+    float la = radians(lat), lo = radians(lon);
+    v[0] = cosf(la) * cosf(lo); v[1] = cosf(la) * sinf(lo); v[2] = sinf(la);
+  };
+  toVec(lat1, lon1, va);
+  toVec(lat2, lon2, vb);
+  float omega = acosf(constrain(va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2], -1.0f, 1.0f));
+  if (omega < 1e-4f) return;
+  const int STEPS = 60;
+  float px = 0, py = 0;
+  for (int i = 0; i <= STEPS; i++) {
+    float t = (float)i / STEPS;
+    float s1 = sinf((1 - t) * omega) / sinf(omega), s2 = sinf(t * omega) / sinf(omega);
+    float v[3] = {s1 * va[0] + s2 * vb[0], s1 * va[1] + s2 * vb[1], s1 * va[2] + s2 * vb[2]};
+    float lat = degrees(asinf(constrain(v[2], -1.0f, 1.0f))), lon = degrees(atan2f(v[1], v[0]));
+    float x, y;
+    mapProject(constrain(lat, WORLDMAP_LAT_BOTTOM, WORLDMAP_LAT_TOP), lon, x, y);
+    if (i > 0 && (i / 3) % 2 == 0 && fabsf(x - px) < WORLDMAP_W / 2)   // dashes; skip date-line jump
+      g->drawLine((int16_t)px, (int16_t)py, (int16_t)x, (int16_t)y, colour);
+    px = x; py = y;
+  }
+}
+
+// Print text cut to maxChars (fixed 6 px font * size)
+static void printFit(const String &text, int16_t x, int16_t y, uint8_t size, uint16_t colour, int maxChars) {
+  g->setTextSize(size);
+  g->setTextColor(colour);
+  g->setCursor(x, y);
+  g->print(text.length() > (unsigned)maxChars ? text.substring(0, maxChars) : text);
+}
+
+// What the call screen shows: a live call, the last heard station, or "listening" (nothing yet)
+struct CallView {
+  bool     live;          // true = someone is talking now (bright, pulsing dot)
+  bool     empty;         // true = no call since boot (map + own position + status only)
+  String   callsign, name, city, state, country;
+  uint32_t talkgroup;
+  uint8_t  slot;
+  bool     groupCall;
+  String   bottomLine;    // duration (live) or "LAST HEARD hh:mm"
+};
+
+static void drawCallView(const CallView &v, int pulse) {
+  g->fillScreen(C_BG);
+
+  // Top bar (page colour + divider): own callsign, state badge (TX / IDLE / OFFLINE, Pi-Star style), battery
+  g->drawFastHLine(0, 20, g->width(), C_GRID);
+  String station = (userCallsign.length() ? userCallsign : String("NOCALL"));
+  station.toUpperCase();
+  int16_t badgeX = drawStateBadge(v.live, true);
+  printFit(station, 6, 3, 2, RGB565_WHITE, max(1, (badgeX - 12) / 12));   // never under the badge
+  drawBattery(g->width() - 6, 7);
+
+  // Map, own position (green), caller country (orange; pulsing only when live), arc
+  drawWorldMap();
+  float oLat, oLon, cLat, cLon, ox, oy, cx, cy;
+  bool haveOwn = ownPosition(oLat, oLon) && mapInside(oLat);
+  bool haveCaller = !v.empty && findCountry(v.country, cLat, cLon) && mapInside(cLat);
+  uint16_t accent = v.live ? C_ORANGE : RGB565(180, 140, 60);
+  if (haveOwn && haveCaller) drawGreatCircle(oLat, oLon, cLat, cLon, accent);
+  if (haveOwn) {
+    mapProject(oLat, oLon, ox, oy);
+    g->fillCircle((int16_t)ox, (int16_t)oy, 3, C_GREEN);
+  }
+  if (haveCaller) {
+    mapProject(cLat, cLon, cx, cy);
+    if (v.live) g->drawCircle((int16_t)cx, (int16_t)cy, 4 + pulse, RGB565(120, 90, 30));
+    g->fillCircle((int16_t)cx, (int16_t)cy, 3, accent);
+  }
+
+  // Under the map: network + mode, talkgroup + slot (or connection state when empty)
+  String net = dmrServer;
+  net.toLowerCase();
+  net = (net.indexOf("brandmeister") >= 0) ? String("BRANDMEISTER - DMR") : String("DMR - ") + dmrServer;
+  printFit(net, 6, 110, 1, C_MUTED, 31);
+  if (v.empty) {
+    bool connected = modeDmrEnabled && dmrLoggedIn;
+    printFit(!modeDmrEnabled ? "DMR off" : (connected ? "CONNECTED" : "connecting..."),
+             6, 126, 2, connected ? C_GREEN : C_ORANGE, 15);
+  } else {
+    String route;
+    if (v.talkgroup) route = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
+    if (v.slot) route += (route.length() ? "  TS" : "TS") + String(v.slot);
+    printFit(route, 6, 126, 2, accent, 15);
+  }
+
+  // Right: caller panel
+  g->fillRoundRect(196, 26, 120, 124, 6, C_BAR);
+  if (v.empty) {
+    printFit("LISTENING", 202, 34, 2, C_MUTED, 9);
+    printFit("Waiting for", 202, 66, 1, C_DIM, 18);
+    printFit("the first call", 202, 78, 1, C_DIM, 18);
+  } else {
+    uint16_t main = v.live ? C_GREEN : RGB565(150, 200, 165);
+    uint16_t text = v.live ? RGB565_WHITE : C_MUTED;
+    printFit(v.callsign, 202, 34, v.callsign.length() <= 6 ? 3 : 2, main, v.callsign.length() <= 6 ? 6 : 9);
+    printFit(v.name, 202, 66, 2, text, 9);
+    printFit(v.city, 202, 92, 1, C_MUTED, 18);
+    printFit(v.state, 202, 104, 1, C_MUTED, 18);
+    printFit(v.country, 202, 116, 1, C_MUTED, 18);
+    printFit(v.bottomLine, 202, 136, 1, v.live ? C_GREEN : C_DIM, 18);
+  }
+
+  // Footer
+  g->setTextSize(1);
+  g->setTextColor(C_DIM);
+  g->setCursor(42, g->height() - 11);
+  g->print("ESP32 MMDVM Hotspot - PD2EMC & PD8JO");
+  flush();
+}
+
+// Live call
+static void drawCallScreen(const DmrCallInfo &call, int pulse) {
+  CallView v;
+  v.live = true; v.empty = false;
+  v.callsign = call.callsign.length() ? call.callsign : call.id;
+  v.name = call.name; v.city = call.city; v.state = call.state; v.country = call.country;
+  v.talkgroup = call.talkgroup; v.slot = call.slot; v.groupCall = call.groupCall;
+  unsigned long secs = (millis() - call.startMillis) / 1000;
+  char dur[12];
+  snprintf(dur, sizeof(dur), "%lu:%02lu", secs / 60, secs % 60);
+  v.bottomLine = dur;
+  drawCallView(v, pulse);
+}
+
+// Main screen when nobody is talking: last heard station from the call history
+static void drawLastHeardPage() {
+  DmrLastHeard h = getDmrLastHeard();
+  CallView v;
+  v.live = false; v.empty = !h.valid;
+  v.talkgroup = 0; v.slot = 0; v.groupCall = true;
+  if (h.valid) {
+    v.callsign = h.callsign; v.name = h.name; v.city = h.city; v.state = h.state; v.country = h.country;
+    v.talkgroup = h.talkgroup; v.slot = h.slot; v.groupCall = h.groupCall;
+    v.bottomLine = "LAST HEARD " + h.time.substring(0, 5);
+  }
+  drawCallView(v, 0);
+}
+
+// ------------------------------------- POCSAG / progress ---------------------------------------
+
+static void drawPocsagScreen(const PocsagTxInfo &pg) {
+  g->fillScreen(C_BG);
+  drawHeader("POCSAG TX");
+  printFit("RIC " + pg.ric, 6, 30, 2, C_ORANGE, 25);
+  // Message wrapped over up to 5 lines of 26 characters (size 2)
+  for (int line = 0; line < 5; line++) {
+    int from = line * 26;
+    if (from >= (int)pg.message.length()) break;
+    printFit(pg.message.substring(from, from + 26), 6, 56 + line * 18, 2, RGB565_WHITE, 26);
+  }
+  drawFooter();
+  flush();
+}
+
+static void drawProgressScreen(const char *title, int percent, const char *note) {
+  g->fillScreen(C_BG);
+  drawHeader(title);
+  percent = constrain(percent, 0, 100);
+  centerText(String(percent) + "%", 50, 4, RGB565_WHITE);
+  g->drawRoundRect(20, 100, g->width() - 40, 18, 4, C_MUTED);
+  g->fillRoundRect(22, 102, (g->width() - 44) * percent / 100, 14, 3, C_GREEN);
+  centerText(note, 130, 1, C_MUTED);
+  drawFooter();
+  flush();
+}
+
+static void drawMessageScreen(const char *title, const char *l1, const char *l2) {
+  g->fillScreen(C_BG);
+  drawHeader(title);
+  centerText(l1, 60, 2, RGB565_WHITE);
+  centerText(l2, 96, 1, C_MUTED);
+  drawFooter();
+  flush();
+}
+
+// System messages (updates, downloads, reboot) always come first: the device is busy.
+static bool drawSystemMessageScreen() {
+  if (arduinoOtaUpdateActive) {
+    drawProgressScreen("ARDUINO OTA", arduinoOtaProgress, "Do not power off");
+    return true;
+  }
+  if (modemFirmwareUpdateActive || espFirmwareUpdateActive) {
+    bool modem = modemFirmwareUpdateActive;
+    drawProgressScreen(modem ? "MODEM UPDATE" : "ESP32 UPDATE",
+                       modem ? modemFirmwareUpdateProgress : espFirmwareUpdateProgress, "Do not power off");
+    return true;
+  }
+  if (csvDownloadActive || sqliteDownloadActive) {
+    drawProgressScreen("DATABASE", csvDownloadActive ? csvDownloadProgress : sqliteDownloadProgress,
+                       "Downloading DMR user database");
+    return true;
+  }
+  if (rebootPending) {
+    drawMessageScreen("SYSTEM", "Rebooting...", "");
+    return true;
+  }
+  if (firmwareReadyMessageActive) {
+    drawMessageScreen("FIRMWARE", "Firmware ready", "Reboot to install");
+    return true;
+  }
+  return false;
+}
+
+// End the on-screen display of finished calls / pages (the OLED task does this on OLED boards)
+static void expireActivity() {
+  PocsagTxInfo pg = getPocsagTxInfo();
+  if (pg.active && pg.displayUntil > 0 && millis() > pg.displayUntil) clearPocsagTxDisplay();
+  DmrCallInfo call = getDmrCallInfo();
+  if (call.active && call.displayUntil > 0 && millis() > call.displayUntil) clearDmrTxUserInfo();
+}
+
+// Voice activity takes over the screen in automatic mode: POCSAG page, then live DMR call.
+static bool drawVoiceActivityScreen(int pulse) {
+  expireActivity();
+  PocsagTxInfo pg = getPocsagTxInfo();
+  if (pg.active) {
+    drawPocsagScreen(pg);
+    return true;
+  }
+  DmrCallInfo call = getDmrCallInfo();
+  if (call.active) {
+    drawCallScreen(call, pulse);
+    return true;
+  }
+  return false;
+}
+
 // ------------------------------------------ Task -----------------------------------------------
 
-static const int PAGE_COUNT = 2;
+// Pages (button 2 cycles): main (live call / last heard), status, system
+static const int PAGE_COUNT = 3;
 static int page = 0;
+
+static int pulsePhase = 0;
 
 static void drawPage() {
   if (BRIGHTNESS_STEPS[brightnessStep] == 0) return;   // display off: no need to draw
   switch (page) {
-    case 0:  drawStatusPage(); break;
+    case 0: {                                             // main: live call, or last heard
+      DmrCallInfo call = getDmrCallInfo();
+      if (call.active) drawCallScreen(call, pulsePhase);
+      else drawLastHeardPage();
+      break;
+    }
+    case 1:  drawStatusPage(); break;
     default: drawSystemPage(); break;
   }
 }
@@ -399,6 +761,11 @@ static void tftTask(void *) {
   bootScreenWithRecovery();
 
   unsigned long lastDraw = 0;
+  unsigned long lastActivity = 0;
+  unsigned long lastButtonMs = 0;               // 0 = no button pressed yet (automatic mode)
+  const unsigned long MANUAL_HOLD_MS = 15000;   // manual mode lasts 15 s after the last button press
+  bool wasManual = false;
+  bool activityShown = false;
   drawPage();
   for (;;) {
     int b1 = pollButton(button1);
@@ -406,22 +773,72 @@ static void tftTask(void *) {
       brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
       setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
       addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
-      drawPage();
+      lastButtonMs = millis();
+      lastDraw = 0;
     } else if (b1 == 2) {                             // long: CW ID (same as the OLED button)
       cwidTestRequested = true;
       addLogMessage("[TFT Task] CW ID triggered by button hold");
     }
-    if (pollButton(button2) == 1) {                   // next screen
+    if (pollButton(button2) == 1) {                   // next screen (manual mode for 15 s)
       page = (page + 1) % PAGE_COUNT;
-      drawPage();
-      lastDraw = millis();
+      lastButtonMs = millis();
+      lastDraw = 0;
     }
-    if (millis() - lastDraw > 1000) {
+
+    // Manual mode: after a button press the chosen screen stays, also during calls, until
+    // MANUAL_HOLD_MS without buttons. Then automatic again: back to the main screen, and calls /
+    // pages take over the screen. System messages (updates, reboot) always take over.
+    bool manual = lastButtonMs != 0 && millis() - lastButtonMs < MANUAL_HOLD_MS;
+    if (wasManual && !manual) {
+      page = 0;
+      lastDraw = 0;
+    }
+    wasManual = manual;
+
+    // Activity is checked and redrawn ~8x per second (pulsing dot, duration, progress). This also
+    // ends finished calls/pages, so it runs even when the backlight is off.
+    if (millis() - lastActivity >= 120) {
+      lastActivity = millis();
+      pulsePhase = (pulsePhase + 1) % 6;
+      bool shown;
+      if (drawSystemMessageScreen()) {
+        shown = true;
+      } else if (!manual) {
+        shown = drawVoiceActivityScreen(pulsePhase);
+      } else {
+        expireActivity();
+        shown = (page == 0 && getDmrCallInfo().active);   // live call page keeps animating
+        if (shown) drawPage();
+      }
+      if (!shown && activityShown) lastDraw = 0;     // activity ended: back to the page at once
+      activityShown = shown;
+    }
+    if (snapshotRequested && !activityShown) lastDraw = 0;   // web wants a frame: draw now
+    if (!activityShown && millis() - lastDraw > 1000) {
       drawPage();
       lastDraw = millis();
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
+}
+
+const uint16_t *tftFramebuffer(int &width, int &height) {
+  if (!canvas) return nullptr;
+  width = canvas->width();
+  height = canvas->height();
+  if (!webSnapshot) {
+    webSnapshot = (uint16_t *)heap_caps_malloc((size_t)width * height * 2, MALLOC_CAP_SPIRAM);
+    if (!webSnapshot) return nullptr;
+  }
+  // Ask the TFT task for the next complete frame (it redraws within ~20-120 ms) and wait for it
+  snapshotReady = false;
+  snapshotRequested = true;
+  for (int i = 0; i < 50 && !snapshotReady; i++) vTaskDelay(pdMS_TO_TICKS(10));
+  if (!snapshotReady) {                       // e.g. backlight off (nothing is drawn)
+    snapshotRequested = false;
+    return nullptr;
+  }
+  return webSnapshot;
 }
 
 void initTftTask() {

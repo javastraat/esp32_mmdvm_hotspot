@@ -218,6 +218,18 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // Cards 5/6/7: row grid
   html += "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;'>";
 
+#if BOARD_HAS_TFT
+  // Card 5: live TFT display (TFT boards)
+  html += "<div class='feature'>";
+  html += "<h3 style='margin-top:0;margin-bottom:14px;'>TFT Display</h3>";
+  html += "<div style='display:flex;justify-content:center;'>";
+  html += "<div style='background:#1a1a2e;border-radius:8px;padding:12px;border:2px solid #333;box-shadow:0 4px 15px rgba(0,0,0,0.5);max-width:100%;'>";
+  html += "<canvas id='tft-canvas' width='320' height='170' style='display:block;width:100%;max-width:320px;border-radius:4px;'></canvas>";
+  html += "</div>";
+  html += "</div>";
+  html += "</div>";
+
+#else
   // Card 5: Virtual OLED Display
   html += "<div class='feature'>";
   html += "<h3 style='margin-top:0;margin-bottom:14px;'>OLED Display</h3>";
@@ -241,6 +253,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "</div>";
   html += "</div>";
 
+#endif
   // Card 6: Mode Status
   html += "<div class='feature'>";
   html += "<h3 style='margin-top:0;margin-bottom:14px;'>Modes</h3>";
@@ -263,6 +276,22 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
 
   } // end else (configured callsign)
 
+#if BOARD_HAS_TFT
+  // Live TFT JavaScript: RGB565 little-endian framebuffer → canvas, once per second
+  html += "<script>";
+  html += "(function(){";
+  html += "var c=document.getElementById('tft-canvas'); if(!c) return;";
+  html += "var ctx=c.getContext('2d'); var img=ctx.createImageData(320,170);";
+  html += "function poll(){fetch('/api/tft-framebuffer').then(function(r){return r.ok?r.arrayBuffer():null;}).then(function(ab){";
+  html += "if(!ab) return; var dv=new DataView(ab), d=img.data, n=Math.min(ab.byteLength>>1,320*170);";
+  html += "for(var i=0;i<n;i++){var p=dv.getUint16(i*2,true),j=i*4;";
+  html += "d[j]=((p>>11)&31)*255/31; d[j+1]=((p>>5)&63)*255/63; d[j+2]=(p&31)*255/31; d[j+3]=255;}";
+  html += "ctx.putImageData(img,0,0);}).catch(function(){});}";
+  html += "setInterval(poll,1000); poll();";
+  html += "})();";
+  // (script tag stays open: the DMR activity JS below continues in the same <script>, as with the OLED)
+
+#else
   // Virtual OLED JavaScript
   html += "<script>";
   html += "var oledCanvas = document.getElementById('oled-canvas');";
@@ -324,6 +353,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "}";
   html += "fetch('/api/oled-brightness').then(function(r){return r.json();}).then(function(d){ setOledBrightnessState(d.level); }).catch(function(){});";
 
+#endif
   // DMR activity JS — only injected when at least one voice mode is enabled
   if (anyVoiceModeEnabled) {
   html += "var dmrHistory = [];";
