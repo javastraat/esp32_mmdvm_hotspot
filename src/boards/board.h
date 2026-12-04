@@ -12,24 +12,29 @@
  * board.h - Selects the board profile for this build
  *
  * Pick the board with a build flag:
- *   -DBOARD_ETH_ELITE   ETH-Elite ESP32-S3 + JumboSPOT + OLED (default)
+ *   -DBOARD_ETH_ELITE     ETH-Elite ESP32-S3 + JumboSPOT + OLED (default)
+ *   -DBOARD_TDISPLAY_S3   LilyGO T-Display-S3 (1.9" TFT) + MMDVM_HS modem
  *
  * PlatformIO sets the flag per environment (platformio.ini). Builds without a flag
  * (Arduino IDE, arduino-cli, build-firmware.sh) use the default board.
  * Use BOARD everywhere in the firmware, e.g. BOARD.name, BOARD.hasEthernet.
+ * BOARD_HAS_TFT (0/1) is for #if around code that needs the TFT library.
  */
 
 #ifndef BOARD_H
 #define BOARD_H
 
 #include "src/boards/board_profile.h"
-#include "src/boards/board_eth_elite.h"
 
-#if defined(BOARD_ETH_ELITE)
-inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_ETH_ELITE;
+#if defined(BOARD_TDISPLAY_S3)
+  #include "src/boards/board_tdisplay_s3.h"
+  inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_TDISPLAY_S3;
+  #define BOARD_HAS_TFT 1
 #else
-// Default board
-inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_ETH_ELITE;
+  // BOARD_ETH_ELITE, also the default board
+  #include "src/boards/board_eth_elite.h"
+  inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_ETH_ELITE;
+  #define BOARD_HAS_TFT 0
 #endif
 
 #endif // BOARD_H

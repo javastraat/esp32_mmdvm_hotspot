@@ -229,7 +229,7 @@ const int LED_PIN = BOARD.ledPin;
 const int BUTTON_PIN = BOARD.buttonPin;
 
 // OLED Configuration
-#define OLED_ENABLED true
+#define OLED_ENABLED (BOARD.display == BoardDisplay::OledSsd1306I2c)  // default from the board profile
 const int I2C_SDA_PIN = BOARD.i2cSdaPin;
 const int I2C_SCL_PIN = BOARD.i2cSclPin;
 const int OLED_I2C_ADDRESS = BOARD.oledI2cAddress; // I2C address for OLED display (0x3C or 0x3D)
@@ -237,7 +237,7 @@ const int OLED_WIDTH = BOARD.oledWidth;           // OLED display width
 const int OLED_HEIGHT = BOARD.oledHeight;         // OLED display height
 
 // SD Card Configuration
-#define SDCARD_ENABLED true
+#define SDCARD_ENABLED (BOARD.hasSdCard)  // default from the board profile
 #define SPI_MISO_PIN (BOARD.spiMisoPin)
 #define SPI_MOSI_PIN (BOARD.spiMosiPin)
 #define SPI_SCLK_PIN (BOARD.spiSclkPin)

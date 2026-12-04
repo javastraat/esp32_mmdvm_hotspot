@@ -86,6 +86,9 @@ POCSAG protocol task (initPocsagTask)
 #include "src/services/system_espnow.h"
 #include "src/system/system_origin.h"
 #include "src/system/system_heapdebug.h"
+#if BOARD_HAS_TFT
+#include "src/display/tft_display.h"
+#endif
 
 // MMDVM Protocol modules
 #include "src/mmdvm/mmdvm_dmr.h"
@@ -977,23 +980,31 @@ void setup()
   addLogMessage("[Setup] Firmware version: " + firmwareVersion);
   addLogMessage("[Setup] Board: " + String(BOARD.name) + " (" + String(BOARD.id) + ")");
 
-  // OLED display task
-  if (oledEnabled)
+  // Display task: OLED or TFT, depending on the board profile.
+  // The board check keeps the pins of other hardware safe (e.g. no I2C on TFT bus pins).
+  if (oledEnabled && BOARD.display == BoardDisplay::OledSsd1306I2c)
   {
     addLogMessage("[Setup] OLED enabled - initializing OLED display");
     initOledTask();
   }
+#if BOARD_HAS_TFT
+  addLogMessage("[Setup] TFT display - initializing TFT task");
+  initTftTask();
+#endif
 
-  // LED status indicator task
-  addLogMessage("[Setup] Initializing LED task");
-  initLedTask();
+  // LED status indicator task (not on boards without a status LED, e.g. GPIO 38 = backlight)
+  if (LED_PIN >= 0)
+  {
+    addLogMessage("[Setup] Initializing LED task");
+    initLedTask();
+  }
 
   // Initialize WiFi task
   addLogMessage("[Setup] Initializing WiFi task");
   initWiFiTask();
 
   // Optionally initialize Ethernet (can run alongside WiFi)
-  if (ethEnabled)
+  if (ethEnabled && BOARD.hasEthernet)
   {
     addLogMessage("[Setup] Ethernet enabled - will connect in parallel with WiFi");
     initEthTask();
@@ -1047,7 +1058,7 @@ void setup()
   initWebServerTask();
 
   // Initialize SD Card (if enabled)
-  if (sdcardEnabled)
+  if (sdcardEnabled && BOARD.hasSdCard)
   {
     addLogMessage("[Setup] SD Card enabled - initializing SD Card");
     initSdCardTask();

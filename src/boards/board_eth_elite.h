@@ -55,6 +55,24 @@ inline constexpr BoardProfile BOARD_PROFILE_ETH_ELITE = {
   /* mmdvmBootPin   */ 4,
   /* mmdvmResetPin  */ 13,
   /* mmdvmWakeupPin */ 13,
+
+  /* button2Pin     */ -1,
+  /* batteryPin     */ -1,
+  /* encoderAPin    */ -1,
+  /* encoderBPin    */ -1,
+
+  /* tftPowerPin    */ -1,
+  /* tftBacklightPin*/ -1,
+  /* tftRstPin      */ -1,
+  /* tftCsPin       */ -1,
+  /* tftDcPin       */ -1,
+  /* tftWrPin       */ -1,
+  /* tftRdPin       */ -1,
+  /* tftDataPins    */ {-1, -1, -1, -1, -1, -1, -1, -1},
+  /* tftWidth       */ 0,
+  /* tftHeight      */ 0,
+  /* tftColOffset   */ 0,
+  /* tftRotation    */ 0,
 };
 
 #endif // BOARD_ETH_ELITE_H

@@ -42,6 +42,13 @@ ESP-NOW mesh networking library.
 - License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 - Source code: https://github.com/johestephan/UniversalMesh
 
+### LilyGO T-Display-S3 pins and panel initialisation — `src/boards/board_tdisplay_s3.h`, `src/display/tft_display.cpp`, `test-sketches/tdisplay-s3-test/`
+
+- Copyright (c) LilyGO (Xinyuan-LilyGO)
+- License: MIT
+- Source: https://github.com/Xinyuan-LilyGO/T-Display-S3 (`examples/factory/pin_config.h`,
+  TFT_eSPI `ST7789_Init.h` INIT_SEQUENCE_3)
+
 ## Libraries used at build time (not stored in this repository)
 
 | Library | License |
@@ -49,6 +56,7 @@ ESP-NOW mesh networking library.
 | Arduino core for ESP32 / ESP-IDF (Espressif) | LGPL-2.1 / Apache-2.0 |
 | FreeRTOS | MIT |
 | Adafruit GFX, Adafruit SSD1306 | BSD |
+| GFX Library for Arduino (Arduino_GFX, moononournation) — TFT builds only | BSD |
 | ArduinoJson (Benoît Blanchon) | MIT |
 | PubSubClient (Nick O'Leary) | MIT |
 | miniz | MIT |
