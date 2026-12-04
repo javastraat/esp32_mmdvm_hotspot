@@ -324,7 +324,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   uint32_t dstId = (packet[8] << 16) | (packet[9] << 8) | packet[10];
   uint8_t slotBits = packet[15];
   uint8_t slotNo = (slotBits & 0x80) ? 2 : 1;
-  bool isGroup = (slotBits & 0x40) != 0;
+  bool isGroup = (slotBits & 0x40) == 0;   // Homebrew protocol: bit 6 = call type, 0 = group, 1 = private
 
   // New transmission = different station, OR no network packet for 3s.
   // Using netRxActive/netRxLastPktTime (network layer) instead of dmrTxActive
@@ -364,7 +364,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   }
   String callsign, name, city, state, country;
   parseDmrUserInfo(userInfo, callsign, name, city, state, country);
-  setDmrCallRoute(dstId, slotNo, isGroup, true);   // network → RF (for displays; not shown on OLED yet)
+  setDmrCallRoute(dstId, slotNo, isGroup, true);   // network → RF (for the displays)
   setDmrTxUserInfo(callsign, String(srcId), name, city, state, country);
 
   // Talker Alias: extract from embedded LC and show while DB lookup is pending.

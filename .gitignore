@@ -45,3 +45,6 @@ todo.md
 
 # PlatformIO temporary .ino conversion (only exists during a PlatformIO build)
 *.ino.cpp
+
+# Generator scripts are part of the project (exception to *.py above)
+!tools/*.py

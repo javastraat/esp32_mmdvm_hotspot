@@ -23,7 +23,11 @@
 #include "include/config.h"
 
 #if BOARD_HAS_TFT
+#include <stdint.h>
 void initTftTask();
+// Current screen image for the web interface (RGB565, little-endian, row by row), or nullptr if
+// the display is not ready. Read-only; may change while it is being read (small tearing is fine).
+const uint16_t *tftFramebuffer(int &width, int &height);
 #endif
 
 #endif // TFT_DISPLAY_H

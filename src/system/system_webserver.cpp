@@ -45,6 +45,9 @@
 #include "src/system/system_origin.h"
 #include "src/system/system_heapdebug.h"
 #include "src/system/system_fwcheck.h"
+#if BOARD_HAS_TFT
+#include "src/display/tft_display.h"
+#endif
 #include "src/web/pages/service_mqtt.h"
 #include "src/web/pages/service_wireguard.h"
 #include "src/web/pages/system_sdcard.h"
@@ -343,6 +346,16 @@ void webServerTask(void *parameter) {
   server.on("/system-status", handleSystemStatus);
   server.on("/system-info", handleSystemInfo);
   server.on("/license", handleSystemLicense);
+#if BOARD_HAS_TFT
+  // Live TFT image for the home page (RGB565 little-endian, 320x170), streamed from the PSRAM framebuffer
+  server.on("/api/tft-framebuffer", HTTP_GET, []() {
+    int w = 0, h = 0;
+    const uint16_t *fb = tftFramebuffer(w, h);
+    if (!fb) { server.send(503, "text/plain", "TFT not ready"); return; }
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "application/octet-stream", (const char *)fb, (size_t)w * h * 2);
+  });
+#endif
   server.on("/api/origin", []() {   // unlisted: not linked from any page
     server.send(200, "application/json", getOriginJson());
   });

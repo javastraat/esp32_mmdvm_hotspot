@@ -43,6 +43,22 @@ struct DmrCallInfo {
   bool          fromNetwork;   // true = network → RF (received from BrandMeister)
 };
 
+// Last entry of the DMR call history (copy), for "last heard" displays
+struct DmrLastHeard {
+  bool          valid;         // false = no call since boot
+  String        callsign;
+  String        id;
+  String        name;
+  String        city;
+  String        state;
+  String        country;
+  String        time;          // "HH:MM:SS" (start of the call)
+  uint32_t      durationSec;   // filled in when the call has ended
+  uint32_t      talkgroup;
+  uint8_t       slot;
+  bool          groupCall;
+};
+
 // Snapshot of the current POCSAG transmission (copy)
 struct PocsagTxInfo {
   bool          active;
@@ -58,6 +74,7 @@ void        setDmrCallRoute(uint32_t talkgroup, uint8_t slot, bool groupCall, bo
 void        clearDmrTxUserInfo();
 DmrCallInfo getDmrCallInfo();
 String      getDmrActivityJson();       // current call + last 15 calls (web interface)
+DmrLastHeard getDmrLastHeard();         // newest history entry (displays)
 
 // --- POCSAG ---
 void         setPocsagTxInfo(const String& ric, const String& message);

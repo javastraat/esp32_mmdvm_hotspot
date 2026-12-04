@@ -51,6 +51,10 @@ struct DmrCallEntry {
   String country;
   String time;       // "HH:MM:SS"
   uint32_t durationSec = 0; // call length in seconds (backfilled on end)
+  String state;      // not in the web JSON (displays only)
+  uint32_t talkgroup = 0;
+  uint8_t slot = 0;
+  bool groupCall = true;
 };
 static DmrCallEntry dmrCallHistory[DMR_CALL_HISTORY_SIZE];
 static int dmrCallHistoryCount = 0;
@@ -74,6 +78,7 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
         if (name.length()    > 0) dmrCallHistory[lastIdx].name    = name;
         if (city.length()    > 0) dmrCallHistory[lastIdx].city    = city;
         if (country.length() > 0) dmrCallHistory[lastIdx].country = country;
+        if (state.length()   > 0) dmrCallHistory[lastIdx].state   = state;
         // No new entry — just fall through to update current state
         goto update_state;
       }
@@ -91,7 +96,8 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
       snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
       // Use callsign if resolved, fall back to DMR ID as a placeholder
       String display = callsign.length() > 0 ? callsign : id;
-      dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), 0};
+      dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), 0,
+                                            state, dmrCallTalkgroup, dmrCallSlot, dmrCallGroup};
     }
     dmrCallHistoryHead = (dmrCallHistoryHead + 1) % DMR_CALL_HISTORY_SIZE;
     if (dmrCallHistoryCount < DMR_CALL_HISTORY_SIZE) dmrCallHistoryCount++;
@@ -105,6 +111,7 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
       if (name.length()    > 0) dmrCallHistory[lastIdx].name    = name;
       if (city.length()    > 0) dmrCallHistory[lastIdx].city    = city;
       if (country.length() > 0) dmrCallHistory[lastIdx].country = country;
+      if (state.length()   > 0) dmrCallHistory[lastIdx].state   = state;
     }
   }
 
@@ -186,6 +193,19 @@ DmrCallInfo getDmrCallInfo() {
   info.groupCall    = dmrCallGroup;
   info.fromNetwork  = dmrCallFromNetwork;
   return info;
+}
+
+DmrLastHeard getDmrLastHeard() {
+  ActivityLock lock;
+  DmrLastHeard h;
+  h.valid = dmrCallHistoryCount > 0;
+  h.durationSec = 0; h.talkgroup = 0; h.slot = 0; h.groupCall = true;
+  if (!h.valid) return h;
+  const DmrCallEntry &e = dmrCallHistory[(dmrCallHistoryHead - 1 + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE];
+  h.callsign = e.callsign; h.id = e.id; h.name = e.name; h.city = e.city; h.state = e.state;
+  h.country = e.country; h.time = e.time; h.durationSec = e.durationSec;
+  h.talkgroup = e.talkgroup; h.slot = e.slot; h.groupCall = e.groupCall;
+  return h;
 }
 
 // Returns JSON with current call state + last 15 call history
