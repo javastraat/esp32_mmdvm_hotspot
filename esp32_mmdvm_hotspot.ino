@@ -114,6 +114,7 @@ bool dapnetEnabled     = DAPNET_ENABLED;
 // CW ID Settings (loaded from NVS or defaults from config.h)
 bool cwidEnabled = CWID_ENABLED;
 uint8_t cwidIntervalMin = CWID_INTERVAL_MIN;
+bool cwidAtBoot = CWID_AT_BOOT;
 
 // DAPNET / POCSAG Network Settings (loaded from NVS or defaults from config.h)
 uint32_t pocsagFrequency = POCSAG_FREQUENCY;
@@ -343,6 +344,7 @@ void loadSettings()
     dapnetEnabled     = preferences.getBool("dapnet_en",   DAPNET_ENABLED);
     cwidEnabled     = preferences.getBool("cwid_en",     CWID_ENABLED);
     cwidIntervalMin = preferences.getUChar("cwid_int",   CWID_INTERVAL_MIN);
+    cwidAtBoot      = preferences.getBool("cwid_boot",   CWID_AT_BOOT);
     pocsagFrequency = preferences.getUInt("pocsag_freq", POCSAG_FREQUENCY);
     pocsagServerEspNow = preferences.getBool("pocsag_espnow", POCSAG_SERVER_ESPNOW);
     dapnetServer    = getStringNonEmpty("dapnet_server", DAPNET_SERVER);
@@ -560,6 +562,7 @@ void loadSettings()
     preferences.putBool("dapnet_en",   DAPNET_ENABLED);
     preferences.putBool("cwid_en",     CWID_ENABLED);
     preferences.putUChar("cwid_int",   CWID_INTERVAL_MIN);
+    preferences.putBool("cwid_boot",   CWID_AT_BOOT);
     preferences.putString("callsign", DMR_CALLSIGN);
     preferences.putUInt("dmr_id", DMR_ID);
     preferences.putUChar("dmr_ssid", DMR_SSID);
@@ -730,6 +733,7 @@ void saveSettings()
   preferences.putBool("dapnet_en",   dapnetEnabled);
   preferences.putBool("cwid_en",     cwidEnabled);
   preferences.putUChar("cwid_int",   cwidIntervalMin);
+  preferences.putBool("cwid_boot",   cwidAtBoot);
   preferences.putUInt("pocsag_freq",          pocsagFrequency);
   preferences.putBool("pocsag_espnow",    pocsagServerEspNow);
   preferences.putString("dapnet_server", dapnetServer);

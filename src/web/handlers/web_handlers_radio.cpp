@@ -29,6 +29,7 @@ extern uint8_t dmrColorCode;
 extern uint8_t dmrRfPower;
 extern bool cwidEnabled;
 extern uint8_t cwidIntervalMin;
+extern bool cwidAtBoot;
 extern String userCallsign;
 extern volatile bool cwidTestRequested;
 extern void saveSettings();
@@ -98,16 +99,19 @@ void registerRadioRoutes()
 
     cwidEnabled     = server.arg("enabled") == "1";
     cwidIntervalMin = (uint8_t)interval;
+    if (server.hasArg("boot")) cwidAtBoot = server.arg("boot") == "1";
     saveSettings();
 
     addLogMessage("[Settings] CW ID settings updated: enabled=" + String(cwidEnabled) +
-                  " callsign=" + userCallsign + " interval=" + String(cwidIntervalMin) + "min");
+                  " callsign=" + userCallsign + " interval=" + String(cwidIntervalMin) + "min" +
+                  " at_startup=" + String(cwidAtBoot));
     server.send(200, "text/plain", "CW ID settings saved"); });
 
   server.on("/api/reset-cwid-settings", HTTP_POST, []()
             {
     cwidEnabled     = false;
     cwidIntervalMin = CWID_INTERVAL_MIN;
+    cwidAtBoot      = CWID_AT_BOOT;
     saveSettings();
 
     addLogMessage("[Settings] CW ID settings reset to defaults");

@@ -64,6 +64,7 @@ extern HardwareSerial MMDVMWakeup;
 // CW ID Settings (loaded from NVS)
 extern bool cwidEnabled;
 extern uint8_t cwidIntervalMin;
+extern bool cwidAtBoot;
 
 // Set to true to trigger an immediate CW ID (used by /api/test-cwid)
 extern volatile bool cwidTestRequested;
