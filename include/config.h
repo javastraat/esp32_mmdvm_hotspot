@@ -159,6 +159,7 @@ const int WEB_SERVER_PORT = 80;
 // CW ID Configuration (for regulatory station identification)
 #define CWID_ENABLED        false
 #define CWID_INTERVAL_MIN   10             // Transmit every 10 minutes
+#define CWID_AT_BOOT        false          // CW ID once at startup (only with a real callsign)
 
 // ========================================
 // DMR RELEVANT CONFIGURATION

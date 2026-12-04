@@ -578,6 +578,29 @@ void setupMMDVM()
                 "{\"event\":\"initialized\",\"firmware\":\"unknown\",\"mode\":\"" + modeStr +
                 "\",\"color_code\":" + String(dmrColorCode) + "}");
   }
+  // CW ID at startup (setting under CW ID, off by default): once per boot, only with a real
+  // callsign. Uses the same path as "Test Now" / the long button press.
+  static bool startupCwidDone = false;
+  if (!startupCwidDone)
+  {
+    startupCwidDone = true;
+    if (cwidAtBoot)
+    {
+      String cs = userCallsign;
+      cs.trim();
+      cs.toUpperCase();
+      if (cs.length() >= 3 && cs != "N0CALL" && cs != "NOCALL")
+      {
+        cwidTestRequested = true;
+        addLogMessage("[MODEM Task] CW ID at startup: " + cs);
+      }
+      else
+      {
+        addLogMessage("[MODEM Task] CW ID at startup skipped: no callsign set");
+      }
+    }
+  }
+
 }
 
 /*
