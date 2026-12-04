@@ -174,9 +174,14 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       DmrFullLc lc;
       bool ok = dmrDecodeFullLc(burst, dataType, lc);
       bool header = (dataType == DMR_DT_VOICE_LC_HEADER);
+      String status;
+      if (!ok)               status = " (RS FAILED, syn " + String(lc.rawSyndromes) + ")";
+      else if (lc.fecUsed)   status = " (RS ok after FEC, " + String(lc.fecFixed) + " bit(s) fixed)";
+      else                   status = lc.rsReversed ? " (RS ok, reversed)" : " (RS ok)";
+      // on a clean frame every Hamming check must be zero; anything else means a table is wrong
+      if (ok && !lc.fecUsed && lc.rawSyndromes) status += " [syn " + String(lc.rawSyndromes) + "?]";
       addLogMessage(String("[DMR] RF ") + (header ? "start" : "end") + " TS" + String(slot) + ": " +
-                    String(lc.src) + " -> " + (lc.groupCall ? "TG " : "ID ") + String(lc.dst) +
-                    (ok ? (lc.rsReversed ? " (RS ok, reversed)" : " (RS ok)") : " (RS FAILED)"));
+                    String(lc.src) + " -> " + (lc.groupCall ? "TG " : "ID ") + String(lc.dst) + status);
       if (ok && header) {
         bool newCall = (lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot]);
         rfCallSrc[slot] = lc.src;

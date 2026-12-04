@@ -16,7 +16,8 @@
  *   - Annex B.1.1: BPTC(196,96) — interleaving (index * 181 mod 196) and the 13 x 15 matrix
  *   - Annex B.3.x: Reed-Solomon (12,9) over GF(2^8), checksum masks per data type
  *   - 7.1: Full LC fields (FLCO, FID, service options, destination, source)
- * Step 1 of RF → network: no Hamming correction yet (clean signals); the RS check validates the LC.
+ * Decoding: first without correction (RS validates); if RS fails, Hamming(15,11,3) rows and
+ * Hamming(13,9,3) columns (Annex B.3) correct single-bit errors, then RS is checked again.
  */
 
 #ifndef DMR_LC_H
@@ -37,6 +38,9 @@ struct DmrFullLc {
   bool     groupCall;   // flco == 0
   bool     rsOk;        // Reed-Solomon (12,9) checksum correct for this data type
   bool     rsReversed;  // (diagnostics) parity matched with the byte order reversed
+  bool     fecUsed;     // RS only passed after Hamming correction
+  uint8_t  fecFixed;    // number of bits corrected by the Hamming row/column checks
+  uint8_t  rawSyndromes;// (diagnostics) rows+columns with a non-zero syndrome before correction
 };
 
 // Decode the Full LC from a 33-byte DMR data burst of the given data type.
@@ -47,6 +51,8 @@ bool dmrDecodeFullLc(const uint8_t burst[33], uint8_t dataType, DmrFullLc &lc);
 void dmrExtractInfoBits(const uint8_t burst[33], bool bits196[196]);
 void dmrBptcDeinterleave(const bool in196[196], bool matrix196[196]);
 void dmrBptcExtractData(const bool matrix196[196], uint8_t lc12[12]);
+// Hamming correction of the BPTC matrix in place; returns bits fixed. syndromes = rows+columns flagged.
+int  dmrBptcCorrect(bool matrix196[196], int &syndromes);
 void dmrRs129Parity(const uint8_t data9[9], uint8_t parity3[3]);
 
 #endif // DMR_LC_H
