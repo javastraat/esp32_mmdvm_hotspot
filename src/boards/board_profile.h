@@ -70,6 +70,27 @@ struct BoardProfile {
   int mmdvmBootPin;             // STM32 BOOT0
   int mmdvmResetPin;            // STM32 NRST
   int mmdvmWakeupPin;
+
+  // --- Added for TFT boards. -1 = not present. Every profile must set these explicitly
+  //     (an omitted field would become 0, which is a real GPIO).
+  int button2Pin;               // second button (next screen)
+  int batteryPin;               // battery voltage ADC (1:2 divider)
+  int encoderAPin;              // rotary encoder
+  int encoderBPin;
+
+  // TFT, 8-bit parallel (i80) bus
+  int tftPowerPin;              // display power enable (HIGH = on)
+  int tftBacklightPin;
+  int tftRstPin;
+  int tftCsPin;
+  int tftDcPin;
+  int tftWrPin;
+  int tftRdPin;
+  int tftDataPins[8];           // D0..D7
+  int tftWidth;                 // native panel size (portrait)
+  int tftHeight;
+  int tftColOffset;             // panel column offset
+  int tftRotation;              // Arduino_GFX rotation (1 = landscape)
 };
 
 #endif // BOARD_PROFILE_H

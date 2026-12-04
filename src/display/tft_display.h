@@ -1,0 +1,29 @@
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * tft_display.h - Colour TFT display task (boards with BOARD_HAS_TFT, e.g. LilyGO T-Display-S3)
+ *
+ * Replaces the OLED task on TFT boards. Draws into a framebuffer in PSRAM and sends it to the
+ * panel in one go (no flicker). Buttons: button 1 = brightness (short) / CW ID (long) /
+ * recovery (3x during the boot screen); button 2 = next screen.
+ * Only compiled for TFT boards: eth-elite builds contain none of this code.
+ */
+
+#ifndef TFT_DISPLAY_H
+#define TFT_DISPLAY_H
+
+#include "include/config.h"
+
+#if BOARD_HAS_TFT
+void initTftTask();
+#endif
+
+#endif // TFT_DISPLAY_H
