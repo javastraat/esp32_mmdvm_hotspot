@@ -364,6 +364,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   }
   String callsign, name, city, state, country;
   parseDmrUserInfo(userInfo, callsign, name, city, state, country);
+  setDmrCallRoute(dstId, slotNo, isGroup, true);   // network → RF (for displays; not shown on OLED yet)
   setDmrTxUserInfo(callsign, String(srcId), name, city, state, country);
 
   // Talker Alias: extract from embedded LC and show while DB lookup is pending.
