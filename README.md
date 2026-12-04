@@ -148,6 +148,7 @@ A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. De
 
 All pins are configurable via the web interface.
 
+Full pinouts, hardware details and the GPIO comparison with the commercially sold 1.9" TFT version: see [HARDWARE.md](HARDWARE.md).
 
 ## Default Credentials
 
