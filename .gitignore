@@ -39,3 +39,6 @@ todo.md
 
 # PlatformIO build output
 .pio/
+
+# Editor settings (VS Code / PlatformIO IDE: contain local paths)
+.vscode/
