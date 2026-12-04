@@ -31,7 +31,7 @@
 #endif
 
 // ============================================================
-// Packet definitions — MUST match system/system_espnow.h exactly
+// Packet definitions — MUST match src/services/system_espnow.h exactly
 // ============================================================
 #define ESPNOW_TYPE_DMR_NET  0x10   // Raw DMRD Homebrew protocol packet
 #define ESPNOW_TYPE_POCSAG   0x11   // POCSAG page: RIC + functional + message
