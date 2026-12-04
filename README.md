@@ -332,6 +332,8 @@ For commercial licensing, contact the authors.
 - **MMDVM_HS:** https://github.com/juribeparada/MMDVM_HS
 - **ZUMspot:** https://www.zumspot.com/
 
+*These are sources of MMDVM modem hardware. Our own development setup uses a JumboSPOT modem board on top of an ETH-Elite ESP32 board, which is why it is listed here. We have no business relationship with any vendor, and none of them is licensed to sell devices with this software.*
+
 ### DMR Resources  
 - **RadioID.net Database:** https://radioid.net/
 - **BrandMeister Dashboard:** https://brandmeister.network/
