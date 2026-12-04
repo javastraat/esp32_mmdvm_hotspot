@@ -579,8 +579,9 @@ static void drawCallView(const CallView &v, int pulse) {
     if (v.talkgroup) route = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
     if (v.slot) route += (route.length() ? "  TS" : "TS") + String(v.slot);
     printFit(route, 6, 126, 2, accent, 15);
-    // Country flag at a fixed spot, right-aligned with the map edge (skipped if the TG text is too long)
-    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W;
+    // Country flag at a fixed spot near the right of the map, with some room before the panel
+    // (skipped if the TG text is too long)
+    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W - 6;
     int16_t routeEnd = 6 + (int16_t)min((int)route.length(), 15) * 12;
     if (callerIso && routeEnd + 8 <= flagX) drawFlag(callerIso, flagX, 125);
   }

@@ -70,8 +70,41 @@ void initModemTask()
 /*
  * Send MMDVM command with data
  */
+extern bool mmdvmDebug;
+
+// Modem debug log (setting "Modem debug log", off by default): control commands only. Voice and
+// POCSAG data frames are skipped, they come many times per second and would flood the log.
+static const char *modemCommandName(uint8_t command) {
+  switch (command) {
+    case CMD_GET_VERSION: return "GET_VERSION";
+    case CMD_SET_CONFIG:  return "SET_CONFIG";
+    case CMD_SET_MODE:    return "SET_MODE";
+    case CMD_SET_FREQ:    return "SET_FREQ";
+    case CMD_CAL_DATA:    return "CAL_DATA";
+    case CMD_SEND_CWID:   return "SEND_CWID";
+    case CMD_DMR_START:   return "DMR_START";
+    case CMD_DMR_ABORT:   return "DMR_ABORT";
+    default:              return nullptr;
+  }
+}
+
+static void logModemBytes(const char *prefix, const uint8_t *bytes, uint8_t length) {
+  String line = String("[MODEM-DBG] ") + prefix + " (" + String(length) + "):";
+  for (uint8_t i = 0; i < length && i < 24; i++) {
+    char hex[4];
+    snprintf(hex, sizeof(hex), " %02X", bytes[i]);
+    line += hex;
+  }
+  if (length > 24) line += " ...";
+  addLogMessage(line);
+}
+
 void sendMMDVMCommand(uint8_t command, uint8_t *data, uint8_t dataLength)
 {
+  if (mmdvmDebug) {
+    const char *name = modemCommandName(command);
+    if (name) logModemBytes((String("TX ") + name).c_str(), data, data ? dataLength : 0);
+  }
   if (dataLength > 257) {
     log_e("[MODEM] sendMMDVMCommand: payload too large (%u bytes), dropping", dataLength);
     return;
@@ -192,6 +225,7 @@ bool waitForModemAck(unsigned long timeout)
         if (cmd == CMD_NAK)
         {
           addLogMessage("[MODEM Task] NAK received");
+          if (mmdvmDebug) logModemBytes("RX NAK frame", rxBuffer, frameLen);
           publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"nak_received\"}");
           return false;
         }

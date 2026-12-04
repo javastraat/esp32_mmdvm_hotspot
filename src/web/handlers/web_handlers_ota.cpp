@@ -33,6 +33,7 @@ extern int mmdvmBootPin;
 extern int mmdvmResetPin;
 extern int mmdvmWakeupPin;
 extern int mmdvmBaudrate;
+extern bool mmdvmDebug;
 extern void saveSettings();
 
 // ESP32 firmware update progress (defined in modem_flasher.cpp)
@@ -306,6 +307,7 @@ void registerOtaRoutes()
     mmdvmResetPin = MMDVM_RESET_PIN;
     mmdvmWakeupPin = -1;
     mmdvmBaudrate  = MMDVM_SERIAL_BAUD;
+    mmdvmDebug     = MMDVM_DEBUG;
     saveSettings();
     server.send(200, "text/plain", "SUCCESS: Modem settings reset to defaults"); });
 
@@ -322,6 +324,7 @@ void registerOtaRoutes()
     mmdvmResetPin = server.arg("resetpin").toInt();
     mmdvmWakeupPin = server.arg("wakeuppin").toInt();
     mmdvmBaudrate  = server.arg("baudrate").toInt();
+    if (server.hasArg("debug")) mmdvmDebug = server.arg("debug") == "1";
     saveSettings();
     server.send(200, "text/plain", "SUCCESS: Modem settings saved"); });
 

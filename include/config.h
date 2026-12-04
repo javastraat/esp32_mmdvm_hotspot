@@ -263,6 +263,7 @@ const int ETH_CONNECT_TIMEOUT = 90000; // 90 seconds timeout for Ethernet connec
 
 // MMDVM Serial Communication (Serial2)
 #define MMDVM_SERIAL_BAUD 115200
+#define MMDVM_DEBUG false   // Log raw modem control commands + NAKs ("[MODEM-DBG]"), diagnostics only
 const int MMDVM_RX_PIN = BOARD.mmdvmRxPin;       // ESP32 RX from MMDVM TX
 const int MMDVM_TX_PIN = BOARD.mmdvmTxPin;       // ESP32 TX to MMDVM RX
 const int MMDVM_BOOT_PIN = BOARD.mmdvmBootPin;   // BOOT0 pin for bootloader control

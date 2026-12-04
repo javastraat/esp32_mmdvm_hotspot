@@ -30,6 +30,7 @@ extern uint8_t dmrRfPower;
 extern bool cwidEnabled;
 extern uint8_t cwidIntervalMin;
 extern bool cwidAtBoot;
+extern bool mmdvmDebug;
 extern int mmdvmRxPin;
 extern int mmdvmTxPin;
 extern int mmdvmBootPin;
@@ -87,6 +88,10 @@ String getSystemModemPageHTML()
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Serial Baudrate:</span>";
   html += "<input type='text' id='mmdvm-baudrate' value='" + String(mmdvmBaudrate) + "' style='width:120px;padding-right:8px;'>";
+  html += "</div>";
+  html += "<div class='metric'>";
+  html += "<span class='metric-label'>Modem debug log:</span>";
+  html += "<label class='switch'><input type='checkbox' id='mmdvm-debug'" + String(mmdvmDebug ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
   html += "<details style='margin-top:10px;'>";
   html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;'>Advanced Pin Configuration</summary>";
@@ -235,7 +240,7 @@ String getSystemModemPageHTML()
   html += "    fetch('/api/save-modem-settings', {\n";
   html += "      method: 'POST',\n";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},\n";
-  html += "      body: 'rxpin=' + rxPin + '&txpin=' + txPin + '&bootpin=' + bootPin + '&resetpin=' + resetPin + '&wakeuppin=' + wakeupPin + '&baudrate=' + baudrate\n";
+  html += "      body: 'rxpin=' + rxPin + '&txpin=' + txPin + '&bootpin=' + bootPin + '&resetpin=' + resetPin + '&wakeuppin=' + wakeupPin + '&baudrate=' + baudrate + '&debug=' + (document.getElementById('mmdvm-debug').checked ? '1' : '0')\n";
   html += "    }).then(r => r.text()).then(msg => { saveAndReboot(msg); });\n";
   html += "  });\n";
   html += "}\n";
@@ -288,7 +293,7 @@ String getSystemModemPageHTML()
   html += "    var cwidOn = document.getElementById('cwid-enabled').checked;\n";
   html += "    var cwidInterval = parseInt(document.getElementById('cwid-interval').value);\n";
   html += "    post('/api/save-rf-settings', 'rxfreq=' + rxFreq + '&txfreq=' + txFreq + '&colorcode=' + colorCode + '&rfpower=' + rfPower)\n";
-  html += "    .then(function() { return post('/api/save-modem-settings', 'rxpin=' + rxPin + '&txpin=' + txPin + '&bootpin=' + bootPin + '&resetpin=' + resetPin + '&wakeuppin=' + wakeupPin + '&baudrate=' + baudrate); })\n";
+  html += "    .then(function() { return post('/api/save-modem-settings', 'rxpin=' + rxPin + '&txpin=' + txPin + '&bootpin=' + bootPin + '&resetpin=' + resetPin + '&wakeuppin=' + wakeupPin + '&baudrate=' + baudrate + '&debug=' + (document.getElementById('mmdvm-debug').checked ? '1' : '0')); })\n";
   html += "    .then(function() { return post('/api/save-cwid-settings', 'enabled=' + (cwidOn ? '1' : '0') + '&interval=' + cwidInterval + '&boot=' + (document.getElementById('cwid-boot').checked ? '1' : '0')); })\n";
   html += "    .then(function() {\n";
   html += "      showAlert('All modem settings saved.<br><br>The device will now reboot.');\n";
