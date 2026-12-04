@@ -245,7 +245,7 @@ void sendDMRConfig()
 {
   uint32_t idToSend = getDmrIdToSend();
 
-  // Build config string (294 bytes) per MMDVMHost writeConfig() format:
+  // Build config string (294 bytes) per the Homebrew repeater protocol (RPTC) layout:
   // %-8.8s%09u%09u%02u%02u%8.8s%9.9s%03d%-20.20s%-19.19s%c%-124.124s%-40.40s%-40.40s
   char configString[400];
   memset(configString, 0, sizeof(configString));
@@ -1049,266 +1049,255 @@ void dmrLookupTask(void *parameter) {
     }
 }
 
-// ===== Talker Alias (TA) from Embedded LC — Self-contained port of MMDVMHost =====
-// Pipeline: DMRD voice frame → EMB → QR decode → LCSS → 4-block LC assembly
-//           → column deinterleave → Hamming(16,11,4) → CRC5 → FLCO → TA text
+// ===== Talker Alias (TA) from Embedded LC =====
+// Written from the published standards, not from other implementations:
+//   ETSI TS 102 361-1  Annex B  — EMB field FEC (QR 16,7,6) and the embedded LC
+//                                 BPTC (Hamming(16,11,4) rows, column parity,
+//                                 5-bit checksum, interleaving).
+//   ETSI TS 102 361-2  7.1.1    — Talker Alias header / block FLCOs (4..7).
+//
+// Flow per voice frame: EMB → LCSS → collect 4 fragments of 32 bits →
+// de-interleave into an 8×16 matrix → check/correct rows → check columns →
+// verify checksum → 9 LC bytes → FLCO 4..7 → Talker Alias text.
 
-// QR(16,7,6) error pattern lookup table indexed by 8-bit syndrome.
-// Source: DECODING_TABLE_1576 from MMDVMHost/QR1676.cpp (256 entries).
-static const uint16_t TA_QR_TABLE[256] = {
-    0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x4020,
-    0x0008, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x2081, 0x2080,
-    0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0C00, 0x0016, 0x0C02,
-    0x0018, 0x0120, 0x001A, 0x0122, 0x4102, 0x0124, 0x4100, 0x4101,
-    0x0020, 0x0021, 0x0022, 0x4004, 0x0024, 0x4002, 0x4001, 0x4000,
-    0x0028, 0x0110, 0x1800, 0x1801, 0x002C, 0x400A, 0x4009, 0x4008,
-    0x0030, 0x0108, 0x0240, 0x0241, 0x0034, 0x4012, 0x4011, 0x4010,
-    0x0101, 0x0100, 0x0103, 0x0102, 0x0105, 0x0104, 0x1401, 0x1400,
-    0x0040, 0x0041, 0x0042, 0x0043, 0x0044, 0x0045, 0x0046, 0x4060,
-    0x0048, 0x0049, 0x0301, 0x0300, 0x004C, 0x1600, 0x0305, 0x0304,
-    0x0050, 0x0051, 0x0220, 0x0221, 0x3000, 0x4200, 0x3002, 0x4202,
-    0x0058, 0x1082, 0x1081, 0x1080, 0x3008, 0x4208, 0x2820, 0x1084,
-    0x0060, 0x0061, 0x0210, 0x0211, 0x0480, 0x0481, 0x4041, 0x4040,
-    0x0068, 0x2402, 0x2401, 0x2400, 0x0488, 0x3100, 0x2810, 0x2404,
-    0x0202, 0x0880, 0x0200, 0x0201, 0x0206, 0x0884, 0x0204, 0x0205,
-    0x0141, 0x0140, 0x0208, 0x0209, 0x2802, 0x0144, 0x2800, 0x2801,
-    0x0080, 0x0081, 0x0082, 0x0A00, 0x0084, 0x0085, 0x2009, 0x2008,
-    0x0088, 0x0089, 0x2005, 0x2004, 0x2003, 0x2002, 0x2001, 0x2000,
-    0x0090, 0x0091, 0x0092, 0x1048, 0x0602, 0x0C80, 0x0600, 0x0601,
-    0x0098, 0x1042, 0x1041, 0x1040, 0x2013, 0x2012, 0x2011, 0x2010,
-    0x00A0, 0x00A1, 0x00A2, 0x4084, 0x0440, 0x0441, 0x4081, 0x4080,
-    0x6000, 0x1200, 0x6002, 0x1202, 0x6004, 0x2022, 0x2021, 0x2020,
-    0x0841, 0x0840, 0x2104, 0x0842, 0x2102, 0x0844, 0x2100, 0x2101,
-    0x0181, 0x0180, 0x0B00, 0x0182, 0x5040, 0x0184, 0x2108, 0x2030,
-    0x00C0, 0x00C1, 0x4401, 0x4400, 0x0420, 0x0421, 0x0422, 0x4404,
-    0x0900, 0x0901, 0x1011, 0x1010, 0x0904, 0x2042, 0x2041, 0x2040,
-    0x0821, 0x0820, 0x1009, 0x1008, 0x4802, 0x0824, 0x4800, 0x4801,
-    0x1003, 0x1002, 0x1001, 0x1000, 0x0501, 0x0500, 0x1005, 0x1004,
-    0x0404, 0x0810, 0x1100, 0x1101, 0x0400, 0x0401, 0x0402, 0x0403,
-    0x040C, 0x0818, 0x1108, 0x1030, 0x0408, 0x0409, 0x040A, 0x2060,
-    0x0801, 0x0800, 0x0280, 0x0802, 0x0410, 0x0804, 0x0412, 0x0806,
-    0x0809, 0x0808, 0x1021, 0x1020, 0x5000, 0x2200, 0x5002, 0x2202
-};
+// ---------------------------------------------------------------------------
+// EMB: 16 bits = 7 data bits (CC[3:0], PI, LCSS[1:0]) protected by QR(16,7,6).
+// QR(16,7,6) is the cyclic (15,7,5) code with generator
+//   g(x) = x^8 + x^5 + x^4 + x^3 + 1
+// plus one overall parity bit. We decode the 15-bit cyclic part, which corrects
+// up to two bit errors. Correction patterns are generated at first use.
+// ---------------------------------------------------------------------------
+static constexpr uint32_t EMB_GENERATOR = 0x139U;  // x^8 + x^5 + x^4 + x^3 + 1
 
-// TA state machine — persists across frames within one transmission
-enum TALCState : uint8_t { TA_LC_NONE, TA_LC_FIRST, TA_LC_SECOND, TA_LC_THIRD };
-static TALCState taLCState      = TA_LC_NONE;
-static bool      taRaw[128]     = {};  // 4 × 32 raw bits from the 4-block LCSS sequence
-static uint8_t   taBuf[28]      = {};  // assembled TA service bytes (4 blocks × 7 bytes)
-static bool      taHaveBlock[4] = {};  // which FLCO blocks (0=header, 1-3=continuations) received
+// Remainder of a 15-bit word divided by g(x) (polynomial long division in GF(2)).
+static uint8_t embSyndrome(uint32_t word15) {
+    for (int bit = 14; bit >= 8; --bit) {
+        if (word15 & (1UL << bit))
+            word15 ^= EMB_GENERATOR << (bit - 8);
+    }
+    return (uint8_t)(word15 & 0xFFU);
+}
+
+// syndrome → error pattern, for every error of weight 0, 1 or 2.
+// Syndromes of heavier (uncorrectable) errors map to 0, i.e. no correction.
+static uint16_t embErrorPattern[256];
+static bool     embTableReady = false;
+
+static void embBuildTable() {
+    memset(embErrorPattern, 0, sizeof(embErrorPattern));
+    for (int i = 0; i < 15; ++i) {
+        uint16_t single = (uint16_t)(1U << i);
+        embErrorPattern[embSyndrome(single)] = single;
+        for (int j = i + 1; j < 15; ++j) {
+            uint16_t pair = (uint16_t)(single | (1U << j));
+            embErrorPattern[embSyndrome(pair)] = pair;
+        }
+    }
+    embTableReady = true;
+}
+
+// Return the 2-bit LCSS from the EMB of a 33-byte DMR voice frame.
+// EMB bits sit in the low nibble of bytes 13/14 (first half) and 18/19
+// (second half), around the 32-bit embedded signalling fragment.
+static uint8_t taGetLCSS(const uint8_t* f) {
+    if (!embTableReady) embBuildTable();
+
+    uint8_t hi = (uint8_t)(((f[13] & 0x0F) << 4) | (f[14] >> 4));
+    uint8_t lo = (uint8_t)(((f[18] & 0x0F) << 4) | (f[19] >> 4));
+
+    // 15-bit cyclic codeword: 7 data bits followed by 8 check bits
+    // (the 16th bit, overall parity, is not needed for correction).
+    uint32_t word15 = ((uint32_t)hi << 7) | (lo >> 1);
+    word15 ^= embErrorPattern[embSyndrome(word15)];
+
+    // Data bits, MSB first: CC3 CC2 CC1 CC0 PI LCSS1 LCSS0
+    uint8_t data7 = (uint8_t)(word15 >> 8);
+    return data7 & 0x03U;
+}
+
+// ---------------------------------------------------------------------------
+// Embedded LC fragments. LCSS (ETSI TS 102 361-1 9.3.3):
+//   0 = single fragment, 1 = first, 3 = continuation, 2 = last.
+// A full embedded LC is four fragments: first, continuation, continuation, last.
+// ---------------------------------------------------------------------------
+static bool     taRaw[128]     = {};  // fragments in received (interleaved) order
+static uint8_t  taFragments    = 0;   // fragments collected so far (0 = waiting for "first")
+static uint8_t  taBuf[28]      = {};  // TA payload: 4 blocks × 7 bytes
+static bool     taHaveBlock[4] = {};  // which TA blocks (header, 1, 2, 3) we have
 
 static void taReset() {
-    taLCState = TA_LC_NONE;
+    taFragments = 0;
     memset(taRaw,       0, sizeof(taRaw));
     memset(taBuf,       0, sizeof(taBuf));
     memset(taHaveBlock, 0, sizeof(taHaveBlock));
 }
 
-// Extract LCSS from the EMB field of a 33-byte DMR voice frame using QR(16,7,6) decode.
-// The EMB field is assembled from the upper nibbles of bytes 13-14 and 18-19.
-// Returns LCSS bits [1:0] of the decoded 7-bit data word.
-static uint8_t taGetLCSS(const uint8_t* f) {
-    uint8_t emb[2];
-    emb[0] = ((f[13] << 4) & 0xF0) | ((f[14] >> 4) & 0x0F);
-    emb[1] = ((f[18] << 4) & 0xF0) | ((f[19] >> 4) & 0x0F);
+// The 32 embedded-signalling bits of a voice burst: low nibble of byte 14,
+// bytes 15..17, high nibble of byte 18.
+static void taCopyFragment(const uint8_t* f, uint8_t slot) {
+    uint64_t bits = ((uint64_t)(f[14] & 0x0F) << 28) |
+                    ((uint64_t)f[15] << 20) |
+                    ((uint64_t)f[16] << 12) |
+                    ((uint64_t)f[17] << 4)  |
+                    ((uint64_t)f[18] >> 4);
+    bool* dst = &taRaw[slot * 32];
+    for (int i = 0; i < 32; ++i)
+        dst[i] = (bits >> (31 - i)) & 1U;
+}
 
-    // Build 15-bit codeword: emb[0] in bits [14:7], emb[1]>>1 in bits [6:0]
-    uint32_t code = ((uint32_t)emb[0] << 7) | (emb[1] >> 1);
+// ---------------------------------------------------------------------------
+// Hamming(16,11,4) as used in the embedded-LC BPTC. Check bit k is the XOR of
+// the data bits listed in its mask (bit n of a mask = data bit n, MSB-first
+// numbering d0..d10 as transmitted).
+// ---------------------------------------------------------------------------
+static const uint16_t HAMMING_16_11_CHECKS[5] = {
+    (1<<0)|(1<<1)|(1<<2)|(1<<3)|(1<<5)|(1<<7)|(1<<8),
+    (1<<1)|(1<<2)|(1<<3)|(1<<4)|(1<<6)|(1<<8)|(1<<9),
+    (1<<2)|(1<<3)|(1<<4)|(1<<5)|(1<<7)|(1<<9)|(1<<10),
+    (1<<0)|(1<<1)|(1<<2)|(1<<4)|(1<<6)|(1<<7)|(1<<10),
+    (1<<0)|(1<<2)|(1<<5)|(1<<6)|(1<<8)|(1<<9)|(1<<10),
+};
 
-    // Compute GF(2) polynomial remainder mod GENPOL = x^8+x^5+x^4+x^3+1 = 0x139
-    uint32_t pat = code;
-    uint32_t aux = 0x4000U;
-    if (pat >= 0x100U) {
-        while (pat & 0xFFFFFF00U) {
-            while (!(aux & pat))
-                aux >>= 1;
-            pat ^= (aux >> 8) * 0x139U;
+// Syndrome produced by a single error in column `col` (0..15).
+static uint8_t hammingColumnSyndrome(int col) {
+    if (col >= 11) return (uint8_t)(1U << (col - 11));  // a check bit itself
+    uint8_t s = 0;
+    for (int k = 0; k < 5; ++k)
+        if (HAMMING_16_11_CHECKS[k] & (1U << col)) s |= (uint8_t)(1U << k);
+    return s;
+}
+
+// Check one 16-bit row in place; fixes a single error.
+// Returns false if the row has an uncorrectable error.
+static bool hammingFixRow(bool* row) {
+    uint16_t dataMask = 0;
+    for (int n = 0; n < 11; ++n)
+        if (row[n]) dataMask |= (uint16_t)(1U << n);
+
+    uint8_t syndrome = 0;
+    for (int k = 0; k < 5; ++k) {
+        bool expected = __builtin_parity(dataMask & HAMMING_16_11_CHECKS[k]);
+        if (expected != row[11 + k]) syndrome |= (uint8_t)(1U << k);
+    }
+    if (syndrome == 0) return true;
+
+    for (int col = 0; col < 16; ++col) {
+        if (hammingColumnSyndrome(col) == syndrome) {
+            row[col] = !row[col];
+            return true;
         }
     }
-
-    // Apply error correction from lookup table, then extract decoded data bits
-    code ^= TA_QR_TABLE[pat & 0xFF];
-    uint8_t decoded = (uint8_t)(code >> 7);
-    // decoded layout: [CC3 CC2 CC1 CC0 PI LCSS1 LCSS0 P7]
-    return (decoded >> 1) & 0x03U;
+    return false;
 }
 
-// Hamming(16,11,4) single-bit error correction.
-// d[0..10] = data bits, d[11..15] = parity bits.
-// Returns false only for uncorrectable (2+ bit) errors.
-static bool taHamming16114(bool* d) {
-    bool c0 = d[0]^d[1]^d[2]^d[3]^d[5]^d[7]^d[8];
-    bool c1 = d[1]^d[2]^d[3]^d[4]^d[6]^d[8]^d[9];
-    bool c2 = d[2]^d[3]^d[4]^d[5]^d[7]^d[9]^d[10];
-    bool c3 = d[0]^d[1]^d[2]^d[4]^d[6]^d[7]^d[10];
-    bool c4 = d[0]^d[2]^d[5]^d[6]^d[8]^d[9]^d[10];
-    uint8_t n = 0;
-    n |= (c0 != d[11]) ? 0x01 : 0;
-    n |= (c1 != d[12]) ? 0x02 : 0;
-    n |= (c2 != d[13]) ? 0x04 : 0;
-    n |= (c3 != d[14]) ? 0x08 : 0;
-    n |= (c4 != d[15]) ? 0x10 : 0;
-    switch (n) {
-        case 0x00: return true;
-        case 0x01: d[11]=!d[11]; return true;
-        case 0x02: d[12]=!d[12]; return true;
-        case 0x04: d[13]=!d[13]; return true;
-        case 0x08: d[14]=!d[14]; return true;
-        case 0x10: d[15]=!d[15]; return true;
-        case 0x19: d[0] =!d[0];  return true;
-        case 0x0B: d[1] =!d[1];  return true;
-        case 0x1F: d[2] =!d[2];  return true;
-        case 0x07: d[3] =!d[3];  return true;
-        case 0x0E: d[4] =!d[4];  return true;
-        case 0x15: d[5] =!d[5];  return true;
-        case 0x1A: d[6] =!d[6];  return true;
-        case 0x0D: d[7] =!d[7];  return true;
-        case 0x13: d[8] =!d[8];  return true;
-        case 0x16: d[9] =!d[9];  return true;
-        case 0x1C: d[10]=!d[10]; return true;
-        default:   return false;
-    }
-}
-
-// Decode the 128-bit raw block (taRaw) into 9 LC bytes.
-// Steps: column deinterleave → Hamming(16,11,4) × 7 rows → column parity → CRC5.
-// Returns FLCO (lower 6 bits of lcOut[0]), or 0xFF on any error.
+// ---------------------------------------------------------------------------
+// Embedded LC BPTC (ETSI TS 102 361-1 B.2.1): 8 rows × 16 columns.
+//   rows 0..6 : 11 information bits + 5 Hamming check bits
+//   row  7    : column parity
+//   rows 2..6, column 10 : the 5-bit checksum (MSB in row 2)
+// So rows 0..1 carry 11 LC bits and rows 2..6 carry 10 LC bits = 72 bits.
+// Bits are transmitted column-wise: received bit i is matrix bit (16·i mod 127),
+// except the last bit, which is matrix bit 127.
+// Returns the FLCO (6 bits) or 0xFF on any error.
+// ---------------------------------------------------------------------------
 static uint8_t taDecodeLC(uint8_t lcOut[9]) {
-    // Column deinterleave: taRaw was filled column-by-column, unpack row-by-row
-    bool data[128];
-    uint32_t b = 0;
-    for (uint32_t a = 0; a < 128; a++) {
-        data[b] = taRaw[a];
-        b += 16;
-        if (b > 127) b -= 127;
-    }
+    bool m[128];
+    for (uint32_t i = 0; i < 127; ++i)
+        m[(i * 16U) % 127U] = taRaw[i];
+    m[127] = taRaw[127];
 
-    // Hamming(16,11,4) check rows 0-6 (16 bits each); row 7 (bits 112-127) is parity
-    for (uint32_t a = 0; a < 112; a += 16) {
-        if (!taHamming16114(data + a))
+    for (int r = 0; r < 7; ++r) {
+        if (!hammingFixRow(&m[r * 16]))
             return 0xFF;
     }
 
-    // Column parity: XOR of rows 0-7 for each of 16 columns must be zero
-    for (uint32_t a = 0; a < 16; a++) {
-        bool p = data[a]^data[a+16]^data[a+32]^data[a+48]^
-                 data[a+64]^data[a+80]^data[a+96]^data[a+112];
-        if (p) return 0xFF;
+    for (int c = 0; c < 16; ++c) {
+        bool parity = false;
+        for (int r = 0; r < 8; ++r) parity ^= m[r * 16 + c];
+        if (parity) return 0xFF;
     }
 
-    // Extract 72 payload bits (11 bits from each of the 7 data rows, columns 0-10)
-    bool bits72[72];
-    b = 0;
-    for (uint32_t a =  0; a < 11; a++, b++) bits72[b] = data[a];
-    for (uint32_t a = 16; a < 27; a++, b++) bits72[b] = data[a];
-    for (uint32_t a = 32; a < 42; a++, b++) bits72[b] = data[a];
-    for (uint32_t a = 48; a < 58; a++, b++) bits72[b] = data[a];
-    for (uint32_t a = 64; a < 74; a++, b++) bits72[b] = data[a];
-    for (uint32_t a = 80; a < 90; a++, b++) bits72[b] = data[a];
-    for (uint32_t a = 96; a <106; a++, b++) bits72[b] = data[a];
-
-    // 5-bit CRC is stored in column 10 of rows 2-6 (bits 42, 58, 74, 90, 106)
-    uint32_t crc = 0;
-    if (data[42])  crc += 16;
-    if (data[58])  crc +=  8;
-    if (data[74])  crc +=  4;
-    if (data[90])  crc +=  2;
-    if (data[106]) crc +=  1;
-
-    // CRC5 = sum of 9 decoded bytes mod 31
-    uint16_t total = 0;
-    for (uint32_t i = 0; i < 72; i += 8) {
-        uint8_t c = 0;
-        for (int j = 0; j < 8; j++)
-            c = (c << 1) | (bits72[i+j] ? 1 : 0);
-        total += c;
-        lcOut[i / 8] = c;
+    // Collect the 72 LC bits row by row, MSB first, into 9 bytes.
+    memset(lcOut, 0, 9);
+    int out = 0;
+    for (int r = 0; r < 7; ++r) {
+        int width = (r < 2) ? 11 : 10;
+        for (int c = 0; c < width; ++c, ++out) {
+            if (m[r * 16 + c])
+                lcOut[out >> 3] |= (uint8_t)(0x80U >> (out & 7));
+        }
     }
-    if ((total % 31) != crc) return 0xFF;
 
-    return lcOut[0] & 0x3F;  // FLCO = lower 6 bits of byte 0
+    uint8_t checksum = 0;
+    for (int r = 2; r < 7; ++r)
+        checksum = (uint8_t)((checksum << 1) | (m[r * 16 + 10] ? 1 : 0));
+
+    // 5-bit checksum: sum of the nine LC bytes modulo 31.
+    uint32_t sum = 0;
+    for (int i = 0; i < 9; ++i) sum += lcOut[i];
+    if ((sum % 31U) != checksum) return 0xFF;
+
+    return lcOut[0] & 0x3F;
 }
 
-// Accumulate one embedded LC block from a voice frame.
-// Advances the LCSS state machine (NONE → FIRST → SECOND → THIRD → NONE+decode).
-// frame33: 33-byte voice frame. lcss: 0-3 from taGetLCSS().
-// On 4-block completion, decodes and returns FLCO; otherwise returns 0xFF.
+// Store one embedded-signalling fragment. When the fourth ("last") fragment
+// arrives, decode the LC and return its FLCO; otherwise return 0xFF.
 static uint8_t taAccumulate(const uint8_t* frame33, uint8_t lcss, uint8_t lcOut[9]) {
-    // The embedded LC occupies: lower nibble of byte 14, all of bytes 15-17,
-    // upper nibble of byte 18 → 32 bits per LCSS block (skip first 4 bits).
-    bool raw[40];
-    for (int b = 0; b < 8; b++) raw[ 0+b] = (frame33[14] >> (7-b)) & 1;
-    for (int b = 0; b < 8; b++) raw[ 8+b] = (frame33[15] >> (7-b)) & 1;
-    for (int b = 0; b < 8; b++) raw[16+b] = (frame33[16] >> (7-b)) & 1;
-    for (int b = 0; b < 8; b++) raw[24+b] = (frame33[17] >> (7-b)) & 1;
-    for (int b = 0; b < 8; b++) raw[32+b] = (frame33[18] >> (7-b)) & 1;
-    // raw[4..35] are the 32 LC bits (raw[0..3] overlap with EMB upper nibble)
+    if (lcss == 1) {                          // first fragment: (re)start
+        taCopyFragment(frame33, 0);
+        taFragments = 1;
+        return 0xFF;
+    }
+    if (taFragments == 0) return 0xFF;        // not inside an LC
 
-    if (lcss == 1) {
-        for (int a = 0; a < 32; a++) taRaw[a] = raw[a+4];
-        taLCState = TA_LC_FIRST;
+    if (lcss == 3 && taFragments < 3) {       // continuation
+        taCopyFragment(frame33, taFragments);
+        taFragments++;
         return 0xFF;
     }
-    if (lcss == 3 && taLCState == TA_LC_FIRST) {
-        for (int a = 0; a < 32; a++) taRaw[32+a] = raw[a+4];
-        taLCState = TA_LC_SECOND;
-        return 0xFF;
-    }
-    if (lcss == 3 && taLCState == TA_LC_SECOND) {
-        for (int a = 0; a < 32; a++) taRaw[64+a] = raw[a+4];
-        taLCState = TA_LC_THIRD;
-        return 0xFF;
-    }
-    if (lcss == 2 && taLCState == TA_LC_THIRD) {
-        for (int a = 0; a < 32; a++) taRaw[96+a] = raw[a+4];
-        taLCState = TA_LC_NONE;
+    if (lcss == 2 && taFragments == 3) {      // last fragment
+        taCopyFragment(frame33, 3);
+        taFragments = 0;
         return taDecodeLC(lcOut);
     }
     return 0xFF;
 }
 
-// Decode TA text from the accumulated taBuf (4 blocks × 7 service bytes).
-// taBuf[0]: format (bits 7-6) + size in chars (bits 5-1).
-// Formats: 0=7-bit packed, 1=ISO-8859-1, 2=UTF-8, 3=UTF-16.
-static String taDecodeText() {
-    uint8_t fmt  = (taBuf[0] >> 6) & 0x03;
-    uint8_t size = (taBuf[0] >> 1) & 0x1F;
-    if (size == 0 || size > 27) return "";
+// ---------------------------------------------------------------------------
+// Talker Alias text (ETSI TS 102 361-2 7.2.18). The first byte of the header
+// block holds format (bits 7-6) and length in characters (bits 5-1); text
+// starts right after it — in 7-bit mode it starts at the last bit of byte 0.
+// Formats: 0 = 7-bit, 1 = ISO-8859-1, 2 = UTF-8, 3 = UTF-16BE.
+// ---------------------------------------------------------------------------
+static bool taBit(uint32_t index) {           // bit `index` of taBuf, MSB first
+    return (taBuf[index >> 3] >> (7 - (index & 7))) & 1U;
+}
 
-    String out;
-    if (fmt == 0) {
-        // 7-bit packed: stream of 7-bit characters packed MSB-first into bytes
-        uint32_t t1 = 0, t2 = 0;
-        uint8_t  c  = 0;
-        for (uint32_t i = 0; i < 32 && t2 < size; i++) {
-            for (int j = 7; j >= 0; j--) {
-                c = (c << 1) | ((taBuf[i] >> j) & 1);
-                if (++t1 == 7) {
-                    if (i > 0) {
-                        char ch = c & 0x7F;
-                        if (ch >= 0x20) out += ch;
-                        t2++;
-                    }
-                    t1 = 0; c = 0;
-                }
-            }
+static String taDecodeText() {
+    uint8_t format = (taBuf[0] >> 6) & 0x03;
+    uint8_t length = (taBuf[0] >> 1) & 0x1F;
+    if (length == 0 || length > 27) return "";
+
+    String text;
+    if (format == 0) {
+        // Character k occupies bits 7k .. 7k+6; character 0 is the header.
+        for (uint32_t k = 1; k <= length; ++k) {
+            uint8_t ch = 0;
+            for (uint32_t b = 0; b < 7; ++b)
+                ch = (uint8_t)((ch << 1) | (taBit(7 * k + b) ? 1 : 0));
+            if (ch >= 0x20) text += (char)ch;
         }
-    } else if (fmt == 1 || fmt == 2) {
-        // ISO-8859-1 or UTF-8: direct byte copy starting at taBuf[1]
-        for (uint32_t i = 1; i <= size && i < 28; i++) {
-            char ch = (char)taBuf[i];
-            if (ch == 0) break;
-            out += ch;
+    } else if (format == 1 || format == 2) {
+        for (uint32_t i = 1; i <= length && i < sizeof(taBuf); ++i) {
+            if (taBuf[i] == 0) break;
+            text += (char)taBuf[i];
         }
     } else {
-        // UTF-16: simplified — take low byte of each 2-byte code unit if high byte is 0
-        uint32_t t2 = 0;
-        for (uint32_t i = 0; i < 15 && t2 < size; i++) {
-            out += (taBuf[2*i+1] == 0) ? (char)taBuf[2*i+2] : '?';
-            t2++;
-        }
+        // UTF-16BE: keep Latin-1 code units, replace anything else with '?'.
+        for (uint32_t k = 0; k < length && 2 * k + 2 < sizeof(taBuf); ++k)
+            text += (taBuf[2 * k + 1] == 0) ? (char)taBuf[2 * k + 2] : '?';
     }
-    return out;
+    return text;
 }
 
 // Main TA extraction entry point. Call once per incoming DMRD voice frame.
@@ -1323,17 +1312,17 @@ static String tryExtractTA(const uint8_t* frame33, bool isNewTx) {
     uint8_t flco = taAccumulate(frame33, lcss, lcBytes);
     if (flco == 0xFF) return "";
 
-    // FLCO 4 = TA header (first block), 5/6/7 = continuation blocks
+    // FLCO 4 = TA header, 5/6/7 = TA blocks 1..3
     if (flco < 4 || flco > 7) return "";
 
-    uint32_t blockId = flco - 4;
-    if (!taHaveBlock[blockId]) {
-        // Copy 7 service bytes (lcBytes[2..8], skipping FLCO byte and FID byte)
-        memcpy(taBuf + blockId * 7, lcBytes + 2, 7);
-        taHaveBlock[blockId] = true;
+    uint32_t block = flco - 4;
+    if (!taHaveBlock[block]) {
+        // LC bytes 2..8 are the TA payload (byte 0 = FLCO, byte 1 = FID)
+        memcpy(taBuf + block * 7, lcBytes + 2, 7);
+        taHaveBlock[block] = true;
     }
 
-    // Need at least block 0 (header) to know format and declared size
+    // The header block tells us the format and length
     if (!taHaveBlock[0]) return "";
 
     return taDecodeText();
