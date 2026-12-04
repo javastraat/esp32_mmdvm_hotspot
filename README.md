@@ -18,6 +18,16 @@ It's unfortunate that an opportunity for collaboration was missed. The door isn'
 
 **PD2EMC**
 
+#### Commercially sold devices seen on YouTube
+
+These videos show ESP32 MMDVM hotspots (1.9" LCD / ST7789) that run a modified version of this software and are sold without our permission:
+
+- [New ESP32 MMDVM Hotspot](https://www.youtube.com/watch?v=LwIYA7dw45U) — HamTech M0FXB
+- [New ESP32 MMDVM Hotspot](https://www.youtube.com/watch?v=-me04dVFnAc) — HamTech M0FXB
+- [ESP32 MMDVM HOPTSPOT](https://www.youtube.com/watch?v=Fb3lHycx_xw) — HamTech M0FXB
+
+*We do not endorse, sell or support these devices, and we have no connection to the purchase links in the video descriptions. Do not use the firmware update in the web interface on these devices: it installs the official OLED firmware, and the display will stop working.*
+
 ---
 
 <p align="center">
