@@ -4,8 +4,8 @@
 #pragma once
 
 // ── WiFi ──────────────────────────────────────────────────────────────────────
-#define DEFAULT_WIFI_SSID   "TechInc"
-#define DEFAULT_WIFI_PASS   "itoldyoualready"
+#define DEFAULT_WIFI_SSID   "YourSSID"
+#define DEFAULT_WIFI_PASS   "YourPassword"
 #define DEFAULT_HOSTNAME    "twatch-espnow"
 
 // ── Watchface ─────────────────────────────────────────────────────────────────
