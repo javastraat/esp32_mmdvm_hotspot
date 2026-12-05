@@ -23,6 +23,7 @@
 #include <Arduino_GFX_Library.h>
 #include <WiFi.h>
 #include <LittleFS.h>
+#include "soc/gpio_reg.h"   // encoder interrupt reads the GPIO register directly
 #include <Preferences.h>
 #include <time.h>
 #include "src/system/system_logger.h"
@@ -1020,6 +1021,59 @@ static void screenTimeoutCheck() {
   setBacklight(0);
 }
 
+// ---- Input events: buttons, rotary encoder and the web buttons all end up here --------------
+// One channel, so screens / menus only need to know "left / right / push", not where it came from.
+enum InputEvent : uint8_t { EV_LEFT = 1, EV_RIGHT, EV_PUSH, EV_PUSH_LONG };
+static QueueHandle_t inputQueue = nullptr;
+
+void tftInputEvent(const char *key) {                  // web interface: "left", "right", "push"
+  uint8_t ev = !strcmp(key, "left") ? EV_LEFT : !strcmp(key, "right") ? EV_RIGHT : !strcmp(key, "push") ? EV_PUSH : 0;
+  if (ev && inputQueue) xQueueSend(inputQueue, &ev, 0);
+}
+
+// Rotary encoder (commercial TFT board: A = GPIO 2, B = GPIO 1, push = GPIO 0 = button 1).
+// Quadrature decoding in an interrupt with a state table (ignores contact bounce: invalid
+// transitions count 0). One detent = a full cycle of 4 transitions, ending in the rest state 11.
+extern int encoderAPin, encoderBPin;                   // settings (board preset), -1 = none
+static const int ENCODER_STEPS_PER_DETENT = 4;
+static volatile uint8_t encState = 0;
+static volatile int8_t  encAcc = 0;
+// In RAM, and the pins read straight from the GPIO register: the interrupt must also work while the
+// flash cache is off (OTA update, settings being saved), when nothing in flash can be read.
+DRAM_ATTR static const int8_t ENC_TABLE[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
+DRAM_ATTR static int encPinA = -1, encPinB = -1;
+
+static inline int IRAM_ATTR gpioLevel(int pin) {
+  return pin < 32 ? (REG_READ(GPIO_IN_REG) >> pin) & 1 : (REG_READ(GPIO_IN1_REG) >> (pin - 32)) & 1;
+}
+
+static void IRAM_ATTR encoderIsr() {
+  uint8_t ab = (gpioLevel(encPinA) << 1) | gpioLevel(encPinB);
+  encState = ((encState << 2) | ab) & 0x0F;
+  encAcc += ENC_TABLE[encState];
+  if (ab == 0x03 && (encAcc >= ENCODER_STEPS_PER_DETENT - 1 || encAcc <= -(ENCODER_STEPS_PER_DETENT - 1))) {
+    uint8_t ev = encAcc > 0 ? EV_RIGHT : EV_LEFT;
+    encAcc = 0;
+    BaseType_t woken = pdFALSE;
+    if (inputQueue) xQueueSendFromISR(inputQueue, &ev, &woken);
+    if (woken) portYIELD_FROM_ISR();
+  } else if (ab == 0x03) {
+    encAcc = 0;                                        // back at rest without a full detent: noise
+  }
+}
+
+static void encoderBegin() {
+  if (encoderAPin < 0 || encoderBPin < 0) return;
+  encPinA = encoderAPin;
+  encPinB = encoderBPin;
+  pinMode(encoderAPin, INPUT_PULLUP);
+  pinMode(encoderBPin, INPUT_PULLUP);
+  encState = (digitalRead(encoderAPin) << 1) | digitalRead(encoderBPin);
+  attachInterrupt(digitalPinToInterrupt(encoderAPin), encoderIsr, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(encoderBPin), encoderIsr, CHANGE);
+  addLogMessage("[TFT Task] Rotary encoder on GPIO " + String(encoderAPin) + "/" + String(encoderBPin));
+}
+
 static void tftTask(void *) {
   addLogMessage("[TFT Task] Started (" + String(BOARD.name) + ")");
 
@@ -1069,6 +1123,8 @@ static void tftTask(void *) {
 
   bootScreenWithRecovery();
   lastUserActivity = millis();
+  inputQueue = xQueueCreate(16, sizeof(uint8_t));
+  encoderBegin();
 
   unsigned long lastDraw = 0;
   unsigned long lastActivity = 0;
@@ -1095,26 +1151,37 @@ static void tftTask(void *) {
       addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (web)");
       lastDraw = 0;
     }
+    // Buttons become events too: button 1 short = push, long = push-long, button 2 = right
     int b1 = pollButton(button1);
     int b2 = pollButton(button2);
-    if ((b1 || b2) && wakeScreen()) {                 // asleep: the first press only wakes the screen
-      b1 = b2 = 0;
-      lastDraw = 0;
-    }
-    if (b1 == 1) {                                    // short: brightness full → mid → dim → off
-      brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
-      if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
-      setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
-      addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
-      lastButtonMs = millis();
-      lastDraw = 0;
-    } else if (b1 == 2) {                             // long: CW ID (same as the OLED button)
-      cwidTestRequested = true;
-      addLogMessage("[TFT Task] CW ID triggered by button hold");
-    }
-    if (b2 == 1) {                                    // next screen (manual mode for 15 s)
-      page = (page + 1) % PAGE_COUNT;
-      lastButtonMs = millis();
+    uint8_t bev = 0;
+    if (b1 == 1) bev = EV_PUSH;
+    else if (b1 == 2) bev = EV_PUSH_LONG;
+    if (bev && inputQueue) xQueueSend(inputQueue, &bev, 0);
+    if (b2 == 1 && inputQueue) { bev = EV_RIGHT; xQueueSend(inputQueue, &bev, 0); }
+
+    uint8_t ev;
+    while (inputQueue && xQueueReceive(inputQueue, &ev, 0) == pdTRUE) {
+      if (wakeScreen()) { lastDraw = 0; continue; }   // asleep: the first input only wakes the screen
+      switch (ev) {
+        case EV_PUSH:                                  // brightness full → mid → dim → off
+          brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
+          if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
+          setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+          addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
+          break;
+        case EV_PUSH_LONG:                             // CW ID (same as the OLED button)
+          cwidTestRequested = true;
+          addLogMessage("[TFT Task] CW ID triggered by button hold");
+          break;
+        case EV_RIGHT:                                 // next screen (manual mode for 15 s)
+          page = (page + 1) % PAGE_COUNT;
+          break;
+        case EV_LEFT:                                  // previous screen
+          page = (page + PAGE_COUNT - 1) % PAGE_COUNT;
+          break;
+      }
+      if (ev != EV_PUSH_LONG) lastButtonMs = millis();
       lastDraw = 0;
     }
 
