@@ -298,7 +298,8 @@ For commercial licensing, contact the authors.
  - **images/**: Bootlogos and UI assets.
  - **boards/**: Board definitions and partition tables.
  - **factory-setup/**: Factory setup sketches and configs.
- - **test-sketches/**: Standalone test sketches (ESP-NOW receivers, T-Display-S3 screen test, ...).
+ - **receivers/**: Separate ESP-NOW receiver firmware (LilyGO T-Watch 2020, Ulanzi TC001, M5Dial), one folder per device.
+ - **test-sketches/**: Standalone test sketches (ESP-NOW transmitter/sniffer, T-Display-S3 screen test, ...).
 
  ## Web UI Features
 
