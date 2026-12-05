@@ -21,6 +21,7 @@
 #include "src/system/system_oled.h"        // displayRebootMessage(), oledTaskHandle
 #include "src/system/system_firmware.h"    // handleSwitchPartition(), modemFirmwareVersion
 #include "src/system/modem_flasher.h"     // modem flash functions and state globals
+#include "src/system/fw_board_check.h"
 #include "include/config.h"            // OTA URLs, MMDVM_RX_PIN, OTA_TIMEOUT …
 #include <HTTPClient.h>
 #include <Update.h>
@@ -46,6 +47,9 @@ extern volatile bool espFirmwareReadyToFlash;
 // OLED display flag: show "Firmware Ready" overlay (defined in system_oled.cpp)
 extern volatile bool firmwareReadyMessageActive;
 
+// Reason why the last uploaded file was refused (wrong board), empty = OK
+static String uploadBoardProblem;
+
 void registerOtaRoutes()
 {
   // ---------------------------------------------------------------------------
@@ -58,16 +62,20 @@ void registerOtaRoutes()
 
     String downloadUrl;
     if (version == "beta") {
-      downloadUrl = OTA_UPDATE_BETA_URL;
+      downloadUrl = OTA_BOARD_UPDATE_BETA_URL;
       addLogMessage("[OTA] Downloading BETA firmware from GitHub...");
     } else if (version == "factory") {
+#if BOARD_HAS_TFT
+      server.send(400, "text/plain", "ERROR: Factory Setup is only for the ETH-Elite");
+      return;
+#endif
       downloadUrl = OTA_UPDATE_FACTORY_URL;
       addLogMessage("[OTA] Downloading Factory Setup firmware from GitHub...");
     } else if (version == "rtos") {
-      downloadUrl = OTA_FIRMWARE_RTOS_URL_BETA;
+      downloadUrl = OTA_BOARD_UPDATE_BETA_URL;
       addLogMessage("[OTA] Downloading RTOS Development firmware...");
     } else {
-      downloadUrl = OTA_UPDATE_URL;
+      downloadUrl = OTA_BOARD_UPDATE_URL;
       addLogMessage("[OTA] Downloading stable firmware from GitHub...");
     }
 
@@ -112,6 +120,8 @@ void registerOtaRoutes()
           }
 
           WiFiClient* client = http.getStreamPtr();
+          FwBoardScanner boardScan;                    // refuse firmware for another board
+          boardScan.reset();
           uint8_t buff[1024];
           size_t written = 0;
           unsigned long lastProgressMs = millis();
@@ -123,6 +133,7 @@ void registerOtaRoutes()
               size_t toRead = min(available, sizeof(buff));
               size_t bytesRead = client->read(buff, toRead);
               if (bytesRead > 0) {
+                boardScan.feed(buff, bytesRead);
                 if (Update.write(buff, bytesRead) != bytesRead) {
                   addLogMessage("[OTA] Write failed at " + String(written) + " bytes");
                   writeError = true;
@@ -150,6 +161,15 @@ void registerOtaRoutes()
 
           addLogMessage("[OTA] Download complete. Written: " + String(written) + ", Expected: " + String(contentLength));
 
+          String boardProblem = (written == contentLength) ? fwBoardCheckResult(boardScan) : String("");
+          if (boardProblem.length()) {
+            Update.abort();
+            espFirmwareUpdateActive = false;
+            addLogMessage("[OTA] REFUSED: " + boardProblem);
+            server.send(400, "text/plain", "ERROR: Wrong firmware - " + boardProblem);
+            http.end();
+            return;
+          }
           if (written == contentLength) {
             if (Update.end(true)) {
               espFirmwareUpdateProgress = 100;
@@ -227,7 +247,9 @@ void registerOtaRoutes()
   server.on(
       "/upload-firmware", HTTP_POST, []()
       {
-      if (Update.hasError()) {
+      if (uploadBoardProblem.length()) {
+        server.send(400, "text/plain", "ERROR: Wrong firmware - " + uploadBoardProblem);
+      } else if (Update.hasError()) {
         server.send(500, "text/plain", "ERROR: OTA Update Failed");
       } else {
         server.send(200, "text/plain", "SUCCESS: Firmware ready for flash (" + String(espFirmwareBytesTotal) + " bytes)");
@@ -235,9 +257,12 @@ void registerOtaRoutes()
       []()
       {
         static unsigned long espFirmwareExpectedSize = 0;
+        static FwBoardScanner boardScan;              // refuse firmware for another board
         HTTPUpload &upload = server.upload();
         if (upload.status == UPLOAD_FILE_START)
         {
+          boardScan.reset();
+          uploadBoardProblem = "";
           addLogMessage("[OTA] Starting firmware upload: " + String(upload.filename));
           espFirmwareUpdateActive = true;
           espFirmwareUpdateProgress = 0;
@@ -255,6 +280,7 @@ void registerOtaRoutes()
         }
         else if (upload.status == UPLOAD_FILE_WRITE)
         {
+          boardScan.feed(upload.buf, upload.currentSize);
           if (Update.write(upload.buf, upload.currentSize) != upload.currentSize)
           {
             addLogMessage("[OTA] Error: Write failed");
@@ -270,6 +296,13 @@ void registerOtaRoutes()
           espFirmwareUpdateProgress = 100;
           espFirmwareBytesTotal = upload.totalSize;
           espFirmwareBytesWritten = upload.totalSize;
+          uploadBoardProblem = fwBoardCheckResult(boardScan);
+          if (uploadBoardProblem.length()) {
+            Update.abort();
+            addLogMessage("[OTA] Upload REFUSED: " + uploadBoardProblem);
+            espFirmwareUpdateActive = false;
+            return;                                   // not activated, nothing to flash
+          }
           if (Update.end(true))
           {
             addLogMessage("[OTA] Upload SUCCESS! (" + String(upload.totalSize) + " bytes)");
@@ -325,6 +358,10 @@ void registerOtaRoutes()
     mmdvmWakeupPin = server.arg("wakeuppin").toInt();
     mmdvmBaudrate  = server.arg("baudrate").toInt();
     if (server.hasArg("debug")) mmdvmDebug = server.arg("debug") == "1";
+    if (server.hasArg("tftflip")) {                // board preset: screen rotation of that board
+      extern bool tftFlip;
+      tftFlip = server.arg("tftflip") == "1";
+    }
     saveSettings();
     server.send(200, "text/plain", "SUCCESS: Modem settings saved"); });
 

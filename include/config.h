@@ -386,6 +386,18 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 #define OTA_FIRMWARE_RTOS_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update.bin"
 #define OTA_FIRMWARE_RTOS_URL_BETA "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_beta.bin"
 
+// Update file for THIS board (online update + size check). ETH-Elite keeps the old names (existing
+// devices fetch those); TFT boards have their own files. The version files are shared: both builds are
+// made together by build-firmware.sh. Every build carries a board marker (src/system/fw_board_check.h),
+// so a file for another board is refused before it is activated.
+#if BOARD_HAS_TFT
+  #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft.bin"
+  #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_beta.bin"
+#else
+  #define OTA_BOARD_UPDATE_URL      OTA_UPDATE_URL
+  #define OTA_BOARD_UPDATE_BETA_URL OTA_UPDATE_BETA_URL
+#endif
+
 
 
 #define OTA_TIMEOUT 30000 // 30 seconds timeout for OTA downloads

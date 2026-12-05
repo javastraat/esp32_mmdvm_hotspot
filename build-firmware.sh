@@ -19,6 +19,11 @@ NORMAL_VERSION_SUFFIX="ESP32"
 BETA_VERSION_SUFFIX="ESP32_BETA"
 NO_PUSH=false  # Default: push to git
 NO_COMMIT=false  # Default: commit to git
+NO_TFT=false     # Default: also build the TFT boards (PlatformIO env tdisplay-s3)
+
+# PlatformIO (TFT build). Override with PIO=/path/to/pio if needed.
+PIO="${PIO:-$HOME/.platformio/penv/bin/pio}"
+TFT_ENV="tdisplay-s3"
 
 # Arduino CLI settings
 #FQBN="esp32:esp32:esp32s3:CDCOnBoot=cdc,CPUFreq=240,DebugLevel=none,DFUOnBoot=default,EraseFlash=none,EventsCore=1,FlashMode=qio,FlashSize=16M,JTAGAdapter=default,LoopCore=1,MSCOnBoot=default,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,UploadMode=default,UploadSpeed=921600,USBMode=hwcdc,ZigbeeMode=default"
@@ -125,6 +130,37 @@ copy_binary() {
     print_success "Binary copied to $output_file"
 }
 
+# Function to build the TFT firmware (PlatformIO, same config.h version string) and copy it
+build_tft() {
+    local output_file="$1"
+    if [ "$NO_TFT" = true ]; then
+        print_warning "Skipping TFT build (--no-tft): $output_file is NOT updated"
+        return
+    fi
+    if [ ! -x "$PIO" ]; then
+        print_error "PlatformIO not found at $PIO (set PIO=..., or use --no-tft)"
+        exit 1
+    fi
+    print_info "Compiling TFT firmware (PlatformIO env $TFT_ENV)..."
+    "$PIO" run -e "$TFT_ENV"
+    mkdir -p firmware
+    cp ".pio/build/${TFT_ENV}/firmware.bin" "$output_file"
+    print_success "TFT binary copied to $output_file"
+}
+
+# Function to check that a binary carries the expected board marker (see src/system/fw_board_check.h).
+# Devices refuse a file for another board; this stops a wrong file from ever being published.
+check_board_marker() {
+    local file="$1"
+    local board="$2"
+    if LC_ALL=C grep -a -q "MMDVM-BOARD:${board};" "$file"; then
+        print_success "Board marker OK: $file → $board"
+    else
+        print_error "Board marker MMDVM-BOARD:${board}; missing in $file - not publishing"
+        exit 1
+    fi
+}
+
 # Function to write version to version file
 write_version_file() {
     local version_string="$1"
@@ -161,6 +197,7 @@ build_normal() {
     local version_date=$(get_version_date)
     local version_string="${version_date}_${NORMAL_VERSION_SUFFIX}"
     local output_file="firmware/update.bin"
+    local tft_file="firmware/update_tft.bin"
     local version_file="version.txt"
 
     echo ""
@@ -179,6 +216,11 @@ build_normal() {
 
     # Copy binary
     copy_binary "$output_file"
+    check_board_marker "$output_file" "eth-elite"
+
+    # TFT boards (own update file, same version)
+    build_tft "$tft_file"
+    [ "$NO_TFT" = true ] || check_board_marker "$tft_file" "$TFT_ENV"
 
     # Write version file
     write_version_file "$version_string" "$version_file"
@@ -189,10 +231,11 @@ build_normal() {
     # Git operations - commit both binary and version file
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
+        [ "$NO_TFT" = true ] || git add "$tft_file"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else
-            git commit -m "Updated update file (update.bin) - Version: $version_string"
+            git commit -m "Updated update files (update.bin, update_tft.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -215,6 +258,7 @@ build_beta() {
     local version_date=$(get_version_date)
     local version_string="${version_date}_${BETA_VERSION_SUFFIX}"
     local output_file="firmware/update_beta.bin"
+    local tft_file="firmware/update_tft_beta.bin"
     local version_file="version_beta.txt"
 
     echo ""
@@ -233,6 +277,11 @@ build_beta() {
 
     # Copy binary
     copy_binary "$output_file"
+    check_board_marker "$output_file" "eth-elite"
+
+    # TFT boards (own update file, same version)
+    build_tft "$tft_file"
+    [ "$NO_TFT" = true ] || check_board_marker "$tft_file" "$TFT_ENV"
 
     # Write version file
     write_version_file "$version_string" "$version_file"
@@ -243,10 +292,11 @@ build_beta() {
     # Git operations - commit both binary and version file
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
+        [ "$NO_TFT" = true ] || git add "$tft_file"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for beta version"
         else
-            git commit -m "Updated update file (update_beta.bin) - Version: $version_string"
+            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -284,7 +334,7 @@ build_both() {
 
 # Function to show usage
 show_usage() {
-    echo "Usage: $0 [normal|beta|both] [--no-push|--no-commit]"
+    echo "Usage: $0 [normal|beta|both] [--no-push|--no-commit|--no-tft]"
     echo ""
     echo "Options:"
     echo "  normal      - Build normal/stable firmware version"
@@ -292,6 +342,10 @@ show_usage() {
     echo "  both        - Build both normal and beta versions (default)"
     echo "  --no-push   - Build and commit locally, but don't push to GitHub"
     echo "  --no-commit - Build and copy files only, skip all git operations"
+    echo "  --no-tft    - Only the ETH-Elite (arduino-cli); update_tft*.bin is not rebuilt"
+    echo ""
+    echo "Each run builds the ETH-Elite (arduino-cli → update.bin / update_beta.bin) and the TFT boards"
+    echo "(PlatformIO env tdisplay-s3 → update_tft.bin / update_tft_beta.bin) with the same version."
     echo ""
     echo "Examples:"
     echo "  $0                    # Build both versions and push"
@@ -313,6 +367,10 @@ for arg in "$@"; do
     if [ "$arg" = "--no-push" ]; then
         NO_PUSH=true
         print_info "Running in no-push mode: builds will be committed locally but not pushed to GitHub"
+        echo ""
+    elif [ "$arg" = "--no-tft" ]; then
+        NO_TFT=true
+        print_info "Running in no-tft mode: only the ETH-Elite firmware is built"
         echo ""
     elif [ "$arg" = "--no-commit" ]; then
         NO_COMMIT=true
