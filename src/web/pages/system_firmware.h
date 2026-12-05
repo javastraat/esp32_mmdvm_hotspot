@@ -114,14 +114,18 @@ String getSystemFirmwarePageHTML()
     html += "<option value='stable'>Stable Release</option>";
     html += "<option value='beta' selected>Beta Release</option>";
     //html += "<option value='rtos'>RTOS Development</option>";
-    html += "<option value='factory'>Factory Setup</option>";
+#if !BOARD_HAS_TFT
+    html += "<option value='factory'>Factory Setup</option>";   // ETH-Elite tool, not for TFT boards
+#endif
   }
   else
   {
     html += "<option value='stable' selected>Stable Release</option>";
     html += "<option value='beta'>Beta Release</option>";
     //html += "<option value='rtos'>RTOS Development</option>";
-    html += "<option value='factory'>Factory Setup</option>";
+#if !BOARD_HAS_TFT
+    html += "<option value='factory'>Factory Setup</option>";   // ETH-Elite tool, not for TFT boards
+#endif
   }
   html += "</select>";
   html += "</div>";

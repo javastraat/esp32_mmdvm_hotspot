@@ -1,0 +1,75 @@
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * fw_board_check.cpp - Refuse firmware for a different board, see fw_board_check.h
+ */
+
+#include "src/system/fw_board_check.h"
+#include "src/boards/board.h"
+
+// The marker of this build. "used" + referenced from fwBoardMarker() so the linker keeps it.
+#define MARKER_TEXT_(id) "MMDVM-BOARD:" id ";"
+__attribute__((used)) static const char BOARD_MARKER[] =
+#if defined(BOARD_TDISPLAY_S3)
+  MARKER_TEXT_("tdisplay-s3");
+#else
+  MARKER_TEXT_("eth-elite");
+#endif
+
+const char *fwBoardMarker() { return BOARD_MARKER; }
+
+// The scanner's own prefix is stored XOR-encoded: a plain "MMDVM-BOARD:" here would itself be
+// found in the binary (followed by unrelated bytes) and look like a foreign marker.
+static const uint8_t PREFIX_X[] = {'M' ^ 0x5A, 'M' ^ 0x5A, 'D' ^ 0x5A, 'V' ^ 0x5A, 'M' ^ 0x5A, '-' ^ 0x5A,
+                                   'B' ^ 0x5A, 'O' ^ 0x5A, 'A' ^ 0x5A, 'R' ^ 0x5A, 'D' ^ 0x5A, ':' ^ 0x5A};
+static const uint8_t PREFIX_LEN = sizeof(PREFIX_X);
+static const uint8_t MAX_ID_LEN = 24;
+// KMP failure function of "MMDVM-BOARD:" (length of the longest proper prefix that is also a suffix)
+static const uint8_t PREFIX_FAIL[PREFIX_LEN] = {0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0};
+
+void FwBoardScanner::reset() {
+  matched = 0;
+  capturing = false;
+  capture = "";
+  found = "";
+}
+
+void FwBoardScanner::feed(const uint8_t *data, size_t len) {
+  if (found.length()) return;                       // first complete marker counts
+  for (size_t i = 0; i < len; i++) {
+    uint8_t c = data[i];
+    if (capturing) {
+      if (c == ';') {                               // complete: "<prefix><id>;"
+        if (capture.length()) { found = capture; return; }
+        capturing = false; matched = 0;
+      } else if (capture.length() < MAX_ID_LEN && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) {
+        capture += (char)c;
+      } else {                                      // not a marker after all: this byte may start a new one
+        capturing = false; matched = 0; capture = "";
+      }
+      if (capturing || c == ';') continue;
+    }
+    // KMP: on a mismatch fall back to the longest prefix that is also a suffix ("MMMDVM" still matches)
+    while (matched > 0 && c != (PREFIX_X[matched] ^ 0x5A)) matched = PREFIX_FAIL[matched - 1];
+    if (c == (PREFIX_X[matched] ^ 0x5A) && ++matched == PREFIX_LEN) { capturing = true; capture = ""; }
+  }
+}
+
+String fwBoardCheckResult(const FwBoardScanner &scanner) {
+  const String &f = scanner.foundBoard();
+  if (f == BOARD.id) return "";
+  if (f.length()) return "this firmware is for board '" + f + "', this device is '" + String(BOARD.id) + "'";
+#if defined(BOARD_TDISPLAY_S3)
+  return "no board marker in this firmware (older or ETH-Elite build) - not installed on a TFT board";
+#else
+  return "";                                        // older ETH-Elite releases have no marker
+#endif
+}

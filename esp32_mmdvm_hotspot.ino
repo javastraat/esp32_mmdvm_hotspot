@@ -118,6 +118,7 @@ bool cwidEnabled = CWID_ENABLED;
 uint8_t cwidIntervalMin = CWID_INTERVAL_MIN;
 bool cwidAtBoot = CWID_AT_BOOT;
 uint8_t tftScreenTimeoutMin = 0;   // TFT boards: backlight off after N minutes without activity, 0 = never
+bool tftFlip = false;              // TFT boards: screen rotated 180° (commercial 1.9" board: panel mounted the other way)
 
 // DAPNET / POCSAG Network Settings (loaded from NVS or defaults from config.h)
 uint32_t pocsagFrequency = POCSAG_FREQUENCY;
@@ -368,6 +369,7 @@ void loadSettings()
     cwidIntervalMin = preferences.getUChar("cwid_int",   CWID_INTERVAL_MIN);
     cwidAtBoot      = preferences.getBool("cwid_boot",   CWID_AT_BOOT);
     tftScreenTimeoutMin = preferences.getUChar("tft_timeout", 0);
+    tftFlip = preferences.getBool("tft_flip", false);
     pocsagFrequency = preferences.getUInt("pocsag_freq", POCSAG_FREQUENCY);
     pocsagServerEspNow = preferences.getBool("pocsag_espnow", POCSAG_SERVER_ESPNOW);
     dapnetServer    = getStringNonEmpty("dapnet_server", DAPNET_SERVER);
@@ -783,6 +785,7 @@ void saveSettings()
   nvsCheck(preferences.putUChar("cwid_int", cwidIntervalMin), "cwid_int");
   nvsCheck(preferences.putBool("cwid_boot", cwidAtBoot), "cwid_boot");
   nvsCheck(preferences.putUChar("tft_timeout", tftScreenTimeoutMin), "tft_timeout");
+  nvsCheck(preferences.putBool("tft_flip", tftFlip), "tft_flip");
   nvsCheck(preferences.putUInt("pocsag_freq", pocsagFrequency), "pocsag_freq");
   nvsCheck(preferences.putBool("pocsag_espnow", pocsagServerEspNow), "pocsag_espnow");
   nvsPutString("dapnet_server", dapnetServer);

@@ -948,6 +948,7 @@ static const int PAGE_COUNT = 3;
 static int page = 0;
 
 static int pulsePhase = 0;
+static bool appliedFlip = false;   // rotation currently set on the panel (setting tftFlip may change)
 
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
@@ -1039,7 +1040,9 @@ static void tftTask(void *) {
   const int *d = BOARD.tftDataPins;
   bus = new Arduino_ESP32LCD8(BOARD.tftDcPin, BOARD.tftCsPin, BOARD.tftWrPin, BOARD.tftRdPin,
                               d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
-  panel = new Arduino_ST7789(bus, BOARD.tftRstPin, BOARD.tftRotation, true /* IPS */,
+  extern bool tftFlip;                          // setting: panel mounted the other way (commercial board)
+  appliedFlip = tftFlip;
+  panel = new Arduino_ST7789(bus, BOARD.tftRstPin, (BOARD.tftRotation + (tftFlip ? 2 : 0)) % 4, true /* IPS */,
                              BOARD.tftWidth, BOARD.tftHeight,
                              BOARD.tftColOffset, 0, BOARD.tftColOffset, 0,
                              TDISPLAY_S3_INIT, sizeof(TDISPLAY_S3_INIT));
@@ -1075,6 +1078,13 @@ static void tftTask(void *) {
   bool activityShown = false;
   drawPage();
   for (;;) {
+    extern bool tftFlip;
+    if (tftFlip != appliedFlip && panel) {            // "Rotate 180°" changed (web / modem preset): apply live
+      appliedFlip = tftFlip;
+      panel->setRotation((BOARD.tftRotation + (appliedFlip ? 2 : 0)) % 4);
+      addLogMessage(String("[TFT Task] Screen rotated ") + (appliedFlip ? "180°" : "back to normal"));
+      lastDraw = 0;
+    }
     int req = requestedStep;
     if (req >= 0) {                                   // brightness / power from the web interface
       requestedStep = -1;

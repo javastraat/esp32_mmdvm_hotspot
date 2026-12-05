@@ -376,6 +376,18 @@ void webServerTask(void *parameter) {
     tftSetBrightnessStep(step);
     server.send(200, "application/json", tftStateJson(step));
   });
+  // Rotate the screen 180° (panel mounted the other way, e.g. the commercial 1.9" board), saved
+  server.on("/api/tft-flip", HTTP_GET, []() {
+    extern bool tftFlip;
+    server.send(200, "application/json", String("{\"on\":") + (tftFlip ? "true" : "false") + "}");
+  });
+  server.on("/api/tft-flip", HTTP_POST, []() {
+    extern bool tftFlip;
+    extern void saveSettings();
+    tftFlip = server.arg("on") == "1";
+    saveSettings();
+    server.send(200, "application/json", String("{\"on\":") + (tftFlip ? "true" : "false") + "}");
+  });
   // Screen timeout in minutes (0 = never), saved in the settings
   server.on("/api/tft-timeout", HTTP_GET, []() {
     extern uint8_t tftScreenTimeoutMin;

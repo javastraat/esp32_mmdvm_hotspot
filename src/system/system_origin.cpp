@@ -13,6 +13,7 @@
  */
 
 #include "src/system/system_origin.h"
+#include "src/system/fw_board_check.h"
 #include "src/system/system_logger.h"
 #include "src/boards/board.h"
 
@@ -45,6 +46,7 @@ String getOriginJson() {
   json += "\"firmware\":\"" + firmwareVersion + "\",";
   json += "\"board\":\"" + String(BOARD.id) + "\",";
   json += "\"board_name\":\"" + String(BOARD.name) + "\",";
+  json += "\"board_marker\":\"" + String(fwBoardMarker()) + "\",";   // also keeps the marker in the binary (update check)
   json += "\"build\":\"" __DATE__ " " __TIME__ "\",";
   json += "\"fingerprint\":\"" ORIGIN_FINGERPRINT "\",";
   json += "\"watermark\":\"" + String(getOriginWatermark()) + "\"";

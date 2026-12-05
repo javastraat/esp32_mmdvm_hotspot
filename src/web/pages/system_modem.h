@@ -106,11 +106,12 @@ String getSystemModemPageHTML()
   html += "</div>";
   // Board presets: fill in the modem pins for a known board (then Save). Values: RX, TX, BOOT0, RESET, WAKEUP.
   {
-    struct PinPreset { const char *name; int rx, tx, boot, reset, wakeup; };
+    // flip = screen rotated 180° (TFT boards; the commercial board's panel is mounted the other way)
+    struct PinPreset { const char *name; int rx, tx, boot, reset, wakeup, flip; };
     static const PinPreset PRESETS[] = {
-      {"ETH-Elite + JumboSPOT",               44, 43,  4, 13, 13},
-      {"LilyGO T-Display-S3 + JumboSPOT",     44, 43, 17, 18, -1},
-      {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15},
+      {"ETH-Elite + JumboSPOT",               44, 43,  4, 13, 13, 0},
+      {"LilyGO T-Display-S3 + JumboSPOT",     44, 43, 17, 18, -1, 0},
+      {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15, 1},
     };
     int match = -1;
     for (int i = 0; i < 3; i++) {
@@ -125,7 +126,7 @@ String getSystemModemPageHTML()
     for (int i = 0; i < 3; i++) {
       const PinPreset &p = PRESETS[i];
       html += "<option value='" + String(p.rx) + "," + String(p.tx) + "," + String(p.boot) + "," + String(p.reset) + "," +
-              String(p.wakeup) + "'" + (match == i ? " selected" : "") + ">" + p.name + "</option>";
+              String(p.wakeup) + "," + String(p.flip) + "'" + (match == i ? " selected" : "") + ">" + p.name + "</option>";
     }
     html += "</select>";
     html += "</div>";
@@ -283,7 +284,7 @@ String getSystemModemPageHTML()
   html += "    fetch('/api/save-modem-settings', {\n";
   html += "      method: 'POST',\n";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},\n";
-  html += "      body: 'rxpin=' + rxPin + '&txpin=' + txPin + '&bootpin=' + bootPin + '&resetpin=' + resetPin + '&wakeuppin=' + wakeupPin + '&baudrate=' + baudrate + '&debug=' + (document.getElementById('mmdvm-debug').checked ? '1' : '0')\n";
+  html += "      body: 'rxpin=' + rxPin + '&txpin=' + txPin + '&bootpin=' + bootPin + '&resetpin=' + resetPin + '&wakeuppin=' + wakeupPin + '&baudrate=' + baudrate + '&debug=' + (document.getElementById('mmdvm-debug').checked ? '1' : '0') + presetFlipArg()\n";
   html += "    }).then(r => r.text()).then(msg => { saveAndReboot(msg); });\n";
   html += "  });\n";
   html += "}\n";
@@ -293,6 +294,8 @@ String getSystemModemPageHTML()
   html += "  });\n";
   html += "}\n";
 
+  // Preset chosen: also send its screen rotation (6th value) with Save
+  html += "function presetFlipArg() { var s = document.getElementById('mmdvm-preset'); if (!s || !s.value) return ''; var v = s.value.split(','); return v.length > 5 ? '&tftflip=' + v[5] : ''; }\n";
   // Board preset → fill in the pin fields (saved with the normal Save button)
   html += "function applyModemPreset(sel) {\n";
   html += "  if (!sel.value) return;\n";
