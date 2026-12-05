@@ -312,9 +312,64 @@ static bool loadBootLogo() {
   return bootLogoState == 1;
 }
 
+// Colour boot logo: /bootlogo_tft.bin from tools/make_tft_logo.py ("TL01", width, height, RLE RGB565
+// [count][lo][hi]), 320x170. Read once into PSRAM. Chosen with the same monitor icon in the file browser.
+static uint8_t *tftLogo = nullptr;
+static size_t   tftLogoLen = 0;
+static int      tftLogoState = -1;          // -1 = not checked yet, 0 = none / invalid, 1 = loaded
+
+static bool loadTftLogo() {
+  if (tftLogoState >= 0) return tftLogoState == 1;
+  tftLogoState = 0;
+  File f = LittleFS.open("/bootlogo_tft.bin", "r");
+  if (!f) return false;
+  size_t len = f.size();
+  uint8_t hdr[8];
+  if (len > 8 && len < 120000 && f.read(hdr, 8) == 8 && memcmp(hdr, "TL01", 4) == 0 &&
+      (hdr[4] | (hdr[5] << 8)) == g->width() && (hdr[6] | (hdr[7] << 8)) == g->height()) {
+    tftLogoLen = len - 8;
+    tftLogo = (uint8_t *)ps_malloc(tftLogoLen);
+    if (tftLogo && f.read(tftLogo, tftLogoLen) == tftLogoLen) {
+      tftLogoState = 1;
+      addLogMessage("[TFT Task] Colour boot logo loaded from LittleFS (" + String(len) + " bytes)");
+    } else if (tftLogo) {
+      free(tftLogo);
+      tftLogo = nullptr;
+    }
+  } else {
+    addLogMessage("[TFT Task] /bootlogo_tft.bin is not a valid colour logo (make it with tools/make_tft_logo.py)");
+  }
+  f.close();
+  return tftLogoState == 1;
+}
+
+static void drawTftLogo() {
+  const int w = g->width(), total = g->width() * g->height();
+  int px = 0;
+  for (size_t i = 0; i + 2 < tftLogoLen && px < total; i += 3) {
+    int run = tftLogo[i];
+    uint16_t colour = tftLogo[i + 1] | (tftLogo[i + 2] << 8);
+    while (run > 0 && px < total) {                    // a run may continue on the next row
+      int col = px % w, n = min(run, w - col);
+      g->drawFastHLine(col, px / w, n, colour);
+      px += n;
+      run -= n;
+    }
+  }
+}
+
 static void drawBootScreen(const char *line) {
   g->fillScreen(C_BG);
-  if (loadBootLogo()) {
+  if (loadTftLogo()) {                               // 1. colour logo, full screen + bottom strip
+    drawTftLogo();
+    g->fillRect(0, g->height() - 20, g->width(), 20, C_BG);   // two lines of 8 px in the 20 px strip
+    if (line[0]) {
+      centerText(String("PD2EMC & PD8JO  ") + firmwareVersion, g->height() - 19, 1, C_ORANGE);
+      centerText(line, g->height() - 9, 1, C_MUTED);
+    } else {
+      centerText(String("PD2EMC & PD8JO  ") + firmwareVersion, g->height() - 14, 1, C_ORANGE);
+    }
+  } else if (loadBootLogo()) {                       // 2. OLED logo (1 bit) at 2x
     const int16_t ox = (g->width() - 256) / 2, oy = 4;
     for (int y = 0; y < 64; y++)
       for (int x = 0; x < 128; x++)
@@ -322,7 +377,7 @@ static void drawBootScreen(const char *line) {
           g->fillRect(ox + x * 2, oy + y * 2, 2, 2, RGB565_WHITE);
     centerText("PD2EMC & PD8JO  " + firmwareVersion, 140, 1, C_ORANGE);
     centerText(line, 156, 1, C_DIM);
-  } else {
+  } else {                                           // 3. text boot screen
     centerText("ESP32 MMDVM Hotspot", 30, 2, RGB565_WHITE);
     centerText("PD2EMC & PD8JO", 62, 2, C_ORANGE);
     centerText(firmwareVersion, 100, 1, C_MUTED);

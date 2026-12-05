@@ -755,7 +755,8 @@ static void handleLfsDeleteFile()
 
 // ---------------------------------------------------------------------------
 // POST /api/littlefs/set-bootlogo?path=<filepath>
-// Copies a LittleFS file to /bootlogo.bin (must be exactly 1024 bytes).
+// Copies a LittleFS file to /bootlogo.bin (OLED logo, exactly 1024 bytes), or — when the file starts
+// with "TL01" (colour logo from tools/make_tft_logo.py) — to /bootlogo_tft.bin (TFT boards).
 // ---------------------------------------------------------------------------
 static void handleLfsSetBootlogo()
 {
@@ -770,6 +771,33 @@ static void handleLfsSetBootlogo()
     server.send(404, "text/plain", "ERROR: File not found: " + path);
     return;
   }
+  // Colour logo for TFT boards: recognised by its header, copied in chunks (tens of KB)
+  uint8_t magic[4] = {0};
+  if (src.size() > 8 && src.read(magic, 4) == 4 && memcmp(magic, "TL01", 4) == 0) {
+    src.seek(0);
+    if (path != "/bootlogo_tft.bin" && LittleFS.exists("/bootlogo_tft.bin")) LittleFS.remove("/bootlogo_tft.bin");
+    File dst = LittleFS.open("/bootlogo_tft.bin", "w");
+    if (!dst) {
+      src.close();
+      server.send(500, "text/plain", "ERROR: Cannot write /bootlogo_tft.bin (LittleFS full?)");
+      return;
+    }
+    uint8_t chunk[512];
+    size_t total = 0, n;
+    while ((n = src.read(chunk, sizeof(chunk))) > 0) total += dst.write(chunk, n);
+    bool ok = total == src.size();
+    dst.close();
+    src.close();
+    if (!ok) {
+      LittleFS.remove("/bootlogo_tft.bin");
+      server.send(500, "text/plain", "ERROR: Could not copy the colour logo (LittleFS full?)");
+      return;
+    }
+    addLogMessage("[LittleFS] Colour boot logo set from: " + path);
+    server.send(200, "text/plain", "Colour boot logo set to: " + path + " (shown on TFT boards after a reboot)");
+    return;
+  }
+  src.seek(0);
   if (src.size() != 1024) {
     size_t sz = src.size();
     src.close();
