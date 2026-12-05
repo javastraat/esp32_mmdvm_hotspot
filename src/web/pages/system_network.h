@@ -17,6 +17,7 @@
 #define WEB_SYSTEM_NETWORK_H
 
 #include <Arduino.h>
+#include "src/boards/board.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -66,7 +67,11 @@ String getSystemNetworkPageHTML()
 
   html += "<div class='container'>";
   html += "<h1>Network Settings</h1>";
+#if BOARD_HAS_TFT
+  html += "<p>Configure network discovery, time synchronisation, and web security</p>";
+#else
   html += "<p>Configure network discovery, Ethernet, time synchronisation, and web security</p>";
+#endif
 
   html += "<div class='admin-grid'>";
 
@@ -168,8 +173,13 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "</div>";
 
-  // Card 4: Ethernet Settings
+  // Card 4: Ethernet Settings (TFT boards have no Ethernet chip; only the LilyGO T-ETH-Elite has a W5500.
+  // The card stays in the page, hidden, so "Save All" keeps working.)
+#if BOARD_HAS_TFT
+  html += "<div class='card' style='display:none;'>";
+#else
   html += "<div class='card'>";
+#endif
   html += "<h3>Ethernet Settings</h3>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Ethernet Enabled:</span>";
