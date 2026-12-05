@@ -143,17 +143,34 @@ static float batteryVolts() {
 
 // Battery or USB indicator, right-aligned at (rightX, y), text size 1
 // Returns the left x of what was drawn (rightX when nothing)
-static int16_t drawBattery(int16_t rightX, int16_t y) {
-  if (!BOARD.hasBattery) return rightX;
+// The board has no USB sense line: "USB" is guessed from the voltage (the charger lifts it to ~4.4 V).
+// Smoothed (moving average) with hysteresis, so it does not flip around 4.3 V when the battery is
+// nearly full. A full battery on USB can still read ~4.2 V: then it shows 100 %, which is also true.
+static const float USB_ON_V = 4.35f, USB_OFF_V = 4.25f;
+static float batteryAvg = 0;
+static bool  onUsb = false;
+
+static float batterySmoothed() {
   float v = batteryVolts();
-  String txt = (v > 4.3f) ? String("USB") : String(batteryPercent(v)) + "%";
+  batteryAvg = (batteryAvg <= 0) ? v : batteryAvg + (v - batteryAvg) * 0.1f;   // ~10 readings
+  if (!onUsb && batteryAvg > USB_ON_V) onUsb = true;
+  else if (onUsb && batteryAvg < USB_OFF_V) onUsb = false;
+  return batteryAvg;
+}
+
+// Fixed 4-character slot (24 px), text right-aligned in it, so the icons left of it never move
+static int16_t drawBattery(int16_t rightX, int16_t y) {
+  const int16_t SLOT_W = 4 * 6;
+  if (!BOARD.hasBattery) return rightX;
+  float v = batterySmoothed();
   int pct = batteryPercent(v);
-  uint16_t colour = (v > 4.3f || pct > 30) ? C_GREEN : (pct > 10 ? C_ORANGE : RGB565_RED);
+  String txt = onUsb ? String("USB") : String(pct) + "%";
+  uint16_t colour = (onUsb || pct > 30) ? C_GREEN : (pct > 10 ? C_ORANGE : RGB565_RED);
   g->setTextSize(1);
   g->setTextColor(colour);
   g->setCursor(rightX - (int16_t)txt.length() * 6, y);
   g->print(txt);
-  return rightX - (int16_t)txt.length() * 6;
+  return rightX - SLOT_W;
 }
 
 // ---- Status icons (phone style), right to left before the battery: WiFi, network, modem ----------
