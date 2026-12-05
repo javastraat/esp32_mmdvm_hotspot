@@ -31,6 +31,8 @@ extern uint8_t dmrColorCode;
 extern uint8_t dmrRfPower;
 extern bool modeDmrEnabled;
 extern bool dmrServerEspNow;
+extern uint32_t userDmrId;
+extern String userCallsign;
 
 String getModeDmrPageHTML()
 {
@@ -111,6 +113,17 @@ String getModeDmrPageHTML()
   html += "</div>";
   html += "</form>";
   html += "<div id='network-status' style='margin-top:10px;padding:10px;display:none;'></div>";
+  html += "</div>";
+
+  // Card 3: test transmission (TX path check without a network call)
+  html += "<div class='card'>";
+  html += "<h3>Test Transmission</h3>";
+  html += "<p>Transmits about 2 seconds of silence on TS2 from your own DMR ID (" + String(userDmrId) +
+          ") to <b>TG 9</b> (local, does not go to BrandMeister). Your radio should show your callsign and TG 9: "
+          "this checks frequency, colour code and the transmit path.</p>";
+  html += "<div class='action-buttons-vertical'>";
+  html += "<button class='btn btn-primary' type='button' onclick='dmrTestTx()'>Test Transmission</button>";
+  html += "</div>";
   html += "</div>";
 
   html += "</div>"; // close admin-grid
@@ -238,6 +251,12 @@ String getModeDmrPageHTML()
   html += "function resetDmrNetwork() {\n";
   html += "  showConfirm('Reset BrandMeister network settings to defaults?', function() {\n";
   html += "    fetch('/api/reset-dmr-network', {method: 'POST'}).then(r => r.text()).then(msg => { saveAndReboot(msg); });\n";
+  html += "  });\n";
+  html += "}\n";
+
+  html += "function dmrTestTx() {\n";
+  html += "  showConfirm('Transmit a DMR test now?<br><br>From " + userCallsign + " (" + String(userDmrId) + ") to TG 9, TS2, about 2 seconds.<br><br>Set your radio to TS2 / TG 9 and listen.', function() {\n";
+  html += "    fetch('/api/dmr-test-tx', {method: 'POST'}).then(r => r.text()).then(msg => { showAlert(msg); });\n";
   html += "  });\n";
   html += "}\n";
 

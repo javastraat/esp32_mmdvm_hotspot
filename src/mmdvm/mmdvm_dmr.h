@@ -63,4 +63,8 @@ extern volatile bool dmrTxActive;
 // DMR RF RX state (true while modem is receiving a DMR transmission from RF)
 extern volatile bool dmrRfRxActive;
 
+// DMR test transmission (web button): set to request; the DMR task checks and transmits
+// ~2 s from the user's own DMR ID to TG 9 on TS2 (silent voice), see mmdvm_dmr.cpp
+extern volatile bool dmrTestTxRequested;
+
 #endif // MMDVM_DMR_H
