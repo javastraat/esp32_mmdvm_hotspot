@@ -1013,7 +1013,13 @@ String lookupDmrUserInfo(uint32_t dmrId, String &source) {
     // anything below 1000000 is never in the SQLite DB or at RadioID.net - no SD/internet lookup.
     if (dmrId < 1000000) {
       source = "service";
-      if (dmrId == 9990) return "PARROT|BrandMeister Parrot|||";
+      if (dmrId == 9990) {
+        // cached, so later calls find it without a lookup (the network path only queues a
+        // lookup once per ID in a row)
+        String parrot = "PARROT|BrandMeister Parrot|||";
+        cacheDmrUserInfo(dmrId, parrot);
+        return parrot;
+      }
       return "";
     }
 
