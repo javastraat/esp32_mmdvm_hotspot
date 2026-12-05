@@ -15,6 +15,12 @@
 #include "src/system/modem_flasher.h"
 #include "src/system/system_logger.h"
 
+// Modem pins from Modem Settings (NVS); defaults = board profile (src/boards/)
+extern int mmdvmRxPin;
+extern int mmdvmTxPin;
+extern int mmdvmBootPin;
+extern int mmdvmResetPin;
+
 // Global state variables
 bool modemInBootloaderMode = false;
 bool modemFlashInProgress = false;
@@ -44,9 +50,9 @@ static size_t modemUploadBufferPtr = 0;
 // ===== Initialize MMDVM Serial =====
 void initModemSerial()
 {
-  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, MMDVM_RX_PIN, MMDVM_TX_PIN);
+  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, mmdvmRxPin, mmdvmTxPin);
   delay(100);
-  addLogMessage("[Modem] Serial2 initialized on GPIO " + String(MMDVM_TX_PIN) + "/" + String(MMDVM_RX_PIN));
+  addLogMessage("[Modem] Serial2 initialized on GPIO " + String(mmdvmTxPin) + "/" + String(mmdvmRxPin));
 }
 
 // ===== Get MMDVM Modem Version =====
@@ -301,10 +307,10 @@ void modemEnterBootloader()
   delay(200);
 
   // Initialize pins BEFORE stopping serials (GPIO 13 must be HIGH for normal operation)
-  pinMode(MMDVM_BOOT_PIN, OUTPUT);
-  digitalWrite(MMDVM_BOOT_PIN, LOW); // BOOT0 LOW for normal mode
-  pinMode(MMDVM_RESET_PIN, OUTPUT);
-  digitalWrite(MMDVM_RESET_PIN, HIGH); // RESET HIGH (not in reset)
+  pinMode(mmdvmBootPin, OUTPUT);
+  digitalWrite(mmdvmBootPin, LOW); // BOOT0 LOW for normal mode
+  pinMode(mmdvmResetPin, OUTPUT);
+  digitalWrite(mmdvmResetPin, HIGH); // RESET HIGH (not in reset)
   delay(100);
 
   // Stop wakeup serial (releases GPIO 13, but we already set it HIGH above)
@@ -315,8 +321,8 @@ void modemEnterBootloader()
     mmdvmWakeupActive = false;
     delay(100);
     // Reconfigure GPIO 13 after serial.end() released it
-    pinMode(MMDVM_RESET_PIN, OUTPUT);
-    digitalWrite(MMDVM_RESET_PIN, HIGH);
+    pinMode(mmdvmResetPin, OUTPUT);
+    digitalWrite(mmdvmResetPin, HIGH);
   }
 
   // Stop main serial communication
@@ -328,28 +334,28 @@ void modemEnterBootloader()
   addLogMessage("[Modem] Entering bootloader sequence...");
 
   // Set BOOT0 HIGH (must be high before reset)
-  digitalWrite(MMDVM_BOOT_PIN, HIGH);
+  digitalWrite(mmdvmBootPin, HIGH);
   delay(100);
 
   // Hold RESET LOW to reset the modem
-  digitalWrite(MMDVM_RESET_PIN, LOW);
+  digitalWrite(mmdvmResetPin, LOW);
   delay(200);
 
   // Release RESET HIGH (modem boots with BOOT0=HIGH -> bootloader)
-  digitalWrite(MMDVM_RESET_PIN, HIGH);
+  digitalWrite(mmdvmResetPin, HIGH);
   delay(1000);
 
   // Restart serial with EVEN PARITY for bootloader (required by STM32 bootloader protocol)
   addLogMessage("[Modem] Starting bootloader serial...");
-  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8E1, MMDVM_RX_PIN, MMDVM_TX_PIN);
+  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8E1, mmdvmRxPin, mmdvmTxPin);
   delay(200);
 
   // Release RESET HIGH (modem boots with BOOT0=HIGH -> bootloader)
-  digitalWrite(MMDVM_RESET_PIN, HIGH);
+  digitalWrite(mmdvmResetPin, HIGH);
   delay(1000);
 
   // Restart serial with EVEN PARITY for bootloader (required by STM32 bootloader protocol)
-  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8E1, MMDVM_RX_PIN, MMDVM_TX_PIN);
+  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8E1, mmdvmRxPin, mmdvmTxPin);
   delay(200);
 
   // Clear RX buffer after serial restart
@@ -371,15 +377,15 @@ void modemExitBootloader()
   delay(200);
 
   // Set BOOT0 LOW (normal mode)
-  digitalWrite(MMDVM_BOOT_PIN, LOW);
+  digitalWrite(mmdvmBootPin, LOW);
   delay(200);
 
   // Assert RESET LOW
-  digitalWrite(MMDVM_RESET_PIN, LOW);
+  digitalWrite(mmdvmResetPin, LOW);
   delay(200);
 
   // Release RESET HIGH (modem boots with BOOT0=LOW -> normal firmware)
-  digitalWrite(MMDVM_RESET_PIN, HIGH);
+  digitalWrite(mmdvmResetPin, HIGH);
   delay(500);
 
   modemInBootloaderMode = false;

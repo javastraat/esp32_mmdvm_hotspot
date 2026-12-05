@@ -71,6 +71,12 @@ void initModemTask()
  * Send MMDVM command with data
  */
 extern bool mmdvmDebug;
+// Modem pins from Modem Settings (NVS); defaults = board profile (src/boards/)
+extern int mmdvmRxPin;
+extern int mmdvmTxPin;
+extern int mmdvmBootPin;
+extern int mmdvmResetPin;
+extern int mmdvmWakeupPin;
 
 // Modem debug log (setting "Modem debug log", off by default): control commands only. Voice and
 // POCSAG data frames are skipped, they come many times per second and would flood the log.
@@ -269,21 +275,25 @@ void setupMMDVM()
   publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"initializing\"}");
 
   // CRITICAL: Initialize main MMDVM serial FIRST (per working hotspot code)
-  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, MMDVM_RX_PIN, MMDVM_TX_PIN);
+  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, mmdvmRxPin, mmdvmTxPin);
   vTaskDelay(100 / portTICK_PERIOD_MS);
-  addLogMessage("[MODEM Task] Serial2 initialized on GPIO " + String(MMDVM_TX_PIN) + "/" + String(MMDVM_RX_PIN));
+  addLogMessage("[MODEM Task] Serial2 initialized on GPIO " + String(mmdvmTxPin) + "/" + String(mmdvmRxPin));
   publishMqtt(mqttModemTaskTopic.c_str(),
-              "{\"event\":\"serial_ready\",\"tx_pin\":" + String(MMDVM_TX_PIN) +
-              ",\"rx_pin\":" + String(MMDVM_RX_PIN) + "}");
+              "{\"event\":\"serial_ready\",\"tx_pin\":" + String(mmdvmTxPin) +
+              ",\"rx_pin\":" + String(mmdvmRxPin) + "}");
 
-  // Now start wakeup serial on GPIO 13 and KEEP IT ACTIVE
-  // The modem needs continuous UART activity to stay awake
-  addLogMessage("[MODEM Task] Starting MMDVM wakeup serial on GPIO " + String(MMDVM_WAKEUP_PIN) + "...");
-  publishMqtt(mqttModemTaskTopic.c_str(),
-              "{\"event\":\"wakeup_serial_starting\",\"pin\":" + String(MMDVM_WAKEUP_PIN) + "}");
-  MMDVMWakeup.begin(115200, SERIAL_8N1, 1, MMDVM_WAKEUP_PIN); // RX=1, TX=GPIO 13
-  mmdvmWakeupActive = true;
-  vTaskDelay(100 / portTICK_PERIOD_MS);
+  // Now start wakeup serial on the wakeup pin (ETH-Elite: GPIO 13) and KEEP IT ACTIVE
+  // The modem needs continuous UART activity to stay awake. Boards without a wakeup line skip this.
+  if (mmdvmWakeupPin >= 0) {
+    addLogMessage("[MODEM Task] Starting MMDVM wakeup serial on GPIO " + String(mmdvmWakeupPin) + "...");
+    publishMqtt(mqttModemTaskTopic.c_str(),
+                "{\"event\":\"wakeup_serial_starting\",\"pin\":" + String(mmdvmWakeupPin) + "}");
+    MMDVMWakeup.begin(115200, SERIAL_8N1, 1, mmdvmWakeupPin); // RX=1, TX=wakeup pin
+    mmdvmWakeupActive = true;
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+  } else {
+    addLogMessage("[MODEM Task] No wakeup pin set - using the modem serial only");
+  }
 
   // Send wakeup commands and try to get version
   uint8_t wakeCmd[] = {MMDVM_FRAME_START, 0x03, CMD_GET_VERSION};
@@ -296,12 +306,14 @@ void setupMMDVM()
   for (int attempt = 0; attempt < 20 && !versionFromWakeup; attempt++)
   {
     // Send on wakeup serial to keep modem active
-    MMDVMWakeup.write(wakeCmd, 3);
-    MMDVMWakeup.flush();
+    if (mmdvmWakeupActive) {
+      MMDVMWakeup.write(wakeCmd, 3);
+      MMDVMWakeup.flush();
+    }
     vTaskDelay(100 / portTICK_PERIOD_MS);
 
-    // Also try on main serial occasionally
-    if (attempt % 5 == 0)
+    // Also try on main serial occasionally (every attempt when there is no wakeup line)
+    if (!mmdvmWakeupActive || attempt % 5 == 0)
     {
       MMDVM_SERIAL.write(wakeCmd, 3);
       MMDVM_SERIAL.flush();
@@ -309,7 +321,7 @@ void setupMMDVM()
 
     // Check for response on wakeup serial
     unsigned long timeout = millis() + 50;
-    while (millis() < timeout && MMDVMWakeup.available())
+    while (mmdvmWakeupActive && millis() < timeout && MMDVMWakeup.available())
     {
       uint8_t byte = MMDVMWakeup.read();
 
@@ -539,9 +551,11 @@ void setupMMDVM()
   sendMMDVMCommand(CMD_SET_CONFIG, config, 23);
   vTaskDelay(400 / portTICK_PERIOD_MS); // Increased delay for modem to apply config
 
+  bool modemAnswered = false;   // any byte back from the modem in the post-init retry below
+
   // Post-init firmware version retry.
-  // The modem is now confirmed responding (it ACK'd SET_FREQ and SET_CONFIG).
-  // Try GET_VERSION one more time with a clean buffer before declaring ready.
+  // SET_FREQ / SET_CONFIG were sent without waiting for an ACK, so nothing is confirmed yet.
+  // Try GET_VERSION one more time with a clean buffer; any reply means a modem is there.
   if (modemFirmwareVersion.isEmpty() || modemFirmwareVersion == "Unknown")
   {
     uint8_t piRxBuf[256];
@@ -558,6 +572,7 @@ void setupMMDVM()
       if (MMDVM_SERIAL.available())
       {
         uint8_t b = MMDVM_SERIAL.read();
+        modemAnswered = true;
         if (piPtr == 0 && b != MMDVM_FRAME_START) continue;
         piRxBuf[piPtr++] = b;
         if (piPtr >= 2)
@@ -615,11 +630,17 @@ void setupMMDVM()
   }
   else
   {
-    // Modem is responding to commands (frequency/config) even without version
+    // No version. Behaviour unchanged (the hotspot keeps running, network side works), but say
+    // honestly whether the modem answered at all.
     mmdvmReady = true;
-    addLogMessage("[MODEM Task] MMDVM initialized (no firmware version detected, but modem is responding) - Mode: " + modeStr);
+    if (modemAnswered)
+      addLogMessage("[MODEM Task] MMDVM initialized (no firmware version detected, but modem is responding) - Mode: " + modeStr);
+    else
+      addLogMessage("[MODEM Task] WARNING: no response from the modem (not connected, no power, or wrong pins in "
+                    "Modem Settings?) - continuing without RF - Mode: " + modeStr);
     publishMqtt(mqttModemTaskTopic.c_str(),
-                "{\"event\":\"initialized\",\"firmware\":\"unknown\",\"mode\":\"" + modeStr +
+                "{\"event\":\"initialized\",\"firmware\":\"unknown\",\"responding\":" +
+                String(modemAnswered ? "true" : "false") + ",\"mode\":\"" + modeStr +
                 "\",\"color_code\":" + String(dmrColorCode) + "}");
   }
   // CW ID at startup (setting under CW ID, off by default): once per boot, only with a real
