@@ -229,6 +229,20 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "<canvas id='tft-canvas' width='320' height='170' style='display:block;width:100%;max-width:320px;border-radius:4px;'></canvas>";
   html += "</div>";
   html += "</div>";
+  // Controls: same as the OLED card (power + 3 brightness steps), also on the device's button 1
+  html += "<div style='display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;'>";
+  html += "<span style='font-size:0.85em;color:var(--text-secondary);'>Display power</span>";
+  html += "<label style='position:relative;display:inline-block;width:44px;height:24px;'>";
+  html += "<input type='checkbox' id='tft-power-toggle' style='opacity:0;width:0;height:0;' onchange='toggleTftPower()'>";
+  html += "<span id='tft-power-slider' style='position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#555;border-radius:24px;transition:0.3s;'>";
+  html += "<span style='position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:0.3s;display:block;' id='tft-power-knob'></span></span></label>";
+  html += "</div>";
+  html += "<div style='display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;'>";
+  html += "<span style='font-size:0.85em;color:var(--text-secondary);'>Brightness</span>";
+  html += "<button id='tft-br-dim'  onclick='setTftBrightness(\"dim\")'  style='padding:3px 10px;border-radius:6px;border:1px solid #555;cursor:pointer;font-size:0.8em;'>Dim</button>";
+  html += "<button id='tft-br-mid'  onclick='setTftBrightness(\"mid\")'  style='padding:3px 10px;border-radius:6px;border:1px solid #555;cursor:pointer;font-size:0.8em;'>Mid</button>";
+  html += "<button id='tft-br-full' onclick='setTftBrightness(\"full\")' style='padding:3px 10px;border-radius:6px;border:1px solid #555;cursor:pointer;font-size:0.8em;'>Full</button>";
+  html += "</div>";
   html += "</div>";
 
 #else
@@ -291,6 +305,17 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "ctx.putImageData(img,0,0);}).catch(function(){});}";
   html += "setInterval(poll,1000); poll();";
   html += "})();";
+  // TFT power / brightness controls (state also follows the device button: refreshed every 5 s)
+  html += "function setTftState(d){";
+  html += "var cb=document.getElementById('tft-power-toggle'); if(!cb) return; cb.checked=d.on;";
+  html += "document.getElementById('tft-power-slider').style.background=d.on?'#28a745':'#555';";
+  html += "document.getElementById('tft-power-knob').style.transform=d.on?'translateX(20px)':'translateX(0)';";
+  html += "['dim','mid','full'].forEach(function(l){var b=document.getElementById('tft-br-'+l); var a=d.on&&d.level===l;";
+  html += "b.style.background=a?'#007bff':''; b.style.color=a?'#fff':''; b.style.borderColor=a?'#007bff':'#555';});}";
+  html += "function refreshTftState(){fetch('/api/tft-brightness').then(function(r){return r.json();}).then(setTftState).catch(function(){});}";
+  html += "function toggleTftPower(){fetch('/api/tft-power',{method:'POST'}).then(function(){setTimeout(refreshTftState,300);}).catch(function(){});}";
+  html += "function setTftBrightness(l){fetch('/api/tft-brightness?level='+l,{method:'POST'}).then(function(r){return r.json();}).then(setTftState).catch(function(){});}";
+  html += "refreshTftState(); setInterval(refreshTftState,5000);";
   // (script tag stays open: the DMR activity JS below continues in the same <script>, as with the OLED)
 
 #else

@@ -355,6 +355,30 @@ void webServerTask(void *parameter) {
     server.sendHeader("Cache-Control", "no-store");
     server.send_P(200, "application/octet-stream", (const char *)fb, (size_t)w * h * 2);
   });
+  // Backlight power / brightness (same API shape as /api/oled-power and /api/oled-brightness)
+  static const char *TFT_LEVELS[] = {"full", "mid", "dim", "off"};
+  auto tftStateJson = [](int step) {
+    return String("{\"on\":") + (step != 3 ? "true" : "false") + ",\"level\":\"" + TFT_LEVELS[step] + "\"}";
+  };
+  server.on("/api/tft-power", HTTP_POST, [tftStateJson]() {
+    bool on = tftGetBrightnessStep() == 3;            // toggle
+    tftSetPower(on);
+    addLogMessage(String("[TFT] Display turned ") + (on ? "ON" : "OFF") + " via web");
+    server.send(200, "application/json", String("{\"on\":") + (on ? "true" : "false") + "}");
+  });
+  server.on("/api/tft-power", HTTP_GET, [tftStateJson]() {
+    server.send(200, "application/json", tftStateJson(tftGetBrightnessStep()));
+  });
+  server.on("/api/tft-brightness", HTTP_POST, [tftStateJson]() {
+    String level = server.arg("level");
+    int step = level == "full" ? 0 : level == "mid" ? 1 : level == "dim" ? 2 : -1;
+    if (step < 0) { server.send(400, "text/plain", "level must be dim|mid|full"); return; }
+    tftSetBrightnessStep(step);
+    server.send(200, "application/json", tftStateJson(step));
+  });
+  server.on("/api/tft-brightness", HTTP_GET, [tftStateJson]() {
+    server.send(200, "application/json", tftStateJson(tftGetBrightnessStep()));
+  });
 #endif
   server.on("/api/origin", []() {   // unlisted: not linked from any page
     server.send(200, "application/json", getOriginJson());

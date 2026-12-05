@@ -28,6 +28,11 @@ void initTftTask();
 // Current screen image for the web interface (RGB565, little-endian, row by row), or nullptr if
 // the display is not ready. Read-only; may change while it is being read (small tearing is fine).
 const uint16_t *tftFramebuffer(int &width, int &height);
+// Backlight, same steps as button 1: 0 = full, 1 = mid, 2 = dim, 3 = off. Set from any task: the TFT
+// task applies it. tftSetPower(true) restores the last brightness that was not "off".
+int  tftGetBrightnessStep();
+void tftSetBrightnessStep(int step);
+void tftSetPower(bool on);
 #endif
 
 #endif // TFT_DISPLAY_H
