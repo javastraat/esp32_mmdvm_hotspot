@@ -214,7 +214,7 @@ String getSystemLittlefsPageHTML()
   html += "        } else {";
   html += "          rows += '<td style=\"padding:4px 6px\">&#128196; ' + e.name + '</td>';";
   html += "          rows += '<td style=\"padding:4px 6px;color:#aaa;font-size:11px\">' + lfsFormatSize(e.size) + '</td>';";
-  html += "          var isBootLogo = /^bootlogo.*\\.bin$/i.test(e.name) && e.path !== '/bootlogo.bin';";
+  html += "          var isBootLogo = /^bootlogo.*\\.bin$/i.test(e.name) && e.path !== '/bootlogo.bin' && e.path !== '/bootlogo_tft.bin';";
   html += "          rows += '<td style=\"padding:4px 2px;text-align:right;white-space:nowrap\">';";
   html += "          if (isBootLogo) rows += '<button class=\"btn btn-success\" data-path=\"' + e.path + '\" style=\"padding:2px 8px;font-size:12px;margin-right:4px\" onclick=\"lfsSetBoot(this)\">&#x1F5A5; Boot</button>';";
   html += "          rows += '<a href=\"/api/littlefs/download?path=' + encodeURIComponent(e.path) + '\" download=\"' + e.name + '\" class=\"btn btn-secondary\" style=\"padding:2px 8px;font-size:12px;text-decoration:none;display:inline-block;margin-right:4px\">DL</a>';";
@@ -237,7 +237,7 @@ String getSystemLittlefsPageHTML()
   html += "  });";
   html += "}";
   html += "function doSetBootlogo(apiUrl, label) {";
-  html += "  showConfirm('Set \"' + label + '\" as boot logo?\\nThis overwrites /bootlogo.bin on flash.', function() {";
+  html += "  showConfirm('Set \"' + label + '\" as boot logo?\\nThis overwrites /bootlogo.bin (OLED logo) or /bootlogo_tft.bin (colour logo) on flash.', function() {";
   html += "    fetch(apiUrl, {method:'POST'})";
   html += "      .then(function(r) { return r.text(); })";
   html += "      .then(function(msg) {";
