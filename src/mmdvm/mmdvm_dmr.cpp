@@ -218,6 +218,7 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
   p[15] = (slot == 2 ? 0x80 : 0x00) | (rfCallGroup[slot] ? 0x00 : 0x40) | flags;
   p[16] = rfNetStream >> 24; p[17] = rfNetStream >> 16; p[18] = rfNetStream >> 8; p[19] = rfNetStream;
   memcpy(&p[20], burst, 33);
+  dmrLastNetTxMs = millis();               // TFT data arrow (also via the ESP-NOW relay)
   p[53] = 0;     // BER (codec-level BER, as MMDVMHost sends it, is not computed)
   p[54] = 0;     // RSSI (MMDVM_HS sends no usable value)
 #if ESPNOW_SENDER
@@ -382,6 +383,8 @@ static volatile int dmrTxTail = 0;
 // headers, 6 silent voice superframes with the embedded LC, 2 terminators. Built by dmr_encode.cpp.
 // Only when nothing else uses the modem; network audio is held back while it runs.
 volatile bool dmrTestTxRequested = false;
+volatile unsigned long dmrLastNetTxMs = 0;
+volatile unsigned long dmrLastNetRxMs = 0;
 static const uint32_t DMR_TEST_TG = 9;
 static const uint8_t  DMR_TEST_SLOT = 2;
 
@@ -613,6 +616,7 @@ void sendDMRKeepalive()
 // Does NOT forward over ESP-NOW (only the UDP path does that, to avoid loops).
 static void processDMRDPacket(const uint8_t* packet, int len)
 {
+  dmrLastNetRxMs = millis();                   // TFT data arrow (counts also while RF holds it back)
   uint8_t seqNo = packet[4];
   uint32_t srcId = (packet[5] << 16) | (packet[6] << 8) | packet[7];
   uint32_t dstId = (packet[8] << 16) | (packet[9] << 8) | packet[10];
@@ -754,6 +758,7 @@ static void forwardRelayUplink() {
     dmrUdp.beginPacket(dmrServer.c_str(), dmrPort);
     dmrUdp.write(ep.data, ep.len);
     dmrUdp.endPacket();
+    dmrLastNetTxMs = millis();
     uint32_t stream = ((uint32_t)ep.data[16] << 24) | ((uint32_t)ep.data[17] << 16) |
                       ((uint32_t)ep.data[18] << 8) | ep.data[19];
     if (stream != lastStream) {

@@ -574,13 +574,14 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "function renderStatusList(listId, items) {";
   html += "  var list = document.getElementById(listId); if(!list) return;";
   html += "  items.sort(function(a,b){";
-  html += "    function pri(m){ if(!m.enabled)return 3; if('connected'in m&&!m.connected)return 0; if('connected'in m&&m.connected)return 1; return 2; }";
+  html += "    function pri(m){ if(!m.enabled)return 3; if(m.nomodem)return -1; if('connected'in m&&!m.connected)return 0; if('connected'in m&&m.connected)return 1; return 2; }";
   html += "    var d=pri(a)-pri(b); return d!==0?d:a.label.localeCompare(b.label);";
   html += "  });";
   html += "  var h='';";
   html += "  for(var i=0;i<items.length;i++){";
   html += "    var m=items[i]; var col,txt;";
   html += "    if(!m.enabled){ col='#555'; txt='DISABLED'; }";
+  html += "    else if(m.nomodem){ col='#dc3545'; txt='NO MODEM'; }";
   html += "    else if('connected'in m&&!m.connected){ col='#fd7e14'; txt='NOT CONNECTED'; }";
   html += "    else if('connected'in m&&m.connected&&m.softap){ col='#17a2b8'; txt='SOFTAP'; }";
   html += "    else if('connected'in m&&m.connected){ col='#28a745'; txt='CONNECTED'; }";

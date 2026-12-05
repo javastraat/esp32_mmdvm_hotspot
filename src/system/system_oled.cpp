@@ -28,6 +28,7 @@ volatile bool firmwareReadyMessageActive = false;
 #include "src/mmdvm/mmdvm_dapnet.h"
 #include <WiFi.h>
 #include <LittleFS.h>
+#include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 
 // External runtime settings from .ino
 extern String userCallsign;
@@ -981,7 +982,7 @@ void displaySystemInfo()
     switch (mode) {
       case 0:
         display.setCursor(0, 14);
-        display.println("DMR Mode Active");
+        display.println(modemPresent ? "DMR Mode Active" : "DMR: NO MODEM!");
         drawDMRmiddle();
         break;
       case 1:

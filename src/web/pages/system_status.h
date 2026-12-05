@@ -32,6 +32,7 @@ extern String dnsFallbackIp;
 
 // MMDVM / Modem
 extern bool mmdvmReady;
+extern bool modemPresent;   // false = no answer from the modem at init
 extern String modemFirmwareVersion;
 extern uint32_t dmrRxFreq;
 extern uint32_t dmrTxFreq;
@@ -182,8 +183,9 @@ String getSystemStatusPageHTML()
 
   // MMDVM Hardware Status Card
   html += "  html += '<div class=\"card\"><h3>MMDVM Hardware Status</h3>';";
-  html += "  var mmdvmClass = data.mmdvm.ready ? 'connected' : 'disconnected';";
-  html += "  html += '<div class=\"status ' + mmdvmClass + '\">Status: ' + (data.mmdvm.ready ? 'Ready' : 'Not Ready') + '</div>';";
+  html += "  var noModem = data.mmdvm.ready && data.mmdvm.present === false;";
+  html += "  var mmdvmClass = (data.mmdvm.ready && !noModem) ? 'connected' : 'disconnected';";
+  html += "  html += '<div class=\"status ' + mmdvmClass + '\">Status: ' + (noModem ? 'No modem' : (data.mmdvm.ready ? 'Ready' : 'Not Ready')) + '</div>';";
   html += "  html += '<div class=\"metric\"><span class=\"metric-label\">RX Frequency:</span><span class=\"metric-value\">' + parseFloat(data.mmdvm.rxFreq).toFixed(4) + ' MHz</span></div>';";
   html += "  html += '<div class=\"metric\"><span class=\"metric-label\">TX Frequency:</span><span class=\"metric-value\">' + parseFloat(data.mmdvm.txFreq).toFixed(4) + ' MHz</span></div>';";
   html += "  html += '<div class=\"metric\"><span class=\"metric-label\">Color Code:</span><span class=\"metric-value\">' + data.mmdvm.colorCode + '</span></div>';";
@@ -196,6 +198,8 @@ String getSystemStatusPageHTML()
   html += "    if (data.mmdvm.modemChip) html += '<div class=\"metric\"><span class=\"metric-label\">Chip:</span><span class=\"metric-value\">' + data.mmdvm.modemChip + '</span></div>';";
   html += "    if (data.mmdvm.modemFwBy) html += '<div class=\"metric\"><span class=\"metric-label\">FW by:</span><span class=\"metric-value\">' + data.mmdvm.modemFwBy + '</span></div>';";
   html += "    if (data.mmdvm.modemGitId) html += '<div class=\"metric\"><span class=\"metric-label\">Git ID:</span><span class=\"metric-value\">' + data.mmdvm.modemGitId + '</span></div>';";
+  html += "  } else if (noModem) {";
+  html += "    html += '<div class=\"metric\"><span class=\"metric-label\">Modem Firmware:</span><span class=\"metric-value\">no response (check wiring / Modem Settings)</span></div>';";
   html += "  } else if (data.mmdvm.modemFirmware) {";
   html += "    html += '<div class=\"metric\"><span class=\"metric-label\">Modem Firmware:</span><span class=\"metric-value\">' + data.mmdvm.modemFirmware + '</span></div>';";
   html += "  }";
@@ -384,14 +388,19 @@ String getSystemStatusPageHTML()
   // MMDVM Hardware Status Card
   html += "<div class='card'>";
   html += "<h3>MMDVM Hardware Status</h3>";
-  String mmdvmClass = mmdvmReady ? "connected" : "disconnected";
-  html += "<div class='status " + mmdvmClass + "'>Status: " + (mmdvmReady ? "Ready" : "Not Ready") + "</div>";
+  bool noModem = mmdvmReady && !modemPresent;
+  String mmdvmClass = (mmdvmReady && !noModem) ? "connected" : "disconnected";
+  html += "<div class='status " + mmdvmClass + "'>Status: " + (noModem ? "No modem" : (mmdvmReady ? "Ready" : "Not Ready")) + "</div>";
   html += "<div class='metric'><span class='metric-label'>RX Frequency:</span><span class='metric-value'>" + String(dmrRxFreq / 1000000.0, 4) + " MHz</span></div>";
   html += "<div class='metric'><span class='metric-label'>TX Frequency:</span><span class='metric-value'>" + String(dmrTxFreq / 1000000.0, 4) + " MHz</span></div>";
   html += "<div class='metric'><span class='metric-label'>Color Code:</span><span class='metric-value'>" + String(dmrColorCode) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Power Level:</span><span class='metric-value'>" + String(dmrRfPower) + "</span></div>";
   // Parse modem firmware: "MMDVM_HS_Hat-v1.6.1 20260130 14.7456MHz ADF7021 FW by ... GitID #192cba3"
-  if (modemFirmwareVersion.length() > 0)
+  if (noModem)
+  {
+    html += "<div class='metric'><span class='metric-label'>Modem Firmware:</span><span class='metric-value'>no response (check wiring / Modem Settings)</span></div>";
+  }
+  else if (modemFirmwareVersion.length() > 0)
   {
     String fw = modemFirmwareVersion;
     int dashV = fw.indexOf("-v");
@@ -631,6 +640,7 @@ String getSystemStatusAPIJSON()
   // MMDVM Hardware Status
   json += "\"mmdvm\":{";
   json += "\"ready\":" + String(mmdvmReady ? "true" : "false") + ",";
+  json += "\"present\":" + String(modemPresent ? "true" : "false") + ",";
   json += "\"rxFreq\":" + String(dmrRxFreq / 1000000.0, 4) + ",";
   json += "\"txFreq\":" + String(dmrTxFreq / 1000000.0, 4) + ",";
   json += "\"colorCode\":" + String(dmrColorCode) + ",";

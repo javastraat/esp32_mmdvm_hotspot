@@ -1102,9 +1102,13 @@ void setup()
     modemWaitCount++;
   }
 
-  if (mmdvmReady)
+  if (mmdvmReady && modemPresent)
   {
     addLogMessage("[Setup] MMDVM Modem ready!");
+  }
+  else if (mmdvmReady)
+  {
+    addLogMessage("[Setup] No modem found - running without RF (network, display and web interface work)");
   }
   else
   {
