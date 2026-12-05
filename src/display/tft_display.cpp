@@ -644,6 +644,8 @@ static void drawLastHeardPage() {
     v.callsign = h.callsign; v.name = h.name; v.city = h.city; v.state = h.state; v.country = h.country;
     v.talkgroup = h.talkgroup; v.slot = h.slot; v.groupCall = h.groupCall;
     v.bottomLine = "LAST HEARD " + h.time.substring(0, 5);
+    if (!h.fromNetwork && h.berX10 >= 0)          // own RF call: time + bit error rate
+      v.bottomLine = "RF " + h.time.substring(0, 5) + " BER " + String(h.berX10 / 10) + "." + String(h.berX10 % 10) + "%";
   }
   drawCallView(v, 0);
 }

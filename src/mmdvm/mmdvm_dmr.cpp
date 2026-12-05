@@ -159,14 +159,20 @@ static bool     rfCallGroup[3] = {true, true, true};
 // Header/terminator: 195 BPTC bits vs. the re-encoded LC; voice A + data frames: 48 sync bits;
 // voice B-F: 15 EMB bits (QR code). No RSSI: the 2 extra bytes MMDVM_HS appends are a constant (0x002F).
 static int embErrors(const uint8_t *f);
+static bool rfEmbeddedLc(uint8_t slot, const uint8_t *frame33, uint32_t &src, uint32_t &dst, bool &group);
+static void rfEmbeddedLcReset();
 static uint32_t rfQBits = 0, rfQErrs = 0, rfQBadHdr = 0;
+static uint32_t rfQSrc = 0;           // caller of the measured call
+static float    rfLastBer = -1.0f;    // result of the last report (for the rf_ended event), -1 = none
 
 static void rfQualityReset() {
   rfQBits = rfQErrs = rfQBadHdr = 0;
 }
 
 static void rfQualityReport() {
-  if (rfQBits == 0) return;
+  if (rfQBits == 0) { rfLastBer = -1.0f; return; }
+  rfLastBer = 100.0f * rfQErrs / rfQBits;
+  if (rfQSrc) setDmrLastCallBer(String(rfQSrc), rfLastBer);   // call history / web / TFT
   char line[128];
   int n = snprintf(line, sizeof(line), "[DMR] RF quality: BER %.1f%% (%lu/%lu bits)",
                    100.0f * rfQErrs / rfQBits, (unsigned long)rfQErrs, (unsigned long)rfQBits);
@@ -210,8 +216,15 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
   p[15] = (slot == 2 ? 0x80 : 0x00) | (rfCallGroup[slot] ? 0x00 : 0x40) | flags;
   p[16] = rfNetStream >> 24; p[17] = rfNetStream >> 16; p[18] = rfNetStream >> 8; p[19] = rfNetStream;
   memcpy(&p[20], burst, 33);
-  p[53] = 0;     // BER (not measured yet)
-  p[54] = 0;     // RSSI (not measured yet)
+  p[53] = 0;     // BER (codec-level BER, as MMDVMHost sends it, is not computed)
+  p[54] = 0;     // RSSI (MMDVM_HS sends no usable value)
+#if ESPNOW_SENDER
+  if (dmrServerEspNow) {                     // relay node: back to the sender over ESP-NOW
+    espnowSendDmrUplink(p, sizeof(p));
+    rfNetFrames++;
+    return;
+  }
+#endif
   dmrUdp.beginPacket(dmrServer.c_str(), dmrPort);
   dmrUdp.write(p, sizeof(p));
   dmrUdp.endPacket();
@@ -225,8 +238,9 @@ static void startRfToNet(uint8_t slot) {
   rfNetSeq = 0;
   rfNetVoiceN = 0;
   rfNetFrames = 0;
+  rfLastBer = -1.0f;
   addLogMessage("[DMR] RF→Net: " + String(rfCallSrc[slot]) + "→" + (rfCallGroup[slot] ? "TG" : "") +
-                String(rfCallDst[slot]) + " slot=" + String(slot));
+                String(rfCallDst[slot]) + " slot=" + String(slot) + (dmrServerEspNow ? " (via ESP-NOW relay)" : ""));
   publishMqtt(mqttDmrTaskTopic.c_str(),
               ("{\"event\":\"rf2net\",\"src\":" + String(rfCallSrc[slot]) +
                ",\"dst\":" + String(rfCallDst[slot]) + ",\"slot\":" + String(slot) +
@@ -241,11 +255,17 @@ static void endRfToNet(const char *reason) {
   publishMqtt(mqttDmrTaskTopic.c_str(),
               ("{\"event\":\"rf_ended\",\"src\":" + String(rfCallSrc[rfNetSlot]) +
                ",\"dst\":" + String(rfCallDst[rfNetSlot]) + ",\"frames\":" + String(rfNetFrames) +
-               ",\"reason\":\"" + (reason ? reason : "terminator") + "\"}").c_str());
+               ",\"reason\":\"" + (reason ? reason : "terminator") + "\"" +
+               (rfLastBer >= 0 ? ",\"ber\":" + String(rfLastBer, 1) : String("")) + "}").c_str());
 }
 
 static bool rfNetCanSend() {
-  return !dmrServerEspNow && dmrLoggedIn && dmrState == DMR_STATE::CONNECTED;
+#if ESPNOW_SENDER
+  if (dmrServerEspNow) return espnowUplinkReady();    // relay node: via the sender
+#else
+  if (dmrServerEspNow) return false;
+#endif
+  return dmrLoggedIn && dmrState == DMR_STATE::CONNECTED;
 }
 
 // A call from the user's radio is on the air (decoded header, not yet ended): network audio waits.
@@ -269,6 +289,7 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
         uint32_t badBefore = (rfCallSrc[slot] == 0) ? rfQBadHdr : 0;   // garbled first header(s) of this call
         rfQualityReset();
         rfQBadHdr = badBefore;
+        rfQSrc = lc.src;
       }
       if (ok) { rfQBits += 195; rfQErrs += lc.bitErrors; } else rfQBadHdr++;
       rfQBits += 48; rfQErrs += dmrSyncErrors(burst);
@@ -291,17 +312,35 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       }
       // Forward headers and the terminator of a running stream (a later header copy may have bit
       // errors: the network side checks it again; the data type itself is protected by the slot type)
+      if (!header && rfCallSrc[slot] != 0) rfQualityReport();   // before rf_ended (carries the BER)
       if (rfNetActive && slot == rfNetSlot) {
         sendRfToNet(0x20 | dataType, burst);
         if (!header) endRfToNet(nullptr);
       }
-      if (!header) {                                  // terminator: call ends (display linger 2 s)
-        if (rfCallSrc[slot] != 0) rfQualityReport();
-        rfCallSrc[slot] = 0;
-      }
+      if (!header) rfCallSrc[slot] = 0;              // terminator: call ends (display linger 2 s)
     }
   } else {                                            // voice frame
-    if (rfCallSrc[slot] != 0) showRfCall(slot);       // keep the call on screen
+    if (rfCallSrc[slot] != 0) {
+      showRfCall(slot);                               // keep the call on screen
+    } else if (!(ctrl & 0x20)) {
+      // Late entry: the header was missed (e.g. hotspot was transmitting). Voice frames B-E carry
+      // the caller and destination as embedded LC: show the call. Not sent to the network: a
+      // stream only starts on a checked voice LC header.
+      uint32_t src, dst;
+      bool group;
+      if (rfEmbeddedLc(slot, burst, src, dst, group)) {
+        rfCallSrc[slot] = src;
+        rfCallDst[slot] = dst;
+        rfCallGroup[slot] = group;
+        rfQualityReset();
+        rfQSrc = src;
+        addLogMessage("[DMR] RF late entry TS" + String(slot) + ": " + String(src) + " -> " +
+                      (group ? "TG " : "ID ") + String(dst) + " (embedded LC, not sent to network)");
+        if (getCachedDmrUserInfo(src).isEmpty() && dmrLookupQueue != nullptr)
+          xQueueSend(dmrLookupQueue, &src, 0);
+        showRfCall(slot);
+      }
+    }
     if (ctrl & 0x20) { rfQBits += 48; rfQErrs += dmrSyncErrors(burst); }   // A: sync
     else             { rfQBits += 15; rfQErrs += embErrors(burst); }       // B-F: EMB
     if (rfNetActive && slot == rfNetSlot) {
@@ -640,9 +679,42 @@ static void processDMRDPacket(const uint8_t* packet, int len)
 }
 
 // ===== DMR Network: Handle incoming UDP packets + ESP-NOW injections =====
+#if ESPNOW_SENDER
+// Sender: RF calls from relay nodes (ESP-NOW uplink) → BrandMeister. The repeater ID is replaced by
+// this hotspot's own ID: BrandMeister only accepts packets for the logged-in repeater.
+static void forwardRelayUplink() {
+  static uint32_t lastStream = 0, frames = 0, upSrc = 0, upDst = 0;
+  EspNowDmrNetPacket ep;
+  while (xQueueReceive(espnowDmrUplinkQueue, &ep, 0) == pdTRUE) {
+    if (ep.type != ESPNOW_TYPE_DMR_UP || ep.len < 55 || memcmp(ep.data, "DMRD", 4) != 0) continue;
+    if (!dmrLoggedIn || dmrState != DMR_STATE::CONNECTED) continue;
+    uint32_t rpt = getDmrIdToSend();
+    ep.data[11] = rpt >> 24; ep.data[12] = rpt >> 16; ep.data[13] = rpt >> 8; ep.data[14] = rpt;
+    dmrUdp.beginPacket(dmrServer.c_str(), dmrPort);
+    dmrUdp.write(ep.data, ep.len);
+    dmrUdp.endPacket();
+    uint32_t stream = ((uint32_t)ep.data[16] << 24) | ((uint32_t)ep.data[17] << 16) |
+                      ((uint32_t)ep.data[18] << 8) | ep.data[19];
+    if (stream != lastStream) {
+      lastStream = stream;
+      frames = 0;
+      upSrc = ((uint32_t)ep.data[5] << 16) | ((uint32_t)ep.data[6] << 8) | ep.data[7];
+      upDst = ((uint32_t)ep.data[8] << 16) | ((uint32_t)ep.data[9] << 8) | ep.data[10];
+      addLogMessage("[DMR] Relay→Net: " + String(upSrc) + "→" + ((ep.data[15] & 0x40) ? "" : "TG") +
+                    String(upDst) + " slot=" + String((ep.data[15] & 0x80) ? 2 : 1) + " (ESP-NOW node)");
+    }
+    frames++;
+    if ((ep.data[15] & 0x30) == 0x20 && (ep.data[15] & 0x0F) == DMR_DT_TERMINATOR_WITH_LC)
+      addLogMessage("[DMR] Relay→Net ended: " + String(upSrc) + "→" + String(upDst) +
+                    " (" + String(frames) + " frames)");
+  }
+}
+#endif
+
 void handleDMRNetwork()
 {
 #if ESPNOW_SENDER
+  if (!dmrServerEspNow && espnowDmrUplinkQueue) forwardRelayUplink();
   // Relay mode: drain queued ESP-NOW DMRD packets each loop iteration.
   // The ESP-NOW receive callback (WiFi task context) enqueues; we process here
   // in the DMR task context — same as if the packet arrived via UDP.
@@ -916,10 +988,11 @@ void dmrTask(void *parameter)
     {
       dmrRfRxActive = false;
       // terminator lost: end the RF call and its network stream here
-      endRfToNet("no terminator");
       if (rfCallSrc[1] != 0 || rfCallSrc[2] != 0) rfQualityReport();
       else rfQualityReset();                          // RF without a decoded call: start clean next time
+      endRfToNet("no terminator");
       rfCallSrc[1] = rfCallSrc[2] = 0;
+      rfEmbeddedLcReset();                            // late entry: start fresh next time
     }
     // Network layer: end session after 3s silence — stop modem TX here (once per call),
     // NOT on a per-frame timer. The modem fills mid-call gaps with idle frames
@@ -1362,27 +1435,33 @@ static uint8_t taGetLCSS(const uint8_t* f) {
 //   0 = single fragment, 1 = first, 3 = continuation, 2 = last.
 // A full embedded LC is four fragments: first, continuation, continuation, last.
 // ---------------------------------------------------------------------------
-static bool     taRaw[128]     = {};  // fragments in received (interleaved) order
-static uint8_t  taFragments    = 0;   // fragments collected so far (0 = waiting for "first")
+// One collector per source: network frames (Talker Alias) and RF frames (late entry).
+struct EmbLcCollector {
+    bool    raw[128];     // fragments in received (interleaved) order
+    uint8_t fragments;    // fragments collected so far (0 = waiting for "first")
+};
+static EmbLcCollector netEmb = {};
+static EmbLcCollector rfEmb[3] = {};  // per slot (index 1, 2)
+
 static uint8_t  taBuf[28]      = {};  // TA payload: 4 blocks × 7 bytes
 static bool     taHaveBlock[4] = {};  // which TA blocks (header, 1, 2, 3) we have
 
 static void taReset() {
-    taFragments = 0;
-    memset(taRaw,       0, sizeof(taRaw));
+    netEmb.fragments = 0;
+    memset(netEmb.raw,  0, sizeof(netEmb.raw));
     memset(taBuf,       0, sizeof(taBuf));
     memset(taHaveBlock, 0, sizeof(taHaveBlock));
 }
 
 // The 32 embedded-signalling bits of a voice burst: low nibble of byte 14,
 // bytes 15..17, high nibble of byte 18.
-static void taCopyFragment(const uint8_t* f, uint8_t slot) {
+static void taCopyFragment(EmbLcCollector &c, const uint8_t* f, uint8_t slot) {
     uint64_t bits = ((uint64_t)(f[14] & 0x0F) << 28) |
                     ((uint64_t)f[15] << 20) |
                     ((uint64_t)f[16] << 12) |
                     ((uint64_t)f[17] << 4)  |
                     ((uint64_t)f[18] >> 4);
-    bool* dst = &taRaw[slot * 32];
+    bool* dst = &c.raw[slot * 32];
     for (int i = 0; i < 32; ++i)
         dst[i] = (bits >> (31 - i)) & 1U;
 }
@@ -1442,11 +1521,11 @@ static bool hammingFixRow(bool* row) {
 // except the last bit, which is matrix bit 127.
 // Returns the FLCO (6 bits) or 0xFF on any error.
 // ---------------------------------------------------------------------------
-static uint8_t taDecodeLC(uint8_t lcOut[9]) {
+static uint8_t taDecodeLC(const EmbLcCollector &c, uint8_t lcOut[9]) {
     bool m[128];
     for (uint32_t i = 0; i < 127; ++i)
-        m[(i * 16U) % 127U] = taRaw[i];
-    m[127] = taRaw[127];
+        m[(i * 16U) % 127U] = c.raw[i];
+    m[127] = c.raw[127];
 
     for (int r = 0; r < 7; ++r) {
         if (!hammingFixRow(&m[r * 16]))
@@ -1484,25 +1563,41 @@ static uint8_t taDecodeLC(uint8_t lcOut[9]) {
 
 // Store one embedded-signalling fragment. When the fourth ("last") fragment
 // arrives, decode the LC and return its FLCO; otherwise return 0xFF.
-static uint8_t taAccumulate(const uint8_t* frame33, uint8_t lcss, uint8_t lcOut[9]) {
+static uint8_t taAccumulate(EmbLcCollector &c, const uint8_t* frame33, uint8_t lcss, uint8_t lcOut[9]) {
     if (lcss == 1) {                          // first fragment: (re)start
-        taCopyFragment(frame33, 0);
-        taFragments = 1;
+        taCopyFragment(c, frame33, 0);
+        c.fragments = 1;
         return 0xFF;
     }
-    if (taFragments == 0) return 0xFF;        // not inside an LC
+    if (c.fragments == 0) return 0xFF;        // not inside an LC
 
-    if (lcss == 3 && taFragments < 3) {       // continuation
-        taCopyFragment(frame33, taFragments);
-        taFragments++;
+    if (lcss == 3 && c.fragments < 3) {       // continuation
+        taCopyFragment(c, frame33, c.fragments);
+        c.fragments++;
         return 0xFF;
     }
-    if (lcss == 2 && taFragments == 3) {      // last fragment
-        taCopyFragment(frame33, 3);
-        taFragments = 0;
-        return taDecodeLC(lcOut);
+    if (lcss == 2 && c.fragments == 3) {      // last fragment
+        taCopyFragment(c, frame33, 3);
+        c.fragments = 0;
+        return taDecodeLC(c, lcOut);
     }
     return 0xFF;
+}
+
+static void rfEmbeddedLcReset() {
+    rfEmb[1].fragments = rfEmb[2].fragments = 0;
+}
+
+// RF late entry: feed one voice frame B-F of `slot`; returns true with the caller and destination
+// when a complete voice embedded LC (FLCO 0 group / 3 private) passed its checks.
+static bool rfEmbeddedLc(uint8_t slot, const uint8_t* frame33, uint32_t &src, uint32_t &dst, bool &group) {
+    uint8_t lc[9] = {};
+    uint8_t flco = taAccumulate(rfEmb[slot], frame33, taGetLCSS(frame33), lc);
+    if (flco != 0 && flco != 3) return false;
+    dst   = ((uint32_t)lc[3] << 16) | ((uint32_t)lc[4] << 8) | lc[5];
+    src   = ((uint32_t)lc[6] << 16) | ((uint32_t)lc[7] << 8) | lc[8];
+    group = (flco == 0);
+    return src != 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1551,7 +1646,7 @@ static String tryExtractTA(const uint8_t* frame33, bool isNewTx) {
 
     uint8_t lcss = taGetLCSS(frame33);
     uint8_t lcBytes[9] = {};
-    uint8_t flco = taAccumulate(frame33, lcss, lcBytes);
+    uint8_t flco = taAccumulate(netEmb, frame33, lcss, lcBytes);
     if (flco == 0xFF) return "";
 
     // FLCO 4 = TA header, 5/6/7 = TA blocks 1..3

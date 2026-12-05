@@ -42,6 +42,7 @@ extern bool   espnowPocsagEnabled;
 // ── Packet types ───────────────────────────────────────────────────────────
 #define ESPNOW_TYPE_DMR_NET  0x10   // Raw DMRD Homebrew protocol packet
 #define ESPNOW_TYPE_POCSAG   0x11   // POCSAG page (RIC + functional + message)
+#define ESPNOW_TYPE_DMR_UP   0x12   // DMRD packet from a relay node's RF (node → sender → BrandMeister)
 
 // DMR packet — 62 bytes total, must be identical on sender and receiver.
 // data[] holds the raw DMRD UDP payload (header + 33-byte DMR frame, ~53-55 bytes).
@@ -62,11 +63,15 @@ struct __attribute__((packed)) EspNowPocsagPacket {
 // Queues for received ESP-NOW packets — polled by DMR/DAPNET tasks
 extern QueueHandle_t espnowDmrNetQueue;
 extern QueueHandle_t espnowPocsagQueue;
+extern QueueHandle_t espnowDmrUplinkQueue;   // sender: RF calls from relay nodes, drained by the DMR task
 
 // ── Public API ─────────────────────────────────────────────────────────────
 void initEspNow();
 void espnowSendDmrNetPacket(const uint8_t* dmrdPacket, uint8_t len);
 void espnowSendPocsagPacket(uint32_t ric, uint8_t functional, const String& message);
+// Relay node: send a DMRD packet of the user's RF call back to the sender (forwards it to BrandMeister)
+void espnowSendDmrUplink(const uint8_t* dmrdPacket, uint8_t len);
+bool espnowUplinkReady();
 
 #endif  // ESPNOW_SENDER
 

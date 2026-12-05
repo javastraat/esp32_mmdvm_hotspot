@@ -29,6 +29,7 @@
  * Payload layout (all <= 200 bytes — MeshPacket payload limit):
  *   MESH_APP_TEXT      (0x01): JSON {"ric":<uint32>,"func":<uint8>,"msg":"<string>"}
  *   MESH_APP_RAW       (0x02): raw DMRD bytes (max 60, DMRD frames are fixed ~53-55 bytes)
+ *   MESH_APP_DMR_UP    (0x03): raw DMRD bytes of a node's RF call (node → sender → BrandMeister)
  *   MESH_APP_HEARTBEAT (0x05): byte[0]=0x01
  *   MESH_APP_ANNOUNCE  (0x06): node name string
  */
@@ -106,6 +107,7 @@ void initEspNowDiscovery() {
 //   0x06  Announce  node broadcasts its name
 #define MESH_APP_TEXT       0x01
 #define MESH_APP_RAW        0x02
+#define MESH_APP_DMR_UP     0x03   // node RF → sender (uplink)
 #define MESH_APP_HEARTBEAT  0x05
 #define MESH_APP_ANNOUNCE   0x06
 
@@ -133,6 +135,7 @@ static int       _nodeCount = 0;
 
 QueueHandle_t espnowDmrNetQueue  = nullptr;
 QueueHandle_t espnowPocsagQueue  = nullptr;
+QueueHandle_t espnowDmrUplinkQueue = nullptr;
 
 extern bool espnowPocsagEnabled;
 
@@ -193,6 +196,17 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
     if (pkt.len > 60) pkt.len = 60;
     memcpy(pkt.data, packet->payload, pkt.len);
     xQueueSend(espnowDmrNetQueue, &pkt, 0);
+  }
+
+  // 0x03 → DMR uplink: a relay node's RF call, forwarded to BrandMeister by the sender
+  else if (packet->appId == MESH_APP_DMR_UP) {
+    if (!espnowSenderEnabled || !espnowDmrEnabled || dmrServerEspNow || espnowDmrUplinkQueue == nullptr) return;
+    if (packet->payloadLen < 55) return;
+    EspNowDmrNetPacket pkt = {};
+    pkt.type = ESPNOW_TYPE_DMR_UP;
+    pkt.len  = packet->payloadLen > 60 ? 60 : packet->payloadLen;
+    memcpy(pkt.data, packet->payload, pkt.len);
+    xQueueSend(espnowDmrUplinkQueue, &pkt, 0);
   }
 
   // 0x01 Text → POCSAG: JSON {"ric":<uint32>,"func":<uint8>,"msg":"<string>"}
@@ -288,6 +302,7 @@ void initEspNow() {
     addLogMessage("[MESH] Failed to create DMR queue");
     return;
   }
+  espnowDmrUplinkQueue = xQueueCreate(16, sizeof(EspNowDmrNetPacket));
   espnowPocsagQueue = xQueueCreate(8, sizeof(EspNowPocsagPacket));
   if (!espnowPocsagQueue) {
     addLogMessage("[MESH] Failed to create POCSAG queue");
@@ -302,6 +317,17 @@ void espnowSendDmrNetPacket(const uint8_t* dmrdPacket, uint8_t len) {
   // appId 0x02 Raw Hex: raw DMRD bytes
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
   mesh.send(broadcast, MESH_TYPE_DATA, MESH_APP_RAW, dmrdPacket, len, 4);
+}
+
+void espnowSendDmrUplink(const uint8_t* dmrdPacket, uint8_t len) {
+  if (!_meshReady || !dmrServerEspNow) return;
+  if (len > 60) len = 60;
+  uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  mesh.send(broadcast, MESH_TYPE_DATA, MESH_APP_DMR_UP, dmrdPacket, len, 4);
+}
+
+bool espnowUplinkReady() {
+  return _meshReady && dmrServerEspNow;
 }
 
 void espnowSendPocsagPacket(uint32_t ric, uint8_t functional, const String& message) {
