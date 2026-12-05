@@ -25,6 +25,7 @@
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
 #include "include/config.h"
+#include "src/display/tft_display.h"   // tftBatteryStatus (TFT boards)
 
 // External variables (if you have modem firmware version tracking)
 // extern String modemFirmwareVersion;
@@ -58,6 +59,16 @@ String getSystemInfoPageHTML()
 
   html += "<div class='metric'><span class='metric-label'>Board:</span><span class='metric-value'>" + String(BOARD.name) + " (" + String(BOARD.id) + ")</span></div>";
   html += "<div class='metric'><span class='metric-label'>Chip Model:</span><span class='metric-value'>" + String(ESP.getChipModel()) + "</span></div>";
+#if BOARD_HAS_TFT
+  {
+    float bv; int bp; bool usb;
+    if (tftBatteryStatus(bv, bp, usb)) {
+      String colour = usb || bp > 30 ? "inherit" : (bp > 10 ? "#fd7e14" : "#dc3545");
+      html += "<div class='metric'><span class='metric-label'>Battery:</span><span class='metric-value' style='color:" + colour + ";'>" +
+              String(bv, 2) + " V, " + (usb ? String("USB power / charging") : String(bp) + " %") + "</span></div>";
+    }
+  }
+#endif
   html += "<div class='metric'><span class='metric-label'>Chip Revision:</span><span class='metric-value'>" + String(ESP.getChipRevision()) + "</span></div>";
 
   // Chip ID from EFuse MAC

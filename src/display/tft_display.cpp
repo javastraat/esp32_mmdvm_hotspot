@@ -32,6 +32,7 @@
 #include "src/display/flags_data.h"
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows)
+#include "src/services/service_mqtt.h"  // publishMqtt (battery)
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -178,7 +179,7 @@ static float batterySmoothed() {
 static int16_t drawBattery(int16_t rightX, int16_t y) {
   const int16_t SLOT_W = 4 * 6;
   if (!BOARD.hasBattery) return rightX;
-  float v = batterySmoothed();
+  float v = batteryAvg > 0 ? batteryAvg : batterySmoothed();   // sampled every 2 s in the task loop
   int pct = batteryPercent(v);
   String txt = onUsb ? String("USB") : String(pct) + "%";
   uint16_t colour = (onUsb || pct > 30) ? C_GREEN : (pct > 10 ? C_ORANGE : RGB565_RED);
@@ -963,6 +964,61 @@ static void drawPage() {
   }
 }
 
+// ---- Battery reporting (web + MQTT) ------------------------------------------------------------
+extern String mqttSensorTaskTopic;
+static void batteryReport() {
+  static unsigned long lastSample = 0, lastMqtt = 0;
+  static bool lowWarned = false;
+  if (!BOARD.hasBattery || millis() - lastSample < 2000) return;
+  lastSample = millis();
+  float v = batterySmoothed();
+  int pct = batteryPercent(v);
+  if (!onUsb && pct <= 10 && !lowWarned) {             // once, until it is charged again
+    lowWarned = true;
+    addLogMessage("[Battery] LOW: " + String(pct) + " % (" + String(v, 2) + " V) - connect USB");
+    publishMqtt(mqttSensorTaskTopic.c_str(), ("{\"event\":\"battery_low\",\"volts\":" + String(v, 2) +
+                                              ",\"percent\":" + String(pct) + "}").c_str());
+  } else if (onUsb || pct >= 15) {
+    lowWarned = false;
+  }
+  if (lastMqtt == 0 || millis() - lastMqtt >= 60000) {  // every minute
+    lastMqtt = millis();
+    publishMqtt(mqttSensorTaskTopic.c_str(), ("{\"event\":\"battery\",\"volts\":" + String(v, 2) +
+                                              ",\"percent\":" + String(pct) + ",\"usb\":" +
+                                              (onUsb ? "true" : "false") + "}").c_str());
+  }
+}
+
+bool tftBatteryStatus(float &volts, int &percent, bool &usb) {
+  if (!BOARD.hasBattery || batteryAvg <= 0) return false;
+  volts = batteryAvg;
+  percent = batteryPercent(batteryAvg);
+  usb = onUsb;
+  return true;
+}
+
+// ---- Screen timeout: backlight off after N minutes without activity (0 = never) --------------
+// Activity = button, web brightness change, call / page / system message on screen. The first button
+// press only wakes the screen. The backlight step itself (brightness) is not changed.
+extern uint8_t tftScreenTimeoutMin;      // Settings (NVS "tft_timeout")
+static unsigned long lastUserActivity = 0;
+static bool screenAsleep = false;
+
+static bool wakeScreen() {               // returns true when it was asleep
+  lastUserActivity = millis();
+  if (!screenAsleep) return false;
+  screenAsleep = false;
+  setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+  return true;
+}
+
+static void screenTimeoutCheck() {
+  if (screenAsleep || tftScreenTimeoutMin == 0 || BRIGHTNESS_STEPS[brightnessStep] == 0) return;
+  if (millis() - lastUserActivity < (unsigned long)tftScreenTimeoutMin * 60000UL) return;
+  screenAsleep = true;
+  setBacklight(0);
+}
+
 static void tftTask(void *) {
   addLogMessage("[TFT Task] Started (" + String(BOARD.name) + ")");
 
@@ -1009,6 +1065,7 @@ static void tftTask(void *) {
   addLogMessage("[TFT Task] Display ready " + String(panel->width()) + "x" + String(panel->height()));
 
   bootScreenWithRecovery();
+  lastUserActivity = millis();
 
   unsigned long lastDraw = 0;
   unsigned long lastActivity = 0;
@@ -1021,6 +1078,7 @@ static void tftTask(void *) {
     int req = requestedStep;
     if (req >= 0) {                                   // brightness / power from the web interface
       requestedStep = -1;
+      wakeScreen();
       brightnessStep = req;
       if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
       setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
@@ -1028,6 +1086,11 @@ static void tftTask(void *) {
       lastDraw = 0;
     }
     int b1 = pollButton(button1);
+    int b2 = pollButton(button2);
+    if ((b1 || b2) && wakeScreen()) {                 // asleep: the first press only wakes the screen
+      b1 = b2 = 0;
+      lastDraw = 0;
+    }
     if (b1 == 1) {                                    // short: brightness full → mid → dim → off
       brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
       if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
@@ -1039,7 +1102,7 @@ static void tftTask(void *) {
       cwidTestRequested = true;
       addLogMessage("[TFT Task] CW ID triggered by button hold");
     }
-    if (pollButton(button2) == 1) {                   // next screen (manual mode for 15 s)
+    if (b2 == 1) {                                    // next screen (manual mode for 15 s)
       page = (page + 1) % PAGE_COUNT;
       lastButtonMs = millis();
       lastDraw = 0;
@@ -1072,7 +1135,10 @@ static void tftTask(void *) {
       }
       if (!shown && activityShown) lastDraw = 0;     // activity ended: back to the page at once
       activityShown = shown;
+      if (shown) wakeScreen();                       // calls / pages / system messages wake the screen
     }
+    batteryReport();
+    screenTimeoutCheck();
     if (snapshotRequested && !activityShown) lastDraw = 0;   // web wants a frame: draw now
     // idle page: once per second, faster while DMRD packets flow (so the data arrows light up)
     unsigned long pageInterval = (dataFlowing(dmrLastNetTxMs) || dataFlowing(dmrLastNetRxMs)) ? 150 : 1000;

@@ -243,6 +243,12 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "<button id='tft-br-mid'  onclick='setTftBrightness(\"mid\")'  style='padding:3px 10px;border-radius:6px;border:1px solid #555;cursor:pointer;font-size:0.8em;'>Mid</button>";
   html += "<button id='tft-br-full' onclick='setTftBrightness(\"full\")' style='padding:3px 10px;border-radius:6px;border:1px solid #555;cursor:pointer;font-size:0.8em;'>Full</button>";
   html += "</div>";
+  html += "<div style='display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;'>";
+  html += "<span style='font-size:0.85em;color:var(--text-secondary);'>Screen timeout</span>";
+  html += "<select id='tft-timeout' onchange='setTftTimeout(this.value)' style='font-size:0.8em;padding:2px 6px;'>";
+  html += "<option value='0'>Never</option><option value='1'>1 min</option><option value='5'>5 min</option>";
+  html += "<option value='15'>15 min</option><option value='30'>30 min</option><option value='60'>60 min</option></select>";
+  html += "</div>";
   html += "</div>";
 
 #else
@@ -316,6 +322,9 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "function toggleTftPower(){fetch('/api/tft-power',{method:'POST'}).then(function(){setTimeout(refreshTftState,300);}).catch(function(){});}";
   html += "function setTftBrightness(l){fetch('/api/tft-brightness?level='+l,{method:'POST'}).then(function(r){return r.json();}).then(setTftState).catch(function(){});}";
   html += "refreshTftState(); setInterval(refreshTftState,5000);";
+  html += "function setTftTimeout(m){fetch('/api/tft-timeout?min='+m,{method:'POST'}).catch(function(){});}";
+  html += "fetch('/api/tft-timeout').then(function(r){return r.json();}).then(function(d){var s=document.getElementById('tft-timeout'); if(!s) return;";
+  html += "if(![].some.call(s.options,function(o){return o.value==d.min;})){var o=document.createElement('option');o.value=d.min;o.text=d.min+' min';s.add(o);} s.value=d.min;}).catch(function(){});";
   // (script tag stays open: the DMR activity JS below continues in the same <script>, as with the OLED)
 
 #else
