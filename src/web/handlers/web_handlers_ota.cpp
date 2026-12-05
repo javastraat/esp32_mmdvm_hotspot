@@ -305,7 +305,7 @@ void registerOtaRoutes()
     mmdvmTxPin    = MMDVM_TX_PIN;
     mmdvmBootPin  = MMDVM_BOOT_PIN;
     mmdvmResetPin = MMDVM_RESET_PIN;
-    mmdvmWakeupPin = -1;
+    mmdvmWakeupPin = MMDVM_WAKEUP_PIN;   // board default (ETH-Elite: 13, T-Display: none)
     mmdvmBaudrate  = MMDVM_SERIAL_BAUD;
     mmdvmDebug     = MMDVM_DEBUG;
     saveSettings();

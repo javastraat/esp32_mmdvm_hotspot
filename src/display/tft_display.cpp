@@ -767,7 +767,12 @@ static void drawPage() {
 static void tftTask(void *) {
   addLogMessage("[TFT Task] Started (" + String(BOARD.name) + ")");
 
-  if (BOARD.tftPowerPin >= 0) {
+  // Display power. The commercial 1.9" TFT hotspot uses this GPIO (15) as modem wakeup instead
+  // (preset in Modem Settings): then the modem owns the pin and the display is powered anyway.
+  extern int mmdvmWakeupPin;
+  if (BOARD.tftPowerPin >= 0 && mmdvmWakeupPin == BOARD.tftPowerPin) {
+    addLogMessage("[TFT Task] GPIO " + String(BOARD.tftPowerPin) + " is the modem wakeup: display power pin not used");
+  } else if (BOARD.tftPowerPin >= 0) {
     pinMode(BOARD.tftPowerPin, OUTPUT);
     digitalWrite(BOARD.tftPowerPin, HIGH);
   }

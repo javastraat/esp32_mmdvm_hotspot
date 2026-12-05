@@ -104,6 +104,34 @@ String getSystemModemPageHTML()
   html += "<span class='metric-label'>Modem debug log:</span>";
   html += "<label class='switch'><input type='checkbox' id='mmdvm-debug'" + String(mmdvmDebug ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
+  // Board presets: fill in the modem pins for a known board (then Save). Values: RX, TX, BOOT0, RESET, WAKEUP.
+  {
+    struct PinPreset { const char *name; int rx, tx, boot, reset, wakeup; };
+    static const PinPreset PRESETS[] = {
+      {"ETH-Elite + JumboSPOT",               44, 43,  4, 13, 13},
+      {"LilyGO T-Display-S3 + JumboSPOT",     44, 43, 17, 18, -1},
+      {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15},
+    };
+    int match = -1;
+    for (int i = 0; i < 3; i++) {
+      const PinPreset &p = PRESETS[i];
+      if (p.rx == mmdvmRxPin && p.tx == mmdvmTxPin && p.boot == mmdvmBootPin &&
+          p.reset == mmdvmResetPin && p.wakeup == mmdvmWakeupPin) match = i;
+    }
+    html += "<div class='metric'>";
+    html += "<span class='metric-label'>Board preset:</span>";
+    html += "<select id='mmdvm-preset' onchange='applyModemPreset(this)' style='max-width:60%;'>";
+    html += "<option value=''" + String(match < 0 ? " selected" : "") + ">Custom</option>";
+    for (int i = 0; i < 3; i++) {
+      const PinPreset &p = PRESETS[i];
+      html += "<option value='" + String(p.rx) + "," + String(p.tx) + "," + String(p.boot) + "," + String(p.reset) + "," +
+              String(p.wakeup) + "'" + (match == i ? " selected" : "") + ">" + p.name + "</option>";
+    }
+    html += "</select>";
+    html += "</div>";
+    html += "<p style='font-size:0.8em;color:#666;margin:4px 0 0;'>Pick your board and press Save. "
+            "The commercial 1.9\" board uses GPIO 15 as modem wakeup (on a LilyGO T-Display-S3 that pin powers the display).</p>";
+  }
   html += "<details style='margin-top:10px;'>";
   html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;'>Advanced Pin Configuration</summary>";
   html += "<div style='margin-top:8px;'>";
@@ -263,6 +291,14 @@ String getSystemModemPageHTML()
   html += "  showConfirm('Reset modem settings to defaults?', function() {\n";
   html += "    fetch('/api/reset-modem-settings', {method: 'POST'}).then(r => r.text()).then(msg => { saveAndReboot(msg); });\n";
   html += "  });\n";
+  html += "}\n";
+
+  // Board preset → fill in the pin fields (saved with the normal Save button)
+  html += "function applyModemPreset(sel) {\n";
+  html += "  if (!sel.value) return;\n";
+  html += "  var v = sel.value.split(',');\n";
+  html += "  ['mmdvm-rx-pin','mmdvm-tx-pin','mmdvm-boot-pin','mmdvm-reset-pin','mmdvm-wakeup-pin'].forEach(function(id, i) { document.getElementById(id).value = v[i]; });\n";
+  html += "  var d = sel.closest('.card').querySelector('details'); if (d) d.open = true;\n";
   html += "}\n";
 
   // CW ID Settings
