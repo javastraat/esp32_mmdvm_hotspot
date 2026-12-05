@@ -40,6 +40,7 @@
 #include "src/services/system_espnow.h"
 #include "src/system/system_heapdebug.h"
 #include "src/mmdvm/dmr_lc.h"
+#include "src/mmdvm/dmr_encode.h"
 
 // SD card status from system_sdcard.h
 extern bool sdCardMounted;
@@ -160,6 +161,7 @@ static bool     rfCallGroup[3] = {true, true, true};
 // voice B-F: 15 EMB bits (QR code). No RSSI: the 2 extra bytes MMDVM_HS appends are a constant (0x002F).
 static int embErrors(const uint8_t *f);
 static bool rfEmbeddedLc(uint8_t slot, const uint8_t *frame33, uint32_t &src, uint32_t &dst, bool &group);
+static bool dmrTestTxActive = false;   // DMR test transmission running (see startDmrTestTx)
 static void rfEmbeddedLcReset();
 static uint32_t rfQBits = 0, rfQErrs = 0, rfQBadHdr = 0;
 static uint32_t rfQSrc = 0;           // caller of the measured call
@@ -375,6 +377,64 @@ static volatile int dmrTxHead = 0;
 static volatile int dmrTxTail = 0;
 
 
+// ===== DMR test transmission (web button) =====
+// ~2 s on TS2 from the user's own DMR ID to TG 9 (local, never reaches BrandMeister): 3 voice LC
+// headers, 6 silent voice superframes with the embedded LC, 2 terminators. Built by dmr_encode.cpp.
+// Only when nothing else uses the modem; network audio is held back while it runs.
+volatile bool dmrTestTxRequested = false;
+static const uint32_t DMR_TEST_TG = 9;
+static const uint8_t  DMR_TEST_SLOT = 2;
+
+static bool enqueueTxFrame(uint8_t cmd, uint8_t ctrl, const uint8_t *burst33) {
+  int nextHead = (dmrTxHead + 1) % DMR_TX_BUFFER_SIZE;
+  if (nextHead == dmrTxTail) return false;   // full
+  DmrTxFrame &f = dmrTxBuffer[dmrTxHead];
+  f.data[0] = ctrl;
+  memcpy(&f.data[1], burst33, 33);
+  f.cmd   = cmd;
+  f.valid = true;
+  dmrTxHead = nextHead;
+  return true;
+}
+
+static void startDmrTestTx() {
+  String cs = userCallsign;
+  cs.trim();
+  cs.toUpperCase();
+  if (cs.length() < 3 || cs == "N0CALL" || cs == "NOCALL") {
+    addLogMessage("[DMR] Test transmission refused: no callsign set");
+    return;
+  }
+  if (userDmrId == 0 || userDmrId > 16776415) {
+    addLogMessage("[DMR] Test transmission refused: no valid DMR ID set");
+    return;
+  }
+  if (!mmdvmReady || dmrTxActive || netRxActive || dmrRfRxActive || rfCallBusy() ||
+      pocsagTxInProgress || dmrTxHead != dmrTxTail) {
+    addLogMessage("[DMR] Test transmission refused: modem busy (call or POCSAG active), try again");
+    return;
+  }
+  uint8_t cmd = (DMR_TEST_SLOT == 1) ? CMD_DMR_DATA1 : CMD_DMR_DATA2;
+  uint8_t lc[12], burst[33];
+  bool emb[128];
+  dmrBuildFullLc(DMR_DT_VOICE_LC_HEADER, userDmrId, DMR_TEST_TG, true, lc);
+  dmrBuildDataBurst(DMR_DT_VOICE_LC_HEADER, dmrColorCode, lc, burst);
+  for (int i = 0; i < 3; i++) enqueueTxFrame(cmd, 0x40 | DMR_DT_VOICE_LC_HEADER, burst);
+  dmrBuildEmbeddedLc(userDmrId, DMR_TEST_TG, true, emb);
+  for (int sf = 0; sf < 6; sf++) {
+    for (uint8_t n = 0; n < 6; n++) {
+      dmrBuildVoiceBurst(n, dmrColorCode, emb, burst);
+      enqueueTxFrame(cmd, n == 0 ? 0x20 : n, burst);   // control: voice sync / voice frame number
+    }
+  }
+  dmrBuildFullLc(DMR_DT_TERMINATOR_WITH_LC, userDmrId, DMR_TEST_TG, true, lc);
+  dmrBuildDataBurst(DMR_DT_TERMINATOR_WITH_LC, dmrColorCode, lc, burst);
+  for (int i = 0; i < 2; i++) enqueueTxFrame(cmd, 0x40 | DMR_DT_TERMINATOR_WITH_LC, burst);
+  dmrTestTxActive = true;
+  addLogMessage("[DMR] Test transmission: " + String(userDmrId) + "→TG" + String(DMR_TEST_TG) +
+                " slot=" + String(DMR_TEST_SLOT) + " CC" + String(dmrColorCode) + " (2 s, silence)");
+}
+
 // ===== Helper: get the DMR ID to send (with ESSID if set) =====
 static uint32_t getDmrIdToSend()
 {
@@ -562,6 +622,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
 
   // RF has priority: while the user's radio is transmitting, a simplex hotspot must not key up.
   // The network call is dropped meanwhile; after the user releases it is picked up as a new call.
+  if (dmrTestTxActive) return;                 // test transmission owns the modem (a few seconds)
   static uint32_t heldSrc = 0;                 // log "held" once per call
   if (!rfCallBusy()) heldSrc = 0;
   if (rfCallBusy()) {
@@ -1013,6 +1074,12 @@ void dmrTask(void *parameter)
       publishMqtt(mqttDmrTaskTopic.c_str(), json.c_str());
     }
 
+    // ===== 4b. DMR test transmission (requested from the web interface) =====
+    if (dmrTestTxRequested) {
+      dmrTestTxRequested = false;
+      startDmrTestTx();
+    }
+
     // ===== 5. Paced DMR TX to modem (skip if POCSAG owns modem) =====
     static unsigned long lastTxPaced = 0;
     if (dmrTxTail != dmrTxHead && !pocsagTxInProgress)
@@ -1035,6 +1102,15 @@ void dmrTask(void *parameter)
           lastTxPaced = nowPaced;
         }
       }
+    }
+    // Test transmission: all frames handed to the modem → let it finish on air, then stop TX
+    if (dmrTestTxActive && dmrTxTail == dmrTxHead && millis() - lastTxPaced > 500) {
+      dmrTestTxActive = false;
+      if (dmrTxActive) {
+        writeDMRStart(false);
+        dmrTxActive = false;
+      }
+      addLogMessage("[DMR] Test transmission done");
     }
 
     // ===== 6. Process incoming modem serial frames =====

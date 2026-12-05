@@ -53,6 +53,8 @@ extern String hotspotLocation;
 extern String hotspotDescription;
 extern String hotspotUrl;
 extern String dmrApiUrl;
+extern bool   modeDmrEnabled;
+extern volatile bool dmrTestTxRequested;
 extern String qrzLookupUrl;
 extern void saveSettings();
 
@@ -181,6 +183,24 @@ void registerDmrSettingsRoutes()
 
     addLogMessage("[Settings] DMR network reset to defaults");
     server.send(200, "text/plain", "DMR network reset to defaults"); });
+
+  // DMR test transmission: the DMR task checks the modem state and logs the result
+  server.on("/api/dmr-test-tx", HTTP_POST, []()
+            {
+    String cs = userCallsign;
+    cs.trim();
+    cs.toUpperCase();
+    if (!modeDmrEnabled) { server.send(200, "text/plain", "DMR mode is off"); return; }
+    if (cs.length() < 3 || cs == "N0CALL" || cs == "NOCALL") {
+      server.send(200, "text/plain", "Set your callsign first (Hotspot Config)"); return;
+    }
+    if (userDmrId == 0 || userDmrId > 16776415) {
+      server.send(200, "text/plain", "Set a valid DMR ID first (Hotspot Config)"); return;
+    }
+    dmrTestTxRequested = true;
+    addLogMessage("[Settings] DMR test transmission requested");
+    server.send(200, "text/plain", "DMR test transmission queued: " + userCallsign + " (" + String(userDmrId) +
+                ") to TG 9, TS2. If the modem is busy, the log says so."); });
 
   // Hotspot Info Settings
   server.on("/api/save-hotspot", HTTP_POST, []()
