@@ -20,6 +20,14 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/boards/board.h"
+
+// --- MMDVM modem pins in use (Modem Settings, NVS; defaults from the board profile) ---
+extern int mmdvmRxPin;
+extern int mmdvmTxPin;
+extern int mmdvmBootPin;
+extern int mmdvmResetPin;
+extern int mmdvmWakeupPin;
 
 // --- LED/Button ---
 extern int buttonPin;
@@ -58,6 +66,51 @@ String getSystemHardwarePageHTML()
 
   html += "<div class='admin-grid'>";
 
+#if BOARD_HAS_TFT
+  // TFT boards: the pins are fixed by the board (compiled-in board profile, src/boards/), the firmware
+  // does not use the LED/OLED/SD settings below → read-only overview instead of editable cards
+  auto pinRow = [&](const char *label, const String &value) {
+    html += "<div class='metric'><span class='metric-label'>" + String(label) + "</span><span>" + value + "</span></div>";
+  };
+  auto pin = [](int p) { return p >= 0 ? String("GPIO ") + String(p) : String("-"); };
+  String dataPins;
+  for (int i = 0; i < 8; i++) dataPins += (i ? ", " : "") + String(BOARD.tftDataPins[i]);
+
+  html += "<div class='card'>";
+  html += "<h3>Display</h3>";
+  pinRow("Type:", "ST7789 TFT " + String(BOARD.tftHeight) + "x" + String(BOARD.tftWidth) + ", 8-bit parallel");
+  pinRow("Data D0-D7:", "GPIO " + dataPins);
+  pinRow("WR / RD:", pin(BOARD.tftWrPin) + " / " + pin(BOARD.tftRdPin));
+  pinRow("CS / DC / RST:", pin(BOARD.tftCsPin) + " / " + pin(BOARD.tftDcPin) + " / " + pin(BOARD.tftRstPin));
+  pinRow("Backlight:", pin(BOARD.tftBacklightPin));
+  pinRow("Display power:", pin(BOARD.tftPowerPin));
+  html += "</div>";
+
+  html += "<div class='card'>";
+  html += "<h3>Buttons &amp; Battery</h3>";
+  pinRow("Button 1:", pin(BOARD.buttonPin) + " (brightness, hold = CW ID)");
+  pinRow("Button 2:", pin(BOARD.button2Pin) + " (next screen)");
+  pinRow("Status LED:", BOARD.ledPin >= 0 ? pin(BOARD.ledPin) : String("none"));
+  pinRow("Battery:", BOARD.hasBattery ? pin(BOARD.batteryPin) + " (ADC, 1:2 divider)" : String("none"));
+  html += "</div>";
+
+  html += "<div class='card'>";
+  html += "<h3>MMDVM Modem</h3>";
+  // the pins in use (Modem Settings); defaults come from the board profile
+  pinRow("ESP32 RX / TX:", pin(mmdvmRxPin) + " / " + pin(mmdvmTxPin));
+  pinRow("BOOT0 / RESET:", pin(mmdvmBootPin) + " / " + pin(mmdvmResetPin));
+  pinRow("Wakeup:", mmdvmWakeupPin >= 0 ? pin(mmdvmWakeupPin) : String("none (GPIO 15 = display power)"));
+  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Change in <a href='/system-modem' "
+          "style='color:var(--link-color);'>Modem Settings</a>.</p>";
+  html += "</div>";
+
+  html += "</div>"; // Close admin-grid
+
+  html += "<div class='info' style='margin-top:20px'>";
+  html += "<strong>" + String(BOARD.name) + ":</strong> these pins are fixed by the board and built into the firmware. "
+          "This board has no SD card slot, no Ethernet and no OLED (Ethernet + SD card: LilyGO T-ETH-Elite).";
+  html += "</div>";
+#else
   // Card 1: LED & Button Settings
   html += "<div class='card'>";
   html += "<h3>LED & Button Settings</h3>";
@@ -175,6 +228,7 @@ String getSystemHardwarePageHTML()
   html += "<div class='info' style='margin-top:20px'>";
   html += "<strong>Note:</strong> After changing settings, click Save All &amp; Reboot for all changes to take effect.";
   html += "</div>";
+#endif
 
   // JavaScript functions
   html += "<script>";
