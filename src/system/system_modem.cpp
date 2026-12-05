@@ -24,6 +24,7 @@
 // Global modem state
 bool mmdvmReady = false;
 bool mmdvmWakeupActive = false;
+bool modemPresent = false;          // see system_modem.h
 TaskHandle_t modemTaskHandle = NULL;
 
 // Set to true by the /api/test-cwid handler to trigger an immediate CW ID.
@@ -364,7 +365,7 @@ void setupMMDVM()
     }
   }
 
-  addLogMessage("[MODEM Task] MMDVM wakeup active (SVC LED should be blinking)");
+  addLogMessage("[MODEM Task] Wakeup commands sent");
   publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"wakeup_active\"}");
 
   // Clear any stale data from wakeup phase
@@ -619,6 +620,7 @@ void setupMMDVM()
 
   // Mark modem as ready (even without version, commands are working)
   // The modem responds to frequency and config commands even if version read fails
+  modemPresent = modemAnswered || (modemFirmwareVersion.length() > 0 && modemFirmwareVersion != "Unknown");
   if (modemFirmwareVersion.length() > 0 && modemFirmwareVersion != "Unknown")
   {
     mmdvmReady = true;

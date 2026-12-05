@@ -71,6 +71,9 @@ extern volatile bool cwidTestRequested;
 
 // Modem state
 extern bool mmdvmReady;
+// false = the modem gave no answer at all during init (not connected / no power / wrong pins):
+// the hotspot keeps running without RF; web, TFT and OLED show "NO MODEM"
+extern bool modemPresent;
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 

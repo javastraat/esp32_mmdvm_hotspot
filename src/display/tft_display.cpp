@@ -29,6 +29,8 @@
 #include "src/system/system_activity.h"
 #include "src/display/worldmap_data.h"
 #include "src/display/flags_data.h"
+#include "src/system/system_modem.h"   // mmdvmReady, modemPresent
+#include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows)
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -140,8 +142,9 @@ static float batteryVolts() {
 }
 
 // Battery or USB indicator, right-aligned at (rightX, y), text size 1
-static void drawBattery(int16_t rightX, int16_t y) {
-  if (!BOARD.hasBattery) return;
+// Returns the left x of what was drawn (rightX when nothing)
+static int16_t drawBattery(int16_t rightX, int16_t y) {
+  if (!BOARD.hasBattery) return rightX;
   float v = batteryVolts();
   String txt = (v > 4.3f) ? String("USB") : String(batteryPercent(v)) + "%";
   int pct = batteryPercent(v);
@@ -150,6 +153,82 @@ static void drawBattery(int16_t rightX, int16_t y) {
   g->setTextColor(colour);
   g->setCursor(rightX - (int16_t)txt.length() * 6, y);
   g->print(txt);
+  return rightX - (int16_t)txt.length() * 6;
+}
+
+// ---- Status icons (phone style), right to left before the battery: WiFi, network, modem ----------
+// Each icon is 15 px wide, 14 px high, drawn with lines/rectangles (no bitmaps). Room for more later
+// (e.g. Bluetooth): add a draw function and one line in drawStatusIcons().
+extern bool dmrServerEspNow;
+static const uint16_t C_ICON_OFF = RGB565(70, 85, 95);
+
+static void iconWifi(int16_t x, int16_t y) {           // 4 signal bars from the RSSI (15 x 14)
+  bool up = WiFi.status() == WL_CONNECTED;
+  int rssi = up ? WiFi.RSSI() : -100;
+  int bars = !up ? 0 : rssi > -55 ? 4 : rssi > -65 ? 3 : rssi > -75 ? 2 : 1;
+  for (int i = 0; i < 4; i++) {
+    int16_t h = 5 + i * 3;
+    g->fillRect(x + i * 4, y + 14 - h, 3, h, i < bars ? C_GREEN : C_ICON_OFF);
+  }
+  if (!up) {                                            // cross: not connected
+    g->drawLine(x + 9, y, x + 15, y + 6, RGB565_RED);
+    g->drawLine(x + 15, y, x + 9, y + 6, RGB565_RED);
+  }
+}
+
+// BrandMeister data arrows (15 x 14): ↑ RF → network (green, like the RX badge), ↓ network → RF
+// (red, like the TX badge). Dim when connected and idle, bright while DMRD packets flow
+// (last packet in that direction < DATA_LIT_MS ago). Grey = DMR off, orange = connecting.
+static const unsigned long DATA_LIT_MS = 200;
+static bool dataFlowing(unsigned long lastMs) { return lastMs != 0 && millis() - lastMs < DATA_LIT_MS; }
+
+static void iconNetwork(int16_t x, int16_t y, bool upActive, bool downActive) {
+  uint16_t upC, downC;
+  if (!modeDmrEnabled) {
+    upC = downC = C_ICON_OFF;
+  } else if (!(dmrLoggedIn || dmrServerEspNow)) {
+    upC = downC = C_ORANGE;
+  } else {
+    upC   = upActive   ? RGB565(60, 230, 90)  : RGB565(25, 90, 40);    // bright / dim green
+    downC = downActive ? RGB565(255, 60, 60)  : RGB565(100, 30, 30);   // bright / dim red
+  }
+  // up arrow (left): RF → network
+  g->fillTriangle(x + 3, y, x, y + 5, x + 6, y + 5, upC);
+  g->fillRect(x + 2, y + 5, 3, 9, upC);
+  // down arrow (right): network → RF
+  g->fillRect(x + 10, y, 3, 9, downC);
+  g->fillTriangle(x + 11, y + 14, x + 8, y + 9, x + 14, y + 9, downC);
+}
+
+static void iconModem(int16_t x, int16_t y) {           // radio mast with waves (15 x 14)
+  bool ok = modemPresent;
+  uint16_t c = !mmdvmReady ? C_ICON_OFF : ok ? C_GREEN : RGB565(220, 50, 50);
+  int16_t cx = x + 7;
+  g->fillRect(cx - 1, y + 6, 2, 8, c);                  // mast
+  g->fillCircle(cx, y + 5, 2, c);                       // top
+  // inner waves (just around the top) and outer waves, left and right
+  auto wave = [&](int16_t dx, int16_t bulge, int16_t top, int16_t bottom) {   // ( or ) shape
+    int16_t mid = (top + bottom) / 2;
+    g->drawLine(cx + dx, y + top, cx + dx + bulge, y + mid, c);
+    g->drawLine(cx + dx + bulge, y + mid, cx + dx, y + bottom, c);
+  };
+  wave(-4, -1, 2, 8);  wave(4, 1, 2, 8);                // inner waves
+  wave(-6, -2, 0, 10); wave(6, 2, 0, 10);               // outer waves
+  if (mmdvmReady && !ok) {                              // slash: no modem
+    g->drawLine(x, y + 14, x + 14, y, RGB565_WHITE);
+    g->drawLine(x + 1, y + 14, x + 15, y, RGB565_WHITE);
+  }
+}
+
+// Draws the icons right-aligned ending at rightX; returns their left x
+static int16_t drawStatusIcons(int16_t rightX, int16_t y) {
+  bool upActive = dataFlowing(dmrLastNetTxMs);
+  bool downActive = dataFlowing(dmrLastNetRxMs);
+  int16_t x = rightX - 15;
+  iconWifi(x, y);                          x -= 20;
+  iconNetwork(x, y, upActive, downActive); x -= 20;
+  iconModem(x, y);
+  return x;
 }
 
 // --------------------------------- Buttons (polled every 20 ms) --------------------------------
@@ -239,7 +318,8 @@ static void bootScreenWithRecovery() {
 
 // State badge centred in the top bar (Pi-Star style). Returns its left x.
 //   TX      = hotspot transmitting on RF (network traffic, e.g. a call on TG 91)
-//   RX      = hotspot receiving the user's radio (RF → network; not supported by the firmware yet)
+//   RX      = hotspot receiving the user's radio (RF → network)
+//   NO MODEM = the modem gave no answer at init (not connected / wrong pins in Modem Settings)
 //   IDLE    = connected, nobody talking;  OFFLINE = DMR enabled but not logged in
 static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
   const char *state;
@@ -248,6 +328,8 @@ static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
     state = "RX";      bg = RGB565(40, 170, 80);   fg = RGB565_WHITE;
   } else if (live) {
     state = "TX";      bg = RGB565(230, 40, 40);   fg = RGB565_WHITE;
+  } else if (mmdvmReady && !modemPresent) {
+    state = "NO MODEM"; bg = RGB565(220, 50, 50);  fg = RGB565_WHITE;
   } else if (modeDmrEnabled && !dmrLoggedIn) {
     state = "OFFLINE"; bg = C_ORANGE;              fg = RGB565_BLACK;
   } else {
@@ -556,7 +638,8 @@ static void drawCallView(const CallView &v, int pulse) {
   station.toUpperCase();
   int16_t badgeX = drawStateBadge(v.live, v.fromRf, true);
   printFit(station, 6, 3, 2, RGB565_WHITE, max(1, (badgeX - 12) / 12));   // never under the badge
-  drawBattery(g->width() - 6, 7);
+  int16_t batteryLeft = drawBattery(g->width() - 6, 7);
+  drawStatusIcons(batteryLeft - 6, 3);
 
   // Map, own position (green), caller country (orange; pulsing only when live), arc
   drawWorldMap();
@@ -875,7 +958,9 @@ static void tftTask(void *) {
       activityShown = shown;
     }
     if (snapshotRequested && !activityShown) lastDraw = 0;   // web wants a frame: draw now
-    if (!activityShown && millis() - lastDraw > 1000) {
+    // idle page: once per second, faster while DMRD packets flow (so the data arrows light up)
+    unsigned long pageInterval = (dataFlowing(dmrLastNetTxMs) || dataFlowing(dmrLastNetRxMs)) ? 150 : 1000;
+    if (!activityShown && millis() - lastDraw > pageInterval) {
       drawPage();
       lastDraw = millis();
     }

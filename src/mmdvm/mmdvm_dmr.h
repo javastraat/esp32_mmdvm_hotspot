@@ -67,4 +67,9 @@ extern volatile bool dmrRfRxActive;
 // ~2 s from the user's own DMR ID to TG 9 on TS2 (silent voice), see mmdvm_dmr.cpp
 extern volatile bool dmrTestTxRequested;
 
+// millis() of the last DMRD packet sent to / received from the network (0 = none yet), for the
+// TFT data arrows. Keepalives and login packets do not count.
+extern volatile unsigned long dmrLastNetTxMs;
+extern volatile unsigned long dmrLastNetRxMs;
+
 #endif // MMDVM_DMR_H
