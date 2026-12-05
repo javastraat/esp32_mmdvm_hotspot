@@ -41,7 +41,7 @@ static uint8_t  dmrCallSlot = 0;
 static bool     dmrCallGroup = true;
 static bool     dmrCallFromNetwork = true;
 
-// DMR call history (Net→RF, last 15 calls)
+// DMR call history (Net→RF and RF→Net, last 15 calls)
 #define DMR_CALL_HISTORY_SIZE 15
 struct DmrCallEntry {
   String callsign;
@@ -55,6 +55,7 @@ struct DmrCallEntry {
   uint32_t talkgroup = 0;
   uint8_t slot = 0;
   bool groupCall = true;
+  bool fromNetwork = true;   // false = from the user's radio (RF → network)
 };
 static DmrCallEntry dmrCallHistory[DMR_CALL_HISTORY_SIZE];
 static int dmrCallHistoryCount = 0;
@@ -97,7 +98,8 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
       // Use callsign if resolved, fall back to DMR ID as a placeholder
       String display = callsign.length() > 0 ? callsign : id;
       dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), 0,
-                                            state, dmrCallTalkgroup, dmrCallSlot, dmrCallGroup};
+                                            state, dmrCallTalkgroup, dmrCallSlot, dmrCallGroup,
+                                            dmrCallFromNetwork};
     }
     dmrCallHistoryHead = (dmrCallHistoryHead + 1) % DMR_CALL_HISTORY_SIZE;
     if (dmrCallHistoryCount < DMR_CALL_HISTORY_SIZE) dmrCallHistoryCount++;
@@ -199,12 +201,13 @@ DmrLastHeard getDmrLastHeard() {
   ActivityLock lock;
   DmrLastHeard h;
   h.valid = dmrCallHistoryCount > 0;
-  h.durationSec = 0; h.talkgroup = 0; h.slot = 0; h.groupCall = true;
+  h.durationSec = 0; h.talkgroup = 0; h.slot = 0; h.groupCall = true; h.fromNetwork = true;
   if (!h.valid) return h;
   const DmrCallEntry &e = dmrCallHistory[(dmrCallHistoryHead - 1 + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE];
   h.callsign = e.callsign; h.id = e.id; h.name = e.name; h.city = e.city; h.state = e.state;
   h.country = e.country; h.time = e.time; h.durationSec = e.durationSec;
   h.talkgroup = e.talkgroup; h.slot = e.slot; h.groupCall = e.groupCall;
+  h.fromNetwork = e.fromNetwork;
   return h;
 }
 
@@ -226,6 +229,9 @@ String getDmrActivityJson() {
   json += ",\"name\":\"" + dmrJsonEscape(dmrTxUserName) + "\"";
   json += ",\"city\":\"" + dmrJsonEscape(dmrTxUserCity) + "\"";
   json += ",\"country\":\"" + dmrJsonEscape(dmrTxUserCountry) + "\"";
+  json += ",\"tg\":" + String(dmrCallTalkgroup);
+  json += ",\"group\":" + String(dmrCallGroup ? "true" : "false");
+  json += ",\"rf\":" + String(dmrCallFromNetwork ? "false" : "true");
   json += "},\"history\":[";
   for (int i = 0; i < dmrCallHistoryCount; i++) {
     int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
@@ -236,6 +242,9 @@ String getDmrActivityJson() {
     json += ",\"city\":\"" + dmrJsonEscape(dmrCallHistory[idx].city) + "\"";
     json += ",\"country\":\"" + dmrJsonEscape(dmrCallHistory[idx].country) + "\"";
     json += ",\"time\":\"" + dmrCallHistory[idx].time + "\"";
+    json += ",\"tg\":" + String(dmrCallHistory[idx].talkgroup);
+    json += ",\"group\":" + String(dmrCallHistory[idx].groupCall ? "true" : "false");
+    json += ",\"rf\":" + String(dmrCallHistory[idx].fromNetwork ? "false" : "true");
     json += ",\"duration\":" + String(dmrCallHistory[idx].durationSec) + "}";
   }
   json += "]}";

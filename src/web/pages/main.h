@@ -148,11 +148,12 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Time</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Dur.</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Callsign</th>";
+    html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>TG</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Name</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>City</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Country</th>";
     html += "</tr></thead>";
-    html += "<tbody id='call-history-body'><tr><td colspan='6' style='padding:8px 6px;color:var(--text-secondary);'>No calls yet</td></tr></tbody>";
+    html += "<tbody id='call-history-body'><tr><td colspan='7' style='padding:8px 6px;color:var(--text-secondary);'>No calls yet</td></tr></tbody>";
     html += "</table></div></div>";
   } else if (!dapnetEnabled && !modePocsagEnabled) {
     // No voice mode, no DAPNET, no POCSAG — nothing else will render below, show the notice
@@ -385,7 +386,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    return isActiveLive || h.duration >= minDur;";
   html += "  });";
   html += "  if (filtered.length === 0) {";
-  html += "    tbody.innerHTML = '<tr><td colspan=\"6\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
+  html += "    tbody.innerHTML = '<tr><td colspan=\"7\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
   html += "    return;";
   html += "  }";
   html += "  var rows = '';";
@@ -409,6 +410,10 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    var flag = countryFlag(h.country||'');";
   html += "    var flagHtml = flag ? '<span title=\"'+(h.country||'')+'\" style=\"cursor:default;\">'+flag+'</span> ' : '';";
   html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + (h.callsign||'') + '</td>';";
+  // TG column: destination + direction (RF = from the user's radio, NET = from BrandMeister)
+  html += "    var dir = h.rf ? '<span style=\"background:#28a745;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">RF</span>' : '<span style=\"background:#6c757d;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">NET</span>';";
+  html += "    var tg = h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";
+  html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + tg + dir + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.name||'') + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.city||'') + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.country||'') + '</td>';";
@@ -430,7 +435,8 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // On Air badge
   html += "    var badge = document.getElementById('onair-badge');";
   html += "    if (badge) {";
-  html += "      if (d.active) { badge.textContent='ON AIR'; badge.style.background='#dc3545'; badge.style.fontSize='1.1em'; badge.style.padding='6px 20px'; }";
+  html += "      if (d.active && d.current.rf) { badge.textContent='RF \u2192 NET'; badge.style.background='#28a745'; badge.style.fontSize='1.1em'; badge.style.padding='6px 20px'; }";
+  html += "      else if (d.active) { badge.textContent='ON AIR'; badge.style.background='#dc3545'; badge.style.fontSize='1.1em'; badge.style.padding='6px 20px'; }";
   html += "      else          { badge.textContent='IDLE';   badge.style.background='#555';    badge.style.fontSize='1.1em'; badge.style.padding='6px 20px'; }";
   html += "    }";
   html += "    document.title = (d.active && d.current.callsign) ? '>>' + d.current.callsign + '<< - ' + titleBase : titleIdle;";
@@ -451,8 +457,9 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    var loc = [c.city, c.country].filter(Boolean).join(', ');";
   html += "    var card = document.getElementById('onair-card');";
   html += "    if(card) {";
-  html += "      card.style.borderColor = d.active ? '#dc3545' : '';";
-  html += "      card.style.boxShadow   = d.active ? '0 0 0 1px #dc3545,0 4px 24px rgba(220,53,69,0.25)' : '';";
+  html += "      var gc = (d.active && c.rf) ? '#28a745' : '#dc3545', gs = (d.active && c.rf) ? 'rgba(40,167,69,0.25)' : 'rgba(220,53,69,0.25)';";
+  html += "      card.style.borderColor = d.active ? gc : '';";
+  html += "      card.style.boxShadow   = d.active ? '0 0 0 1px '+gc+',0 4px 24px '+gs : '';";
   html += "    }";
   html += "    var info = document.getElementById('onair-info');";
   html += "    if(info) {";

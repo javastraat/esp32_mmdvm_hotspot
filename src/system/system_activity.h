@@ -57,6 +57,7 @@ struct DmrLastHeard {
   uint32_t      talkgroup;
   uint8_t       slot;
   bool          groupCall;
+  bool          fromNetwork;   // false = from the user's radio (RF → network)
 };
 
 // Snapshot of the current POCSAG transmission (copy)
