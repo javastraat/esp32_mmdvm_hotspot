@@ -132,13 +132,28 @@ static void centerText(const String &text, int16_t y, uint8_t size, uint16_t col
   g->print(text);
 }
 
+// LiPo state of charge from the voltage under load (hotspot ~150 mA). A LiPo is not linear: flat in
+// the middle, steep at both ends, so a straight line (3.0/3.3 V - 4.2 V) shows far too much at the
+// low end. Approximate discharge curve, interpolated between the points.
 static int batteryPercent(float volts) {
-  return constrain((int)((volts - 3.3f) / (4.2f - 3.3f) * 100.0f), 0, 100);
+  static const float V[]   = {3.30f, 3.45f, 3.55f, 3.65f, 3.73f, 3.80f, 3.87f, 3.95f, 4.05f, 4.15f};
+  static const int   PCT[] = {0,     4,     10,    22,    38,    52,    65,    78,    90,    100};
+  const int N = sizeof(PCT) / sizeof(PCT[0]);
+  if (volts <= V[0]) return 0;
+  if (volts >= V[N - 1]) return 100;
+  for (int i = 1; i < N; i++) {
+    if (volts < V[i])
+      return PCT[i - 1] + (int)((volts - V[i - 1]) / (V[i] - V[i - 1]) * (PCT[i] - PCT[i - 1]));
+  }
+  return 100;
 }
 
+// Battery voltage: 16 ADC readings averaged (removes ADC noise), 1:2 divider on the board
 static float batteryVolts() {
   if (BOARD.batteryPin < 0) return 0;
-  return analogReadMilliVolts(BOARD.batteryPin) * 2 / 1000.0f;   // 1:2 divider on the board
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(BOARD.batteryPin);
+  return sum / 16.0f * 2 / 1000.0f;
 }
 
 // Battery or USB indicator, right-aligned at (rightX, y), text size 1
