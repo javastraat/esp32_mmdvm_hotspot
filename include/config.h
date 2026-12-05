@@ -185,6 +185,7 @@ const int WEB_SERVER_PORT = 80;
 #define DMR_LOGIN_TIMEOUT 10000          // Login timeout in milliseconds
 #define DMR_LOGIN_MAX_RETRIES 3          // Max login retry attempts
 #define DMR_KEEPALIVE_INTERVAL 5000      // Keepalive interval in milliseconds
+#define DMR_MASTER_TIMEOUT 30000         // No packet from the master for this long = connection lost, reconnect
 // ===== Hotspot Information =====
 #define HOTSPOT_CALLSIGN DMR_CALLSIGN
 #define HOTSPOT_SUFFIX "HS"      // Suffix for hotspot callsign
