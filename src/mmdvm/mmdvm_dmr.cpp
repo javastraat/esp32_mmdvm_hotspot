@@ -157,16 +157,12 @@ static bool     rfCallGroup[3] = {true, true, true};
 
 // ===== RF quality, step 4: bit error rate on bits with a known value (ETSI TS 102 361-1), RSSI raw
 // Header/terminator: 195 BPTC bits vs. the re-encoded LC; voice A + data frames: 48 sync bits;
-// voice B-F: 15 EMB bits (QR code). RSSI: the 2 extra bytes the modem appends (raw, scale unknown yet).
+// voice B-F: 15 EMB bits (QR code). No RSSI: the 2 extra bytes MMDVM_HS appends are a constant (0x002F).
 static int embErrors(const uint8_t *f);
 static uint32_t rfQBits = 0, rfQErrs = 0, rfQBadHdr = 0;
-static uint32_t rfRssiSum = 0, rfRssiN = 0;
-static uint16_t rfRssiMin = 0xFFFF, rfRssiMax = 0;
 
 static void rfQualityReset() {
   rfQBits = rfQErrs = rfQBadHdr = 0;
-  rfRssiSum = rfRssiN = 0;
-  rfRssiMin = 0xFFFF; rfRssiMax = 0;
 }
 
 static void rfQualityReport() {
@@ -174,10 +170,7 @@ static void rfQualityReport() {
   char line[128];
   int n = snprintf(line, sizeof(line), "[DMR] RF quality: BER %.1f%% (%lu/%lu bits)",
                    100.0f * rfQErrs / rfQBits, (unsigned long)rfQErrs, (unsigned long)rfQBits);
-  if (rfQBadHdr) n += snprintf(line + n, sizeof(line) - n, ", %lu bad header(s)", (unsigned long)rfQBadHdr);
-  if (rfRssiN)
-    snprintf(line + n, sizeof(line) - n, ", RSSI raw avg %lu (%u..%u)",
-             (unsigned long)(rfRssiSum / rfRssiN), rfRssiMin, rfRssiMax);
+  if (rfQBadHdr) snprintf(line + n, sizeof(line) - n, ", %lu bad header(s)", (unsigned long)rfQBadHdr);
   addLogMessage(String(line));
   rfQualityReset();
 }
@@ -264,29 +257,18 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
   if (length < 34) return;
   uint8_t ctrl = payload[0];
   const uint8_t *burst = payload + 1;
-  if (length >= 36) {                                   // modem appended 2 bytes: RSSI (raw)
-    uint16_t raw = ((uint16_t)payload[34] << 8) | payload[35];
-    rfRssiSum += raw; rfRssiN++;
-    if (raw < rfRssiMin) rfRssiMin = raw;
-    if (raw > rfRssiMax) rfRssiMax = raw;
-  }
   if (ctrl & 0x40) {                                   // data sync
     uint8_t dataType = ctrl & 0x0F;
     if (dataType == DMR_DT_VOICE_LC_HEADER || dataType == DMR_DT_TERMINATOR_WITH_LC) {
       DmrFullLc lc;
       bool ok = dmrDecodeFullLc(burst, dataType, lc);
       bool header = (dataType == DMR_DT_VOICE_LC_HEADER);
-      // quality: a new call starts a new measurement (RSSI of this frame included)
+      // quality: a new call starts a new measurement
       if (ok && header && (rfCallSrc[slot] == 0 || lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot])) {
         if (rfCallSrc[slot] != 0) rfQualityReport();
         uint32_t badBefore = (rfCallSrc[slot] == 0) ? rfQBadHdr : 0;   // garbled first header(s) of this call
         rfQualityReset();
         rfQBadHdr = badBefore;
-        if (length >= 36) {                           // keep this frame's RSSI
-          uint16_t raw = ((uint16_t)payload[34] << 8) | payload[35];
-          rfRssiSum = rfRssiMin = rfRssiMax = raw;
-          rfRssiN = 1;
-        }
       }
       if (ok) { rfQBits += 195; rfQErrs += lc.bitErrors; } else rfQBadHdr++;
       rfQBits += 48; rfQErrs += dmrSyncErrors(burst);
@@ -294,8 +276,6 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       if (!ok)               status = " (RS FAILED, syn " + String(lc.rawSyndromes) + ")";
       else if (lc.fecUsed)   status = " (RS ok after FEC, " + String(lc.fecFixed) + " bit(s) fixed)";
       else                   status = lc.rsReversed ? " (RS ok, reversed)" : " (RS ok)";
-      // on a clean frame every Hamming check must be zero; anything else means a table is wrong
-      if (ok && !lc.fecUsed && lc.rawSyndromes) status += " [syn " + String(lc.rawSyndromes) + "?]";
       addLogMessage(String("[DMR] RF ") + (header ? "start" : "end") + " TS" + String(slot) + ": " +
                     String(lc.src) + " -> " + (lc.groupCall ? "TG " : "ID ") + String(lc.dst) + status);
       if (ok && header) {

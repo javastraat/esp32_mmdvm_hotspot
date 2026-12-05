@@ -223,7 +223,7 @@ bool dmrDecodeFullLc(const uint8_t burst[33], uint8_t dataType, DmrFullLc &lc) {
   bool corrected[196];
   memcpy(corrected, matrix, sizeof(corrected));
   int fixed = dmrBptcCorrect(corrected, syn);
-  lc.rawSyndromes = (uint8_t)syn;          // on a frame with RS ok this must be 0 (checks the Hamming tables)
+  lc.rawSyndromes = (uint8_t)syn;          // also non-zero on RS-ok frames when only check bits were hit
   bool reserved[3] = {corrected[1], corrected[2], corrected[3]};
   bool ref[196];
   if (lc.rsOk) {
