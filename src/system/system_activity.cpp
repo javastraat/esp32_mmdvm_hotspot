@@ -13,6 +13,7 @@
  */
 
 #include "src/system/system_activity.h"
+#include "src/system/callsign_country.h"
 #include <time.h>
 
 // One mutex for all activity data (created on first use)
@@ -63,7 +64,10 @@ static int dmrCallHistoryCount = 0;
 static int dmrCallHistoryHead = 0; // next write position
 static unsigned long dmrCallStartMillis = 0; // millis() when current call started
 
-void setDmrTxUserInfo(const String& callsign, const String& id, const String& name, const String& city, const String& state, const String& country) {
+void setDmrTxUserInfo(const String& callsign, const String& id, const String& name, const String& city, const String& state, const String& countryIn) {
+  // No country from the DMR lookup (not in the database, or only a talker alias so far):
+  // derive it from the callsign prefix, so the world map, flags and history still show it
+  const String country = countryIn.length() ? countryIn : countryFromCallsign(callsign);
   ActivityLock lock;
 
   // Detect new call by DMR ID change (not callsign), so a history entry is always
