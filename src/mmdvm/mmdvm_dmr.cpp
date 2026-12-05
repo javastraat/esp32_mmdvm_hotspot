@@ -1047,7 +1047,8 @@ void dmrTask(void *parameter)
       }
       // The master answers every ping; silence means the connection is dead (master restarted without
       // MSTCL, network gone). Drop to DISCONNECTED: the reconnect logic above logs in again.
-      if (now - lastMasterRxMs >= DMR_MASTER_TIMEOUT)
+      // (signed: a packet handled earlier in this loop pass can be a few ms newer than `now`)
+      if ((int32_t)(now - lastMasterRxMs) >= (int32_t)DMR_MASTER_TIMEOUT)
       {
         addLogMessage("[DMR] No answer from the master for " + String(DMR_MASTER_TIMEOUT / 1000) + " s - connection lost, reconnecting");
         publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"connection_lost\",\"reason\":\"master_timeout\"}");
