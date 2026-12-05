@@ -207,6 +207,10 @@ static void startRfToNet(uint8_t slot) {
   rfNetFrames = 0;
   addLogMessage("[DMR] RF→Net: " + String(rfCallSrc[slot]) + "→" + (rfCallGroup[slot] ? "TG" : "") +
                 String(rfCallDst[slot]) + " slot=" + String(slot));
+  publishMqtt(mqttDmrTaskTopic.c_str(),
+              ("{\"event\":\"rf2net\",\"src\":" + String(rfCallSrc[slot]) +
+               ",\"dst\":" + String(rfCallDst[slot]) + ",\"slot\":" + String(slot) +
+               ",\"group\":" + (rfCallGroup[slot] ? "true" : "false") + "}").c_str());
 }
 
 static void endRfToNet(const char *reason) {
@@ -214,6 +218,10 @@ static void endRfToNet(const char *reason) {
   rfNetActive = false;
   addLogMessage("[DMR] RF→Net ended: " + String(rfCallSrc[rfNetSlot]) + "→" + String(rfCallDst[rfNetSlot]) +
                 " (" + String(rfNetFrames) + " frames" + (reason ? String(", ") + reason : String("")) + ")");
+  publishMqtt(mqttDmrTaskTopic.c_str(),
+              ("{\"event\":\"rf_ended\",\"src\":" + String(rfCallSrc[rfNetSlot]) +
+               ",\"dst\":" + String(rfCallDst[rfNetSlot]) + ",\"frames\":" + String(rfNetFrames) +
+               ",\"reason\":\"" + (reason ? reason : "terminator") + "\"}").c_str());
 }
 
 static bool rfNetCanSend() {
@@ -1000,6 +1008,14 @@ void cacheDmrUserInfo(uint32_t dmrId, String userInfo) {
 String lookupDmrUserInfo(uint32_t dmrId, String &source) {
     source = "not_found";
     if (dmrId == 0) return "";
+
+    // Service IDs (Parrot, talkgroup/repeater numbers): personal DMR IDs have 7 digits, so
+    // anything below 1000000 is never in the SQLite DB or at RadioID.net - no SD/internet lookup.
+    if (dmrId < 1000000) {
+      source = "service";
+      if (dmrId == 9990) return "PARROT|BrandMeister Parrot|||";
+      return "";
+    }
 
     addLogMessage("[DMR-LOOKUP] Lookup for DMR ID: " + String(dmrId));
 
