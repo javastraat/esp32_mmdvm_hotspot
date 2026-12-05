@@ -731,227 +731,251 @@ void loadSettings()
 /*
  * Save settings to NVS
  */
+// ---- Checked NVS writes (saveSettings). Preferences::put*() returns the bytes written, 0 = failed
+// (e.g. NVS full). Exception: putString("") also returns 0, so an empty string is not a failure.
+// The last result is shown as a red bar on every web page (navigation) when something failed.
+int    settingsSaveFailures = 0;
+String settingsSaveFailedKey = "";
+
+static void nvsCheck(size_t written, const char *key) {
+  if (written > 0) return;
+  if (settingsSaveFailures++ == 0) settingsSaveFailedKey = key;
+  addLogMessage(String("[Settings] ERROR: could not save ") + key + " (NVS full?)");
+}
+
+static void nvsPutString(const char *key, const String &value) {
+  size_t written = preferences.putString(key, value);
+  if (written == 0 && value.length() > 0) nvsCheck(0, key);
+}
+
 void saveSettings()
 {
+  settingsSaveFailures = 0;
+  settingsSaveFailedKey = "";
   preferences.begin("mmdvm", false);
-  preferences.putBool("mode_dmr", modeDmrEnabled);
-  preferences.putBool("mode_dstar", modeDstarEnabled);
-  preferences.putBool("mode_ysf", modeYsfEnabled);
-  preferences.putBool("mode_p25", modeP25Enabled);
-  preferences.putBool("mode_nxdn", modeNxdnEnabled);
-  preferences.putBool("mode_pocsag", modePocsagEnabled);
-  preferences.putBool("dapnet_en",   dapnetEnabled);
-  preferences.putBool("cwid_en",     cwidEnabled);
-  preferences.putUChar("cwid_int",   cwidIntervalMin);
-  preferences.putBool("cwid_boot",   cwidAtBoot);
-  preferences.putUInt("pocsag_freq",          pocsagFrequency);
-  preferences.putBool("pocsag_espnow",    pocsagServerEspNow);
-  preferences.putString("dapnet_server", dapnetServer);
-  preferences.putUShort("dapnet_port",   dapnetPort);
-  preferences.putString("dapnet_cs",     dapnetNodeCs);
-  preferences.putString("dapnet_key",    dapnetAuthKey);
-  preferences.putUInt("dapnet_ric",      dapnetRic);
-  preferences.putString("pocsag_wlist",  pocsagWhitelist);
-  preferences.putString("pocsag_blist",  pocsagBlacklist);
-  preferences.putString("hp_user",       hampagerUser);
-  preferences.putString("hp_pass",       hampagerPassword);
-  preferences.putString("hp_txg",        hampagerTxGroup);
-  preferences.putString("callsign", userCallsign);
-  preferences.putUInt("dmr_id", userDmrId);
-  preferences.putUChar("dmr_ssid", userDmrSsid);
-  preferences.putUInt("dmr_rx_freq", dmrRxFreq);
-  preferences.putUInt("dmr_tx_freq", dmrTxFreq);
-  preferences.putUChar("dmr_color_code", dmrColorCode);
-  preferences.putUChar("dmr_rf_power", dmrRfPower);
+  nvsCheck(preferences.putBool("mode_dmr", modeDmrEnabled), "mode_dmr");
+  nvsCheck(preferences.putBool("mode_dstar", modeDstarEnabled), "mode_dstar");
+  nvsCheck(preferences.putBool("mode_ysf", modeYsfEnabled), "mode_ysf");
+  nvsCheck(preferences.putBool("mode_p25", modeP25Enabled), "mode_p25");
+  nvsCheck(preferences.putBool("mode_nxdn", modeNxdnEnabled), "mode_nxdn");
+  nvsCheck(preferences.putBool("mode_pocsag", modePocsagEnabled), "mode_pocsag");
+  nvsCheck(preferences.putBool("dapnet_en", dapnetEnabled), "dapnet_en");
+  nvsCheck(preferences.putBool("cwid_en", cwidEnabled), "cwid_en");
+  nvsCheck(preferences.putUChar("cwid_int", cwidIntervalMin), "cwid_int");
+  nvsCheck(preferences.putBool("cwid_boot", cwidAtBoot), "cwid_boot");
+  nvsCheck(preferences.putUInt("pocsag_freq", pocsagFrequency), "pocsag_freq");
+  nvsCheck(preferences.putBool("pocsag_espnow", pocsagServerEspNow), "pocsag_espnow");
+  nvsPutString("dapnet_server", dapnetServer);
+  nvsCheck(preferences.putUShort("dapnet_port", dapnetPort), "dapnet_port");
+  nvsPutString("dapnet_cs", dapnetNodeCs);
+  nvsPutString("dapnet_key", dapnetAuthKey);
+  nvsCheck(preferences.putUInt("dapnet_ric", dapnetRic), "dapnet_ric");
+  nvsPutString("pocsag_wlist", pocsagWhitelist);
+  nvsPutString("pocsag_blist", pocsagBlacklist);
+  nvsPutString("hp_user", hampagerUser);
+  nvsPutString("hp_pass", hampagerPassword);
+  nvsPutString("hp_txg", hampagerTxGroup);
+  nvsPutString("callsign", userCallsign);
+  nvsCheck(preferences.putUInt("dmr_id", userDmrId), "dmr_id");
+  nvsCheck(preferences.putUChar("dmr_ssid", userDmrSsid), "dmr_ssid");
+  nvsCheck(preferences.putUInt("dmr_rx_freq", dmrRxFreq), "dmr_rx_freq");
+  nvsCheck(preferences.putUInt("dmr_tx_freq", dmrTxFreq), "dmr_tx_freq");
+  nvsCheck(preferences.putUChar("dmr_color_code", dmrColorCode), "dmr_color_code");
+  nvsCheck(preferences.putUChar("dmr_rf_power", dmrRfPower), "dmr_rf_power");
 
   // DMR Server Settings
-  preferences.putBool("dmr_srv_espnow", dmrServerEspNow);
-  preferences.putString("dmr_server", dmrServer);
-  preferences.putUShort("dmr_port", dmrPort);
-  preferences.putUShort("dmr_lport", dmrLocalPort);
-  preferences.putString("dmr_pass", dmrPassword);
-  preferences.putUShort("dmr_hist_size", dmrHistorySize);
-  preferences.putUShort("dmr_act_tout", dmrActivityTimeout);
-  preferences.putUShort("dmr_usr_cache", dmrUserCacheSize);
-  preferences.putUShort("dmr_cs_cache", dmrCallsignCacheSize);
-  preferences.putUShort("dmr_api_tout", dmrApiTimeout);
+  nvsCheck(preferences.putBool("dmr_srv_espnow", dmrServerEspNow), "dmr_srv_espnow");
+  nvsPutString("dmr_server", dmrServer);
+  nvsCheck(preferences.putUShort("dmr_port", dmrPort), "dmr_port");
+  nvsCheck(preferences.putUShort("dmr_lport", dmrLocalPort), "dmr_lport");
+  nvsPutString("dmr_pass", dmrPassword);
+  nvsCheck(preferences.putUShort("dmr_hist_size", dmrHistorySize), "dmr_hist_size");
+  nvsCheck(preferences.putUShort("dmr_act_tout", dmrActivityTimeout), "dmr_act_tout");
+  nvsCheck(preferences.putUShort("dmr_usr_cache", dmrUserCacheSize), "dmr_usr_cache");
+  nvsCheck(preferences.putUShort("dmr_cs_cache", dmrCallsignCacheSize), "dmr_cs_cache");
+  nvsCheck(preferences.putUShort("dmr_api_tout", dmrApiTimeout), "dmr_api_tout");
 
   // Hotspot Settings
-  preferences.putString("hs_callsign", hotspotCallsign);
-  preferences.putString("hs_suffix", hotspotSuffix);
-  preferences.putString("hs_latitude", hotspotLatitude);
-  preferences.putString("hs_longitude", hotspotLongitude);
-  preferences.putInt("hs_height", hotspotHeight);
-  preferences.putString("hs_location", hotspotLocation);
-  preferences.putString("hs_desc", hotspotDescription);
-  preferences.putString("hs_url", hotspotUrl);
+  nvsPutString("hs_callsign", hotspotCallsign);
+  nvsPutString("hs_suffix", hotspotSuffix);
+  nvsPutString("hs_latitude", hotspotLatitude);
+  nvsPutString("hs_longitude", hotspotLongitude);
+  nvsCheck(preferences.putInt("hs_height", hotspotHeight), "hs_height");
+  nvsPutString("hs_location", hotspotLocation);
+  nvsPutString("hs_desc", hotspotDescription);
+  nvsPutString("hs_url", hotspotUrl);
 
   // DMR API Settings
-  preferences.putString("dmr_api_url", dmrApiUrl);
-  preferences.putString("qrz_lookup_url", qrzLookupUrl);
+  nvsPutString("dmr_api_url", dmrApiUrl);
+  nvsPutString("qrz_lookup_url", qrzLookupUrl);
 
   // WiFi Station Settings (6 slots)
-  preferences.putString("wifi_s0_lbl", wifiSlotLabel[0]);
-  preferences.putString("wifi_ssid", wifiSlotSsid[0]);
-  preferences.putString("wifi_pass", wifiSlotPass[0]);
-  preferences.putString("wifi_s1_lbl", wifiSlotLabel[1]);
-  preferences.putString("wifi_ssid1", wifiSlotSsid[1]);
-  preferences.putString("wifi_pass1", wifiSlotPass[1]);
-  preferences.putString("wifi_s2_lbl", wifiSlotLabel[2]);
-  preferences.putString("wifi_ssid2", wifiSlotSsid[2]);
-  preferences.putString("wifi_pass2", wifiSlotPass[2]);
-  preferences.putString("wifi_s3_lbl", wifiSlotLabel[3]);
-  preferences.putString("wifi_ssid3", wifiSlotSsid[3]);
-  preferences.putString("wifi_pass3", wifiSlotPass[3]);
-  preferences.putString("wifi_s4_lbl", wifiSlotLabel[4]);
-  preferences.putString("wifi_ssid4", wifiSlotSsid[4]);
-  preferences.putString("wifi_pass4", wifiSlotPass[4]);
-  preferences.putString("wifi_s5_lbl", wifiSlotLabel[5]);
-  preferences.putString("wifi_ssid5", wifiSlotSsid[5]);
-  preferences.putString("wifi_pass5", wifiSlotPass[5]);
+  nvsPutString("wifi_s0_lbl", wifiSlotLabel[0]);
+  nvsPutString("wifi_ssid", wifiSlotSsid[0]);
+  nvsPutString("wifi_pass", wifiSlotPass[0]);
+  nvsPutString("wifi_s1_lbl", wifiSlotLabel[1]);
+  nvsPutString("wifi_ssid1", wifiSlotSsid[1]);
+  nvsPutString("wifi_pass1", wifiSlotPass[1]);
+  nvsPutString("wifi_s2_lbl", wifiSlotLabel[2]);
+  nvsPutString("wifi_ssid2", wifiSlotSsid[2]);
+  nvsPutString("wifi_pass2", wifiSlotPass[2]);
+  nvsPutString("wifi_s3_lbl", wifiSlotLabel[3]);
+  nvsPutString("wifi_ssid3", wifiSlotSsid[3]);
+  nvsPutString("wifi_pass3", wifiSlotPass[3]);
+  nvsPutString("wifi_s4_lbl", wifiSlotLabel[4]);
+  nvsPutString("wifi_ssid4", wifiSlotSsid[4]);
+  nvsPutString("wifi_pass4", wifiSlotPass[4]);
+  nvsPutString("wifi_s5_lbl", wifiSlotLabel[5]);
+  nvsPutString("wifi_ssid5", wifiSlotSsid[5]);
+  nvsPutString("wifi_pass5", wifiSlotPass[5]);
 
   // WiFi AP Settings
-  preferences.putString("wifi_ap_ssid", wifiApSsid);
-  preferences.putString("wifi_ap_pass", wifiApPassword);
-  preferences.putUChar("wifi_ap_ch", wifiApChannel);
-  preferences.putUChar("wifi_max_ret", wifiMaxRetries);
+  nvsPutString("wifi_ap_ssid", wifiApSsid);
+  nvsPutString("wifi_ap_pass", wifiApPassword);
+  nvsCheck(preferences.putUChar("wifi_ap_ch", wifiApChannel), "wifi_ap_ch");
+  nvsCheck(preferences.putUChar("wifi_max_ret", wifiMaxRetries), "wifi_max_ret");
 
   // Ethernet Settings
-  preferences.putBool("eth_enabled", ethEnabled);
-  preferences.putBool("eth_debug", ethDebug);
+  nvsCheck(preferences.putBool("eth_enabled", ethEnabled), "eth_enabled");
+  nvsCheck(preferences.putBool("eth_debug", ethDebug), "eth_debug");
 
   // Telegram Settings
-  preferences.putBool("tg_en",        telegramEnabled);
-  preferences.putString("tg_token",   telegramBotToken);
-  preferences.putString("tg_chat_id", telegramChatId);
-  preferences.putBool("tg_ric_en",    telegramRicForwardEnabled);
-  preferences.putString("tg_ric_list",telegramRicList);
-  preferences.putUShort("tg_ric_cool",telegramRicCooldown);
+  nvsCheck(preferences.putBool("tg_en", telegramEnabled), "tg_en");
+  nvsPutString("tg_token", telegramBotToken);
+  nvsPutString("tg_chat_id", telegramChatId);
+  nvsCheck(preferences.putBool("tg_ric_en", telegramRicForwardEnabled), "tg_ric_en");
+  nvsPutString("tg_ric_list", telegramRicList);
+  nvsCheck(preferences.putUShort("tg_ric_cool", telegramRicCooldown), "tg_ric_cool");
 
   // WireGuard VPN Settings
-  preferences.putBool("wg_en", wgEnabled);
-  preferences.putString("wg_local_ip", wgLocalIp);
-  preferences.putString("wg_priv_key", wgPrivateKey);
-  preferences.putString("wg_pub_key", wgPublicKey);
-  preferences.putString("wg_endpoint", wgEndpoint);
-  preferences.putUShort("wg_ep_port", wgEndpointPort);
-  preferences.putString("wg_dns", wgDns);
-  preferences.putString("wg_allowed_ips", wgAllowedIps);
+  nvsCheck(preferences.putBool("wg_en", wgEnabled), "wg_en");
+  nvsPutString("wg_local_ip", wgLocalIp);
+  nvsPutString("wg_priv_key", wgPrivateKey);
+  nvsPutString("wg_pub_key", wgPublicKey);
+  nvsPutString("wg_endpoint", wgEndpoint);
+  nvsCheck(preferences.putUShort("wg_ep_port", wgEndpointPort), "wg_ep_port");
+  nvsPutString("wg_dns", wgDns);
+  nvsPutString("wg_allowed_ips", wgAllowedIps);
   
   // DNS Settings
-  preferences.putBool("dns_fb_en", dnsFallbackEnabled);
-  preferences.putString("dns_fb_ip", dnsFallbackIp);
+  nvsCheck(preferences.putBool("dns_fb_en", dnsFallbackEnabled), "dns_fb_en");
+  nvsPutString("dns_fb_ip", dnsFallbackIp);
 
   // mDNS Settings
-  preferences.putBool("mdns_en", mdnsEnabled);
-  preferences.putString("mdns_host", mdnsHostname);
+  nvsCheck(preferences.putBool("mdns_en", mdnsEnabled), "mdns_en");
+  nvsPutString("mdns_host", mdnsHostname);
 
   // NTP Settings
-  preferences.putBool("ntp_en", ntpEnabled);
-  preferences.putString("ntp_srv", ntpServer);
-  preferences.putInt("ntp_gmt", ntpGmtOffsetSec);
-  preferences.putInt("ntp_dst", ntpDaylightOffsetSec);
-  preferences.putUInt("ntp_sync", ntpSyncIntervalMs);
+  nvsCheck(preferences.putBool("ntp_en", ntpEnabled), "ntp_en");
+  nvsPutString("ntp_srv", ntpServer);
+  nvsCheck(preferences.putInt("ntp_gmt", ntpGmtOffsetSec), "ntp_gmt");
+  nvsCheck(preferences.putInt("ntp_dst", ntpDaylightOffsetSec), "ntp_dst");
+  nvsCheck(preferences.putUInt("ntp_sync", ntpSyncIntervalMs), "ntp_sync");
 
   // MQTT Settings
-  preferences.putBool("mqtt_en", mqttEnabled);
-  preferences.putString("mqtt_broker", mqttBroker);
-  preferences.putUShort("mqtt_port", mqttPort);
-  preferences.putString("mqtt_user", mqttUser);
-  preferences.putString("mqtt_pass", mqttPassword);
-  preferences.putString("mqtt_status", mqttStatusTopic);
-  preferences.putString("mqtt_logs", mqttLogsTopic);
-  preferences.putString("mqtt_hw", mqttHardwareTopic);
-  preferences.putString("mqtt_sub", mqttSubscribeTopic);
-  preferences.putUShort("mqtt_hw_int", mqttSendHardwareInfo);
-  preferences.putBool("mqtt_hw_log", mqttHardwareInfoLog);
-  preferences.putString("mqtt_cmd_tok", mqttCommandToken);
-  preferences.putString("mq_log_task", mqttLoggerTaskTopic);
-  preferences.putString("mqtt_oled_task", mqttOledTaskTopic);
-  preferences.putString("mqtt_led_task", mqttLedTaskTopic);
-  preferences.putString("mqtt_wifi_task", mqttWifiTaskTopic);
-  preferences.putString("mqtt_eth_task", mqttEthTaskTopic);
-  preferences.putString("mq_ota_task", mqttArduinoOtaTaskTopic);
-  preferences.putString("mqtt_ntp_task", mqttNtpTaskTopic);
-  preferences.putString("mq_mqttc_task", mqttMqttClientTaskTopic);
-  preferences.putString("mq_web_task", mqttWebServerTaskTopic);
-  preferences.putString("mq_sd_task", mqttSdCardTaskTopic);
-  preferences.putString("mq_sensor_task", mqttSensorTaskTopic);
-  preferences.putString("mqtt_wg_task", mqttWgTaskTopic);
+  nvsCheck(preferences.putBool("mqtt_en", mqttEnabled), "mqtt_en");
+  nvsPutString("mqtt_broker", mqttBroker);
+  nvsCheck(preferences.putUShort("mqtt_port", mqttPort), "mqtt_port");
+  nvsPutString("mqtt_user", mqttUser);
+  nvsPutString("mqtt_pass", mqttPassword);
+  nvsPutString("mqtt_status", mqttStatusTopic);
+  nvsPutString("mqtt_logs", mqttLogsTopic);
+  nvsPutString("mqtt_hw", mqttHardwareTopic);
+  nvsPutString("mqtt_sub", mqttSubscribeTopic);
+  nvsCheck(preferences.putUShort("mqtt_hw_int", mqttSendHardwareInfo), "mqtt_hw_int");
+  nvsCheck(preferences.putBool("mqtt_hw_log", mqttHardwareInfoLog), "mqtt_hw_log");
+  nvsPutString("mqtt_cmd_tok", mqttCommandToken);
+  nvsPutString("mq_log_task", mqttLoggerTaskTopic);
+  nvsPutString("mqtt_oled_task", mqttOledTaskTopic);
+  nvsPutString("mqtt_led_task", mqttLedTaskTopic);
+  nvsPutString("mqtt_wifi_task", mqttWifiTaskTopic);
+  nvsPutString("mqtt_eth_task", mqttEthTaskTopic);
+  nvsPutString("mq_ota_task", mqttArduinoOtaTaskTopic);
+  nvsPutString("mqtt_ntp_task", mqttNtpTaskTopic);
+  nvsPutString("mq_mqttc_task", mqttMqttClientTaskTopic);
+  nvsPutString("mq_web_task", mqttWebServerTaskTopic);
+  nvsPutString("mq_sd_task", mqttSdCardTaskTopic);
+  nvsPutString("mq_sensor_task", mqttSensorTaskTopic);
+  nvsPutString("mqtt_wg_task", mqttWgTaskTopic);
 
-  preferences.putString("mqtt_modem_task", mqttModemTaskTopic);
-  preferences.putString("mqtt_dmr_task", mqttDmrTaskTopic);
-  preferences.putString("mqtt_dstar_task", mqttDstarTaskTopic);
-  preferences.putString("mqtt_ysf_task", mqttYsfTaskTopic);
-  preferences.putString("mqtt_p25_task", mqttP25TaskTopic);
-  preferences.putString("mqtt_nxdn_task", mqttNxdnTaskTopic);
-  preferences.putString("mq_pocsag_task", mqttPocsagTaskTopic);
-  preferences.putString("mq_dapnet_task", mqttDapnetTaskTopic);
+  nvsPutString("mqtt_modem_task", mqttModemTaskTopic);
+  nvsPutString("mqtt_dmr_task", mqttDmrTaskTopic);
+  nvsPutString("mqtt_dstar_task", mqttDstarTaskTopic);
+  nvsPutString("mqtt_ysf_task", mqttYsfTaskTopic);
+  nvsPutString("mqtt_p25_task", mqttP25TaskTopic);
+  nvsPutString("mqtt_nxdn_task", mqttNxdnTaskTopic);
+  nvsPutString("mq_pocsag_task", mqttPocsagTaskTopic);
+  nvsPutString("mq_dapnet_task", mqttDapnetTaskTopic);
 
   // Web Server Settings
-  preferences.putBool("web_en", webEnabled);
-  preferences.putUShort("web_port", webServerPort);
-  preferences.putString("web_user", webUsername);
-  preferences.putString("web_pass", webPassword);
+  nvsCheck(preferences.putBool("web_en", webEnabled), "web_en");
+  nvsCheck(preferences.putUShort("web_port", webServerPort), "web_port");
+  nvsPutString("web_user", webUsername);
+  nvsPutString("web_pass", webPassword);
 
   // Hardware Settings
-  preferences.putInt("led_pin", ledPin);
-  preferences.putInt("button_pin", buttonPin);
-  preferences.putBool("oled_en", oledEnabled);
-  preferences.putInt("i2c_sda", i2cSdaPin);
-  preferences.putInt("i2c_scl", i2cSclPin);
-  preferences.putInt("oled_addr", oledI2cAddress);
-  preferences.putInt("oled_w", oledWidth);
-  preferences.putInt("oled_h", oledHeight);
+  nvsCheck(preferences.putInt("led_pin", ledPin), "led_pin");
+  nvsCheck(preferences.putInt("button_pin", buttonPin), "button_pin");
+  nvsCheck(preferences.putBool("oled_en", oledEnabled), "oled_en");
+  nvsCheck(preferences.putInt("i2c_sda", i2cSdaPin), "i2c_sda");
+  nvsCheck(preferences.putInt("i2c_scl", i2cSclPin), "i2c_scl");
+  nvsCheck(preferences.putInt("oled_addr", oledI2cAddress), "oled_addr");
+  nvsCheck(preferences.putInt("oled_w", oledWidth), "oled_w");
+  nvsCheck(preferences.putInt("oled_h", oledHeight), "oled_h");
 
   // SD Card Settings
-  preferences.putBool("sdcard_en", sdcardEnabled);
-  preferences.putInt("spi_miso", spiMisoPin);
-  preferences.putInt("spi_mosi", spiMosiPin);
-  preferences.putInt("spi_sclk", spiSclkPin);
-  preferences.putInt("sd_cs", sdCsPin);
+  nvsCheck(preferences.putBool("sdcard_en", sdcardEnabled), "sdcard_en");
+  nvsCheck(preferences.putInt("spi_miso", spiMisoPin), "spi_miso");
+  nvsCheck(preferences.putInt("spi_mosi", spiMosiPin), "spi_mosi");
+  nvsCheck(preferences.putInt("spi_sclk", spiSclkPin), "spi_sclk");
+  nvsCheck(preferences.putInt("sd_cs", sdCsPin), "sd_cs");
 
   // Ethernet SPI Settings
-  preferences.putInt("eth_miso", ethMisoPin);
-  preferences.putInt("eth_mosi", ethMosiPin);
-  preferences.putInt("eth_sclk", ethSclkPin);
-  preferences.putInt("eth_cs", ethCsPin);
-  preferences.putInt("eth_int", ethIntPin);
-  preferences.putInt("eth_rst", ethRstPin);
-  preferences.putInt("eth_addr", ethAddr);
-  preferences.putInt("eth_cto", ethConnectTimeout);
+  nvsCheck(preferences.putInt("eth_miso", ethMisoPin), "eth_miso");
+  nvsCheck(preferences.putInt("eth_mosi", ethMosiPin), "eth_mosi");
+  nvsCheck(preferences.putInt("eth_sclk", ethSclkPin), "eth_sclk");
+  nvsCheck(preferences.putInt("eth_cs", ethCsPin), "eth_cs");
+  nvsCheck(preferences.putInt("eth_int", ethIntPin), "eth_int");
+  nvsCheck(preferences.putInt("eth_rst", ethRstPin), "eth_rst");
+  nvsCheck(preferences.putInt("eth_addr", ethAddr), "eth_addr");
+  nvsCheck(preferences.putInt("eth_cto", ethConnectTimeout), "eth_cto");
 
   // MMDVM Serial Pin Settings
-  preferences.putInt("mmdvm_rx", mmdvmRxPin);
-  preferences.putInt("mmdvm_tx", mmdvmTxPin);
-  preferences.putInt("mmdvm_boot", mmdvmBootPin);
-  preferences.putInt("mmdvm_rst", mmdvmResetPin);
-  preferences.putInt("mmdvm_wakeup", mmdvmWakeupPin);
-  preferences.putInt("mmdvm_baud", mmdvmBaudrate);
-  preferences.putBool("modem_debug", mmdvmDebug);
-  preferences.putInt("rx_offset", mmdvmRxOffset);
-  preferences.putInt("tx_offset", mmdvmTxOffset);
+  nvsCheck(preferences.putInt("mmdvm_rx", mmdvmRxPin), "mmdvm_rx");
+  nvsCheck(preferences.putInt("mmdvm_tx", mmdvmTxPin), "mmdvm_tx");
+  nvsCheck(preferences.putInt("mmdvm_boot", mmdvmBootPin), "mmdvm_boot");
+  nvsCheck(preferences.putInt("mmdvm_rst", mmdvmResetPin), "mmdvm_rst");
+  nvsCheck(preferences.putInt("mmdvm_wakeup", mmdvmWakeupPin), "mmdvm_wakeup");
+  nvsCheck(preferences.putInt("mmdvm_baud", mmdvmBaudrate), "mmdvm_baud");
+  nvsCheck(preferences.putBool("modem_debug", mmdvmDebug), "modem_debug");
+  nvsCheck(preferences.putInt("rx_offset", mmdvmRxOffset), "rx_offset");
+  nvsCheck(preferences.putInt("tx_offset", mmdvmTxOffset), "tx_offset");
 
   // MMDVM RF Calibration Settings
-  preferences.putInt("mmdvm_txdly", mmdvmTxDelay);
-  preferences.putInt("mmdvm_rxlvl", mmdvmRxLevel);
-  preferences.putInt("mmdvm_txlvl", mmdvmTxLevel);
+  nvsCheck(preferences.putInt("mmdvm_txdly", mmdvmTxDelay), "mmdvm_txdly");
+  nvsCheck(preferences.putInt("mmdvm_rxlvl", mmdvmRxLevel), "mmdvm_rxlvl");
+  nvsCheck(preferences.putInt("mmdvm_txlvl", mmdvmTxLevel), "mmdvm_txlvl");
 
   // ArduinoOTA Settings
-  preferences.putBool("ota_en", arduinoOtaEnabled);
-  preferences.putString("ota_pass", arduinoOtaPassword);
-  preferences.putInt("ota_port", arduinoOtaPort);
+  nvsCheck(preferences.putBool("ota_en", arduinoOtaEnabled), "ota_en");
+  nvsPutString("ota_pass", arduinoOtaPassword);
+  nvsCheck(preferences.putInt("ota_port", arduinoOtaPort), "ota_port");
 
   // ESP-NOW Settings
-  preferences.putBool("espnow_sender", espnowSenderEnabled);
-  preferences.putString("espnow_mac",  espnowReceiverMac);
-  preferences.putBool("espnow_debug",  espnowDebug);
-  preferences.putBool("espnow_dmr",    espnowDmrEnabled);
-  preferences.putBool("espnow_pocsag", espnowPocsagEnabled);
+  nvsCheck(preferences.putBool("espnow_sender", espnowSenderEnabled), "espnow_sender");
+  nvsPutString("espnow_mac", espnowReceiverMac);
+  nvsCheck(preferences.putBool("espnow_debug", espnowDebug), "espnow_debug");
+  nvsCheck(preferences.putBool("espnow_dmr", espnowDmrEnabled), "espnow_dmr");
+  nvsCheck(preferences.putBool("espnow_pocsag", espnowPocsagEnabled), "espnow_pocsag");
 
-  preferences.putBool("initialized", true);
+  nvsCheck(preferences.putBool("initialized", true), "initialized");
   preferences.end();
-  addLogMessage("[Settings] Saved to NVS");
+  // Unchanged values are not written: ESP-IDF NVS compares before writing (no flash wear at boot)
+  if (settingsSaveFailures == 0)
+    addLogMessage("[Settings] NVS up to date");
+  else
+    addLogMessage("[Settings] ERROR: " + String(settingsSaveFailures) + " setting(s) could not be saved, first: " +
+                  settingsSaveFailedKey + " (NVS full?)");
 }
 
 /*
@@ -989,7 +1013,8 @@ void setup()
 
   // Load settings from NVS (or defaults on first boot)
   loadSettings();
-  // Ensure all keys are written to NVS, even if empty/default
+  // Write keys that are missing in NVS (new firmware version, first boot). Unchanged values are
+  // skipped by ESP-IDF NVS itself (it compares before writing), so this causes no flash wear.
   saveSettings();
 
   addLogMessage("[Setup] Starting system modules...");
