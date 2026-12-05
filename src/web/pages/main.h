@@ -154,7 +154,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>City</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Country</th>";
     html += "</tr></thead>";
-    html += "<tbody id='call-history-body'><tr><td colspan='8' style='padding:8px 6px;color:var(--text-secondary);'>No calls yet</td></tr></tbody>";
+    html += "<tbody id='call-history-body'><tr><td colspan='8' style='padding:8px 6px;color:var(--text-secondary);'>Loading...</td></tr></tbody>";
     html += "</table></div></div>";
   } else if (!dapnetEnabled && !modePocsagEnabled) {
     // No voice mode, no DAPNET, no POCSAG — nothing else will render below, show the notice
@@ -313,13 +313,19 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "<script>";
   html += "(function(){";
   html += "var c=document.getElementById('tft-canvas'); if(!c) return;";
-  html += "var ctx=c.getContext('2d'); var img=ctx.createImageData(320,170);";
-  html += "function poll(){fetch('/api/tft-framebuffer').then(function(r){return r.ok?r.arrayBuffer():null;}).then(function(ab){";
+  html += "var ctx=c.getContext('2d'); var img=ctx.createImageData(320,170); var started=false;";
+  // The ESP32 web server handles one request at a time: ask for the next frame only after the previous one has
+  // arrived (or failed), and pause while the tab is hidden
+  html += "function next(){setTimeout(poll,1000);}";
+  html += "function poll(){if(document.hidden){next();return;}";
+  html += "fetch('/api/tft-framebuffer').then(function(r){return r.ok?r.arrayBuffer():null;}).then(function(ab){";
   html += "if(!ab) return; var dv=new DataView(ab), d=img.data, n=Math.min(ab.byteLength>>1,320*170);";
   html += "for(var i=0;i<n;i++){var p=dv.getUint16(i*2,true),j=i*4;";
   html += "d[j]=((p>>11)&31)*255/31; d[j+1]=((p>>5)&63)*255/63; d[j+2]=(p&31)*255/31; d[j+3]=255;}";
-  html += "ctx.putImageData(img,0,0);}).catch(function(){});}";
-  html += "setInterval(poll,1000); poll();";
+  html += "ctx.putImageData(img,0,0);}).catch(function(){}).then(next);}";
+  // Started by the call list script after its first answer, so the 108 KB frames do not delay the call list
+  html += "window.tftLiveStart=function(){if(started) return; started=true; poll();};";
+  html += anyVoiceModeEnabled ? "setTimeout(window.tftLiveStart,5000);" : "window.tftLiveStart();";
   html += "})();";
   // TFT power / brightness controls (state also follows the device button: refreshed every 5 s)
   html += "function setTftState(d){";
@@ -406,6 +412,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // DMR activity JS — only injected when at least one voice mode is enabled
   if (anyVoiceModeEnabled) {
   html += "var dmrHistory = [];";
+  html += "var dmrLoaded = false;";
   html += getCountryFlagJS();
   html += "var onairCallsign = '';";
   html += "var onairStart = 0;";
@@ -434,7 +441,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    return isActiveLive || h.duration >= minDur;";
   html += "  });";
   html += "  if (filtered.length === 0) {";
-  html += "    tbody.innerHTML = '<tr><td colspan=\"8\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
+  html += "    tbody.innerHTML = '<tr><td colspan=\"8\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(!dmrLoaded?'Loading... (no answer from the hotspot yet, retrying)':dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
   html += "    return;";
   html += "  }";
   html += "  var rows = '';";
@@ -482,8 +489,11 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "});";
 
   // DMR activity poll
+  // Self-scheduling: the next request starts 2 s after the previous one ended, never overlapping
   html += "function pollDmrActivity() {";
-  html += "  fetch('/api/dmr-activity').then(function(r){return r.json();}).then(function(d){";
+  html += "  var ac = new AbortController(); var to = setTimeout(function(){ac.abort();}, 10000);";
+  html += "  fetch('/api/dmr-activity', {signal: ac.signal}).then(function(r){return r.json();}).then(function(d){";
+  html += "    dmrLoaded = true;";
   // On Air badge
   html += "    var badge = document.getElementById('onair-badge');";
   html += "    if (badge) {";
@@ -528,9 +538,12 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // Update history and re-render
   html += "    dmrHistory = d.history || [];";
   html += "    renderHistory();";
-  html += "  }).catch(function(){});";
+  html += "  }).catch(function(){ if (!dmrLoaded) renderHistory(); }).then(function(){";
+  html += "    clearTimeout(to);";
+  html += "    if (window.tftLiveStart) window.tftLiveStart();";
+  html += "    setTimeout(pollDmrActivity, 2000);";
+  html += "  });";
   html += "}";
-  html += "setInterval(pollDmrActivity, 2000);";
   html += "pollDmrActivity();";
   } // end anyVoiceModeEnabled JS block
 
