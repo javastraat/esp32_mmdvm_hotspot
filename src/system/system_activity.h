@@ -58,6 +58,7 @@ struct DmrLastHeard {
   uint8_t       slot;
   bool          groupCall;
   bool          fromNetwork;   // false = from the user's radio (RF → network)
+  int16_t       berX10;        // RF calls: bit error rate in 0.1 % units, -1 = not measured
 };
 
 // Snapshot of the current POCSAG transmission (copy)
@@ -76,6 +77,8 @@ void        clearDmrTxUserInfo();
 DmrCallInfo getDmrCallInfo();
 String      getDmrActivityJson();       // current call + last 15 calls (web interface)
 DmrLastHeard getDmrLastHeard();         // newest history entry (displays)
+// RF call quality: store the measured bit error rate in the newest history entry of this DMR ID
+void        setDmrLastCallBer(const String& id, float berPercent);
 
 // --- POCSAG ---
 void         setPocsagTxInfo(const String& ric, const String& message);
