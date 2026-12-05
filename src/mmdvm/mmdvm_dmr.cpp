@@ -137,7 +137,7 @@ static void logRfFrameForDebug(uint8_t slot, const uint8_t *payload, uint8_t len
     return;   // other voice frames: not logged (16 per second)
   }
   for (int part = 0; part < 2; part++) {
-    int from = part * 17, to = min((int)length, from + 17);
+    int from = part * 17, to = (part == 0) ? min((int)length, 17) : (int)length;   // part 2 incl. extra bytes (RSSI)
     char line[96];
     int n = snprintf(line, sizeof(line), "[MODEM-DBG] RF TS%u ctrl=%02X %d/2:", slot, ctrl, part + 1);
     for (int i = from; i < to && n < (int)sizeof(line) - 4; i++)
@@ -154,6 +154,33 @@ String getCachedDmrUserInfo(uint32_t dmrId);
 static uint32_t rfCallSrc[3] = {0, 0, 0};
 static uint32_t rfCallDst[3] = {0, 0, 0};
 static bool     rfCallGroup[3] = {true, true, true};
+
+// ===== RF quality, step 4: bit error rate on bits with a known value (ETSI TS 102 361-1), RSSI raw
+// Header/terminator: 195 BPTC bits vs. the re-encoded LC; voice A + data frames: 48 sync bits;
+// voice B-F: 15 EMB bits (QR code). RSSI: the 2 extra bytes the modem appends (raw, scale unknown yet).
+static int embErrors(const uint8_t *f);
+static uint32_t rfQBits = 0, rfQErrs = 0, rfQBadHdr = 0;
+static uint32_t rfRssiSum = 0, rfRssiN = 0;
+static uint16_t rfRssiMin = 0xFFFF, rfRssiMax = 0;
+
+static void rfQualityReset() {
+  rfQBits = rfQErrs = rfQBadHdr = 0;
+  rfRssiSum = rfRssiN = 0;
+  rfRssiMin = 0xFFFF; rfRssiMax = 0;
+}
+
+static void rfQualityReport() {
+  if (rfQBits == 0) return;
+  char line[128];
+  int n = snprintf(line, sizeof(line), "[DMR] RF quality: BER %.1f%% (%lu/%lu bits)",
+                   100.0f * rfQErrs / rfQBits, (unsigned long)rfQErrs, (unsigned long)rfQBits);
+  if (rfQBadHdr) n += snprintf(line + n, sizeof(line) - n, ", %lu bad header(s)", (unsigned long)rfQBadHdr);
+  if (rfRssiN)
+    snprintf(line + n, sizeof(line) - n, ", RSSI raw avg %lu (%u..%u)",
+             (unsigned long)(rfRssiSum / rfRssiN), rfRssiMin, rfRssiMax);
+  addLogMessage(String(line));
+  rfQualityReset();
+}
 
 static void showRfCall(uint8_t slot) {
   uint32_t src = rfCallSrc[slot];
@@ -237,12 +264,32 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
   if (length < 34) return;
   uint8_t ctrl = payload[0];
   const uint8_t *burst = payload + 1;
+  if (length >= 36) {                                   // modem appended 2 bytes: RSSI (raw)
+    uint16_t raw = ((uint16_t)payload[34] << 8) | payload[35];
+    rfRssiSum += raw; rfRssiN++;
+    if (raw < rfRssiMin) rfRssiMin = raw;
+    if (raw > rfRssiMax) rfRssiMax = raw;
+  }
   if (ctrl & 0x40) {                                   // data sync
     uint8_t dataType = ctrl & 0x0F;
     if (dataType == DMR_DT_VOICE_LC_HEADER || dataType == DMR_DT_TERMINATOR_WITH_LC) {
       DmrFullLc lc;
       bool ok = dmrDecodeFullLc(burst, dataType, lc);
       bool header = (dataType == DMR_DT_VOICE_LC_HEADER);
+      // quality: a new call starts a new measurement (RSSI of this frame included)
+      if (ok && header && (rfCallSrc[slot] == 0 || lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot])) {
+        if (rfCallSrc[slot] != 0) rfQualityReport();
+        uint32_t badBefore = (rfCallSrc[slot] == 0) ? rfQBadHdr : 0;   // garbled first header(s) of this call
+        rfQualityReset();
+        rfQBadHdr = badBefore;
+        if (length >= 36) {                           // keep this frame's RSSI
+          uint16_t raw = ((uint16_t)payload[34] << 8) | payload[35];
+          rfRssiSum = rfRssiMin = rfRssiMax = raw;
+          rfRssiN = 1;
+        }
+      }
+      if (ok) { rfQBits += 195; rfQErrs += lc.bitErrors; } else rfQBadHdr++;
+      rfQBits += 48; rfQErrs += dmrSyncErrors(burst);
       String status;
       if (!ok)               status = " (RS FAILED, syn " + String(lc.rawSyndromes) + ")";
       else if (lc.fecUsed)   status = " (RS ok after FEC, " + String(lc.fecFixed) + " bit(s) fixed)";
@@ -268,10 +315,15 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
         sendRfToNet(0x20 | dataType, burst);
         if (!header) endRfToNet(nullptr);
       }
-      if (!header) rfCallSrc[slot] = 0;              // terminator: call ends (display linger 2 s)
+      if (!header) {                                  // terminator: call ends (display linger 2 s)
+        if (rfCallSrc[slot] != 0) rfQualityReport();
+        rfCallSrc[slot] = 0;
+      }
     }
   } else {                                            // voice frame
     if (rfCallSrc[slot] != 0) showRfCall(slot);       // keep the call on screen
+    if (ctrl & 0x20) { rfQBits += 48; rfQErrs += dmrSyncErrors(burst); }   // A: sync
+    else             { rfQBits += 15; rfQErrs += embErrors(burst); }       // B-F: EMB
     if (rfNetActive && slot == rfNetSlot) {
       uint8_t flags;
       if (ctrl & 0x20) { rfNetVoiceN = 0; flags = 0x10; }                 // voice sync = frame A
@@ -885,6 +937,8 @@ void dmrTask(void *parameter)
       dmrRfRxActive = false;
       // terminator lost: end the RF call and its network stream here
       endRfToNet("no terminator");
+      if (rfCallSrc[1] != 0 || rfCallSrc[2] != 0) rfQualityReport();
+      else rfQualityReset();                          // RF without a decoded call: start clean next time
       rfCallSrc[1] = rfCallSrc[2] = 0;
     }
     // Network layer: end session after 3s silence — stop modem TX here (once per call),
@@ -1290,6 +1344,18 @@ static void embBuildTable() {
         }
     }
     embTableReady = true;
+}
+
+// Bit errors in the EMB of a voice frame B-F (15-bit QR codeword; 3 = more than can be corrected).
+static int embErrors(const uint8_t *f) {
+    if (!embTableReady) embBuildTable();
+    uint8_t hi = (uint8_t)(((f[13] & 0x0F) << 4) | (f[14] >> 4));
+    uint8_t lo = (uint8_t)(((f[18] & 0x0F) << 4) | (f[19] >> 4));
+    uint32_t word15 = ((uint32_t)hi << 7) | (lo >> 1);
+    uint8_t syn = embSyndrome(word15);
+    if (syn == 0) return 0;
+    uint16_t pattern = embErrorPattern[syn];
+    return pattern ? __builtin_popcount(pattern) : 3;
 }
 
 // Return the 2-bit LCSS from the EMB of a 33-byte DMR voice frame.

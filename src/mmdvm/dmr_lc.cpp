@@ -101,6 +101,44 @@ int dmrBptcCorrect(bool m[196], int &syndromes) {
   return fixed;
 }
 
+void dmrBptcEncode(const uint8_t lc12[12], const bool reserved3[3], bool m[196]) {
+  for (int i = 1; i < 196; i++) m[i] = false;
+  for (int c = 0; c < 3; c++) m[1 + c] = reserved3[c];
+  int in = 0;
+  for (int row = 0; row < 9; row++)
+    for (int col = (row == 0 ? 3 : 0); col < 11; col++, in++)
+      m[1 + row * 15 + col] = (lc12[in >> 3] >> (7 - (in & 7))) & 1;
+  for (int row = 0; row < 9; row++) {               // Hamming(15,11) check bits per row
+    uint16_t d = 0;
+    for (int i = 0; i < 11; i++) if (m[1 + row * 15 + i]) d |= (uint16_t)(1u << i);
+    for (int c = 0; c < 4; c++) m[1 + row * 15 + 11 + c] = __builtin_parity(d & H15_11[c]);
+  }
+  for (int col = 0; col < 15; col++) {              // Hamming(13,9) check rows 9..12 per column
+    uint16_t d = 0;
+    for (int r = 0; r < 9; r++) if (m[1 + r * 15 + col]) d |= (uint16_t)(1u << r);
+    for (int c = 0; c < 4; c++) m[1 + (9 + c) * 15 + col] = __builtin_parity(d & H13_9[c]);
+  }
+}
+
+// ---- Sync patterns (ETSI TS 102 361-1, 9.1.1) ----------------------------------------------------
+static const uint64_t DMR_SYNCS[] = {
+  0x755FD7DF75F7ULL, 0xDFF57D75DF5DULL,   // BS sourced voice / data
+  0x7F7D5DD57DFDULL, 0xD5D7F77FD757ULL,   // MS sourced voice / data
+  0x5D577F7757FFULL, 0xF7FDD5DDFD55ULL,   // direct mode TS1 voice / data
+  0x7DFFD5F55D5FULL, 0xD7557F5FF7F5ULL,   // direct mode TS2 voice / data
+};
+
+int dmrSyncErrors(const uint8_t burst[33]) {
+  uint64_t sync = 0;
+  for (int b = 108; b < 156; b++) sync = (sync << 1) | ((burst[b >> 3] >> (7 - (b & 7))) & 1);
+  int best = 48;
+  for (uint64_t p : DMR_SYNCS) {
+    int d = __builtin_popcountll(sync ^ p);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 // ---- Reed-Solomon (12,9) over GF(2^8) ----------------------------------------------------------
 // Field polynomial x^8 + x^4 + x^3 + x^2 + 1, generator g(x) = (x + a)(x + a^2)(x + a^3).
 static uint8_t gfExp[512], gfLog[256];
@@ -180,12 +218,22 @@ bool dmrDecodeFullLc(const uint8_t burst[33], uint8_t dataType, DmrFullLc &lc) {
   fillLc(b, dataType, lc);
   lc.fecUsed = false;
   lc.fecFixed = 0;
+  lc.bitErrors = 0;
   int syn = 0;
   bool corrected[196];
   memcpy(corrected, matrix, sizeof(corrected));
   int fixed = dmrBptcCorrect(corrected, syn);
   lc.rawSyndromes = (uint8_t)syn;          // on a frame with RS ok this must be 0 (checks the Hamming tables)
-  if (lc.rsOk) return true;
+  bool reserved[3] = {corrected[1], corrected[2], corrected[3]};
+  bool ref[196];
+  if (lc.rsOk) {
+    ref[0] = matrix[0];
+    dmrBptcEncode(b, reserved, ref);
+    int e = 0;
+    for (int i = 1; i < 196; i++) e += (ref[i] != matrix[i]);
+    lc.bitErrors = (uint8_t)e;
+    return true;
+  }
 
   // 2. with Hamming correction
   uint8_t bc[12];
@@ -196,6 +244,11 @@ bool dmrDecodeFullLc(const uint8_t burst[33], uint8_t dataType, DmrFullLc &lc) {
     lc2.fecUsed = true;
     lc2.fecFixed = (uint8_t)fixed;
     lc2.rawSyndromes = (uint8_t)syn;
+    ref[0] = matrix[0];
+    dmrBptcEncode(bc, reserved, ref);
+    int e = 0;
+    for (int i = 1; i < 196; i++) e += (ref[i] != matrix[i]);
+    lc2.bitErrors = (uint8_t)e;
     lc = lc2;
   }
   return lc.rsOk;
