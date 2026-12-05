@@ -376,6 +376,21 @@ void webServerTask(void *parameter) {
     tftSetBrightnessStep(step);
     server.send(200, "application/json", tftStateJson(step));
   });
+  // Screen timeout in minutes (0 = never), saved in the settings
+  server.on("/api/tft-timeout", HTTP_GET, []() {
+    extern uint8_t tftScreenTimeoutMin;
+    server.send(200, "application/json", "{\"min\":" + String(tftScreenTimeoutMin) + "}");
+  });
+  server.on("/api/tft-timeout", HTTP_POST, []() {
+    extern uint8_t tftScreenTimeoutMin;
+    extern void saveSettings();
+    int m = server.arg("min").toInt();
+    if (m < 0 || m > 120) { server.send(400, "text/plain", "min must be 0-120"); return; }
+    tftScreenTimeoutMin = (uint8_t)m;
+    saveSettings();
+    addLogMessage("[TFT] Screen timeout " + (m ? String(m) + " min" : String("off")));
+    server.send(200, "application/json", "{\"min\":" + String(m) + "}");
+  });
   server.on("/api/tft-brightness", HTTP_GET, [tftStateJson]() {
     server.send(200, "application/json", tftStateJson(tftGetBrightnessStep()));
   });
