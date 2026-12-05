@@ -362,6 +362,11 @@ void registerOtaRoutes()
       extern bool tftFlip;
       tftFlip = server.arg("tftflip") == "1";
     }
+    if (server.hasArg("enca") && server.hasArg("encb")) {   // board preset: rotary encoder pins (-1 = none)
+      extern int encoderAPin, encoderBPin;
+      encoderAPin = server.arg("enca").toInt();
+      encoderBPin = server.arg("encb").toInt();
+    }
     saveSettings();
     server.send(200, "text/plain", "SUCCESS: Modem settings saved"); });
 

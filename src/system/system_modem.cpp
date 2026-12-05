@@ -289,7 +289,9 @@ void setupMMDVM()
     addLogMessage("[MODEM Task] Starting MMDVM wakeup serial on GPIO " + String(mmdvmWakeupPin) + "...");
     publishMqtt(mqttModemTaskTopic.c_str(),
                 "{\"event\":\"wakeup_serial_starting\",\"pin\":" + String(mmdvmWakeupPin) + "}");
-    MMDVMWakeup.begin(115200, SERIAL_8N1, 1, mmdvmWakeupPin); // RX=1, TX=wakeup pin
+    // Send only (RX = -1): the receive pin was GPIO 1, which never received anything on our hardware
+    // and is encoder B on the commercial TFT board.
+    MMDVMWakeup.begin(115200, SERIAL_8N1, -1, mmdvmWakeupPin);
     mmdvmWakeupActive = true;
     vTaskDelay(100 / portTICK_PERIOD_MS);
   } else {

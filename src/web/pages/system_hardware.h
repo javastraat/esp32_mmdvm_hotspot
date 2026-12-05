@@ -90,6 +90,12 @@ String getSystemHardwarePageHTML()
   html += "<h3>Buttons &amp; Battery</h3>";
   pinRow("Button 1:", pin(BOARD.buttonPin) + " (brightness, hold = CW ID)");
   pinRow("Button 2:", pin(BOARD.button2Pin) + " (next screen)");
+  {
+    extern int encoderAPin, encoderBPin;            // set by the board preset (Modem Settings)
+    pinRow("Rotary encoder:", encoderAPin >= 0 && encoderBPin >= 0
+                                ? "A " + pin(encoderAPin) + " / B " + pin(encoderBPin) + " (turn = screens, push = button 1)"
+                                : String("none"));
+  }
   pinRow("Status LED:", BOARD.ledPin >= 0 ? pin(BOARD.ledPin) : String("none"));
   pinRow("Battery:", BOARD.hasBattery ? pin(BOARD.batteryPin) + " (ADC, 1:2 divider)" : String("none"));
   html += "</div>";

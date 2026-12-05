@@ -107,11 +107,12 @@ String getSystemModemPageHTML()
   // Board presets: fill in the modem pins for a known board (then Save). Values: RX, TX, BOOT0, RESET, WAKEUP.
   {
     // flip = screen rotated 180° (TFT boards; the commercial board's panel is mounted the other way)
-    struct PinPreset { const char *name; int rx, tx, boot, reset, wakeup, flip; };
+    // flip = screen rotated 180°, encA/encB = rotary encoder pins (-1 = none; the commercial board has one)
+    struct PinPreset { const char *name; int rx, tx, boot, reset, wakeup, flip, encA, encB; };
     static const PinPreset PRESETS[] = {
-      {"ETH-Elite + JumboSPOT",               44, 43,  4, 13, 13, 0},
-      {"LilyGO T-Display-S3 + JumboSPOT",     44, 43, 17, 18, -1, 0},
-      {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15, 1},
+      {"ETH-Elite + JumboSPOT",               44, 43,  4, 13, 13, 0, -1, -1},
+      {"LilyGO T-Display-S3 + JumboSPOT",     44, 43, 17, 18, -1, 0, -1, -1},
+      {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15, 1,  2,  1},
     };
     int match = -1;
     for (int i = 0; i < 3; i++) {
@@ -126,7 +127,8 @@ String getSystemModemPageHTML()
     for (int i = 0; i < 3; i++) {
       const PinPreset &p = PRESETS[i];
       html += "<option value='" + String(p.rx) + "," + String(p.tx) + "," + String(p.boot) + "," + String(p.reset) + "," +
-              String(p.wakeup) + "," + String(p.flip) + "'" + (match == i ? " selected" : "") + ">" + p.name + "</option>";
+              String(p.wakeup) + "," + String(p.flip) + "," + String(p.encA) + "," + String(p.encB) + "'" +
+              (match == i ? " selected" : "") + ">" + p.name + "</option>";
     }
     html += "</select>";
     html += "</div>";
@@ -295,7 +297,7 @@ String getSystemModemPageHTML()
   html += "}\n";
 
   // Preset chosen: also send its screen rotation (6th value) with Save
-  html += "function presetFlipArg() { var s = document.getElementById('mmdvm-preset'); if (!s || !s.value) return ''; var v = s.value.split(','); return v.length > 5 ? '&tftflip=' + v[5] : ''; }\n";
+  html += "function presetFlipArg() { var s = document.getElementById('mmdvm-preset'); if (!s || !s.value) return ''; var v = s.value.split(','); return (v.length > 5 ? '&tftflip=' + v[5] : '') + (v.length > 7 ? '&enca=' + v[6] + '&encb=' + v[7] : ''); }\n";
   // Board preset → fill in the pin fields (saved with the normal Save button)
   html += "function applyModemPreset(sel) {\n";
   html += "  if (!sel.value) return;\n";

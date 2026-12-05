@@ -388,6 +388,13 @@ void webServerTask(void *parameter) {
     saveSettings();
     server.send(200, "application/json", String("{\"on\":") + (tftFlip ? "true" : "false") + "}");
   });
+  // Test input without an encoder: same events as encoder / buttons (left, right, push)
+  server.on("/api/tft-input", HTTP_POST, []() {
+    String key = server.arg("key");
+    if (key != "left" && key != "right" && key != "push") { server.send(400, "text/plain", "key must be left|right|push"); return; }
+    tftInputEvent(key.c_str());
+    server.send(200, "text/plain", "OK");
+  });
   // Screen timeout in minutes (0 = never), saved in the settings
   server.on("/api/tft-timeout", HTTP_GET, []() {
     extern uint8_t tftScreenTimeoutMin;

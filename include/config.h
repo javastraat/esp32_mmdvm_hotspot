@@ -18,7 +18,7 @@
 
 // Firmware version
 //#define FIRMWARE_VERSION "20260221_ESP32"
-#define FIRMWARE_VERSION "20261204_ESP32_BETA"
+#define FIRMWARE_VERSION "20261205_ESP32_BETA"
 
 // ========================================
 // Default User Settings

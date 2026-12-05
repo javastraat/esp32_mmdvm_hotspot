@@ -252,6 +252,13 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "<div style='display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;'>";
   html += "<label style='font-size:0.85em;color:var(--text-secondary);cursor:pointer;'><input type='checkbox' id='tft-flip' onchange='setTftFlip(this.checked)'> Rotate screen 180&deg;</label>";
   html += "</div>";
+  // Remote control: same as the rotary encoder (turn left / push / turn right)
+  html += "<div style='display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;'>";
+  html += "<span style='font-size:0.85em;color:var(--text-secondary);'>Control</span>";
+  html += "<button onclick='tftInput(\"left\")' title='Turn left: previous screen' style='padding:3px 12px;border-radius:6px;border:1px solid #555;cursor:pointer;'>&#9664;</button>";
+  html += "<button onclick='tftInput(\"push\")' title='Push: brightness' style='padding:3px 12px;border-radius:6px;border:1px solid #555;cursor:pointer;'>&#9679;</button>";
+  html += "<button onclick='tftInput(\"right\")' title='Turn right: next screen' style='padding:3px 12px;border-radius:6px;border:1px solid #555;cursor:pointer;'>&#9654;</button>";
+  html += "</div>";
   html += "</div>";
 
 #else
@@ -327,6 +334,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "refreshTftState(); setInterval(refreshTftState,5000);";
   html += "function setTftTimeout(m){fetch('/api/tft-timeout?min='+m,{method:'POST'}).catch(function(){});}";
   html += "function setTftFlip(on){fetch('/api/tft-flip?on='+(on?1:0),{method:'POST'}).catch(function(){});}";
+  html += "function tftInput(k){fetch('/api/tft-input?key='+k,{method:'POST'}).catch(function(){});}";
   html += "fetch('/api/tft-flip').then(function(r){return r.json();}).then(function(d){var c=document.getElementById('tft-flip'); if(c) c.checked=d.on;}).catch(function(){});";
   html += "fetch('/api/tft-timeout').then(function(r){return r.json();}).then(function(d){var s=document.getElementById('tft-timeout'); if(!s) return;";
   html += "if(![].some.call(s.options,function(o){return o.value==d.min;})){var o=document.createElement('option');o.value=d.min;o.text=d.min+' min';s.add(o);} s.value=d.min;}).catch(function(){});";
