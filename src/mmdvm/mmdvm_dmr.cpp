@@ -111,6 +111,7 @@ static uint8_t dmrSalt[4];
 static unsigned long lastLoginAttempt = 0;
 static int loginAttempts = 0;
 static unsigned long lastKeepalive = 0;
+static unsigned long lastMasterRxMs = 0;   // last packet of any kind from the master (pong, data, ...)
 
 // Network→RF transmission state
 volatile bool dmrTxActive = false;       // Modem is in DMR TX mode (extern in mmdvm_dmr.h)
@@ -806,6 +807,7 @@ void handleDMRNetwork()
   int len = dmrUdp.read(packet, sizeof(packet));
   if (len <= 0)
     return;
+  lastMasterRxMs = millis();
 
   // --- MSTNAK: Negative acknowledgment ---
   if (len >= 6 && memcmp(packet, "MSTNAK", 6) == 0)
@@ -862,6 +864,7 @@ void handleDMRNetwork()
       dmrState = DMR_STATE::CONNECTED;
       loginAttempts = 0;
       lastKeepalive = millis();
+      lastMasterRxMs = millis();
       addLogMessage("[DMR] Config ACK - CONNECTED to BrandMeister!");
       publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"connected\"}");
       break;
@@ -942,20 +945,16 @@ void dmrTask(void *parameter)
   addLogMessage("[DMR Task] Started - waiting for modem and network...");
   publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"started\"}");
 
-  // Wait for modem to be ready
+  // Wait for modem to be ready; keep waiting (instead of giving up for good) if the init is slow
   int modemWaitCount = 0;
-  while (!mmdvmReady && modemWaitCount < 100)
+  while (!mmdvmReady)
   {
     vTaskDelay(100 / portTICK_PERIOD_MS);
-    modemWaitCount++;
-  }
-
-  if (!mmdvmReady)
-  {
-    addLogMessage("[DMR Task] ERROR: Modem not ready, task suspended");
-    publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"error\",\"reason\":\"modem_not_ready\"}");
-    vTaskSuspend(NULL);
-    return;
+    if (++modemWaitCount == 100)
+    {
+      addLogMessage("[DMR Task] WARNING: modem not ready after 10 s, still waiting");
+      publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"error\",\"reason\":\"modem_not_ready\"}");
+    }
   }
 
   addLogMessage("[DMR Task] Modem firmware: " + modemFirmwareVersion);
@@ -1045,6 +1044,16 @@ void dmrTask(void *parameter)
       {
         sendDMRKeepalive();
         lastKeepalive = now;
+      }
+      // The master answers every ping; silence means the connection is dead (master restarted without
+      // MSTCL, network gone). Drop to DISCONNECTED: the reconnect logic above logs in again.
+      if (now - lastMasterRxMs >= DMR_MASTER_TIMEOUT)
+      {
+        addLogMessage("[DMR] No answer from the master for " + String(DMR_MASTER_TIMEOUT / 1000) + " s - connection lost, reconnecting");
+        publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"connection_lost\",\"reason\":\"master_timeout\"}");
+        dmrLoggedIn = false;
+        dmrLoginStatus = "Connection lost";
+        dmrState = DMR_STATE::DISCONNECTED;
       }
     }
 
