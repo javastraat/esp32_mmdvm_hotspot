@@ -41,11 +41,16 @@ struct DmrFullLc {
   bool     fecUsed;     // RS only passed after Hamming correction
   uint8_t  fecFixed;    // number of bits corrected by the Hamming row/column checks
   uint8_t  rawSyndromes;// (diagnostics) rows+columns with a non-zero syndrome before correction
+  uint8_t  bitErrors;   // (rsOk only) received 196 bits vs. the re-encoded LC: bit errors on air
 };
 
 // Decode the Full LC from a 33-byte DMR data burst of the given data type.
 // Always fills `lc` (so the fields can be logged); returns lc.rsOk.
 bool dmrDecodeFullLc(const uint8_t burst[33], uint8_t dataType, DmrFullLc &lc);
+
+// Bit errors in the 48-bit sync field (burst bits 108..155) against the nearest ETSI sync pattern
+// (BS/MS sourced voice/data, direct mode TS1/TS2), 0..24. Used for the RF bit error rate.
+int  dmrSyncErrors(const uint8_t burst[33]);
 
 // --- exposed for tests ---
 void dmrExtractInfoBits(const uint8_t burst[33], bool bits196[196]);
@@ -54,5 +59,8 @@ void dmrBptcExtractData(const bool matrix196[196], uint8_t lc12[12]);
 // Hamming correction of the BPTC matrix in place; returns bits fixed. syndromes = rows+columns flagged.
 int  dmrBptcCorrect(bool matrix196[196], int &syndromes);
 void dmrRs129Parity(const uint8_t data9[9], uint8_t parity3[3]);
+// Build the 196-bit BPTC matrix (rows 0..8 data + Hamming, rows 9..12 column checks) from 12 LC bytes.
+// reserved3 = the 3 reserved bits at the start of row 0; matrix bit 0 is left as it is.
+void dmrBptcEncode(const uint8_t lc12[12], const bool reserved3[3], bool matrix196[196]);
 
 #endif // DMR_LC_H
