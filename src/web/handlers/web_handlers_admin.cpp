@@ -109,7 +109,8 @@ void registerAdminRoutes()
   server.on("/api/logs", HTTP_GET, handleApiLogs);
   server.on("/api/logs/clear", HTTP_POST, handleApiLogsClear);
 
-  // Factory Reset endpoint - clears all NVS preferences and reboots
+  // Factory Reset endpoint - clears OUR settings (NVS namespace "mmdvm") and reboots. Other namespaces
+  // (WiFi stack data, namespaces of other firmware) stay: for those see /api/nvs-clean-start.
   server.on("/api/factory-reset", HTTP_POST, []()
             {
     extern Preferences preferences;
@@ -119,6 +120,18 @@ void registerAdminRoutes()
     preferences.end();
     server.send(200, "text/plain", "Factory reset complete. Rebooting...");
     addLogMessage("[System] NVS cleared - rebooting with defaults");
+    delay(500);
+    ESP.restart(); });
+
+  // Clean start - erase the COMPLETE settings memory (NVS) on the next boot (see esp32_mmdvm_hotspot.ino):
+  // our settings, WiFi data and namespaces left by other firmware. Starts in AP mode with defaults.
+  server.on("/api/nvs-clean-start", HTTP_POST, []()
+            {
+    extern uint32_t nvsCleanStartMarker;
+    extern const uint32_t NVS_CLEAN_START_MAGIC;
+    addLogMessage("[System] Clean start requested via web interface - erasing NVS after reboot");
+    nvsCleanStartMarker = NVS_CLEAN_START_MAGIC;
+    server.send(200, "text/plain", "Clean start: rebooting, the settings memory is erased during startup.");
     delay(500);
     ESP.restart(); });
 

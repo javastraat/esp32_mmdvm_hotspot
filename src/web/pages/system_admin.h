@@ -65,9 +65,12 @@ String getSystemAdminPageHTML()
   html += "<button class='btn btn-primary' onclick='restartMQTT()'" + String(mqttEnabled ? "" : " disabled") + ">Restart MQTT</button>";
   html += "<button class='btn btn-success' onclick='restartServices()'>Restart All Services</button>";
   html += "<button class='btn btn-danger' onclick='factoryReset()'>Factory Reset</button>";
+  html += "<button class='btn btn-danger' onclick='nvsCleanStart()'>Clean Start (erase all settings memory)</button>";
   html += "</div>";
   html += "<div class='info' style='margin-top:15px'>";
-  html += "<small><strong>Warning:</strong> Factory reset will erase all settings and restore defaults from config.h.</small>";
+  html += "<small><strong>Factory Reset:</strong> our settings back to the defaults from config.h.<br>"
+          "<strong>Clean Start:</strong> erases the complete settings memory (NVS), also data left by other "
+          "firmware and the WiFi data. The hotspot then starts as new, as WiFi access point <b>" WIFI_AP_SSID "</b>.</small>";
   html += "</div>";
   html += "</div>";
 
@@ -140,6 +143,17 @@ String getSystemAdminPageHTML()
   html += "      fetch('/api/factory-reset', {method: 'POST'}).then(function() {";
   html += "        document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Factory reset complete. Rebooting... Page will reload in 10 seconds.</div>';";
   html += "        setTimeout(function() { location.reload(); }, 10000);";
+  html += "      });";
+  html += "    });";
+  html += "  });";
+  html += "}";
+
+  // Clean start: complete NVS erase on the next boot
+  html += "function nvsCleanStart() {";
+  html += "  showConfirm('Clean Start\\n\\nThis erases the COMPLETE settings memory (NVS):\\n\\n• all hotspot settings (WiFi, DMR, callsign, ...)\\n• data left by other firmware (frees space)\\n• WiFi stack data\\n\\nAfter the reboot the hotspot starts as new: connect to WiFi " WIFI_AP_SSID " (password " WIFI_AP_PASSWORD ") and set it up again.\\n\\nTip: Export Config first.\\n\\nContinue?', function() {";
+  html += "    showConfirm('FINAL CONFIRMATION\\n\\nErase the complete settings memory now?', function() {";
+  html += "      fetch('/api/nvs-clean-start', {method: 'POST'}).then(function() {";
+  html += "        document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:22px;text-align:center;\">Clean start: rebooting and erasing the settings memory.<br><br>Connect to WiFi <b>" WIFI_AP_SSID "</b> to set up the hotspot again.</div>';";
   html += "      });";
   html += "    });";
   html += "  });";

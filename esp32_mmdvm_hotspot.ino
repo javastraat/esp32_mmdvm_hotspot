@@ -65,6 +65,7 @@ POCSAG protocol task (initPocsagTask)
 // Configuration
 #include "include/config.h"
 #include <Preferences.h>
+#include <nvs_flash.h>
 #include <LittleFS.h>
 
 // System modules
@@ -329,6 +330,22 @@ String getStringNonEmpty(const char *key, const char *defaultVal)
 /*
  * Load settings from NVS, or use defaults from config.h if not present
  */
+// "Clean start" (Admin page): the web handler sets this marker in RTC memory (kept over a software
+// restart, not over a power cut) and restarts. At the very start of the next boot, before WiFi or any
+// setting uses NVS, the complete NVS partition is erased: our settings, WiFi data and namespaces left
+// by other firmware (e.g. the commercial board). Then the hotspot starts with defaults (AP mode).
+RTC_NOINIT_ATTR uint32_t nvsCleanStartMarker;
+extern const uint32_t NVS_CLEAN_START_MAGIC = 0x4E565345;   // "NVSE"; extern: also used by the web handler
+
+static void nvsCleanStartIfRequested() {
+  if (nvsCleanStartMarker != NVS_CLEAN_START_MAGIC) return;
+  nvsCleanStartMarker = 0;
+  esp_err_t e1 = nvs_flash_erase();
+  esp_err_t e2 = nvs_flash_init();
+  addLogMessage(String("[Settings] Clean start: complete settings memory (NVS) erased") +
+                ((e1 == ESP_OK && e2 == ESP_OK) ? "" : " - ERROR " + String((int)e1) + "/" + String((int)e2)));
+}
+
 void loadSettings()
 {
   preferences.begin("mmdvm", false); // Read-write mode
@@ -1010,6 +1027,9 @@ void setup()
     addLogMessage("[LittleFS] Mounted (" + String(LittleFS.totalBytes() / 1024) + " KB total, " +
                   String((LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024) + " KB free)");
   }
+
+  // "Clean start" requested from the Admin page: erase the complete NVS before anything uses it
+  nvsCleanStartIfRequested();
 
   // Load settings from NVS (or defaults on first boot)
   loadSettings();

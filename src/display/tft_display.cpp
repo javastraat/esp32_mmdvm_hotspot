@@ -22,6 +22,7 @@
 
 #include <Arduino_GFX_Library.h>
 #include <WiFi.h>
+#include <LittleFS.h>
 #include <Preferences.h>
 #include <time.h>
 #include "src/system/system_logger.h"
@@ -293,13 +294,41 @@ static int pollButton(Button &b) {
 
 // --------------------------------------- Screens -----------------------------------------------
 
+// Custom boot logo: the same /bootlogo.bin as the OLED (LittleFS, 128x64, 1 bit per pixel, MSB first,
+// row by row, 1024 bytes; chosen with the monitor icon in the file browser). Drawn 2x (256x128).
+static uint8_t bootLogo[1024];
+static int     bootLogoState = -1;          // -1 = not checked yet, 0 = none, 1 = loaded
+
+static bool loadBootLogo() {
+  if (bootLogoState < 0) {
+    bootLogoState = 0;
+    File f = LittleFS.open("/bootlogo.bin", "r");
+    if (f && f.size() == sizeof(bootLogo) && f.read(bootLogo, sizeof(bootLogo)) == sizeof(bootLogo)) {
+      bootLogoState = 1;
+      addLogMessage("[TFT Task] Custom boot logo loaded from LittleFS");
+    }
+    if (f) f.close();
+  }
+  return bootLogoState == 1;
+}
+
 static void drawBootScreen(const char *line) {
   g->fillScreen(C_BG);
-  centerText("ESP32 MMDVM Hotspot", 30, 2, RGB565_WHITE);
-  centerText("PD2EMC & PD8JO", 62, 2, C_ORANGE);
-  centerText(firmwareVersion, 100, 1, C_MUTED);
-  centerText(String(BOARD.name), 116, 1, C_MUTED);
-  centerText(line, 146, 1, C_DIM);
+  if (loadBootLogo()) {
+    const int16_t ox = (g->width() - 256) / 2, oy = 4;
+    for (int y = 0; y < 64; y++)
+      for (int x = 0; x < 128; x++)
+        if (bootLogo[y * 16 + (x >> 3)] & (0x80 >> (x & 7)))
+          g->fillRect(ox + x * 2, oy + y * 2, 2, 2, RGB565_WHITE);
+    centerText("PD2EMC & PD8JO  " + firmwareVersion, 140, 1, C_ORANGE);
+    centerText(line, 156, 1, C_DIM);
+  } else {
+    centerText("ESP32 MMDVM Hotspot", 30, 2, RGB565_WHITE);
+    centerText("PD2EMC & PD8JO", 62, 2, C_ORANGE);
+    centerText(firmwareVersion, 100, 1, C_MUTED);
+    centerText(String(BOARD.name), 116, 1, C_MUTED);
+    centerText(line, 146, 1, C_DIM);
+  }
   flush();
 }
 
