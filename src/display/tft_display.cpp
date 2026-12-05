@@ -99,6 +99,8 @@ static const uint16_t C_DIM    = RGB565(80, 95, 105);
 // Backlight brightness steps (same idea as the OLED contrast steps: full, mid, dim, off)
 static const uint8_t BRIGHTNESS_STEPS[] = {255, 102, 26, 0};
 static int brightnessStep = 0;
+static volatile int requestedStep = -1;   // from the web interface, applied by the TFT task
+static int lastOnStep = 0;                // brightness to return to when switched on again
 
 static void setBacklight(uint8_t level) {
   if (BOARD.tftBacklightPin >= 0) ledcWrite(BOARD.tftBacklightPin, level);
@@ -748,7 +750,8 @@ static int page = 0;
 static int pulsePhase = 0;
 
 static void drawPage() {
-  if (BRIGHTNESS_STEPS[brightnessStep] == 0) return;   // display off: no need to draw
+  // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
+  if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
   switch (page) {
     case 0: {                                             // main: live call, or last heard
       DmrCallInfo call = getDmrCallInfo();
@@ -811,9 +814,19 @@ static void tftTask(void *) {
   bool activityShown = false;
   drawPage();
   for (;;) {
+    int req = requestedStep;
+    if (req >= 0) {                                   // brightness / power from the web interface
+      requestedStep = -1;
+      brightnessStep = req;
+      if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
+      setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+      addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (web)");
+      lastDraw = 0;
+    }
     int b1 = pollButton(button1);
     if (b1 == 1) {                                    // short: brightness full → mid → dim → off
       brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
+      if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
       setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
       addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
       lastButtonMs = millis();
@@ -882,6 +895,19 @@ const uint16_t *tftFramebuffer(int &width, int &height) {
     return nullptr;
   }
   return webSnapshot;
+}
+
+int tftGetBrightnessStep() {
+  int req = requestedStep;
+  return req >= 0 ? req : brightnessStep;
+}
+
+void tftSetBrightnessStep(int step) {
+  if (step >= 0 && step < (int)sizeof(BRIGHTNESS_STEPS)) requestedStep = step;
+}
+
+void tftSetPower(bool on) {
+  tftSetBrightnessStep(on ? lastOnStep : (int)sizeof(BRIGHTNESS_STEPS) - 1);
 }
 
 void initTftTask() {
