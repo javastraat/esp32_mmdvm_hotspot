@@ -858,11 +858,8 @@ void dmrTask(void *parameter)
               case CMD_DMR_DATA2:
               {
                 uint8_t slot = (cmd == CMD_DMR_DATA1) ? 1 : 2;
-                if (mmdvmDebug) {
-                  logRfFrameForDebug(slot, &modemRxBuffer[3], frameLength - 3);
-                } else {
-                  addLogMessage("[DMR] RF slot " + String(slot) + " data (" + String(frameLength - 3) + " bytes)");
-                }
+                // normal log: only the "[DMR] RF start/end" lines from handleRfFrame (not every frame)
+                if (mmdvmDebug) logRfFrameForDebug(slot, &modemRxBuffer[3], frameLength - 3);
                 handleRfFrame(slot, &modemRxBuffer[3], frameLength - 3);
                 dmrRfRxActive = true;
                 dmrRfRxLastFrameMs = millis();
