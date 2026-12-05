@@ -412,7 +412,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // DMR activity JS — only injected when at least one voice mode is enabled
   if (anyVoiceModeEnabled) {
   html += "var dmrHistory = [];";
-  html += "var dmrLoaded = false;";
+  html += "var dmrLoaded = false; var dmrErr = '';";
   html += getCountryFlagJS();
   html += "var onairCallsign = '';";
   html += "var onairStart = 0;";
@@ -441,7 +441,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    return isActiveLive || h.duration >= minDur;";
   html += "  });";
   html += "  if (filtered.length === 0) {";
-  html += "    tbody.innerHTML = '<tr><td colspan=\"8\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(!dmrLoaded?'Loading... (no answer from the hotspot yet, retrying)':dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
+  html += "    tbody.innerHTML = '<tr><td colspan=\"8\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(!dmrLoaded?'Loading... (no answer from the hotspot yet, retrying' + (dmrErr ? ': ' + dmrErr : '') + ')':dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
   html += "    return;";
   html += "  }";
   html += "  var rows = '';";
@@ -492,7 +492,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // Self-scheduling: the next request starts 2 s after the previous one ended, never overlapping
   html += "function pollDmrActivity() {";
   html += "  var ac = new AbortController(); var to = setTimeout(function(){ac.abort();}, 10000);";
-  html += "  fetch('/api/dmr-activity', {signal: ac.signal}).then(function(r){return r.json();}).then(function(d){";
+  html += "  fetch('/api/dmr-activity', {signal: ac.signal}).then(function(r){if(!r.ok) throw new Error('HTTP '+r.status); return r.json();}).then(function(d){";
   html += "    dmrLoaded = true;";
   // On Air badge
   html += "    var badge = document.getElementById('onair-badge');";
@@ -538,7 +538,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // Update history and re-render
   html += "    dmrHistory = d.history || [];";
   html += "    renderHistory();";
-  html += "  }).catch(function(){ if (!dmrLoaded) renderHistory(); }).then(function(){";
+  html += "  }).catch(function(e){ dmrErr = (e && e.name === 'AbortError') ? 'timeout after 10 s' : (e && e.message) || 'error'; if (!dmrLoaded) renderHistory(); }).then(function(){";
   html += "    clearTimeout(to);";
   html += "    if (window.tftLiveStart) window.tftLiveStart();";
   html += "    setTimeout(pollDmrActivity, 2000);";
