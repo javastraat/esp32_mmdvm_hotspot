@@ -19,6 +19,8 @@
 
 extern String userCallsign;
 extern bool sdcardEnabled;
+extern int    settingsSaveFailures;    // last saveSettings(): number of failed NVS writes
+extern String settingsSaveFailedKey;
 
 String getNavigation(String currentPage = "home", String currentTime = "") {
   String nav = getSharedStyles();
@@ -174,7 +176,14 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "})();";
   
   nav += "</script>";
-  
+
+  // Settings could not be saved (NVS full): red bar on every page until a save succeeds again
+  if (settingsSaveFailures > 0) {
+    nav += "<div style='background:#dc3545;color:#fff;padding:10px 16px;text-align:center;font-weight:bold;'>"
+           "Settings could not be saved: settings memory (NVS) full (" + String(settingsSaveFailures) +
+           " setting(s), first: " + settingsSaveFailedKey + "). See System Info for the NVS usage.</div>";
+  }
+
   return nav;
 }
 

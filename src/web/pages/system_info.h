@@ -20,6 +20,7 @@
 #include <WiFi.h>
 #include <esp_system.h>
 #include <esp_ota_ops.h>
+#include <nvs.h>
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -91,6 +92,17 @@ String getSystemInfoPageHTML()
     html += "<div class='metric'><span class='metric-label'>PSRAM Size:</span><span class='metric-value'>" + String(ESP.getPsramSize() / 1024 / 1024) + " MB</span></div>";
     html += "<div class='metric'><span class='metric-label'>Free PSRAM:</span><span class='metric-value'>" + String(ESP.getFreePsram() / 1024.0, 1) + " KB</span></div>";
     html += "<div class='metric'><span class='metric-label'>Max Alloc PSRAM:</span><span class='metric-value'>" + String(ESP.getMaxAllocPsram() / 1024.0, 1) + " KB</span></div>";
+  }
+  // Settings memory (NVS partition): entries used / total; when it is full, settings cannot be saved
+  {
+    nvs_stats_t st;
+    if (nvs_get_stats(NULL, &st) == ESP_OK && st.total_entries > 0) {
+      int pct = (int)(100UL * st.used_entries / st.total_entries);
+      String colour = pct >= 90 ? "#dc3545" : (pct >= 75 ? "#fd7e14" : "inherit");
+      html += "<div class='metric'><span class='metric-label'>Settings memory (NVS):</span><span class='metric-value' style='color:" +
+              colour + ";'>" + String(st.used_entries) + " / " + String(st.total_entries) + " entries (" + String(pct) + "%)" +
+              (pct >= 90 ? String(" - nearly full!") : String("")) + "</span></div>";
+    }
   }
   html += "</div>";
 
