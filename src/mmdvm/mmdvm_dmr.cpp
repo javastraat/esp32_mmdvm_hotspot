@@ -164,6 +164,67 @@ static void showRfCall(uint8_t slot) {
   setDmrTxUserInfo(callsign, String(src), name, city, state, country);
 }
 
+// ===== RF → network, step 2: send the user's call to BrandMeister (Homebrew DMRD packets)
+// DMRD (55 bytes): "DMRD", seq, src(3), dst(3), repeater ID(4), flags, stream ID(4), burst(33), BER, RSSI.
+// Flags: bit 7 = slot 2, bit 6 = private call, bits 5-4 = frame type (0 voice, 1 voice sync,
+// 2 data sync), bits 3-0 = voice frame number (A-F = 0-5) or data type.
+// A stream only starts on a header that passed the RS check; it ends on the terminator or when
+// the modem stops delivering frames (see dmrTask).
+static uint32_t getDmrIdToSend();
+static bool          rfNetActive = false;
+static uint8_t       rfNetSlot = 0;
+static uint32_t      rfNetStream = 0;
+static uint8_t       rfNetSeq = 0;
+static uint8_t       rfNetVoiceN = 0;
+static uint32_t      rfNetFrames = 0;
+
+static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
+  uint8_t slot = rfNetSlot;
+  uint32_t src = rfCallSrc[slot], dst = rfCallDst[slot], rpt = getDmrIdToSend();
+  uint8_t p[55];
+  memcpy(p, "DMRD", 4);
+  p[4]  = rfNetSeq++;
+  p[5]  = src >> 16; p[6] = src >> 8; p[7] = src;
+  p[8]  = dst >> 16; p[9] = dst >> 8; p[10] = dst;
+  p[11] = rpt >> 24; p[12] = rpt >> 16; p[13] = rpt >> 8; p[14] = rpt;
+  p[15] = (slot == 2 ? 0x80 : 0x00) | (rfCallGroup[slot] ? 0x00 : 0x40) | flags;
+  p[16] = rfNetStream >> 24; p[17] = rfNetStream >> 16; p[18] = rfNetStream >> 8; p[19] = rfNetStream;
+  memcpy(&p[20], burst, 33);
+  p[53] = 0;     // BER (not measured yet)
+  p[54] = 0;     // RSSI (not measured yet)
+  dmrUdp.beginPacket(dmrServer.c_str(), dmrPort);
+  dmrUdp.write(p, sizeof(p));
+  dmrUdp.endPacket();
+  rfNetFrames++;
+}
+
+static void startRfToNet(uint8_t slot) {
+  rfNetActive = true;
+  rfNetSlot = slot;
+  rfNetStream = esp_random();
+  rfNetSeq = 0;
+  rfNetVoiceN = 0;
+  rfNetFrames = 0;
+  addLogMessage("[DMR] RF→Net: " + String(rfCallSrc[slot]) + "→" + (rfCallGroup[slot] ? "TG" : "") +
+                String(rfCallDst[slot]) + " slot=" + String(slot));
+}
+
+static void endRfToNet(const char *reason) {
+  if (!rfNetActive) return;
+  rfNetActive = false;
+  addLogMessage("[DMR] RF→Net ended: " + String(rfCallSrc[rfNetSlot]) + "→" + String(rfCallDst[rfNetSlot]) +
+                " (" + String(rfNetFrames) + " frames" + (reason ? String(", ") + reason : String("")) + ")");
+}
+
+static bool rfNetCanSend() {
+  return !dmrServerEspNow && dmrLoggedIn && dmrState == DMR_STATE::CONNECTED;
+}
+
+// A call from the user's radio is on the air (decoded header, not yet ended): network audio waits.
+static bool rfCallBusy() {
+  return rfCallSrc[1] != 0 || rfCallSrc[2] != 0;
+}
+
 static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) {
   if (length < 34) return;
   uint8_t ctrl = payload[0];
@@ -184,17 +245,31 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
                     String(lc.src) + " -> " + (lc.groupCall ? "TG " : "ID ") + String(lc.dst) + status);
       if (ok && header) {
         bool newCall = (lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot]);
+        if (rfNetActive && (newCall || slot != rfNetSlot)) endRfToNet("new call");
         rfCallSrc[slot] = lc.src;
         rfCallDst[slot] = lc.dst;
         rfCallGroup[slot] = lc.groupCall;
         if (newCall && getCachedDmrUserInfo(lc.src).isEmpty() && dmrLookupQueue != nullptr)
           xQueueSend(dmrLookupQueue, &lc.src, 0);    // async lookup, like the network path
         showRfCall(slot);
+        if (!rfNetActive && rfNetCanSend()) startRfToNet(slot);
       }
-      if (ok && !header) rfCallSrc[slot] = 0;        // terminator: call ends (display linger 2 s)
+      // Forward headers and the terminator of a running stream (a later header copy may have bit
+      // errors: the network side checks it again; the data type itself is protected by the slot type)
+      if (rfNetActive && slot == rfNetSlot) {
+        sendRfToNet(0x20 | dataType, burst);
+        if (!header) endRfToNet(nullptr);
+      }
+      if (!header) rfCallSrc[slot] = 0;              // terminator: call ends (display linger 2 s)
     }
-  } else if (rfCallSrc[slot] != 0) {
-    showRfCall(slot);                                 // voice frame: keep the call on screen
+  } else {                                            // voice frame
+    if (rfCallSrc[slot] != 0) showRfCall(slot);       // keep the call on screen
+    if (rfNetActive && slot == rfNetSlot) {
+      uint8_t flags;
+      if (ctrl & 0x20) { rfNetVoiceN = 0; flags = 0x10; }                 // voice sync = frame A
+      else             { rfNetVoiceN = (rfNetVoiceN + 1) % 6; flags = rfNetVoiceN; }   // B-F
+      sendRfToNet(flags, burst);
+    }
   }
 }
 static uint32_t netRxSrcId = 0;          // Current network RX source ID
@@ -405,6 +480,18 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   uint8_t slotBits = packet[15];
   uint8_t slotNo = (slotBits & 0x80) ? 2 : 1;
   bool isGroup = (slotBits & 0x40) == 0;   // Homebrew protocol: bit 6 = call type, 0 = group, 1 = private
+
+  // RF has priority: while the user's radio is transmitting, a simplex hotspot must not key up.
+  // The network call is dropped meanwhile; after the user releases it is picked up as a new call.
+  static uint32_t heldSrc = 0;                 // log "held" once per call
+  if (!rfCallBusy()) heldSrc = 0;
+  if (rfCallBusy()) {
+    if (srcId != heldSrc) {
+      addLogMessage("[DMR] Net→RF held (RF busy): " + String(srcId) + "→" + String(dstId));
+      heldSrc = srcId;
+    }
+    return;
+  }
 
   // New transmission = different station, OR no network packet for 3s.
   // Using netRxActive/netRxLastPktTime (network layer) instead of dmrTxActive
@@ -788,6 +875,9 @@ void dmrTask(void *parameter)
     if (dmrRfRxActive && (millis() - dmrRfRxLastFrameMs > 500))
     {
       dmrRfRxActive = false;
+      // terminator lost: end the RF call and its network stream here
+      endRfToNet("no terminator");
+      rfCallSrc[1] = rfCallSrc[2] = 0;
     }
     // Network layer: end session after 3s silence — stop modem TX here (once per call),
     // NOT on a per-frame timer. The modem fills mid-call gaps with idle frames
