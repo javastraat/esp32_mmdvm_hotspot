@@ -1,0 +1,172 @@
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * web_handlers_setup.cpp - Setup wizard routes (see web_handlers_setup.h)
+ */
+
+#include "src/web/handlers/web_handlers_setup.h"
+#include "src/system/system_webserver.h"
+#include "src/system/system_logger.h"
+#include "src/web/include/board_presets.h"
+#include "include/config.h"
+
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+
+extern String   userCallsign;
+extern uint32_t userDmrId;
+extern uint8_t  userDmrSsid;
+extern String   hotspotCallsign;
+extern String   dmrServer;
+extern String   dmrPassword;
+extern bool     dmrServerEspNow;
+extern bool     modeDmrEnabled;
+extern uint32_t dmrRxFreq;
+extern uint32_t dmrTxFreq;
+extern uint8_t  dmrColorCode;
+extern String   hotspotLatitude;
+extern String   hotspotLongitude;
+extern String   hotspotLocation;
+extern int      mmdvmRxPin, mmdvmTxPin, mmdvmBootPin, mmdvmResetPin, mmdvmWakeupPin;
+extern bool     tftFlip;
+extern int      encoderAPin, encoderBPin;
+extern uint16_t dmrApiTimeout;
+extern void     saveSettings();
+
+bool setupNeeded() { return userCallsign == DMR_CALLSIGN; }
+
+static bool validCoordinate(const String &s, float limit) {
+  if (s.isEmpty()) return true;
+  char *end = nullptr;
+  float v = strtof(s.c_str(), &end);
+  return end && *end == '\0' && v >= -limit && v <= limit;
+}
+
+static void handleSetupSave() {
+  String cs = server.arg("callsign");
+  cs.trim();
+  cs.toUpperCase();
+  uint32_t id   = strtoul(server.arg("dmrid").c_str(), nullptr, 10);
+  long     ssid = server.arg("ssid").toInt();
+  String   srv  = server.arg("server");
+  srv.trim();
+  String   pass = server.arg("password");
+  uint32_t freq = strtoul(server.arg("freq").c_str(), nullptr, 10);
+  long     cc   = server.arg("cc").toInt();
+  int      board = server.hasArg("board") ? server.arg("board").toInt() : -1;
+  String   lat = server.arg("lat"), lon = server.arg("lon"), loc = server.arg("loc");
+  lat.trim(); lon.trim(); loc.trim();
+
+  bool csOk = cs.length() >= 3 && cs.length() <= 10;
+  for (size_t i = 0; i < cs.length(); i++) if (!isalnum((unsigned char)cs[i])) csOk = false;
+  const char *err = nullptr;
+  if (!csOk || cs == DMR_CALLSIGN)               err = "Enter your own callsign (3-10 letters/digits).";
+  else if (id < 1 || id > 9999999)               err = "DMR ID must be 1-7 digits.";
+  else if (server.arg("ssid").isEmpty() || ssid < 0 || ssid > 99) err = "ESSID must be 0-99.";
+  else if (srv.isEmpty())                        err = "Choose a BrandMeister server.";
+  else if (pass.isEmpty())                       err = "Enter your BrandMeister hotspot password.";
+  else if (freq < 100000000UL || freq > 1000000000UL) err = "Frequency out of range.";
+  else if (cc < 1 || cc > 15)                    err = "Colour code must be 1-15.";
+  else if (!validCoordinate(lat, 90) || !validCoordinate(lon, 180)) err = "Latitude/longitude: decimal degrees, e.g. 52.3676 / 4.9041.";
+  else if (board >= PIN_PRESET_COUNT)            err = "Unknown board.";
+  if (err) { server.send(400, "text/plain", err); return; }
+
+  // Station: the callsign goes everywhere a callsign is used
+  userCallsign    = cs;
+  hotspotCallsign = cs;
+  userDmrId       = id;
+  userDmrSsid     = (uint8_t)ssid;
+
+  // BrandMeister
+  modeDmrEnabled  = true;
+  dmrServerEspNow = false;
+  dmrServer       = srv;
+  dmrPassword     = pass;
+
+  // Radio (simplex)
+  dmrRxFreq    = freq;
+  dmrTxFreq    = freq;
+  dmrColorCode = (uint8_t)cc;
+
+  // Board preset (-1 = keep the current pins)
+  if (board >= 0) {
+    const PinPreset &p = PIN_PRESETS[board];
+    mmdvmRxPin = p.rx; mmdvmTxPin = p.tx; mmdvmBootPin = p.boot; mmdvmResetPin = p.reset; mmdvmWakeupPin = p.wakeup;
+    tftFlip = p.flip != 0;
+    encoderAPin = p.encA; encoderBPin = p.encB;
+  }
+
+  // Location (only what was filled in)
+  if (!lat.isEmpty()) hotspotLatitude = lat;
+  if (!lon.isEmpty()) hotspotLongitude = lon;
+  if (!loc.isEmpty()) hotspotLocation = loc;
+
+  saveSettings();
+  addLogMessage("[Setup] Saved: " + cs + "-" + String(ssid) + " / " + String(id) + ", " + srv + ", " +
+                String(freq) + " Hz CC" + String(cc) + (board >= 0 ? String(", board: ") + PIN_PRESETS[board].name : String("")));
+  server.send(200, "text/plain", "Saved for " + cs + ". Rebooting...");
+  vTaskDelay(pdMS_TO_TICKS(500));
+  ESP.restart();
+}
+
+// DMR IDs registered for a callsign: {"results":[{"id":2041152,"name":"Andy"}, ...]} or {"error":"..."}
+static void handleSetupLookup() {
+  String cs = server.arg("callsign");
+  cs.trim();
+  cs.toUpperCase();
+  bool ok = cs.length() >= 3 && cs.length() <= 10;
+  for (size_t i = 0; i < cs.length(); i++) if (!isalnum((unsigned char)cs[i])) ok = false;
+  if (!ok) { server.send(400, "application/json", "{\"error\":\"Invalid callsign\"}"); return; }
+  if (WiFi.status() != WL_CONNECTED) {
+    server.send(200, "application/json", "{\"error\":\"No internet connection (setup network). Type your DMR ID.\"}");
+    return;
+  }
+
+  WiFiClientSecure client;
+  client.setInsecure();   // public lookup, same as the DMR user lookup
+  HTTPClient http;
+  http.begin(client, "https://radioid.net/api/dmr/user/?callsign=" + cs);
+  http.setTimeout(max<uint16_t>(dmrApiTimeout, 5000));
+  int code = http.GET();
+  if (code != 200) {
+    http.end();
+    server.send(200, "application/json", "{\"error\":\"radioid.net did not answer (HTTP " + String(code) + ")\"}");
+    return;
+  }
+  JsonDocument filter;
+  filter["results"][0]["id"] = true;
+  filter["results"][0]["fname"] = true;
+  filter["results"][0]["callsign"] = true;
+  JsonDocument doc;
+  DeserializationError e = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
+  http.end();
+  if (e) { server.send(200, "application/json", "{\"error\":\"Unexpected answer from radioid.net\"}"); return; }
+
+  JsonDocument out;
+  JsonArray results = out["results"].to<JsonArray>();
+  for (JsonObject r : doc["results"].as<JsonArray>()) {
+    if (!cs.equalsIgnoreCase(r["callsign"] | "")) continue;
+    JsonObject o = results.add<JsonObject>();
+    o["id"] = r["id"] | 0;
+    o["name"] = r["fname"] | "";
+  }
+  String body;
+  serializeJson(out, body);
+  server.send(200, "application/json", body);
+}
+
+void registerSetupRoutes() {
+  // the page itself (/setup) is served by system_webserver.cpp, where all page headers live
+  server.on("/api/setup", HTTP_POST, handleSetupSave);
+  server.on("/api/setup/lookup", HTTP_GET, handleSetupLookup);
+}

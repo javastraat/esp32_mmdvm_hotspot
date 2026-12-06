@@ -16,6 +16,7 @@
 #include "src/system/system_wifi.h"
 #include "src/system/system_origin.h"
 #include "src/system/system_logger.h"
+#include "src/web/handlers/web_handlers_setup.h"
 
 #include <WiFi.h>
 #include <vector>
@@ -80,8 +81,9 @@ void sendResult(uint8_t cmd, const std::vector<String> &strings) {
   sendPacket(TYPE_RPC_RESULT, data, (uint8_t)n);
 }
 
+// Where "Visit device" in the web flasher goes: the setup wizard while the hotspot is not set up yet
 String deviceUrl() {
-  return "http://" + WiFi.localIP().toString() + "/";
+  return "http://" + WiFi.localIP().toString() + (setupNeeded() ? "/setup" : "/");
 }
 
 void handleRpc(const uint8_t *data, uint8_t len) {

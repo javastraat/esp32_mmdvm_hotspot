@@ -21,6 +21,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/web/include/board_presets.h"
 
 extern String userCallsign;
 extern uint32_t dmrRxFreq;
@@ -106,26 +107,14 @@ String getSystemModemPageHTML()
   html += "</div>";
   // Board presets: fill in the modem pins for a known board (then Save). Values: RX, TX, BOOT0, RESET, WAKEUP.
   {
-    // flip = screen rotated 180° (TFT boards; the commercial board's panel is mounted the other way)
-    // flip = screen rotated 180°, encA/encB = rotary encoder pins (-1 = none; the commercial board has one)
-    struct PinPreset { const char *name; int rx, tx, boot, reset, wakeup, flip, encA, encB; };
-    static const PinPreset PRESETS[] = {
-      {"ETH-Elite + JumboSPOT",               44, 43,  4, 13, 13, 0, -1, -1},
-      {"LilyGO T-Display-S3 + JumboSPOT",     44, 43, 17, 18, -1, 0, -1, -1},
-      {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15, 1,  2,  1},
-    };
-    int match = -1;
-    for (int i = 0; i < 3; i++) {
-      const PinPreset &p = PRESETS[i];
-      if (p.rx == mmdvmRxPin && p.tx == mmdvmTxPin && p.boot == mmdvmBootPin &&
-          p.reset == mmdvmResetPin && p.wakeup == mmdvmWakeupPin) match = i;
-    }
+    // Shared with the setup wizard: src/web/include/board_presets.h
+    int match = currentPinPreset(mmdvmRxPin, mmdvmTxPin, mmdvmBootPin, mmdvmResetPin, mmdvmWakeupPin);
     html += "<div class='metric'>";
     html += "<span class='metric-label'>Board preset:</span>";
     html += "<select id='mmdvm-preset' onchange='applyModemPreset(this)' style='max-width:60%;'>";
     html += "<option value=''" + String(match < 0 ? " selected" : "") + ">Custom</option>";
-    for (int i = 0; i < 3; i++) {
-      const PinPreset &p = PRESETS[i];
+    for (int i = 0; i < PIN_PRESET_COUNT; i++) {
+      const PinPreset &p = PIN_PRESETS[i];
       html += "<option value='" + String(p.rx) + "," + String(p.tx) + "," + String(p.boot) + "," + String(p.reset) + "," +
               String(p.wakeup) + "," + String(p.flip) + "," + String(p.encA) + "," + String(p.encB) + "'" +
               (match == i ? " selected" : "") + ">" + p.name + "</option>";
