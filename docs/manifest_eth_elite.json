@@ -1,0 +1,16 @@
+{
+  "name": "ESP32 MMDVM Hotspot - ETH-Elite",
+  "version": "20261206_ESP32",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/factory_eth_elite.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

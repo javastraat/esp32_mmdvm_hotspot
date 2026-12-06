@@ -16,37 +16,49 @@
   esp-web-install-button button:hover { filter: brightness(1.1); }
   ol li, ul li { margin: 6px 0; }
   code { background: rgba(128,128,128,.2); padding: 1px 5px; border-radius: 4px; }
+  [hidden] { display: none !important; }
+  select { font-size: 1em; padding: 8px; max-width: 100%; }
   footer { margin-top: 36px; font-size: .9em; opacity: .75; }
 </style>
 </head>
 <body>
 
 <h1>ESP32 MMDVM Hotspot</h1>
-<p class="sub">Web flasher for the 1.9" TFT hotspot (ESP32-S3, colour screen, rotary knob)</p>
+<p class="sub">Web flasher for the official firmware: ETH-Elite (OLED), 1.9" TFT hotspot and LilyGO T-Display-S3</p>
 
 <p>
-  Install the official firmware directly from your browser, no tools needed. This is also the fix for a
-  <strong>black screen</strong>: that happens when the standard (OLED) firmware was installed on a device with a colour screen.
+  Install the official firmware directly from your browser, no tools needed.
+  <span class="board-tft">This is also the fix for a <strong>black screen</strong>: that happens when the standard (OLED)
+  firmware was installed on a device with a colour screen.</span>
 </p>
+
+<div class="card">
+  <h2>Which device do you have?</h2>
+  <select id="board" onchange="pickBoard(this.value)">
+    <option value="tft">1.9" TFT hotspot (colour screen, knob) or LilyGO T-Display-S3</option>
+    <option value="eth">ETH-Elite + JumboSPOT (OLED display, Ethernet)</option>
+  </select>
+</div>
 
 <div class="card warn">
   <strong>Before you start</strong>
   <ul>
     <li>Flashing <strong>erases all settings</strong> (WiFi, callsign, DMR ID, passwords). Write them down first.</li>
     <li>Use <strong>Chrome or Edge</strong> on a computer, and a USB-C <strong>data</strong> cable (some cables only charge).</li>
-    <li>Never use the "Update" button of the <em>factory</em> firmware: it installs the OLED build and the screen goes dark.</li>
+    <li class="board-tft">Never use the "Update" button of the <em>factory</em> firmware: it installs the OLED build and the screen goes dark.</li>
   </ul>
 </div>
 
 <div class="card">
   <h2>1. Connect and install</h2>
   <ol>
-    <li>Unplug the USB cable. Press and hold the <strong>BOOT</strong> button (on these devices also the push button of the knob), plug the cable in, then release.
+    <li>Unplug the USB cable. Press and hold the <strong>BOOT</strong> button, plug the cable in, then release.
+        <span class="board-tft">On the 1.9" TFT hotspot this is also the push button of the knob.</span>
         The screen may stay dark, that is normal.</li>
     <li>Click the button, pick the serial port of the device, and keep <strong>Erase device</strong> ticked.</li>
   </ol>
   <p>
-    <esp-web-install-button manifest="manifest_tft.json">
+    <esp-web-install-button id="installer" manifest="manifest_tft.json">
       <span slot="unsupported">Your browser does not support Web Serial. Please open this page in Chrome or Edge on a computer.</span>
       <span slot="not-allowed">This page must be opened over https. Use the address from the project's GitHub page.</span>
     </esp-web-install-button>
@@ -59,10 +71,11 @@
   <ol>
     <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
     <li><strong>Network &rarr; WiFi</strong>: add your home WiFi.</li>
-    <li><strong>Modem Settings</strong>: choose the board preset <strong>1.9" TFT hotspot (commercial board)</strong> and click Save.</li>
+    <li class="board-tft"><strong>Modem Settings</strong>: choose the board preset <strong>1.9" TFT hotspot (commercial board)</strong> (on a LilyGO T-Display-S3: <strong>LilyGO T-Display-S3 + JumboSPOT</strong>) and click Save.</li>
+    <li class="board-eth"><strong>Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
     <li><strong>Modes &rarr; DMR</strong>: set your callsign and DMR ID. Under <strong>Mode Select</strong> enable DMR, then reboot.</li>
   </ol>
-  <p>If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
+  <p class="board-tft">If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
 </div>
 
 <div class="card">
@@ -70,7 +83,8 @@
   <ul>
     <li><strong>No serial port in the list:</strong> try another (data) cable and repeat step 1, holding BOOT while plugging in.</li>
     <li><strong>Connection fails:</strong> unplug, hold BOOT while plugging in again, then retry.</li>
-    <li><strong>Screen stays black:</strong> did you select the board preset and save (step 2.3)?</li>
+    <li class="board-tft"><strong>Screen stays black:</strong> did you select the board preset and save (step 2.3)?</li>
+    <li class="board-eth"><strong>OLED stays dark:</strong> make sure you picked the ETH-Elite above, not the TFT version.</li>
     <li><strong>Prefer the command line?</strong> See the
       <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/FLASH-TFT.md">step-by-step guide</a>.</li>
   </ul>
@@ -83,6 +97,15 @@
   <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/LICENSE">license</a>. 73!
   <br>Flashing tool: <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a> (Apache-2.0).
 </footer>
+
+<script>
+  function pickBoard(v) {
+    document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (v !== 'tft'); });
+    document.querySelectorAll('.board-eth').forEach(function (e) { e.hidden = (v !== 'eth'); });
+    document.getElementById('installer').setAttribute('manifest', v === 'eth' ? 'manifest_eth_elite.json' : 'manifest_tft.json');
+  }
+  pickBoard(document.getElementById('board').value);
+</script>
 
 </body>
 </html>

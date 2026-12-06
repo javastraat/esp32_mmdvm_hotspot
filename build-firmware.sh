@@ -152,6 +152,34 @@ build_tft() {
     print_success "TFT USB flash image copied to $factory_file"
 }
 
+# Function to build the USB flash image of the ETH-Elite (web flasher / esptool, flashed at 0x0):
+# bootloader + partition table (PlatformIO env eth-elite) + the release app itself (the arduino-cli update file,
+# so a freshly flashed device reports the same size as the update file and shows "up to date").
+build_eth_factory() {
+    local app_file="$1"
+    local factory_file="${app_file/update/factory_eth_elite}"
+    local pio_py="$HOME/.platformio/penv/bin/python"
+    local esptool="$HOME/.platformio/packages/tool-esptoolpy/esptool.py"
+    local boot_app0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
+    local pio_dir=".pio/build/eth-elite"
+    if [ "$NO_TFT" = true ]; then
+        print_warning "Skipping ETH-Elite USB image (--no-tft): $factory_file is NOT updated"
+        return
+    fi
+    print_info "Building ETH-Elite bootloader + partition table (PlatformIO env eth-elite)..."
+    "$PIO" run -e eth-elite
+    "$pio_py" "$esptool" --chip esp32s3 merge_bin -o "$factory_file" \
+        --flash_mode dio --flash_freq 80m --flash_size 16MB \
+        0x0 "$pio_dir/bootloader.bin" 0x8000 "$pio_dir/partitions.bin" 0xe000 "$boot_app0" 0x10000 "$app_file"
+    # The app inside the image must be byte-identical to the update file
+    if ! cmp -s <(tail -c +65537 "$factory_file") "$app_file"; then
+        print_error "App in $factory_file differs from $app_file - not publishing"
+        exit 1
+    fi
+    check_board_marker "$factory_file" "eth-elite"
+    print_success "ETH-Elite USB flash image written to $factory_file"
+}
+
 # Function to check that a binary carries the expected board marker (see src/system/fw_board_check.h).
 # Devices refuse a file for another board; this stops a wrong file from ever being published.
 check_board_marker() {
@@ -196,13 +224,15 @@ git_commit_push() {
     fi
 }
 
-# Function to keep the web flasher manifest (docs/manifest_tft.json) on the stable version
+# Function to keep the web flasher manifests (docs/manifest_*.json) on the stable version
 write_flasher_manifest() {
     local version_string="$1"
-    local manifest="docs/manifest_tft.json"
-    [ -f "$manifest" ] || return
-    sed "s/\"version\": \"[^\"]*\"/\"version\": \"${version_string}\"/" "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
-    print_success "Web flasher manifest set to $version_string"
+    local manifest
+    for manifest in docs/manifest_tft.json docs/manifest_eth_elite.json; do
+        [ -f "$manifest" ] || continue
+        sed "s/\"version\": \"[^\"]*\"/\"version\": \"${version_string}\"/" "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
+    done
+    print_success "Web flasher manifests set to $version_string"
 }
 
 # Function to build normal version
@@ -230,6 +260,7 @@ build_normal() {
     # Copy binary
     copy_binary "$output_file"
     check_board_marker "$output_file" "eth-elite"
+    build_eth_factory "$output_file"
 
     # TFT boards (own update file, same version)
     build_tft "$tft_file"
@@ -245,8 +276,8 @@ build_normal() {
     # Git operations - commit both binary and version file
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
-        [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}"
-        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json
+        [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}" "${output_file/update/factory_eth_elite}"
+        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_eth_elite.json
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else
@@ -293,6 +324,7 @@ build_beta() {
     # Copy binary
     copy_binary "$output_file"
     check_board_marker "$output_file" "eth-elite"
+    build_eth_factory "$output_file"
 
     # TFT boards (own update file, same version)
     build_tft "$tft_file"
@@ -307,7 +339,7 @@ build_beta() {
     # Git operations - commit both binary and version file
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
-        [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}"
+        [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}" "${output_file/update/factory_eth_elite}"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for beta version"
         else
