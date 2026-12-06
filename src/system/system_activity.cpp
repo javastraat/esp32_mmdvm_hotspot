@@ -51,6 +51,7 @@ struct DmrCallEntry {
   String city;
   String country;
   String time;       // "HH:MM:SS"
+  time_t epochSec = 0; // when the entry was created, for "N min ago" on the TFT
   uint32_t durationSec = 0; // call length in seconds (backfilled on end)
   String state;      // not in the web JSON (displays only)
   uint32_t talkgroup = 0;
@@ -102,7 +103,7 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
       snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
       // Use callsign if resolved, fall back to DMR ID as a placeholder
       String display = callsign.length() > 0 ? callsign : id;
-      dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), 0,
+      dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), now, 0,
                                             state, dmrCallTalkgroup, dmrCallSlot, dmrCallGroup,
                                             dmrCallFromNetwork, -1};
     }
@@ -215,6 +216,24 @@ DmrLastHeard getDmrLastHeard() {
   h.fromNetwork = e.fromNetwork;
   h.berX10 = e.berX10;
   return h;
+}
+
+int getDmrCallHistoryList(DmrLastHeard *out, int maxCount) {
+  ActivityLock lock;
+  time_t now = time(nullptr);
+  int count = min(maxCount, dmrCallHistoryCount);
+  for (int i = 0; i < count; i++) {          // newest first
+    int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+    const DmrCallEntry &e = dmrCallHistory[idx];
+    out[i].valid = true;
+    out[i].callsign = e.callsign; out[i].id = e.id; out[i].name = e.name;
+    out[i].city = e.city; out[i].state = e.state; out[i].country = e.country;
+    out[i].time = e.time; out[i].durationSec = e.durationSec;
+    out[i].talkgroup = e.talkgroup; out[i].slot = e.slot; out[i].groupCall = e.groupCall;
+    out[i].fromNetwork = e.fromNetwork; out[i].berX10 = e.berX10;
+    out[i].secondsAgo = (now >= e.epochSec) ? (uint32_t)(now - e.epochSec) : 0;
+  }
+  return count;
 }
 
 void setDmrLastCallBer(const String& id, float berPercent) {
