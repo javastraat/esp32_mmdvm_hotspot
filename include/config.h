@@ -17,7 +17,7 @@
 #define CONFIG_H
 
 // Firmware version
-//#define FIRMWARE_VERSION "20260221_ESP32"
+//#define FIRMWARE_VERSION "20261206_ESP32"
 #define FIRMWARE_VERSION "20261206_ESP32_BETA"
 
 // ========================================

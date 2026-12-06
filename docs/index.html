@@ -4,12 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ESP32 MMDVM Hotspot - Web Flasher</title>
+<meta name="description" content="Install the official ESP32 MMDVM Hotspot firmware (DMR, POCSAG) from your browser: ETH-Elite, 1.9 inch TFT hotspot and LilyGO T-Display-S3.">
+<meta name="theme-color" content="#0a7d3c">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ESP32 MMDVM Hotspot - Web Flasher">
+<meta property="og:description" content="Install the official firmware from your browser, no tools needed. Also fixes the black screen on the 1.9 inch TFT hotspot.">
+<meta property="og:image" content="https://javastraat.github.io/esp32_mmdvm_hotspot/social.png">
+<meta property="og:url" content="https://javastraat.github.io/esp32_mmdvm_hotspot/">
+<meta name="twitter:card" content="summary">
 <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 <style>
   :root { color-scheme: light dark; --accent: #0a7d3c; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; line-height: 1.55; }
-  h1 { margin-bottom: 4px; }
-  .sub { margin-top: 0; opacity: .75; }
+  header { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; }
+  header img { width: 110px; height: 110px; flex: none; }
+  h1 { margin: 0 0 4px; }
+  .sub { margin: 0; opacity: .75; }
+  .by { margin: 6px 0 0; font-size: .9em; opacity: .75; }
+  @media (max-width: 520px) { header { flex-direction: column; text-align: center; } }
   .card { border: 1px solid rgba(128,128,128,.4); border-radius: 12px; padding: 16px 20px; margin: 20px 0; }
   .warn { border-color: #d98e00; background: rgba(217,142,0,.1); }
   esp-web-install-button button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; font-size: 1.05em; cursor: pointer; }
@@ -23,8 +36,14 @@
 </head>
 <body>
 
-<h1>ESP32 MMDVM Hotspot</h1>
-<p class="sub">Web flasher for the official firmware: ETH-Elite (OLED), 1.9" TFT hotspot and LilyGO T-Display-S3</p>
+<header>
+  <img src="logo.png" alt="ESP32 MMDVM Hotspot logo" width="110" height="110">
+  <div>
+    <h1>ESP32 MMDVM Hotspot</h1>
+    <p class="sub">Web flasher for the official firmware: ETH-Elite (OLED), 1.9" TFT hotspot and LilyGO T-Display-S3</p>
+    <p class="by">DMR &middot; POCSAG &middot; DAPNET &mdash; by PD2EMC &amp; PD8JO</p>
+  </div>
+</header>
 
 <p>
   Install the official firmware directly from your browser, no tools needed.
