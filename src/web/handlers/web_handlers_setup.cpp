@@ -16,6 +16,7 @@
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "src/web/include/board_presets.h"
+#include "src/boards/board.h"
 #include "include/config.h"
 
 #include <WiFi.h>
@@ -79,6 +80,8 @@ static void handleSetupSave() {
   else if (cc < 1 || cc > 15)                    err = "Colour code must be 1-15.";
   else if (!validCoordinate(lat, 90) || !validCoordinate(lon, 180)) err = "Latitude/longitude: decimal degrees, e.g. 51.5000 / -0.1200.";
   else if (board >= PIN_PRESET_COUNT)            err = "Unknown board.";
+  else if (board >= 0 && PIN_PRESETS[board].tft != (bool)BOARD_HAS_TFT)
+                                                 err = "This board needs the other firmware (web flasher).";
   if (err) { server.send(400, "text/plain", err); return; }
 
   // Station: the callsign goes everywhere a callsign is used
