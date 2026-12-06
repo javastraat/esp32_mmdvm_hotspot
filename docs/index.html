@@ -25,6 +25,8 @@
   @media (max-width: 520px) { header { flex-direction: column; text-align: center; } }
   .card { border: 1px solid rgba(128,128,128,.4); border-radius: 12px; padding: 16px 20px; margin: 20px 0; }
   .warn { border-color: #d98e00; background: rgba(217,142,0,.1); }
+  .info { border-color: #2a7fd4; background: rgba(42,127,212,.1); }
+  .info p { margin: 8px 0 0; }
   esp-web-install-button button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; font-size: 1.05em; cursor: pointer; }
   esp-web-install-button button:hover { filter: brightness(1.1); }
   ol li, ul li { margin: 6px 0; }
@@ -54,9 +56,20 @@
 <div class="card">
   <h2>Which device do you have?</h2>
   <select id="board" onchange="pickBoard(this.value)">
-    <option value="eth" selected>ETH-Elite + JumboSPOT (OLED display, Ethernet)</option>
-    <option value="tft">1.9" TFT hotspot (colour screen, knob) or LilyGO T-Display-S3</option>
+    <option value="tft" selected>1.9" TFT hotspot (colour screen, knob) or LilyGO T-Display-S3 (newly added)</option>
+    <option value="eth">ETH-Elite + JumboSPOT (OLED display, Ethernet): our own hardware</option>
   </select>
+</div>
+
+<div class="card info board-tft">
+  <strong>Welcome, and good to know &#128522;</strong>
+  <p>
+    Our firmware started on our own hardware, the ETH-Elite with an OLED display. We never planned for these colour-screen
+    devices, but we were amazed to see them appear, and we are happy to help fellow radio amateurs who bought one.
+    So we have now <strong>added them to our list of supported boards</strong>! We don't sell or endorse these devices,
+    but every ham is welcome here. It is tested on the LilyGO T-Display-S3 and in first tests on the commercial board,
+    so please let us know if something does not work. 73!
+  </p>
 </div>
 
 <div class="card warn">
@@ -77,7 +90,7 @@
     <li>Click the button, pick the serial port of the device, and keep <strong>Erase device</strong> ticked.</li>
   </ol>
   <p>
-    <esp-web-install-button id="installer" manifest="manifest_eth_elite.json">
+    <esp-web-install-button id="installer" manifest="manifest_tft.json">
       <span slot="unsupported">Your browser does not support Web Serial. Please open this page in Chrome or Edge on a computer.</span>
       <span slot="not-allowed">This page must be opened over https. Use the address from the project's GitHub page.</span>
     </esp-web-install-button>
