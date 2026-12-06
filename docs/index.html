@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 MMDVM Hotspot - Web Flasher</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root { color-scheme: light dark; --accent: #0a7d3c; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; line-height: 1.55; }
+  h1 { margin-bottom: 4px; }
+  .sub { margin-top: 0; opacity: .75; }
+  .card { border: 1px solid rgba(128,128,128,.4); border-radius: 12px; padding: 16px 20px; margin: 20px 0; }
+  .warn { border-color: #d98e00; background: rgba(217,142,0,.1); }
+  esp-web-install-button button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; font-size: 1.05em; cursor: pointer; }
+  esp-web-install-button button:hover { filter: brightness(1.1); }
+  ol li, ul li { margin: 6px 0; }
+  code { background: rgba(128,128,128,.2); padding: 1px 5px; border-radius: 4px; }
+  footer { margin-top: 36px; font-size: .9em; opacity: .75; }
+</style>
+</head>
+<body>
+
+<h1>ESP32 MMDVM Hotspot</h1>
+<p class="sub">Web flasher for the 1.9" TFT hotspot (ESP32-S3, colour screen, rotary knob)</p>
+
+<p>
+  Install the official firmware directly from your browser, no tools needed. This is also the fix for a
+  <strong>black screen</strong>: that happens when the standard (OLED) firmware was installed on a device with a colour screen.
+</p>
+
+<div class="card warn">
+  <strong>Before you start</strong>
+  <ul>
+    <li>Flashing <strong>erases all settings</strong> (WiFi, callsign, DMR ID, passwords). Write them down first.</li>
+    <li>Use <strong>Chrome or Edge</strong> on a computer, and a USB-C <strong>data</strong> cable (some cables only charge).</li>
+    <li>Never use the "Update" button of the <em>factory</em> firmware: it installs the OLED build and the screen goes dark.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>1. Connect and install</h2>
+  <ol>
+    <li>Unplug the USB cable. Press and hold the <strong>BOOT</strong> button (on these devices also the push button of the knob), plug the cable in, then release.
+        The screen may stay dark, that is normal.</li>
+    <li>Click the button, pick the serial port of the device, and keep <strong>Erase device</strong> ticked.</li>
+  </ol>
+  <p>
+    <esp-web-install-button manifest="manifest_tft.json">
+      <span slot="unsupported">Your browser does not support Web Serial. Please open this page in Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">This page must be opened over https. Use the address from the project's GitHub page.</span>
+    </esp-web-install-button>
+  </p>
+  <p>Takes about a minute. Don't unplug the device while it is flashing.</p>
+</div>
+
+<div class="card">
+  <h2>2. First setup</h2>
+  <ol>
+    <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
+    <li><strong>Network &rarr; WiFi</strong>: add your home WiFi.</li>
+    <li><strong>Modem Settings</strong>: choose the board preset <strong>1.9" TFT hotspot (commercial board)</strong> and click Save.</li>
+    <li><strong>Modes &rarr; DMR</strong>: set your callsign and DMR ID. Under <strong>Mode Select</strong> enable DMR, then reboot.</li>
+  </ol>
+  <p>If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
+</div>
+
+<div class="card">
+  <h2>Problems?</h2>
+  <ul>
+    <li><strong>No serial port in the list:</strong> try another (data) cable and repeat step 1, holding BOOT while plugging in.</li>
+    <li><strong>Connection fails:</strong> unplug, hold BOOT while plugging in again, then retry.</li>
+    <li><strong>Screen stays black:</strong> did you select the board preset and save (step 2.3)?</li>
+    <li><strong>Prefer the command line?</strong> See the
+      <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/FLASH-TFT.md">step-by-step guide</a>.</li>
+  </ul>
+</div>
+
+<footer>
+  ESP32 MMDVM Hotspot by PD2EMC and PD8JO &middot;
+  <a href="https://github.com/javastraat/esp32_mmdvm_hotspot">GitHub project</a> &middot;
+  free for licensed radio amateurs, see the
+  <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/LICENSE">license</a>. 73!
+  <br>Flashing tool: <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a> (Apache-2.0).
+</footer>
+
+</body>
+</html>

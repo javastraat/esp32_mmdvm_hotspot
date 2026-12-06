@@ -1,0 +1,16 @@
+{
+  "name": "ESP32 MMDVM Hotspot - 1.9\" TFT",
+  "version": "20261205_ESP32",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/factory_tft.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}
