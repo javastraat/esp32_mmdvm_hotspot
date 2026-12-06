@@ -196,6 +196,15 @@ git_commit_push() {
     fi
 }
 
+# Function to keep the web flasher manifest (docs/manifest_tft.json) on the stable version
+write_flasher_manifest() {
+    local version_string="$1"
+    local manifest="docs/manifest_tft.json"
+    [ -f "$manifest" ] || return
+    sed "s/\"version\": \"[^\"]*\"/\"version\": \"${version_string}\"/" "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
+    print_success "Web flasher manifest set to $version_string"
+}
+
 # Function to build normal version
 build_normal() {
     local version_date=$(get_version_date)
@@ -228,6 +237,7 @@ build_normal() {
 
     # Write version file
     write_version_file "$version_string" "$version_file"
+    [ "$NO_TFT" = true ] || write_flasher_manifest "$version_string"
 
     # Clean build directory
     clean_build
@@ -236,6 +246,7 @@ build_normal() {
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
         [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}"
+        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else

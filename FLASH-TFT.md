@@ -31,7 +31,12 @@ The screen can stay dark: that is normal in download mode.
 
 ## 2. Flash it
 
-### Option A: in the browser (easiest)
+### Option A: our web flasher (easiest)
+
+Open <https://javastraat.github.io/esp32_mmdvm_hotspot/> in Chrome or Edge, click the install button, pick the
+serial port and keep **Erase device** ticked. That's all: the page flashes the right file by itself.
+
+### Option B: generic browser tool (esptool-js)
 
 1. Open <https://espressif.github.io/esptool-js/> in Chrome or Edge.
 2. Set the baud rate to **460800** and click **Connect**. Pick the serial port of the device
@@ -42,7 +47,7 @@ The screen can stay dark: that is normal in download mode.
 5. Click **Program** and wait until it says it is finished (about a minute).
 6. Unplug and replug the USB cable (without holding BOOT).
 
-### Option B: command line (esptool)
+### Option C: command line (esptool)
 
 ```
 pip install esptool
