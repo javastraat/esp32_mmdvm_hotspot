@@ -93,6 +93,7 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<div class='dropdown-submenu' onclick='toggleSubmenu(event)'>";
   nav += "<span>Settings</span>";
   nav += "<div class='dropdown-submenu-menu'>";
+  nav += "<a href='/setup'>Setup Wizard</a>";
   nav += "<a href='/system-hotspot'>Hotspot Config</a>";
   nav += "<a href='/system-modem'>Modem Settings</a>";
   nav += "<a href='/system-hardware'>Hardware Settings</a>";

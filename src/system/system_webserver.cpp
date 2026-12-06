@@ -56,6 +56,7 @@
 #include "src/web/pages/system_network.h"
 #include "src/web/pages/system_wifi.h"
 #include "src/web/pages/system_modem.h"
+#include "src/web/pages/system_setup.h"
 #include "src/web/api/pocsag_send.h"
 #include "src/system/sdcard_handlers.h"
 #include <Update.h>
@@ -67,6 +68,7 @@
 #include "src/web/handlers/web_handlers_config.h"
 #include "src/web/handlers/web_handlers_nvs.h"
 #include "src/web/handlers/web_handlers_dmr_settings.h"
+#include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
 #include "src/web/handlers/web_handlers_wg_settings.h"
 #include "src/web/handlers/web_handlers_network_settings.h"
@@ -283,6 +285,17 @@ void webServerTask(void *parameter) {
 #endif
   // Global auth middleware - protects all routes when webEnabled is true
   server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
+    // Setup wizard on a brand-new hotspot (default callsign AND default web password): no login
+    // needed, the default password is public anyway. Everything else stays protected.
+    if (setupNeeded() && webUsername == WEB_USERNAME && webPassword == WEB_PASSWORD) {
+      if (srv.uri() == "/" && !srv.hasArg("skip")) {          // straight to the wizard, before any login
+        srv.sendHeader("Location", "/setup");
+        srv.send(302, "text/plain", "Setup needed");
+        return true;
+      }
+      if (srv.uri() == "/setup" || srv.uri().startsWith("/api/setup"))
+        return next();
+    }
     if (webEnabled && !srv.authenticate(webUsername.c_str(), webPassword.c_str())) {
       srv.requestAuthentication();
       return true;
@@ -333,6 +346,7 @@ void webServerTask(void *parameter) {
     server.send(200, "application/json", json);
   });
   server.on("/", handleRoot);
+  server.on("/setup", HTTP_GET, []() { server.send(200, "text/html", getSetupPageHTML()); });
   server.on("/mode-dmr", handleModeDmr);
   server.on("/mode-dstar", handleModeDstar);
   server.on("/mode-ysf", handleModeYsf);
@@ -440,6 +454,7 @@ void webServerTask(void *parameter) {
   registerOtaRoutes();
 
   registerDmrSettingsRoutes();
+  registerSetupRoutes();
   registerMqttSettingsRoutes();
   registerTelegramSettingsRoutes();
   registerEspnowSettingsRoutes();
@@ -491,6 +506,12 @@ void webServerTask(void *parameter) {
 
 void handleRoot()
 {
+  // Not set up yet (default callsign): go to the setup wizard. "/?skip" shows the home page anyway.
+  if (setupNeeded() && !server.hasArg("skip")) {
+    server.sendHeader("Location", "/setup");
+    server.send(302, "text/plain", "Setup needed");
+    return;
+  }
   requestCount++;
   String html = getMainPageHTML(requestCount, cpuUsage, ESP.getHeapSize());
   server.send(200, "text/html", html);
