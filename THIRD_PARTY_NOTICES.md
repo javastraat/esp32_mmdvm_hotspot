@@ -60,6 +60,12 @@ ESP-NOW mesh networking library.
 - License: MIT
 - Source: https://github.com/lipis/flag-icons (v7.6.0)
 
+## Loaded by the web flasher page (not stored in this repository)
+
+`docs/index.html` loads **ESP Web Tools** (ESPHome project, https://github.com/esphome/esp-web-tools, Apache-2.0)
+from the unpkg CDN when the page is opened. It includes Espressif's esptool-js (Apache-2.0). Nothing of it is copied
+into this repository.
+
 ## Libraries used at build time (not stored in this repository)
 
 | Library | License |

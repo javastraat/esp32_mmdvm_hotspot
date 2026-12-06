@@ -265,6 +265,7 @@ For commercial licensing inquiries, contact the authors.
 - **ZUMspot:** https://www.zumspot.com/
 
 ### DMR Resources  
+- **DMR Database (ours):** https://dmr-database.github.io/
 - **RadioID.net Database:** https://radioid.net/
 - **BrandMeister Dashboard:** https://brandmeister.network/
 
