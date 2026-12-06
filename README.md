@@ -92,7 +92,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 - DMR on BrandMeister: network→RF and RF→network, group/private call flag, call history with BER, CW ID, DMR test transmission
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client
-- Country, name and flag lookup from the callsign (DMR database on SD card, RadioID, callsign prefix table)
+- Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
 - MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface
 
 ### Network Connectivity
@@ -108,7 +108,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 ### Web Interface
 
 - Dashboard with live "On Air" status, last 15 calls, modes and services at a glance
-- Live view of the TFT screen, and brightness, screen timeout and rotation controls (TFT boards)
+- Live view of the display on the home page: the OLED (ETH-Elite) and the TFT screen (TFT boards), with power and brightness controls. TFT boards also have screen timeout and rotation
 - Login with basic authentication, file browsers for flash and SD card, serial monitor, system information
 
 ### MQTT Integration
@@ -123,7 +123,8 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 ### Storage
 
-- Internal flash (LittleFS) and microSD card (DMR user database, snapshots)
+- Internal flash (LittleFS) on all boards
+- microSD card on the ETH-Elite only (DMR user database, snapshots). The 1.9" TFT boards have no SD card: they use the larger flash storage and online lookups instead
 
 ### Display & Indicators
 
@@ -290,80 +291,65 @@ Settings are stored in NVS (Non-Volatile Storage) and persist across reboots. Co
 Configuration can be exported as a `key=value` text file and re-imported, or saved as named snapshots on SD card or LittleFS.
 
 
-## License
+## Project Overview
 
-**Amateur Radio Non-Commercial License** — Copyright (c) 2025-2026 PD2EMC and PD8JO.
+- **Platform:** ESP32 (FreeRTOS, Arduino framework)
+- **Web UI:** Responsive, modern interface for configuration, monitoring, and management
+- **Storage:** Internal flash (LittleFS); microSD card on the ETH-Elite
+- **Firmware Updates:** OTA for both ESP32 and MMDVM modem
+- **Security:** WireGuard VPN, user authentication
 
-- **Free for every licensed radio amateur** to use, study, modify and share, non-commercially.
-- **Keep the credits:** PD2EMC & PD8JO must stay credited, and modified versions are shared under the same license, with source.
-- **No commercial use without our written consent.** This includes selling the software, and selling hotspots or other hardware with it installed, by any manufacturer, seller or distributor, in any country or marketplace.
+## Main Folders (excluding legacy, Python, and shell scripts)
 
-Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+### src/web/pages/
 
-For commercial licensing, contact the authors.
- # ESP32 MMDVM Hotspot
+#### Pages (UI Screens)
+- **main.h**: Main dashboard and landing page. Shows callsign, device hostname, feature highlights, and setup wizard for first-time users.
+- **system_files.h**: System Files page. File browsers for LittleFS and SD card, bootlogos installer, and file management tools.
+- **system_status.h**: System Status page. Live status cards for station info, WiFi, Ethernet, MMDVM hardware, and more.
+- **system_info.h**: System Information page. Hardware, firmware, memory, and task details.
+- **system_hardware.h**: Hardware Settings page. Configure GPIO pins, OLED, SD card, and save/reboot controls.
+- **mode_*.h, service_*.h**: Additional pages for each digital mode and service (DMR, D-STAR, YSF, P25, NXDN, POCSAG, DAPNET, MQTT, Telegram, WireGuard).
 
- A modular, web-configurable, multi-mode digital voice and paging hotspot for amateur radio, built on ESP32 with FreeRTOS. Supports DMR, D-STAR, YSF, P25, NXDN, POCSAG, DAPNET, MQTT, WireGuard VPN, and more.
+#### Cards (Dashboard/Info Cards)
+- **Main Page**: "On Air" status, Last 15 Calls, DAPNET Messages, POCSAG Queue.
+- **System Files**: LittleFS File Browser, SD Card Browser, Bootlogos Installer.
+- **System Status**: Station Information, WiFi Status, Ethernet Status, MMDVM Hardware Status.
+- **System Info**: System Hardware, Memory, Task Stack Usage, All Tasks.
+- **System Hardware**: LED & Button Settings, OLED Settings, SD Card Settings.
 
- ## Project Overview
+### Source code layout
 
- - **Platform:** ESP32 (FreeRTOS, Arduino framework)
- - **Web UI:** Responsive, modern interface for configuration, monitoring, and management
- - **Storage:** Internal flash (LittleFS) and SD card support
- - **Firmware Updates:** OTA for both ESP32 and MMDVM modem
- - **Security:** WireGuard VPN, user authentication
+- **esp32_mmdvm_hotspot.ino**: Main sketch (stays in the root, required by the Arduino IDE).
+- **include/config.h**: Central configuration header for all system and hardware settings.
+- **src/system/**: Core system modules (system_*.h/cpp) for WiFi, Ethernet, webserver, OLED, SD card, logger, NTP, firmware, modem, origin, plus the modem flasher and SD card handlers.
+- **src/mmdvm/**: Digital voice and paging protocols (DMR, POCSAG, DAPNET, YSF, D-Star, P25, NXDN).
+- **src/services/**: Network services: MQTT, Telegram, WireGuard, ESP-NOW, UniversalMesh.
+- **src/web/handlers/**: HTTP API endpoint handlers (web_handlers_*.h/cpp) for admin, config, WiFi, bootlogos, snapshots, and more.
+- **src/web/pages/**, **src/web/include/**, **src/web/api/**: Web UI pages, shared styles/navigation, and API pages.
+- **src/wireguard/**, **lib/**: Third-party code (see THIRD_PARTY_NOTICES.md).
 
- ## Main Folders (excluding legacy, Python, and shell scripts)
+Every `#include` uses a path from the repository root (for example `"src/system/system_wifi.h"`), so the project builds the same way in the Arduino IDE, arduino-cli and PlatformIO.
 
- ### src/web/pages/
+### Other folders
 
- #### Pages (UI Screens)
- - **main.h**: Main dashboard and landing page. Shows callsign, device hostname, feature highlights, and setup wizard for first-time users.
- - **system_files.h**: System Files page. File browsers for LittleFS and SD card, bootlogos installer, and file management tools.
- - **system_status.h**: System Status page. Live status cards for station info, WiFi, Ethernet, MMDVM hardware, and more.
- - **system_info.h**: System Information page. Hardware, firmware, memory, and task details.
- - **system_hardware.h**: Hardware Settings page. Configure GPIO pins, OLED, SD card, and save/reboot controls.
- - **mode_*.h, service_*.h**: Additional pages for each digital mode and service (DMR, D-STAR, YSF, P25, NXDN, POCSAG, DAPNET, MQTT, Telegram, WireGuard).
+- **firmware/**: Firmware update files, USB flash images and MMDVM modem firmware.
+- **docs/**: GitHub Pages site: the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (ESP Web Tools) and its manifests.
+- **images/**: Bootlogos and UI assets.
+- **boards/**: Board definitions and partition tables.
+- **factory-setup/**: Factory setup sketches and configs.
+- **receivers/**: Separate ESP-NOW receiver firmware (LilyGO T-Watch 2020, Ulanzi TC001, M5Dial), one folder per device.
+- **test-sketches/**: Standalone test sketches (ESP-NOW transmitter/sniffer, T-Display-S3 screen test, ...).
 
- #### Cards (Dashboard/Info Cards)
- - **Main Page**: "On Air" status, Last 15 Calls, DAPNET Messages, POCSAG Queue.
- - **System Files**: LittleFS File Browser, SD Card Browser, Bootlogos Installer.
- - **System Status**: Station Information, WiFi Status, Ethernet Status, MMDVM Hardware Status.
- - **System Info**: System Hardware, Memory, Task Stack Usage, All Tasks.
- - **System Hardware**: LED & Button Settings, OLED Settings, SD Card Settings.
+## Web UI Features
 
- ### Source code layout
-
- - **esp32_mmdvm_hotspot.ino**: Main sketch (stays in the root, required by the Arduino IDE).
- - **include/config.h**: Central configuration header for all system and hardware settings.
- - **src/system/**: Core system modules (system_*.h/cpp) for WiFi, Ethernet, webserver, OLED, SD card, logger, NTP, firmware, modem, origin, plus the modem flasher and SD card handlers.
- - **src/mmdvm/**: Digital voice and paging protocols (DMR, POCSAG, DAPNET, YSF, D-Star, P25, NXDN).
- - **src/services/**: Network services: MQTT, Telegram, WireGuard, ESP-NOW, UniversalMesh.
- - **src/web/handlers/**: HTTP API endpoint handlers (web_handlers_*.h/cpp) for admin, config, WiFi, bootlogos, snapshots, and more.
- - **src/web/pages/**, **src/web/include/**, **src/web/api/**: Web UI pages, shared styles/navigation, and API pages.
- - **src/wireguard/**, **lib/**: Third-party code (see THIRD_PARTY_NOTICES.md).
-
- Every `#include` uses a path from the repository root (for example `"src/system/system_wifi.h"`), so the project builds the same way in the Arduino IDE, arduino-cli and PlatformIO.
-
- ### Other folders
-
- - **firmware/**: Firmware update files, USB flash images and MMDVM modem firmware.
- - **docs/**: GitHub Pages site: the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (ESP Web Tools) and its manifests.
- - **images/**: Bootlogos and UI assets.
- - **boards/**: Board definitions and partition tables.
- - **factory-setup/**: Factory setup sketches and configs.
- - **receivers/**: Separate ESP-NOW receiver firmware (LilyGO T-Watch 2020, Ulanzi TC001, M5Dial), one folder per device.
- - **test-sketches/**: Standalone test sketches (ESP-NOW transmitter/sniffer, T-Display-S3 screen test, ...).
-
- ## Web UI Features
-
- - **Navigation**: Sidebar/menu for all pages.
- - **Live Status**: Real-time cards for radio activity, hardware, and network.
- - **File Management**: Upload, download, delete, and organize files on both flash and SD card.
- - **Bootlogos**: Download and install logo packs directly from the web UI.
- - **Hardware Settings**: Configure pins and peripherals with instant feedback.
- - **OTA Updates**: Update firmware for both ESP32 and modem from the browser.
- - **Snapshots**: Save/load full configuration snapshots to flash or SD card.
+- **Navigation**: Sidebar/menu for all pages.
+- **Live Status**: Real-time cards for radio activity, hardware, and network.
+- **File Management**: Upload, download, delete, and organize files on both flash and SD card.
+- **Bootlogos**: Download and install logo packs directly from the web UI.
+- **Hardware Settings**: Configure pins and peripherals with instant feedback.
+- **OTA Updates**: Update firmware for both ESP32 and modem from the browser.
+- **Snapshots**: Save/load full configuration snapshots to flash or SD card.
 
 ## License
 
