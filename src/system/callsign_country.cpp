@@ -144,7 +144,7 @@ static const PrefixCountry PREFIX_TABLE[] = {
 };
 
 // Callsign part that carries the country: "PA/DL1ABC" → "PA" (operating in that country),
-// "DL1ABC/P" → "DL1ABC", "PD2EMC Albert" → "PD2EMC"
+// "DL1ABC/P" → "DL1ABC", "PA0XYZ John" → "PA0XYZ"
 static String countryPart(const String &in) {
   String cs = in;
   cs.trim();

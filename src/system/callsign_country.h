@@ -21,8 +21,8 @@
 
 #include <Arduino.h>
 
-// "PD2EMC" → "Netherlands", "DL1ABC/P" → "Germany", "PA/DL1ABC" → "Netherlands" (where the
-// operator is), "PD2EMC Albert" (talker alias) → "Netherlands"
+// "PA0XYZ" → "Netherlands", "DL1ABC/P" → "Germany", "PA/DL1ABC" → "Netherlands" (where the
+// operator is), "PA0XYZ John" (talker alias) → "Netherlands"
 String countryFromCallsign(const String &callsign);
 
 #endif // CALLSIGN_COUNTRY_H

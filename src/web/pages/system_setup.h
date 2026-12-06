@@ -94,7 +94,7 @@ String getSetupPageHTML()
   html += "<div class='card setup-step'><h3>Your station</h3>";
   html += "<div class='metric'><span class='metric-label'>Callsign:</span>"
           "<input type='text' id='callsign' maxlength='10' autocomplete='off' style='width:140px;text-transform:uppercase' "
-          "placeholder='e.g. PD2EMC' value='" + (fresh ? String("") : setupAttr(userCallsign)) + "'></div>";
+          "placeholder='your callsign' value='" + (fresh ? String("") : setupAttr(userCallsign)) + "'></div>";
   html += "<div class='action-buttons-vertical' style='margin-top:8px'>"
           "<button class='btn btn-primary' onclick='lookupId()'>Find my DMR ID</button></div>";
   html += "<div id='setup-ids' class='setup-hint'>Looks up radioid.net (needs internet).</div>";
@@ -158,9 +158,9 @@ String getSetupPageHTML()
   // 4. Location (optional)
   html += "<div class='card setup-step'><h3>Location <span style='font-weight:normal;font-size:0.8em'>(optional)</span></h3>";
   html += "<div class='metric'><span class='metric-label'>Latitude:</span><input type='text' id='lat' inputmode='decimal' "
-          "style='width:140px' placeholder='52.3676' value='" + (hotspotLatitude.toFloat() == 0 ? String("") : setupAttr(hotspotLatitude)) + "'></div>";
+          "style='width:140px' placeholder='e.g. 51.5000' value='" + (hotspotLatitude.toFloat() == 0 ? String("") : setupAttr(hotspotLatitude)) + "'></div>";
   html += "<div class='metric'><span class='metric-label'>Longitude:</span><input type='text' id='lon' inputmode='decimal' "
-          "style='width:140px' placeholder='4.9041' value='" + (hotspotLongitude.toFloat() == 0 ? String("") : setupAttr(hotspotLongitude)) + "'></div>";
+          "style='width:140px' placeholder='e.g. -0.1200' value='" + (hotspotLongitude.toFloat() == 0 ? String("") : setupAttr(hotspotLongitude)) + "'></div>";
   html += "<div class='metric'><span class='metric-label'>Place:</span><input type='text' id='loc' maxlength='40' "
           "style='width:140px' value='" + setupAttr(hotspotLocation) + "'></div>";
   html += "<p class='setup-hint'>Used for the world map on the display and sent to BrandMeister. "

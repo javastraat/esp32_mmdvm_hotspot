@@ -77,7 +77,7 @@ static void handleSetupSave() {
   else if (pass.isEmpty())                       err = "Enter your BrandMeister hotspot password.";
   else if (freq < 100000000UL || freq > 1000000000UL) err = "Frequency out of range.";
   else if (cc < 1 || cc > 15)                    err = "Colour code must be 1-15.";
-  else if (!validCoordinate(lat, 90) || !validCoordinate(lon, 180)) err = "Latitude/longitude: decimal degrees, e.g. 52.3676 / 4.9041.";
+  else if (!validCoordinate(lat, 90) || !validCoordinate(lon, 180)) err = "Latitude/longitude: decimal degrees, e.g. 51.5000 / -0.1200.";
   else if (board >= PIN_PRESET_COUNT)            err = "Unknown board.";
   if (err) { server.send(400, "text/plain", err); return; }
 
@@ -119,7 +119,7 @@ static void handleSetupSave() {
   ESP.restart();
 }
 
-// DMR IDs registered for a callsign: {"results":[{"id":2041152,"name":"Andy"}, ...]} or {"error":"..."}
+// DMR IDs registered for a callsign: {"results":[{"id":1234567,"name":"John"}, ...]} or {"error":"..."}
 static void handleSetupLookup() {
   String cs = server.arg("callsign");
   cs.trim();
