@@ -20,6 +20,7 @@
 #include "lwip/dns.h"
 
 #include <ESPmDNS.h>
+#include <atomic>
 
 DNSServer dnsServer;
 
@@ -39,6 +40,36 @@ extern String wifiSlotPass[WIFI_SLOT_COUNT];
 
 TaskHandle_t wifiTaskHandle = NULL;
 bool softAPActive = false; // Track if Soft AP is running
+
+extern void saveSettings();
+
+// New credentials to try (Improv). Single writer (serial task) while IDLE, single reader (WiFi task)
+// once REQUESTED; the atomic state is the hand-over, so no lock is needed.
+static std::atomic<uint8_t> tryState{WIFI_TRY_IDLE};
+static char trySsid[33];
+static char tryPass[65];
+
+bool wifiRequestTry(const String &ssid, const String &pass)
+{
+  uint8_t st = tryState.load();
+  if (st == WIFI_TRY_REQUESTED || st == WIFI_TRY_BUSY)
+    return false;
+  strlcpy(trySsid, ssid.c_str(), sizeof(trySsid));
+  strlcpy(tryPass, pass.c_str(), sizeof(tryPass));
+  tryState.store(WIFI_TRY_REQUESTED);
+  return true;
+}
+
+WifiTryState wifiTryState() { return (WifiTryState)tryState.load(); }
+
+void wifiTryClear()
+{
+  uint8_t st = tryState.load();
+  if (st == WIFI_TRY_OK || st == WIFI_TRY_FAILED)
+    tryState.store(WIFI_TRY_IDLE);
+}
+
+static bool tryRequested() { return tryState.load() == WIFI_TRY_REQUESTED; }
 
 /*
  * Add fallback DNS server (called after DHCP completes)
@@ -150,6 +181,8 @@ bool tryConnectSlot(int slot)
   unsigned long startTime = millis();
   while (WiFi.status() != WL_CONNECTED)
   {
+    if (tryRequested())
+      return false; // new credentials (Improv) go first
     if (ethConnected)
     {
       addLogMessage("[WiFi Task] Ethernet connected - WiFi optional");
@@ -176,7 +209,7 @@ bool tryAllSlots()
 {
   for (int i = 0; i < WIFI_SLOT_COUNT; i++)
   {
-    if (ethConnected)
+    if (ethConnected || tryRequested())
       return false;
     if (tryConnectSlot(i))
       return true;
@@ -214,6 +247,52 @@ void onWiFiConnected()
 }
 
 /*
+ * Try the credentials from wifiRequestTry(). Keeps the Soft AP running while trying (AP+STA), so a
+ * phone on the setup network is not kicked off when it fails. Saves them as slot 0 only on success.
+ */
+static void handleTryRequest()
+{
+  tryState.store(WIFI_TRY_BUSY);
+  String ssid = trySsid;
+  String pass = tryPass;
+  memset(tryPass, 0, sizeof(tryPass));
+
+  addLogMessage("[WiFi Task] Trying new WiFi settings (Improv): " + ssid);
+  publishMqtt(mqttWifiTaskTopic.c_str(), "{\"event\":\"improv_connecting\",\"ssid\":\"" + ssid + "\"}");
+  if (!softAPActive)
+    WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+  WiFi.begin(ssid.c_str(), pass.c_str());
+
+  unsigned long startTime = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startTime < (unsigned long)WIFI_CONNECT_TIMEOUT)
+    vTaskDelay(250 / portTICK_PERIOD_MS);
+
+  if (WiFi.status() != WL_CONNECTED)
+  {
+    addLogMessage("[WiFi Task] New WiFi settings failed, keeping the old ones");
+    publishMqtt(mqttWifiTaskTopic.c_str(), "{\"event\":\"improv_failed\"}");
+    WiFi.disconnect(); // the monitor loop reconnects with the stored slots (or stays in AP mode)
+    tryState.store(WIFI_TRY_FAILED);
+    return;
+  }
+
+  // Works: becomes slot 0 (Default) and is saved
+  wifiSlotSsid[0] = ssid;
+  wifiSlotPass[0] = pass;
+  saveSettings();
+  addLogMessage("[WiFi Task] New WiFi settings saved as slot 0 (Default)");
+
+  if (softAPActive)
+  {
+    stopSoftAP();
+    MDNS.end(); // was started on the AP; restarted for the station below
+  }
+  onWiFiConnected();
+  tryState.store(WIFI_TRY_OK);
+}
+
+/*
  * TASK: WiFi Connection Monitor
  * Priority: High - Network connectivity is important
  *
@@ -248,6 +327,14 @@ void wifiTask(void *parameter)
   // Monitor connection
   while (true)
   {
+    // New credentials from Improv (web flasher) go before everything else
+    if (tryRequested())
+    {
+      handleTryRequest();
+      if (WiFi.status() == WL_CONNECTED)
+        retryCount = 0;
+    }
+
     // Check if we should start Soft AP (no WiFi, no Ethernet, max retries reached)
     if (WiFi.status() != WL_CONNECTED && !ethConnected && retryCount >= wifiMaxRetries)
     {

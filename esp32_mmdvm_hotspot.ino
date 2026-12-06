@@ -87,6 +87,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/services/service_wireguard.h"
 #include "src/services/system_espnow.h"
 #include "src/system/system_origin.h"
+#include "src/system/system_improv.h"
 #include "src/system/system_heapdebug.h"
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"
@@ -1057,6 +1058,10 @@ void setup()
   addLogMessage("[Setup] Firmware version: " + firmwareVersion);
   addLogMessage("[Setup] Board: " + String(BOARD.name) + " (" + String(BOARD.id) + ")");
 
+  // Serial task: Improv Wi-Fi (web flasher "connect to Wi-Fi" step) + hidden origin command.
+  // Early, so the web flasher finds it within its wait time after flashing.
+  initImprovTask();
+
   // Display task: OLED or TFT, depending on the board profile.
   // The board check keeps the pins of other hardware safe (e.g. no I2C on TFT bus pins).
   if (oledEnabled && BOARD.display == BoardDisplay::OledSsd1306I2c)
@@ -1237,6 +1242,6 @@ void loop()
 {
   // RTOS tasks do all the work.
   // This loop is actually part of the "idle" task.
-  pollOriginSerialCommand();
+  // (Serial input: Improv Wi-Fi + hidden origin command are handled by the serial task, system_improv.cpp)
   vTaskDelay(1000 / portTICK_PERIOD_MS);
 }
