@@ -146,6 +146,10 @@ build_tft() {
     mkdir -p firmware
     cp ".pio/build/${TFT_ENV}/firmware.bin" "$output_file"
     print_success "TFT binary copied to $output_file"
+    # One image for USB flashing (bootloader + partition table + app, flash at 0x0), see FLASH-TFT.md
+    local factory_file="${output_file/update_tft/factory_tft}"
+    cp ".pio/build/${TFT_ENV}/firmware.factory.bin" "$factory_file"
+    print_success "TFT USB flash image copied to $factory_file"
 }
 
 # Function to check that a binary carries the expected board marker (see src/system/fw_board_check.h).
@@ -231,7 +235,7 @@ build_normal() {
     # Git operations - commit both binary and version file
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
-        [ "$NO_TFT" = true ] || git add "$tft_file"
+        [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else
@@ -292,7 +296,7 @@ build_beta() {
     # Git operations - commit both binary and version file
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
-        [ "$NO_TFT" = true ] || git add "$tft_file"
+        [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for beta version"
         else

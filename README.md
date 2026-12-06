@@ -55,7 +55,7 @@ These videos show ESP32 MMDVM hotspots (1.9" LCD / ST7789) that run a modified v
 - [New ESP32 MMDVM Hotspot](https://www.youtube.com/watch?v=-me04dVFnAc) — HamTech M0FXB
 - [ESP32 MMDVM HOPTSPOT](https://www.youtube.com/watch?v=Fb3lHycx_xw) — HamTech M0FXB
 
-*We do not endorse, sell or support these devices, and we have no connection to the purchase links in the video descriptions. Do not use the firmware update in the web interface on these devices: it installs the official OLED firmware, and the display will stop working.*
+*We do not endorse, sell or support these devices, and we have no connection to the purchase links in the video descriptions. Do not use the firmware update in the web interface on these devices: it installs the official OLED firmware, and the display will stop working. Black screen? How to flash the official firmware for this screen over USB: [FLASH-TFT.md](FLASH-TFT.md).*
 
 ---
 
