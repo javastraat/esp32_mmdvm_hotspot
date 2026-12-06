@@ -54,8 +54,8 @@
 <div class="card">
   <h2>Which device do you have?</h2>
   <select id="board" onchange="pickBoard(this.value)">
+    <option value="eth" selected>ETH-Elite + JumboSPOT (OLED display, Ethernet)</option>
     <option value="tft">1.9" TFT hotspot (colour screen, knob) or LilyGO T-Display-S3</option>
-    <option value="eth">ETH-Elite + JumboSPOT (OLED display, Ethernet)</option>
   </select>
 </div>
 
@@ -77,7 +77,7 @@
     <li>Click the button, pick the serial port of the device, and keep <strong>Erase device</strong> ticked.</li>
   </ol>
   <p>
-    <esp-web-install-button id="installer" manifest="manifest_tft.json">
+    <esp-web-install-button id="installer" manifest="manifest_eth_elite.json">
       <span slot="unsupported">Your browser does not support Web Serial. Please open this page in Chrome or Edge on a computer.</span>
       <span slot="not-allowed">This page must be opened over https. Use the address from the project's GitHub page.</span>
     </esp-web-install-button>
