@@ -35,6 +35,8 @@ extern uint8_t  userDmrSsid;
 extern String   dmrServer;
 extern String   dmrPassword;
 extern uint32_t dmrRxFreq;
+extern uint32_t dmrTxFreq;
+extern bool     dmrServerEspNow;
 extern uint8_t  dmrColorCode;
 extern String   hotspotLatitude;
 extern String   hotspotLongitude;
@@ -85,6 +87,17 @@ String getSetupPageHTML()
       ? "<p>Welcome! Fill in these steps once and press <b>Save &amp; Reboot</b>. "
         "Everything can be changed later under Settings.</p>"
       : "<p>Change the basic settings in one go. Advanced options stay on their own pages under Settings.</p>";
+  if (!fresh) {
+    // What Save changes on a hotspot that is already set up (plus the cases that would really break)
+    html += "<div class='info' style='margin-bottom:16px;border-left:4px solid #ff9800'><strong>Note:</strong> "
+            "this hotspot is already set up. Save &amp; Reboot switches DMR to BrandMeister, uses one frequency "
+            "for receive and transmit (simplex) and applies the board preset you pick.";
+    if (dmrServerEspNow)
+      html += "<br><b>DMR now comes from the ESP-NOW relay</b>: saving here switches it back to BrandMeister.";
+    if (dmrRxFreq != dmrTxFreq)
+      html += "<br><b>Receive and transmit frequency differ now</b>: saving here sets both to one frequency.";
+    html += "</div>";
+  }
   if (fresh && webUsername == WEB_USERNAME && webPassword == WEB_PASSWORD)
     html += "<p class='setup-hint'>The other pages ask for the web login <b>" WEB_USERNAME "</b> / <b>" WEB_PASSWORD
             "</b> until you change it under Admin.</p>";
@@ -139,9 +152,18 @@ String getSetupPageHTML()
   html += "<p class='setup-hint'>Simplex: receive and transmit on this frequency. Program the same frequency and "
           "colour code in your radio. Use a free hotspot frequency allowed in your country.</p>";
   html += "<div class='setup-boards' style='margin-top:12px'><b>Your board:</b>";
+  // All boards are listed; the ones this firmware build cannot drive (TFT build vs ETH-Elite build) are
+  // greyed out with a pointer to the web flasher, until one firmware handles every board.
   bool anyPreset = false;
   for (int i = 0; i < PIN_PRESET_COUNT; i++) {
-    if (PIN_PRESETS[i].tft != (bool)BOARD_HAS_TFT) continue;
+    if (PIN_PRESETS[i].tft != (bool)BOARD_HAS_TFT) {
+      html += "<label style='opacity:0.45;cursor:default'><input type='radio' name='board' disabled> " +
+              String(PIN_PRESETS[i].name) + "<br><span class='setup-hint' style='margin-left:24px'>needs the " +
+              String(PIN_PRESETS[i].tft ? "TFT" : "ETH-Elite") + " firmware: install it with the "
+              "<a href='https://javastraat.github.io/esp32_mmdvm_hotspot/' target='_blank' style='color:var(--link-color)'>"
+              "web flasher</a></span></label>";
+      continue;
+    }
     bool sel = (presetNow == i) || (presetNow < 0 && !anyPreset);
     anyPreset = true;
     html += "<label><input type='radio' name='board' value='" + String(i) + "'" + (sel ? " checked" : "") + "> " +

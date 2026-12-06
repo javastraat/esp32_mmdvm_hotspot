@@ -1725,13 +1725,18 @@ static String taDecodeText() {
     } else if (format == 1 || format == 2) {
         for (uint32_t i = 1; i <= length && i < sizeof(taBuf); ++i) {
             if (taBuf[i] == 0) break;
+            if (taBuf[i] < 0x20 || taBuf[i] == 0x7F) continue;   // control chars / padding (CR etc.)
             text += (char)taBuf[i];
         }
     } else {
         // UTF-16BE: keep Latin-1 code units, replace anything else with '?'.
-        for (uint32_t k = 0; k < length && 2 * k + 2 < sizeof(taBuf); ++k)
-            text += (taBuf[2 * k + 1] == 0) ? (char)taBuf[2 * k + 2] : '?';
+        for (uint32_t k = 0; k < length && 2 * k + 2 < sizeof(taBuf); ++k) {
+            uint8_t hi = taBuf[2 * k + 1], lo = taBuf[2 * k + 2];
+            if (hi == 0 && (lo < 0x20 || lo == 0x7F)) continue;   // control chars / padding
+            text += (hi == 0) ? (char)lo : '?';
+        }
     }
+    text.trim();
     return text;
 }
 

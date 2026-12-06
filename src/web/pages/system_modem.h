@@ -22,6 +22,7 @@
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
 #include "src/web/include/board_presets.h"
+#include "src/boards/board.h"
 
 extern String userCallsign;
 extern uint32_t dmrRxFreq;
@@ -115,9 +116,12 @@ String getSystemModemPageHTML()
     html += "<option value=''" + String(match < 0 ? " selected" : "") + ">Custom</option>";
     for (int i = 0; i < PIN_PRESET_COUNT; i++) {
       const PinPreset &p = PIN_PRESETS[i];
+      // Presets for the other firmware build (TFT vs ETH-Elite) are shown but cannot be picked
+      bool otherBuild = p.tft != (bool)BOARD_HAS_TFT;
       html += "<option value='" + String(p.rx) + "," + String(p.tx) + "," + String(p.boot) + "," + String(p.reset) + "," +
               String(p.wakeup) + "," + String(p.flip) + "," + String(p.encA) + "," + String(p.encB) + "'" +
-              (match == i ? " selected" : "") + ">" + p.name + "</option>";
+              (match == i ? " selected" : "") + (otherBuild ? " disabled" : "") + ">" + p.name +
+              (otherBuild ? String(" (needs the ") + (p.tft ? "TFT" : "ETH-Elite") + " firmware)" : String("")) + "</option>";
     }
     html += "</select>";
     html += "</div>";

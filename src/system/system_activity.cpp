@@ -144,6 +144,9 @@ void setDmrCallRoute(uint32_t talkgroup, uint8_t slot, bool groupCall, bool from
 }
 
 // Helper: escape JSON string value
+// JSON string escaping. Control characters (< 0x20) must be escaped too: a Talker Alias from a radio
+// can carry e.g. CR or padding bytes, and one raw control character makes the browser reject the
+// whole call list ("Bad control character in string literal").
 static String dmrJsonEscape(const String& s) {
   String out;
   out.reserve(s.length());
@@ -151,6 +154,14 @@ static String dmrJsonEscape(const String& s) {
     char c = s[i];
     if (c == '"')       out += "\\\"";
     else if (c == '\\') out += "\\\\";
+    else if (c == '\n') out += "\\n";
+    else if (c == '\r') out += "\\r";
+    else if (c == '\t') out += "\\t";
+    else if ((uint8_t)c < 0x20 || c == 0x7F) {
+      char buf[7];
+      snprintf(buf, sizeof(buf), "\\u%04x", (uint8_t)c);
+      out += buf;
+    }
     else                out += c;
   }
   return out;

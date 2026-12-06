@@ -16,6 +16,7 @@
 #define WEB_NAVIGATION_H
 
 #include <Arduino.h>
+#include "include/config.h"
 
 extern String userCallsign;
 extern bool sdcardEnabled;
@@ -93,7 +94,8 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<div class='dropdown-submenu' onclick='toggleSubmenu(event)'>";
   nav += "<span>Settings</span>";
   nav += "<div class='dropdown-submenu-menu'>";
-  nav += "<a href='/setup'>Setup Wizard</a>";
+  if (userCallsign == DMR_CALLSIGN)        // only while not set up yet; afterwards linked from Hotspot Config
+    nav += "<a href='/setup'>Setup Wizard</a>";
   nav += "<a href='/system-hotspot'>Hotspot Config</a>";
   nav += "<a href='/system-modem'>Modem Settings</a>";
   nav += "<a href='/system-hardware'>Hardware Settings</a>";

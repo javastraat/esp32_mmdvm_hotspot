@@ -104,6 +104,8 @@ String getSystemHotspotPageHTML()
   html += "<div class='info' style='margin-top:20px'>";
   html += "<strong>Note:</strong> After changing settings, click Save All &amp; Reboot for all changes to take effect.";
   html += "</div>";
+  html += "<p style='text-align:center;font-size:0.9em;margin-top:16px'>New board, moved house or starting over? "
+          "<a href='/setup' style='color:var(--link-color)'>Run the setup wizard again</a></p>";
 
   // ===============================
   // JavaScript
