@@ -64,6 +64,7 @@ esptool --chip esp32s3 --baud 460800 write-flash 0x0 factory_tft.bin
 3. **Network → WiFi**: add your home WiFi.
 4. **Modem Settings**: under *Board preset* choose **1.9" TFT hotspot (commercial board)** and click **Save**.
    This sets the modem pins, the rotary knob and the screen rotation for this board.
+   (On a LilyGO T-Display-S3 choose **LilyGO T-Display-S3 + JumboSPOT** instead. The same firmware image works on both.)
 5. **Modes → DMR**: set your callsign and DMR ID. Under **Mode Select** enable DMR, then reboot.
 
 After the reboot the colour screen shows the hotspot. If the picture is upside down, use *Rotate screen 180°* in the
