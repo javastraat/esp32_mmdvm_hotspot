@@ -1148,6 +1148,13 @@ void dmrTask(void *parameter)
           if (modemRxPtr >= frameLength && frameLength >= 3)
           {
             uint8_t cmd = modemRxBuffer[2];
+            // Any valid framed response proves the modem is there, even if the init
+            // handshake missed it (late power-up, slow UART settle). No need to redo
+            // the config sequence - it's clearly already running with a good config.
+            if (!modemPresent) {
+              modemPresent = true;
+              addLogMessage("[MODEM Task] Modem responding (frame seen) - clearing NO MODEM");
+            }
             switch (cmd)
             {
               case CMD_DMR_DATA1:
