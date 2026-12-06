@@ -380,6 +380,7 @@ For commercial licensing, contact the authors.
 *These are sources of MMDVM modem hardware. Our own development setup uses a JumboSPOT modem board on top of an ETH-Elite ESP32 board, which is why it is listed here. We have no business relationship with any vendor, and none of them is licensed to sell devices with this software.*
 
 ### DMR Resources  
+- **DMR Database (ours):** https://dmr-database.github.io/
 - **RadioID.net Database:** https://radioid.net/
 - **BrandMeister Dashboard:** https://brandmeister.network/
 
