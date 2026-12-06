@@ -26,6 +26,7 @@
 #include "src/web/include/navigation.h"
 #include "src/web/include/bm_servers.h"
 #include "src/web/include/board_presets.h"
+#include "src/web/include/timezones.h"
 #include "src/boards/board.h"
 #include "include/config.h"
 
@@ -43,6 +44,7 @@ extern String   hotspotLongitude;
 extern String   hotspotLocation;
 extern int      mmdvmRxPin, mmdvmTxPin, mmdvmBootPin, mmdvmResetPin, mmdvmWakeupPin;
 extern String   webUsername;
+extern String   ntpTimezone;
 extern String   webPassword;
 
 // Value for an HTML attribute (quotes, <, >, & escaped)
@@ -178,14 +180,17 @@ String getSetupPageHTML()
   html += "</div>";
 
   // 4. Location (optional)
-  html += "<div class='card setup-step'><h3>Location <span style='font-weight:normal;font-size:0.8em'>(optional)</span></h3>";
+  html += "<div class='card setup-step'><h3>Location &amp; time</h3>";
+  html += "<div class='metric'><span class='metric-label'>Time zone:</span><select id='tz' style='max-width:60%'>" +
+          timeZoneOptions(ntpTimezone) + "</select></div>";
+  html += "<p class='setup-hint' id='tz-hint'>For the clock on the display and in the call lists. Summer time switches by itself.</p>";
   html += "<div class='metric'><span class='metric-label'>Latitude:</span><input type='text' id='lat' inputmode='decimal' "
           "style='width:140px' placeholder='e.g. 51.5000' value='" + (hotspotLatitude.toFloat() == 0 ? String("") : setupAttr(hotspotLatitude)) + "'></div>";
   html += "<div class='metric'><span class='metric-label'>Longitude:</span><input type='text' id='lon' inputmode='decimal' "
           "style='width:140px' placeholder='e.g. -0.1200' value='" + (hotspotLongitude.toFloat() == 0 ? String("") : setupAttr(hotspotLongitude)) + "'></div>";
   html += "<div class='metric'><span class='metric-label'>Place:</span><input type='text' id='loc' maxlength='40' "
           "style='width:140px' value='" + setupAttr(hotspotLocation) + "'></div>";
-  html += "<p class='setup-hint'>Used for the world map on the display and sent to BrandMeister. "
+  html += "<p class='setup-hint'>Position (optional): used for the world map on the display and sent to BrandMeister. "
           "A rough position (your town) is enough.</p>";
   html += "</div>";
 
@@ -196,8 +201,22 @@ String getSetupPageHTML()
   html += "<p id='setup-msg' style='text-align:center'></p>";
   html += "</div>"; // container
 
+  html += String("<script>var FRESH=") + (fresh ? "true" : "false") + ";</script>";
   html += R"JS(<script>
 function $(id){return document.getElementById(id);}
+// Fresh hotspot: preselect the browser's time zone
+(function(){
+  if (!FRESH) return;
+  try {
+    var z = Intl.DateTimeFormat().resolvedOptions().timeZone; if (!z) return;
+    var opts = $('tz').options;
+    for (var i = 0; i < opts.length; i++) {
+      if ((' ' + (opts[i].getAttribute('data-iana') || '') + ' ').indexOf(' ' + z + ' ') >= 0) {
+        opts[i].selected = true; $('tz-hint').textContent = 'Taken from your browser (' + z + '). Summer time switches by itself.'; return;
+      }
+    }
+  } catch (e) {}
+})();
 function serverChanged(){ $('custom-row').style.display = $('server').value=='custom' ? 'flex' : 'none'; }
 function lookupId(){
   var cs = $('callsign').value.trim().toUpperCase(); var box = $('setup-ids');
@@ -231,7 +250,8 @@ function saveSetup(){
     '&server=' + encodeURIComponent(server) + '&password=' + encodeURIComponent($('password').value) +
     '&freq=' + Math.round(freq * 1000000) + '&cc=' + cc + '&board=' + (board ? board.value : -1) +
     '&lat=' + encodeURIComponent($('lat').value.trim().replace(',', '.')) +
-    '&lon=' + encodeURIComponent($('lon').value.trim().replace(',', '.')) + '&loc=' + encodeURIComponent($('loc').value.trim());
+    '&lon=' + encodeURIComponent($('lon').value.trim().replace(',', '.')) + '&loc=' + encodeURIComponent($('loc').value.trim()) +
+    '&tz=' + encodeURIComponent($('tz').value);
   $('save-btn').disabled = true; msg.textContent = 'Saving...';
   fetch('/api/setup', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: body})
     .then(function(r){ return r.text().then(function(t){ return {ok: r.ok, t: t}; }); })

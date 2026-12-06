@@ -25,6 +25,7 @@
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "include/config.h"
+#include "src/system/system_ntp.h"
 
 extern bool mdnsEnabled;
 extern String mdnsHostname;
@@ -34,6 +35,7 @@ extern bool ntpEnabled;
 extern String ntpServer;
 extern int32_t ntpGmtOffsetSec;
 extern int32_t ntpDaylightOffsetSec;
+extern String ntpTimezone;
 extern uint32_t ntpSyncIntervalMs;
 extern String wifiApSsid;
 extern String wifiApPassword;
@@ -107,8 +109,19 @@ void registerNetworkSettingsRoutes()
     ntpGmtOffsetSec = gmt;
     ntpDaylightOffsetSec = dst;
     ntpSyncIntervalMs = sync;
+    if (server.hasArg("tz")) {
+      String tz = server.arg("tz");
+      tz.trim();
+      if (tz.length() > 60 || tz.indexOf('\'') >= 0 || tz.indexOf('"') >= 0) {
+        server.send(400, "text/plain", "ERROR: Invalid time zone");
+        return;
+      }
+      ntpTimezone = tz;
+    }
     saveSettings();
-    addLogMessage("[Settings] Time settings updated");
+    if (ntpEnabled) applyTimeConfig();   // takes effect now, no reboot needed
+    addLogMessage("[Settings] Time settings updated (" + ntpServer + ", " +
+                  (ntpTimezone.length() ? ntpTimezone : String("custom offsets")) + ")");
     server.send(200, "text/plain", "Time settings saved"); });
 
   server.on("/api/reset-time-settings", HTTP_POST, []()
@@ -117,8 +130,10 @@ void registerNetworkSettingsRoutes()
     ntpServer = NTP_SERVER;
     ntpGmtOffsetSec = NTP_GMT_OFFSET_SEC;
     ntpDaylightOffsetSec = NTP_DAYLIGHT_OFFSET_SEC;
+    ntpTimezone = NTP_TIMEZONE;
     ntpSyncIntervalMs = NTP_SYNC_INTERVAL_MS;
     saveSettings();
+    if (ntpEnabled) applyTimeConfig();
     addLogMessage("[Settings] Time settings reset to default");
     server.send(200, "text/plain", "Time settings reset to default"); });
 
