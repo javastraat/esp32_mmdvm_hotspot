@@ -44,7 +44,8 @@ serial port and keep **Erase device** ticked. That's all: the page flashes the r
 
 1. Open <https://espressif.github.io/esptool-js/> in Chrome or Edge.
 2. Set the baud rate to **460800** and click **Connect**. Pick the serial port of the device
-   (it may be called "USB JTAG/serial debug unit" or "USB Serial").
+   (it may be called "USB JTAG/serial debug unit" or "USB Serial"; these boards use the chip's own USB, so it is
+   `COMx` on Windows, `/dev/cu.usbmodem*` on a Mac and `/dev/ttyACM0` on Linux).
 3. Under *Program*, set **Flash Address** to `0x0` and choose `factory_tft.bin`.
 4. Tick **Erase all**. This is important: the factory firmware leaves data behind that fills the settings memory,
    and the new firmware would then not be able to save all its settings.
@@ -84,7 +85,23 @@ From now on the **Firmware** page can update the device: it downloads the build 
 | "Failed to connect" in the flasher | Lower the baud rate to 115200, repeat step 1. |
 | Screen stays black after flashing | Did you choose the *Board preset* and click Save (step 3.4)? Check that the device is on your WiFi or reachable at `192.168.4.1`. |
 | Settings do not stick | Flash again with **Erase all** ticked. |
-| I want the original firmware back | A backup of the factory firmware shared by another amateur: <https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica> (not made or supported by us). |
+| I want the original firmware back | See [Back to the factory firmware](#back-to-the-factory-firmware) below. |
+
+## Back to the factory firmware
+
+Did something go wrong, or do you simply want the original firmware of your device back? A fellow radio amateur
+(PU2TQF) published a complete dump of the factory flash of this device. It is not made or supported by us, and we
+cannot host it: download it from <https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica/releases>
+(`esp32-mmdvm-tft-20260801_DMR_BETA-fabrica-16MB.bin`), then flash it **at address `0x0`**, the same way as above
+(Option B, with *Erase all* ticked, or):
+
+```
+esptool --chip esp32s3 erase-flash
+esptool --chip esp32s3 write-flash 0 esp32-mmdvm-tft-20260801_DMR_BETA-fabrica-16MB.bin
+```
+
+Good to know before you do: the factory firmware sends a 3 second DMR test transmission at every boot on the
+configured frequency, and its "Update" button installs the standard OLED firmware again (black screen).
 
 ## Credits
 
