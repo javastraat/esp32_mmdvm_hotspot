@@ -55,13 +55,12 @@ String getOriginJson() {
 }
 
 // Hidden serial command. Prints straight to Serial (not to the web log),
-// so it never shows up in the web interface.
-void pollOriginSerialCommand() {
+// so it never shows up in the web interface. Fed byte by byte by the serial task (system_improv.cpp).
+void originSerialByte(char c) {
   static char line[24];
   static uint8_t len = 0;
 
-  while (Serial.available() > 0) {
-    char c = (char)Serial.read();
+  {
     if (c == '\r' || c == '\n') {
       line[len] = '\0';
       if (len > 0 && strcasecmp(line, ORIGIN_SERIAL_COMMAND) == 0) {
