@@ -863,22 +863,52 @@ static String agoText(uint32_t secs) {
 // Page 1: recent calls (history list, on-device version of the web "Last 15 Calls")
 static void drawRecentCallsPage() {
   g->fillScreen(C_BG);
-  drawHeader("RECENT CALLS", true);
+  drawHeader("RECENT", true);   // "RECENT CALLS" gets cut off by the TX/RX badge
 
-  DmrLastHeard rows[8];
-  int count = getDmrCallHistoryList(rows, 8);
+  // 5 rows in text size 2 (fewer but readable from a distance):
+  //   callsign | first name | TG (right-aligned) | age (right-aligned)
+  // Columns are placed from both ends, the name gets whatever is left (long TG / ID → shorter name).
+  const int16_t CW = 12;                         // character width at text size 2
+  DmrLastHeard rows[5];
+  int count = getDmrCallHistoryList(rows, 5);
   if (count == 0) {
-    centerText("No calls yet", 80, 1, C_MUTED);
+    centerText("No calls yet", 80, 2, C_MUTED);
   } else {
     int16_t y = 26;
     for (int i = 0; i < count; i++) {
       const DmrLastHeard &r = rows[i];
       uint16_t colour = r.fromNetwork ? C_GREEN : C_ORANGE;
+
       String cs = r.callsign.length() ? r.callsign : r.id;
-      printFit(cs, 6, y, 1, colour, 12);
-      printFit(String(r.groupCall ? "TG " : "PRIV ") + String(r.talkgroup), 90, y, 1, C_MUTED, 14);
-      printFit(agoText(r.secondsAgo) + " ago", g->width() - 56, y, 1, C_DIM, 10);
-      y += 16;
+      if (cs.length() > 7) cs = cs.substring(0, 7);
+      printFit(cs, 6, y, 2, colour, 7);                // x 6..90
+
+      // Flag in a fixed column after the callsign (same flags as the call screen; country comes from
+      // the DMR database, or from the callsign prefix when the database has none)
+      float fLat, fLon;
+      const char *iso = nullptr;
+      if (findCountry(r.country, fLat, fLon, &iso)) drawFlag(iso, 96, y - 1);   // 24x18, x 96..120
+
+      // Age in a fixed 3-character column ("5s".."59s", "1m".."59m", "1h".."23h", "1d".."99d"),
+      // right-aligned inside it, so the TG column does not shift between "1m" and "36s"
+      String ago = r.secondsAgo >= 100UL * 86400UL ? String("99d") : agoText(r.secondsAgo);
+      int16_t ageCol = g->width() - 6 - 3 * CW;
+      printFit(ago, ageCol + (3 - (int16_t)ago.length()) * CW, y, 2, C_DIM, 3);
+
+      String tg = String(r.groupCall ? "TG" : "PV") + String(r.talkgroup);
+      int16_t tgX = ageCol - CW - (int16_t)tg.length() * CW;
+      printFit(tg, tgX, y, 2, C_MUTED, 9);
+
+      // First name only (database names are "First Last"), in the gap between callsign and TG
+      String name = r.name;
+      name.trim();
+      int sp = name.indexOf(' ');
+      if (sp > 0) name = name.substring(0, sp);
+      const int16_t nameX = 96 + FLAG_W + 6;          // aligned column after the flag (x 126)
+      int maxName = (tgX - CW - nameX) / CW;
+      if (name.length() && maxName >= 3)
+        printFit(name, nameX, y, 2, RGB565_WHITE, maxName);
+      y += 26;
     }
   }
   drawFooter();
