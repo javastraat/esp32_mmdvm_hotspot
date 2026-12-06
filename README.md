@@ -207,10 +207,10 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 1. Connect to the `MMDVM-Setup` WiFi access point (password: `mmdvm1234`)
 2. Open a browser and navigate to `http://192.168.4.1`
 3. Log in with `admin` / `pi-star`
-4. Go to **Network → WiFi** and configure your home WiFi credentials
-5. On a TFT board: **Modem Settings → Board preset**, choose *1.9" TFT hotspot (commercial board)* (LilyGO: *LilyGO T-Display-S3 + JumboSPOT*) and Save. The ETH-Elite needs no preset
-6. Go to **Modes → DMR** and set your callsign and DMR ID
-7. Go to **Mode Select** and enable DMR
+4. Go to **Network → WiFi Config** and add your home WiFi credentials
+5. On a TFT board: **Settings → Modem Settings → Board preset**, choose *1.9" TFT hotspot (commercial board)* (LilyGO: *LilyGO T-Display-S3 + JumboSPOT*) and Save. The ETH-Elite needs no preset
+6. Enter your callsign and DMR ID in the **First-time Setup** card on the home page (later under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
+7. Go to **Modes → DMR Mode**, tick **Enable DMR**, check the BrandMeister server, your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`), the RX/TX frequency and the colour code, and save
 8. Reboot — the hotspot will connect to BrandMeister
 
 ### Firmware files
@@ -236,8 +236,8 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 | Home | `/` | Overview and first-time setup wizard |
 | Status | `/system-status` | System metrics, network, modem, MQTT, WireGuard |
 | Settings | `/system-settings` | Settings menu aggregator |
-| Mode Select | `/mode-select` | Enable / disable radio protocols |
-| DMR | `/mode-dmr` | Callsign, DMR ID, SSID, server, frequencies, color code |
+| Hotspot Config | `/system-hotspot` | Callsign, DMR ID, SSID, hotspot location |
+| DMR | `/mode-dmr` | Enable DMR, BrandMeister server and password, frequencies, color code |
 | POCSAG / DAPNET | `/mode-pocsag` | Frequency, DAPNET server/auth, RIC, whitelist/blacklist |
 | D-Star | `/mode-dstar` | Placeholder — not yet implemented |
 | YSF | `/mode-ysf` | Placeholder — not yet implemented |

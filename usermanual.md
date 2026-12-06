@@ -162,7 +162,7 @@ All pins are configurable via the web interface.
 ---
 ## License
 The web UI is accessible from any browser on the local network. It provides configuration, monitoring, and management features.
-| Mode Select  | `/mode-select`       | Enable/disable radio protocols                   |
+| Hotspot Config | `/system-hotspot`  | Callsign, DMR ID, SSID, hotspot location         |
 | POCSAG/DAPNET| `/mode-pocsag`       | Paging, DAPNET settings                          |
 | MQTT         | `/system-mqtt`       | MQTT broker, topics, command token               |
 | SD Card      | `/system-sdcard`     | SD card status, database, file browser           |
