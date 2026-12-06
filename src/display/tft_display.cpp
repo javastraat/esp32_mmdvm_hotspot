@@ -514,7 +514,7 @@ static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {
   x += w + 4;
 }
 
-// Page 1: status
+// Page 2: status
 static void drawStatusPage() {
   g->fillScreen(C_BG);
   String title = userCallsign.length() ? userCallsign : String("NOCALL");
@@ -578,7 +578,7 @@ static void drawStatusPage() {
   flush();
 }
 
-// Page 2: system
+// Page 3: system
 static void drawSystemPage() {
   g->fillScreen(C_BG);
   drawHeader("SYSTEM", true);
@@ -853,6 +853,38 @@ static void drawLastHeardPage() {
   drawCallView(v, 0);
 }
 
+static String agoText(uint32_t secs) {
+  if (secs < 60)    return String(secs) + "s";
+  if (secs < 3600)  return String(secs / 60) + "m";
+  if (secs < 86400) return String(secs / 3600) + "h";
+  return String(secs / 86400) + "d";
+}
+
+// Page 1: recent calls (history list, on-device version of the web "Last 15 Calls")
+static void drawRecentCallsPage() {
+  g->fillScreen(C_BG);
+  drawHeader("RECENT CALLS", true);
+
+  DmrLastHeard rows[8];
+  int count = getDmrCallHistoryList(rows, 8);
+  if (count == 0) {
+    centerText("No calls yet", 80, 1, C_MUTED);
+  } else {
+    int16_t y = 26;
+    for (int i = 0; i < count; i++) {
+      const DmrLastHeard &r = rows[i];
+      uint16_t colour = r.fromNetwork ? C_GREEN : C_ORANGE;
+      String cs = r.callsign.length() ? r.callsign : r.id;
+      printFit(cs, 6, y, 1, colour, 12);
+      printFit(String(r.groupCall ? "TG " : "PRIV ") + String(r.talkgroup), 90, y, 1, C_MUTED, 14);
+      printFit(agoText(r.secondsAgo) + " ago", g->width() - 56, y, 1, C_DIM, 10);
+      y += 16;
+    }
+  }
+  drawFooter();
+  flush();
+}
+
 // ------------------------------------- POCSAG / progress ---------------------------------------
 
 static void drawPocsagScreen(const PocsagTxInfo &pg) {
@@ -944,8 +976,8 @@ static bool drawVoiceActivityScreen(int pulse) {
 
 // ------------------------------------------ Task -----------------------------------------------
 
-// Pages (button 2 cycles): main (live call / last heard), status, system
-static const int PAGE_COUNT = 3;
+// Pages (button 2 cycles): main (live call / last heard), recent calls, status, system
+static const int PAGE_COUNT = 4;
 static int page = 0;
 
 static int pulsePhase = 0;
@@ -961,7 +993,8 @@ static void drawPage() {
       else drawLastHeardPage();
       break;
     }
-    case 1:  drawStatusPage(); break;
+    case 1:  drawRecentCallsPage(); break;
+    case 2:  drawStatusPage(); break;
     default: drawSystemPage(); break;
   }
 }
