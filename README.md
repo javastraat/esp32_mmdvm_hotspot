@@ -207,11 +207,12 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 1. Connect to the `MMDVM-Setup` WiFi access point (password: `mmdvm1234`)
 2. Open a browser and navigate to `http://192.168.4.1`
 3. Log in with `admin` / `pi-star`
-4. Go to **Network → WiFi Config** and add your home WiFi credentials
+4. Enter your callsign and DMR ID in the **First-time Setup** card on the home page (later under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
 5. On a TFT board: **Settings → Modem Settings → Board preset**, choose *1.9" TFT hotspot (commercial board)* (LilyGO: *LilyGO T-Display-S3 + JumboSPOT*) and Save. The ETH-Elite needs no preset
-6. Enter your callsign and DMR ID in the **First-time Setup** card on the home page (later under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
-7. Go to **Modes → DMR Mode**, tick **Enable DMR**, check the BrandMeister server, your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`), the RX/TX frequency and the colour code, and save
-8. Reboot — the hotspot will connect to BrandMeister
+6. Go to **Modes → DMR Mode**, tick **Enable DMR**, check the BrandMeister server, your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`), the RX/TX frequency and the colour code, and save
+7. **Last:** go to **Network → WiFi Config**, add your home WiFi and click **Save All & Reboot**. The hotspot leaves its setup network, joins your WiFi and connects to BrandMeister. Reconnect your phone or computer to your home WiFi and open `http://esp32-mmdvm.local` (or the IP address shown on the device screen or in your router)
+
+If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network comes back after a few attempts, so you can correct it.
 
 ### Firmware files
 

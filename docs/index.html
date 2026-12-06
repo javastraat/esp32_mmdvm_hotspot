@@ -102,11 +102,11 @@
   <h2>2. First setup</h2>
   <ol>
     <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
-    <li><strong>Network &rarr; WiFi Config</strong>: add your home WiFi.</li>
+    <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
     <li class="board-tft"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>1.9" TFT hotspot (commercial board)</strong> (on a LilyGO T-Display-S3: <strong>LilyGO T-Display-S3 + JumboSPOT</strong>) and click Save.</li>
     <li class="board-eth"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
-    <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
-    <li><strong>Modes &rarr; DMR Mode</strong>: tick <strong>Enable DMR</strong>, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>), save, then reboot.</li>
+    <li><strong>Modes &rarr; DMR Mode</strong>: tick <strong>Enable DMR</strong>, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>), then save.</li>
+    <li><strong>Last:</strong> <strong>Network &rarr; WiFi Config</strong>: add your home WiFi and click <strong>Save All &amp; Reboot</strong>. The hotspot leaves the <code>MMDVM-Setup</code> network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <code>http://esp32-mmdvm.local</code> (or the IP address shown on the device screen). If it cannot join your WiFi, <code>MMDVM-Setup</code> comes back after a few attempts.</li>
   </ol>
   <p class="board-tft">If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
 </div>
