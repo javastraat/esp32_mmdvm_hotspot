@@ -3,6 +3,10 @@
 For the "ESP32 MMDVM Hotspot, 1.9" LCD" devices sold on AliExpress / eBay (ESP32-S3, colour TFT, rotary knob).
 The official firmware has a build for this screen. This guide puts it on your device over USB.
 
+> **ETH-Elite owners:** the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) also installs the ETH-Elite
+> firmware (choose *ETH-Elite*). The steps below are the same; you need no board preset afterwards, and the file is
+> `factory_eth_elite.bin` instead of `factory_tft.bin`.
+
 **Black screen?** That is the typical sign that the standard (OLED) firmware was installed, for example with the
 "Update" button of the factory firmware. The hotspot still runs, but nothing drives the colour display.
 Flashing the TFT build below fixes that.

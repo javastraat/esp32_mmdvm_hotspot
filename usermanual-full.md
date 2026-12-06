@@ -39,6 +39,8 @@ The ESP32 MMDVM Hotspot is a digital voice modem supporting multiple amateur rad
 - MMDVM modem (UART)
 
 ## 3. Getting Started
+- Install the firmware with the web flasher at <https://javastraat.github.io/esp32_mmdvm_hotspot/> (Chrome or Edge; ETH-Elite, 1.9" TFT hotspot or LilyGO T-Display-S3). See [FLASH-TFT.md](FLASH-TFT.md) for a written guide
+- On a TFT board choose the **Board preset** under Modem Settings (the ETH-Elite needs none)
 - Power up the device
 - Connect to WiFi or Ethernet
 - Access the web interface via browser

@@ -8,7 +8,7 @@ It is disappointing to see my software being used in commercially sold devices w
 
 The manufacturer took my software, put it on their hardware and started selling it as part of a commercial product. Yet, apparently, they couldn't even be bothered to host and maintain their own firmware update files. Instead, their devices were pulling firmware updates directly from my original GitHub repository.
 
-This creates a problem for customers: try updating the device, and you may find that it no longer works as expected. My original firmware was never developed for the ST7789 display used in these devices, and does not provide proper support for that hardware.
+This creates a problem for customers: try updating the device, and you may find that it no longer works as expected. My standard firmware is made for an OLED display, so on these devices the screen simply goes dark. Because these are fellow hams, we have since added a separate build for the ST7789 screen (see below), so owners can get their device running.
 
 If your firmware gets corrupted or you need to investigate the alternative firmware developed for this hardware, you can find it here:
 
@@ -37,7 +37,7 @@ I created this software because I love DMR, amateur radio and our hobby. This pr
 - I am open to discussing commercial licensing, cooperation and even exclusive arrangements.
 - I want to see this project grow, but I also believe that the people putting their time and effort into developing software deserve recognition and respect.
 
-Until I have properly adapted, improved and tested the firmware for the ST7789-based hardware, I cannot guarantee that the original software will work on these commercially sold devices.
+The TFT build is new: it is tested on the LilyGO T-Display-S3 and is in first tests on these commercially sold devices, so please let us know if something does not work.
 
 **The door is still open.**
 
@@ -55,7 +55,7 @@ These videos show ESP32 MMDVM hotspots (1.9" LCD / ST7789) that run a modified v
 - [New ESP32 MMDVM Hotspot](https://www.youtube.com/watch?v=-me04dVFnAc) — HamTech M0FXB
 - [ESP32 MMDVM HOPTSPOT](https://www.youtube.com/watch?v=Fb3lHycx_xw) — HamTech M0FXB
 
-*We do not endorse, sell or support these devices, and we have no connection to the purchase links in the video descriptions. Do not use the firmware update in the web interface on these devices: it installs the official OLED firmware, and the display will stop working. Black screen? How to flash the official firmware for this screen over USB: [FLASH-TFT.md](FLASH-TFT.md), or use the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/).*
+*We do not endorse or sell these devices, and we have no connection to the purchase links in the video descriptions. But we made this software for the amateur radio community, so we gladly help fellow hams get their device running: there is an official build for this screen, and it installs from your browser with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (written guide: [FLASH-TFT.md](FLASH-TFT.md)). Black screen? That is the standard (OLED) firmware on a colour-screen device, for example after pressing the "Update" button of the factory firmware. Flashing the TFT build with the web flasher fixes it. Once it runs our TFT build, the Firmware page updates it normally. Did something go wrong and do you want the original firmware back? A full dump of the seller's factory firmware, shared by a fellow radio amateur, is here: <https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica> (not made or supported by us).*
 
 ---
 
@@ -63,22 +63,21 @@ These videos show ESP32 MMDVM hotspots (1.9" LCD / ST7789) that run a modified v
   <img src="images/esp32-mmdvm-logo.png" alt="ESP32 MMDVM Hotspot Logo" width="200"/>
 </p>
 
-A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR (network→RF transmit), POCSAG, and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates.
+A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR on BrandMeister (network→RF and RF→network), POCSAG, and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board and on boards with a 1.9" colour TFT (LilyGO T-Display-S3 pinout).
+
+**Install it from your browser:** [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (Chrome or Edge, no tools needed).
 
 
 ## Current Firmware Version
 
-| Channel | Version |
-|---------|---------|
-| Stable  | `20260301_ESP32` |
-| Beta    | `20260301_ESP32_BETA` |
+The latest versions are in [version.txt](version.txt) (stable) and [version_beta.txt](version_beta.txt) (beta). The **Firmware** page of the web interface shows the installed and the latest version.
 
 
 ## Implemented Modes
 
 | Mode | Status | Notes |
 |------|--------|-------|
-| **DMR** | ⚠️ Partial | Network→RF TX working. RF→Network RX is work in progress. |
+| **DMR** | ✅ Implemented | BrandMeister, network→RF and RF→network, call history with BER, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
 | D-Star | ❌ Not in firmware | Framework stub only |
@@ -91,37 +90,66 @@ A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. De
 
 ### Radio & Protocols
 
+- DMR on BrandMeister: network→RF and RF→network, group/private call flag, call history with BER, CW ID, DMR test transmission
+- POCSAG transmitter with queue and whitelist/blacklist, DAPNET client
+- Country, name and flag lookup from the callsign (DMR database on SD card, RadioID, callsign prefix table)
+- MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface
 
 ### Network Connectivity
 
+- WiFi with 6 stored networks and a setup access point, Ethernet (W5500, ETH-Elite board), mDNS
+- WireGuard VPN, MQTT, Telegram notifications
+- ESP-NOW: send calls and pages to small satellite displays (for example a T-Watch), optional DMR relay
 
 ### Time & Synchronisation
 
+- NTP time sync with time zone setting
 
 ### Web Interface
 
+- Dashboard with live "On Air" status, last 15 calls, modes and services at a glance
+- Live view of the TFT screen, and brightness, screen timeout and rotation controls (TFT boards)
+- Login with basic authentication, file browsers for flash and SD card, serial monitor, system information
 
 ### MQTT Integration
 
+- Status, call events and hardware information as MQTT messages, and remote commands protected by a token
 
 ### Firmware Updates
 
+- Over-the-air updates for the ESP32 (stable and beta) and for the modem, from the **Firmware** page
+- The device only accepts the firmware file made for its own board
+- Install or repair over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/)
 
 ### Storage
 
+- Internal flash (LittleFS) and microSD card (DMR user database, snapshots)
 
 ### Display & Indicators
 
+- 128×64 OLED (ETH-Elite) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
+- Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
 ### Monitoring & Logging
 
+- Log viewer, serial monitor, memory and task statistics on the System Info page
 
 ### Configuration Management
 
+- Settings in NVS, export/import as text, named snapshots on flash or SD card, "Clean Start" (erase all settings at the next boot)
 
 
 ## Hardware Requirements
 
+An ESP32-S3 board with 16 MB flash and PSRAM, plus an MMDVM_HS-compatible modem board (UART). Supported boards:
+
+| Board | Display | Status | Web flasher choice | Update file |
+|-------|---------|--------|--------------------|-------------|
+| ETH-Elite ESP32-S3 + JumboSPOT | OLED, Ethernet, SD card | Reference hardware, developed and tested here | ETH-Elite | `update.bin` |
+| LilyGO T-Display-S3 + MMDVM_HS modem | 1.9" colour TFT | Supported, tested | 1.9" TFT hotspot or LilyGO | `update_tft.bin` |
+| 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | TFT build available, first tests | 1.9" TFT hotspot or LilyGO | `update_tft.bin` |
+
+Modem firmware: MMDVM_HS_Hat v1.6.1 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).
 
 
 ## Default Pin Configuration
@@ -165,14 +193,39 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 
 ## Getting Started
 
-1. Flash the firmware to your ESP32
-2. Connect to the `MMDVM-Setup` WiFi access point (password: `mmdvm1234`)
-3. Open a browser and navigate to `http://192.168.4.1`
-4. Log in with `admin` / `pi-star`
-5. Go to **Network → WiFi** and configure your home WiFi credentials
+### 1. Install the firmware
+
+**Web flasher (easiest).** Open <https://javastraat.github.io/esp32_mmdvm_hotspot/> in Chrome or Edge, choose your device, hold the BOOT button while plugging in the USB cable, and click **Connect**. This erases all settings. It also fixes a black screen on the 1.9" TFT hotspot (that happens when the standard OLED firmware was installed). A written guide with the command-line alternative: [FLASH-TFT.md](FLASH-TFT.md).
+
+**Already running the official firmware?** Update from the **Firmware** page. The device downloads the file for its own board and refuses a file made for another board.
+
+**Build it yourself:** see [Building from source](#building-from-source).
+
+### 2. First setup
+
+1. Connect to the `MMDVM-Setup` WiFi access point (password: `mmdvm1234`)
+2. Open a browser and navigate to `http://192.168.4.1`
+3. Log in with `admin` / `pi-star`
+4. Go to **Network → WiFi** and configure your home WiFi credentials
+5. On a TFT board: **Modem Settings → Board preset**, choose *1.9" TFT hotspot (commercial board)* (LilyGO: *LilyGO T-Display-S3 + JumboSPOT*) and Save. The ETH-Elite needs no preset
 6. Go to **Modes → DMR** and set your callsign and DMR ID
 7. Go to **Mode Select** and enable DMR
 8. Reboot — the hotspot will connect to BrandMeister
+
+### Firmware files
+
+| File in `firmware/` | Use |
+|---------------------|-----|
+| `update.bin`, `update_beta.bin` | OTA update for the ETH-Elite (stable / beta) |
+| `update_tft.bin`, `update_tft_beta.bin` | OTA update for the TFT boards (stable / beta) |
+| `factory_eth_elite.bin`, `factory_tft.bin` (and `_beta`) | Complete USB image (bootloader, partition table and firmware), flashed at address `0x0`. Used by the web flasher |
+| `mmdvm/` | MMDVM modem firmware |
+
+### Building from source
+
+- **PlatformIO** (pinned core and libraries, see [platformio.ini](platformio.ini)): `pio run -e eth-elite` or `pio run -e tdisplay-s3`; add `-t upload` to flash over USB.
+- **Arduino IDE / arduino-cli:** the ETH-Elite build; board definitions are in [boards/](boards/).
+- **Release builds** (maintainers): `./build-firmware.sh [normal|beta|both] [--no-push] [--no-commit] [--no-tft]` builds the update files and USB images, checks the board markers and updates the version files and the web flasher manifests.
 
 
 ## Web Interface Pages
@@ -294,7 +347,8 @@ For commercial licensing, contact the authors.
 
  ### Other folders
 
- - **firmware/**: Firmware update files and MMDVM modem firmware.
+ - **firmware/**: Firmware update files, USB flash images and MMDVM modem firmware.
+ - **docs/**: GitHub Pages site: the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (ESP Web Tools) and its manifests.
  - **images/**: Bootlogos and UI assets.
  - **boards/**: Board definitions and partition tables.
  - **factory-setup/**: Factory setup sketches and configs.
