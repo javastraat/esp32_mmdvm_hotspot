@@ -66,14 +66,14 @@ esptool --chip esp32s3 --baud 460800 write-flash 0x0 factory_tft.bin
 
 1. The hotspot starts its own WiFi: connect to **`MMDVM-Setup`** (password `mmdvm1234`).
 2. Open <http://192.168.4.1> and log in with `admin` / `pi-star`.
-3. **Network → WiFi Config**: add your home WiFi.
+3. Home page, **First-time Setup** card: enter your callsign and DMR ID (later you can change them under **Settings → Hotspot Config**).
 4. **Settings → Modem Settings**: under *Board preset* choose **1.9" TFT hotspot (commercial board)** and click **Save**.
    This sets the modem pins, the rotary knob and the screen rotation for this board.
    (On a LilyGO T-Display-S3 choose **LilyGO T-Display-S3 + JumboSPOT** instead. The same firmware image works on both.)
-5. Home page, **First-time Setup** card: enter your callsign and DMR ID (later you can change them under **Settings → Hotspot Config**).
-6. **Modes → DMR Mode**: tick **Enable DMR**, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default `passw0rd`), then save and reboot.
+5. **Modes → DMR Mode**: tick **Enable DMR**, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default `passw0rd`), then save.
+6. **Last:** **Network → WiFi Config**: add your home WiFi and click **Save All & Reboot**. The hotspot leaves the `MMDVM-Setup` network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <http://esp32-mmdvm.local> (or the IP address shown on the screen). If it cannot join your WiFi, `MMDVM-Setup` comes back after a few attempts.
 
-After the reboot the colour screen shows the hotspot. If the picture is upside down, use *Rotate screen 180°* in the
+After the reboot the colour screen shows the hotspot and its IP address. If the picture is upside down, use *Rotate screen 180°* in the
 TFT Display card on the home page.
 
 From now on the **Firmware** page can update the device: it downloads the build for the TFT boards by itself.
