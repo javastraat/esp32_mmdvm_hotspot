@@ -725,6 +725,13 @@ void modemTask(void *parameter)
   // not immediately on boot.
   unsigned long lastCwidMs = millis();
 
+  // Modem retry: if the init handshake never got an answer (plugged in late, slow
+  // UART settle), try the config sequence again periodically. Only while modemPresent
+  // is still false - once any frame comes in (see dmrTask), that flag flips directly
+  // without going through here.
+  unsigned long lastModemRetryMs = millis();
+  const unsigned long MODEM_RETRY_INTERVAL_MS = 45000;
+
   // MQTT is typically not connected yet when setupMMDVM() runs during boot.
   // Track whether we have successfully published the firmware version so we
   // can retry once MQTT comes online.
@@ -825,6 +832,19 @@ void modemTask(void *parameter)
         restoreModemAfterCwid();
         pocsagTxInProgress = false;
         lastCwidMs = millis();
+      }
+    }
+
+    if (!modemPresent && millis() - lastModemRetryMs >= MODEM_RETRY_INTERVAL_MS)
+    {
+      lastModemRetryMs = millis();
+      // Never while DMR is mid-call or POCSAG owns the UART - resetting the serial
+      // port and re-sending config would glitch a live transmission. If one of these
+      // is set, modemPresent is almost certainly already true anyway (see dmrTask).
+      if (!dmrTxActive && !dmrRfRxActive && !pocsagTxInProgress)
+      {
+        addLogMessage("[MODEM Task] Still no modem - retrying init");
+        setupMMDVM();
       }
     }
 
