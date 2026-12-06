@@ -39,10 +39,13 @@ All pins are configurable via the web interface.
 ---
 
 ## Firmware Installation
-1. Flash the firmware to your ESP32 using your preferred tool.
+1. Install the firmware with the **web flasher**: open <https://javastraat.github.io/esp32_mmdvm_hotspot/> in Chrome or Edge, choose your device (ETH-Elite, or 1.9" TFT hotspot / LilyGO T-Display-S3), hold the BOOT button while plugging in the USB cable and click **Connect**. Keep *Erase device* ticked: this removes all old settings. The same page fixes a black screen on the 1.9" TFT hotspot. A written guide with the command-line alternative is in [FLASH-TFT.md](FLASH-TFT.md).
 2. Power on the device. It will start in WiFi AP mode (`MMDVM-Setup`, password: `mmdvm1234`).
 3. Connect to the AP and open `http://192.168.4.1` in your browser.
 4. Log in with default credentials: `admin` / `pi-star`.
+5. On a TFT board open **Modem Settings**, choose the **Board preset** (*1.9" TFT hotspot (commercial board)*, or *LilyGO T-Display-S3 + JumboSPOT*) and save. The ETH-Elite needs no preset.
+
+Later updates: use the **Firmware** page. The device downloads the file for its own board (`update.bin` for the ETH-Elite, `update_tft.bin` for TFT boards) and refuses a file made for another board.
 
 ---
 
@@ -68,10 +71,6 @@ The web UI is accessible from any browser on the local network. It provides conf
 | ETH INT       | 14  | W5500 interrupt     |
 
 All pins are configurable via the web interface.
-
----
-
-## Firmware Installation
 
 ---
 
@@ -157,6 +156,9 @@ All pins are configurable via the web interface.
 ## Web Interface Overview
 ---
 - **Firmware update fails:** Use correct image/channel and ensure stable power.
+- **Black screen on a 1.9" TFT device:** the standard (OLED) firmware was installed, for example with the *Update* button of the factory firmware. Flash the TFT build with the web flasher (see Firmware Installation).
+- **No serial port in the web flasher:** use a USB data cable (not charge-only) and hold the BOOT button while plugging in the USB cable.
+- **"Wrong firmware" message during an update:** the file is for another board. Use the update from the Firmware page of this device, or flash with the web flasher.
 ---
 ## License
 The web UI is accessible from any browser on the local network. It provides configuration, monitoring, and management features.

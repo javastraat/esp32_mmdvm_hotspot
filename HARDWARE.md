@@ -3,8 +3,18 @@
 This document describes the hardware this firmware runs on, with all GPIO assignments.
 
 1. [Reference hardware: ETH-Elite + JumboSPOT](#1-reference-hardware-eth-elite--jumbospot), the setup this project is developed and tested on.
-2. [Commercially sold 1.9" TFT version](#2-commercially-sold-19-tft-version), sold by third parties without our permission and **not supported** by the official firmware (yet).
+2. [Commercially sold 1.9" TFT version](#2-commercially-sold-19-tft-version), sold by third parties without our permission. The standard (OLED) firmware does not work on it; the official firmware has a separate TFT build for this screen (in first tests).
 3. [GPIO comparison](#3-gpio-comparison), side by side, with the conflicts.
+
+Which firmware goes on which board:
+
+| Board | Web flasher choice | Update file (Firmware page) |
+|---|---|---|
+| ETH-Elite + JumboSPOT | ETH-Elite | `firmware/update.bin` |
+| LilyGO T-Display-S3 + MMDVM_HS modem | 1.9" TFT hotspot or LilyGO | `firmware/update_tft.bin` |
+| Commercially sold 1.9" TFT hotspot | 1.9" TFT hotspot or LilyGO | `firmware/update_tft.bin` |
+
+Install over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/); the written guide is [FLASH-TFT.md](FLASH-TFT.md).
 
 All pins in the official firmware can be changed in the web interface (**Hardware Settings**). The values below are the defaults from [include/config.h](include/config.h).
 
