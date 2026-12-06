@@ -20,6 +20,7 @@
 #include "src/boards/board.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
+#include "src/web/include/timezones.h"
 #include "src/web/include/utils.h"
 
 // --- Network ---
@@ -46,6 +47,7 @@ extern int32_t ntpGmtOffsetSec;
 extern bool ntpEnabled;
 extern String ntpServer;
 extern uint32_t ntpSyncIntervalMs;
+extern String ntpTimezone;
 
 // --- Web Auth ---
 extern bool webEnabled;
@@ -119,8 +121,17 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>NTP Server:</span>";
-  html += "<input type='text' id='ntp-server' value='" + ntpServer + "' style='width: 120px; padding-right: 8px;'>";
+  html += "<input type='text' id='ntp-server' list='ntp-servers' value='" + ntpServer + "' style='width: 120px; padding-right: 8px;'>";
+  html += "<datalist id='ntp-servers'><option value='pool.ntp.org'><option value='time.google.com'>"
+          "<option value='time.cloudflare.com'><option value='time.windows.com'><option value='a.st1.ntp.br'>"
+          "<option value='ntp.time.nl'></datalist>";
   html += "</div>";
+  // Time zone: POSIX rules, summer time switches by itself. "Custom" shows the offset fields.
+  html += "<div class='metric' style='position:relative;'>";
+  html += "<span class='metric-label'>Time zone:</span>";
+  html += "<select id='ntp-tz' onchange='tzChanged()' style='max-width:60%;'>" + timeZoneOptions(ntpTimezone) + "</select>";
+  html += "</div>";
+  html += "<div id='ntp-custom' style='display:" + String(ntpTimezone.length() ? "none" : "block") + "'>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>GMT Offset (s):</span>";
   html += "<input type='text' id='ntp-gmt' value='" + String(ntpGmtOffsetSec) + "' style='width: 120px; padding-right: 8px;'>";
@@ -129,11 +140,13 @@ String getSystemNetworkPageHTML()
   html += "<span class='metric-label'>DST Offset (s):</span>";
   html += "<input type='text' id='ntp-dst' value='" + String(ntpDaylightOffsetSec) + "' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
+  html += "</div>"; // ntp-custom
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Sync Interval (ms):</span>";
   html += "<input type='text' id='ntp-sync' value='" + String(ntpSyncIntervalMs) + "' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>NTP enables automatic time sync. GMT offset e.g. 3600 = GMT+1.</p>";
+  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Pick your time zone: summer time switches by itself. "
+          "pool.ntp.org finds a time server near you. Custom: GMT offset in seconds, e.g. -10800 = UTC-3.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveTimeSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetTimeSettings()'>Reset to Default</button>";
@@ -364,6 +377,7 @@ String getSystemNetworkPageHTML()
   html += "}";
 
   // Time Settings
+  html += "function tzChanged() { document.getElementById('ntp-custom').style.display = document.getElementById('ntp-tz').value ? 'none' : 'block'; }";
   html += "function saveTimeSettings() {";
   html += "  var ntpEn = document.getElementById('ntp-enabled').checked ? '1' : '0';";
   html += "  var server = document.getElementById('ntp-server').value;";
@@ -376,7 +390,7 @@ String getSystemNetworkPageHTML()
   html += "    fetch('/api/save-time-settings', {";
   html += "      method: 'POST',";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
-  html += "      body: 'ntpenabled=' + ntpEn + '&server=' + encodeURIComponent(server) + '&gmt=' + gmt + '&dst=' + dst + '&sync=' + sync";
+  html += "      body: 'ntpenabled=' + ntpEn + '&server=' + encodeURIComponent(server) + '&gmt=' + gmt + '&dst=' + dst + '&sync=' + sync + '&tz=' + encodeURIComponent(document.getElementById('ntp-tz').value)";
   html += "    }).then(r => r.text()).then(msg => {";
   html += "      showAlert(msg + '<br><br>The device will now reboot.');";
   html += "      fetch('/api/reboot', {method: 'POST'});";
@@ -464,7 +478,7 @@ String getSystemNetworkPageHTML()
   html += "    var webAuthEn = document.getElementById('web-auth-enabled').checked ? '1' : '0';";
   html += "    post('/api/save-network-settings', 'mdns=' + mdnsEn + '&hostname=' + encodeURIComponent(hostname) + '&dnsfallback=' + dnsFb + '&dnsfallbackip=' + encodeURIComponent(dnsFbIp))";
   html += "    .then(function() { return post('/api/save-eth-settings', 'ethenabled=' + ethEn + '&ethdebug=' + ethDbg + '&ethmiso=' + eMiso + '&ethmosi=' + eMosi + '&ethsclk=' + eSclk + '&ethcs=' + eCs + '&ethint=' + eInt + '&ethrst=' + eRst + '&ethaddr=' + eAddr + '&ethconntimeout=' + eCto); })";
-  html += "    .then(function() { return post('/api/save-time-settings', 'ntpenabled=' + ntpEn + '&server=' + encodeURIComponent(server) + '&gmt=' + gmt + '&dst=' + dst + '&sync=' + sync); })";
+  html += "    .then(function() { return post('/api/save-time-settings', 'ntpenabled=' + ntpEn + '&server=' + encodeURIComponent(server) + '&gmt=' + gmt + '&dst=' + dst + '&sync=' + sync + '&tz=' + encodeURIComponent(document.getElementById('ntp-tz').value)); })";
   html += "    .then(function() { return post('/api/save-security-settings', 'webenabled=' + webAuthEn + '&port=' + webPort + '&username=' + encodeURIComponent(username) + '&password=' + encodeURIComponent(password)); })";
   html += "    .then(function() {";
   html += "      showAlert('All network settings saved.<br><br>The device will now reboot.');";

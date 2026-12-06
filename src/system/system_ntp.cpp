@@ -19,6 +19,26 @@
 #include "include/config.h"
 #include "src/services/service_mqtt.h"
 #include <WiFi.h>
+#include "esp_sntp.h"
+
+extern String   ntpServer;
+extern String   ntpTimezone;
+extern int32_t  ntpGmtOffsetSec;
+extern int32_t  ntpDaylightOffsetSec;
+extern uint32_t ntpSyncIntervalMs;
+
+// configTzTime()/configTime() keep the server name pointer, so it must outlive ntpServer changes
+static char ntpServerBuf[64];
+
+void applyTimeConfig()
+{
+  strlcpy(ntpServerBuf, ntpServer.c_str(), sizeof(ntpServerBuf));
+  esp_sntp_set_sync_interval(ntpSyncIntervalMs);
+  if (ntpTimezone.length() > 0)
+    configTzTime(ntpTimezone.c_str(), ntpServerBuf);          // POSIX rule: summer time by itself
+  else
+    configTime(ntpGmtOffsetSec, ntpDaylightOffsetSec, ntpServerBuf);
+}
 
 extern String mqttNtpTaskTopic;
 
@@ -69,8 +89,11 @@ void ntpTask(void *parameter)
   addLogMessage("[NTP Task] Network connected, initializing time sync");
   publishMqtt(mqttNtpTaskTopic.c_str(), "{\"event\":\"network_ready\"}");
 
-  // Configure NTP with timezone and DST
-  configTime(NTP_GMT_OFFSET_SEC, NTP_DAYLIGHT_OFFSET_SEC, NTP_SERVER);
+  // Configure NTP with the saved server and time zone (was: compile-time defaults only, so changes on
+  // the Network page never took effect)
+  applyTimeConfig();
+  addLogMessage("[NTP Task] Server " + ntpServer + ", time zone " +
+                (ntpTimezone.length() ? ntpTimezone : "GMT" + String(ntpGmtOffsetSec) + "s + DST " + String(ntpDaylightOffsetSec) + "s"));
 
   // Wait for first time sync — keep retrying every 5s until success (no hard limit)
   struct tm timeinfo;
@@ -79,7 +102,7 @@ void ntpTask(void *parameter)
     addLogMessage("[NTP Task] Waiting for time sync...");
     vTaskDelay(5000 / portTICK_PERIOD_MS);
     // Re-call configTime if network changed (handles late DHCP / reconnect)
-    configTime(NTP_GMT_OFFSET_SEC, NTP_DAYLIGHT_OFFSET_SEC, NTP_SERVER);
+    applyTimeConfig();
   }
 
   ntpSynced = true;

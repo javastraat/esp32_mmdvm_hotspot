@@ -202,6 +202,7 @@ bool ntpEnabled = NTP_ENABLED;
 String ntpServer = NTP_SERVER;
 int32_t ntpGmtOffsetSec = NTP_GMT_OFFSET_SEC;
 int32_t ntpDaylightOffsetSec = NTP_DAYLIGHT_OFFSET_SEC;
+String ntpTimezone = NTP_TIMEZONE;   // POSIX TZ rule, "" = use the offsets
 uint32_t ntpSyncIntervalMs = NTP_SYNC_INTERVAL_MS;
 
 // MQTT Settings (loaded from NVS or defaults from config.h)
@@ -482,6 +483,13 @@ void loadSettings()
     ntpServer = getStringNonEmpty("ntp_srv", NTP_SERVER);
     ntpGmtOffsetSec = preferences.getInt("ntp_gmt", NTP_GMT_OFFSET_SEC);
     ntpDaylightOffsetSec = preferences.getInt("ntp_dst", NTP_DAYLIGHT_OFFSET_SEC);
+    // Time zone rule. Older firmware had only offsets (and ignored them, see system_ntp.cpp): if someone
+    // changed them, keep using those offsets ("" = custom), otherwise the default zone.
+    if (preferences.isKey("ntp_tz"))
+      ntpTimezone = preferences.getString("ntp_tz", NTP_TIMEZONE);
+    else
+      ntpTimezone = (ntpGmtOffsetSec == NTP_GMT_OFFSET_SEC && ntpDaylightOffsetSec == NTP_DAYLIGHT_OFFSET_SEC)
+                    ? String(NTP_TIMEZONE) : String("");
     ntpSyncIntervalMs = preferences.getUInt("ntp_sync", NTP_SYNC_INTERVAL_MS);
 
     // MQTT Settings
@@ -655,6 +663,7 @@ void loadSettings()
     preferences.putString("ntp_srv", NTP_SERVER);
     preferences.putInt("ntp_gmt", NTP_GMT_OFFSET_SEC);
     preferences.putInt("ntp_dst", NTP_DAYLIGHT_OFFSET_SEC);
+    preferences.putString("ntp_tz", NTP_TIMEZONE);
     preferences.putUInt("ntp_sync", NTP_SYNC_INTERVAL_MS);
 
     // MQTT Settings
@@ -900,6 +909,7 @@ void saveSettings()
   nvsPutString("ntp_srv", ntpServer);
   nvsCheck(preferences.putInt("ntp_gmt", ntpGmtOffsetSec), "ntp_gmt");
   nvsCheck(preferences.putInt("ntp_dst", ntpDaylightOffsetSec), "ntp_dst");
+  nvsPutString("ntp_tz", ntpTimezone);
   nvsCheck(preferences.putUInt("ntp_sync", ntpSyncIntervalMs), "ntp_sync");
 
   // MQTT Settings

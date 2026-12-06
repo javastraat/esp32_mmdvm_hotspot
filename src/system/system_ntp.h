@@ -26,6 +26,10 @@ extern time_t lastSyncTime;
 // Initialize NTP time synchronization
 void initNtpTask();
 
+// Applies the saved time settings (server, time zone or offsets, sync interval). Called by the NTP
+// task at start and by the Time Settings save handler, so a change takes effect without a reboot.
+void applyTimeConfig();
+
 // Get current time as formatted string
 String getCurrentTime();
 String getCurrentDate();

@@ -42,6 +42,8 @@ extern int      mmdvmRxPin, mmdvmTxPin, mmdvmBootPin, mmdvmResetPin, mmdvmWakeup
 extern bool     tftFlip;
 extern int      encoderAPin, encoderBPin;
 extern uint16_t dmrApiTimeout;
+extern String   ntpTimezone;
+extern bool     ntpEnabled;
 extern void     saveSettings();
 
 bool setupNeeded() { return userCallsign == DMR_CALLSIGN; }
@@ -113,6 +115,13 @@ static void handleSetupSave() {
   if (!lat.isEmpty()) hotspotLatitude = lat;
   if (!lon.isEmpty()) hotspotLongitude = lon;
   if (!loc.isEmpty()) hotspotLocation = loc;
+
+  // Time zone (POSIX rule from the list; "" = custom offsets, kept as they are)
+  if (server.hasArg("tz")) {
+    String tz = server.arg("tz");
+    tz.trim();
+    if (tz.length() <= 60 && tz.indexOf('\'') < 0 && tz.indexOf('"') < 0) ntpTimezone = tz;
+  }
 
   saveSettings();
   addLogMessage("[Setup] Saved: " + cs + "-" + String(ssid) + " / " + String(id) + ", " + srv + ", " +
