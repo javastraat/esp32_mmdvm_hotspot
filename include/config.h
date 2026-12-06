@@ -137,7 +137,7 @@
 #define TELEGRAM_BOT_TOKEN ""          // Bot token from @BotFather
 #define TELEGRAM_CHAT_ID ""            // Chat ID (user or group)
 #define TELEGRAM_RIC_FORWARD_ENABLED false
-#define TELEGRAM_RIC_LIST ""           // Comma-separated RICs to forward, e.g. "2041152,1234567"
+#define TELEGRAM_RIC_LIST ""           // Comma-separated RICs to forward, e.g. "1234567,7654321"
 #define TELEGRAM_RIC_COOLDOWN 60       // Minimum seconds between forwards per RIC
 
 // WireGuard VPN Configuration
