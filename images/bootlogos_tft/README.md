@@ -42,6 +42,36 @@ here, regenerate it:
 python3 tools/update_bootlogo_tft_manifest.py
 ```
 
+## Available Logos
+
+| # | Preview | File |
+|---|---------|------|
+| 1 | <img src="bootlogo_tft_allstarlink.png" width="280" alt="bootlogo_tft_allstarlink"> | [bootlogo_tft_allstarlink.bin](bootlogo_tft_allstarlink.bin) |
+| 2 | <img src="bootlogo_tft_brandmeister.png" width="280" alt="bootlogo_tft_brandmeister"> | [bootlogo_tft_brandmeister.bin](bootlogo_tft_brandmeister.bin) |
+| 3 | <img src="bootlogo_tft_brandmeister1.png" width="280" alt="bootlogo_tft_brandmeister1"> | [bootlogo_tft_brandmeister1.bin](bootlogo_tft_brandmeister1.bin) |
+| 4 | <img src="bootlogo_tft_dmr.png" width="280" alt="bootlogo_tft_dmr"> | [bootlogo_tft_dmr.bin](bootlogo_tft_dmr.bin) |
+| 5 | <img src="bootlogo_tft_dmr1.png" width="280" alt="bootlogo_tft_dmr1"> | [bootlogo_tft_dmr1.bin](bootlogo_tft_dmr1.bin) |
+| 6 | <img src="bootlogo_tft_dmr_brandmeister.png" width="280" alt="bootlogo_tft_dmr_brandmeister"> | [bootlogo_tft_dmr_brandmeister.bin](bootlogo_tft_dmr_brandmeister.bin) |
+| 7 | <img src="bootlogo_tft_dpmr.png" width="280" alt="bootlogo_tft_dpmr"> | [bootlogo_tft_dpmr.bin](bootlogo_tft_dpmr.bin) |
+| 8 | <img src="bootlogo_tft_dstar.png" width="280" alt="bootlogo_tft_dstar"> | [bootlogo_tft_dstar.bin](bootlogo_tft_dstar.bin) |
+| 9 | <img src="bootlogo_tft_echolink.png" width="280" alt="bootlogo_tft_echolink"> | [bootlogo_tft_echolink.bin](bootlogo_tft_echolink.bin) |
+| 10 | <img src="bootlogo_tft_esp32mmdvm.png" width="280" alt="bootlogo_tft_esp32mmdvm"> | [bootlogo_tft_esp32mmdvm.bin](bootlogo_tft_esp32mmdvm.bin) |
+| 11 | <img src="bootlogo_tft_esp32mmdvm1.png" width="280" alt="bootlogo_tft_esp32mmdvm1"> | [bootlogo_tft_esp32mmdvm1.bin](bootlogo_tft_esp32mmdvm1.bin) |
+| 12 | <img src="bootlogo_tft_espmmdvm.png" width="280" alt="bootlogo_tft_espmmdvm"> | [bootlogo_tft_espmmdvm.bin](bootlogo_tft_espmmdvm.bin) |
+| 13 | <img src="bootlogo_tft_hamnet.png" width="280" alt="bootlogo_tft_hamnet"> | [bootlogo_tft_hamnet.bin](bootlogo_tft_hamnet.bin) |
+| 14 | <img src="bootlogo_tft_irlp.png" width="280" alt="bootlogo_tft_irlp"> | [bootlogo_tft_irlp.bin](bootlogo_tft_irlp.bin) |
+| 15 | <img src="bootlogo_tft_m17.png" width="280" alt="bootlogo_tft_m17"> | [bootlogo_tft_m17.bin](bootlogo_tft_m17.bin) |
+| 16 | <img src="bootlogo_tft_mesh_networks.png" width="280" alt="bootlogo_tft_mesh_networks"> | [bootlogo_tft_mesh_networks.bin](bootlogo_tft_mesh_networks.bin) |
+| 17 | <img src="bootlogo_tft_nxdn.png" width="280" alt="bootlogo_tft_nxdn"> | [bootlogo_tft_nxdn.bin](bootlogo_tft_nxdn.bin) |
+| 18 | <img src="bootlogo_tft_ourlogo.png" width="280" alt="bootlogo_tft_ourlogo"> | [bootlogo_tft_ourlogo.bin](bootlogo_tft_ourlogo.bin) |
+| 19 | <img src="bootlogo_tft_p25.png" width="280" alt="bootlogo_tft_p25"> | [bootlogo_tft_p25.bin](bootlogo_tft_p25.bin) |
+| 20 | <img src="bootlogo_tft_wiresx.png" width="280" alt="bootlogo_tft_wiresx"> | [bootlogo_tft_wiresx.bin](bootlogo_tft_wiresx.bin) |
+| 21 | <img src="bootlogo_tft_ysf.png" width="280" alt="bootlogo_tft_ysf"> | [bootlogo_tft_ysf.bin](bootlogo_tft_ysf.bin) |
+
+This table is static — unlike `index.html`, it won't auto-update, so regenerate it (or ask for it
+to be regenerated) after adding/removing logos. GitHub renders the images directly from this
+folder, so it also works as a browsable catalogue on github.com without needing a local server.
+
 ## Making a new logo
 
 ```bash
