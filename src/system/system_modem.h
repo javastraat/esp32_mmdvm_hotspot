@@ -38,6 +38,7 @@ extern HardwareSerial MMDVMWakeup;
 #define CMD_GET_VERSION 0x00
 #define CMD_GET_STATUS 0x01
 #define CMD_SET_CONFIG 0x02
+uint8_t modemTxLevelByte();   // TX level for SET_CONFIG, from Modem Settings (128 = nominal deviation)
 #define CMD_SET_MODE 0x03
 #define CMD_SET_FREQ 0x04
 #define CMD_CAL_DATA 0x08
