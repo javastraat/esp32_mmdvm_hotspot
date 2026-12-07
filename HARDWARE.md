@@ -5,6 +5,7 @@ This document describes the hardware this firmware runs on, with all GPIO assign
 1. [Reference hardware: ETH-Elite + JumboSPOT](#1-reference-hardware-eth-elite--jumbospot), the setup this project is developed and tested on.
 2. [Commercially sold 1.9" TFT version](#2-commercially-sold-19-tft-version), sold by third parties without our permission. The standard (OLED) firmware does not work on it; the official firmware has a separate TFT build for this screen (in first tests).
 3. [GPIO comparison](#3-gpio-comparison), side by side, with the conflicts.
+4. [Generic ESP32-S3 devkit + MMDVM board](#4-generic-esp32-s3-devkit--mmdvm-board), a bare devkit wired to a separate MMDVM modem board yourself — experimental, confirmed on one test unit.
 
 Which firmware goes on which board:
 
@@ -13,6 +14,8 @@ Which firmware goes on which board:
 | ETH-Elite + JumboSPOT | ETH-Elite | `firmware/update.bin` |
 | LilyGO T-Display-S3 + MMDVM_HS modem | 1.9" TFT hotspot or LilyGO | `firmware/update_tft.bin` |
 | Commercially sold 1.9" TFT hotspot | 1.9" TFT hotspot or LilyGO | `firmware/update_tft.bin` |
+| Generic ESP32-S3 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB | `firmware/update_s3_oled_16mb.bin` |
+| Generic ESP32-S3 devkit + MMDVM board, 8 MB flash | ESP32-S3 devkit, 8 MB | `firmware/update_s3_oled_8mb.bin` |
 
 Install over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/); the written guide is [FLASH-TFT.md](FLASH-TFT.md).
 
@@ -246,3 +249,66 @@ GPIO 15 reused for the modem.
 | 48 | ETH SCLK | LCD D7 | **yes** |
 
 **What this means:** with the official firmware on a TFT device, the modem's BOOT0/RESET lines (17/18) are driven as I2C for an OLED that isn't there, GPIO 4 (battery) is driven as modem BOOT0, and nothing drives the display, so it stays dark. Supporting the TFT version needs a separate hardware profile with its own pin set, display driver and OTA update files.
+
+---
+
+## 4. Generic ESP32-S3 devkit + MMDVM board
+
+> **Experimental.** Confirmed booting on one test unit (a LilyGO T8-S3) as of 2026-12-07. Not yet tested
+> on the board it was built for (M0FXB's own, a diymore ESP32-S3 DevKitC-1 N16R8). GPIO pins, PSRAM type
+> and flash size can vary between devkits sold as similar — treat this as early support, not a finished,
+> widely-tested board.
+
+For a ham who has a bare ESP32-S3 devkit (no integrated display/modem/Ethernet like ETH-Elite) and
+wires it to a separate MMDVM hotspot board themselves. Same OLED and modem UART/BOOT0/RESET pins as
+ETH-Elite, since it's the same module/pin layout with the W5500 Ethernet chip and SD card just not
+populated.
+
+### Components
+
+| Part | Details |
+|---|---|
+| ESP32 board | Generic ESP32-S3 devkit (two USB ports: native USB + UART bridge), e.g. diymore ESP32-S3 DevKitC-1 |
+| MCU | ESP32-S3, dual-core Xtensa LX7, 240 MHz |
+| Flash / PSRAM | 16 MB or 8 MB flash (two builds); **quad** PSRAM confirmed on the tested unit, despite "N16R8"-style labeling more commonly meaning octal on genuine Espressif modules |
+| Ethernet | None |
+| Modem | MMDVM_HS-compatible hotspot board, wired externally (not on the same PCB) |
+| Display | SSD1306 OLED, 128×64, I2C (address 0x3C) |
+| Storage | None (no SD card) |
+
+### Build settings
+
+| Setting | Value |
+|---|---|
+| Board (FQBN) | `esp32:esp32:mmdvm` (same custom board definition as ETH-Elite) |
+| PlatformIO env | `s3-oled-16mb` or `s3-oled-8mb` (quad PSRAM, confirmed); `-opi` variants exist for octal PSRAM, untested |
+| Partition scheme | `s3_oled_16MB.csv` / `s3_oled_8MB.csv`: 3 MB + 3 MB OTA app slots, remaining space (~9.9 MB / ~2 MB) to LittleFS ([boards/](boards/)) |
+| Flash mode | QIO, 80 MHz |
+| PSRAM | QSPI (quad) |
+
+### GPIO assignment
+
+Identical to [ETH-Elite's](#1-reference-hardware-eth-elite--jumbospot) OLED and modem pins; no Ethernet or SD pins are used.
+
+| GPIO | Function | Direction | Notes |
+|---|---|---|---|
+| 0 | Button | in (pull-up) | OLED on/off, long press = CW ID, triple-press at boot = recovery reset |
+| 4 | MMDVM BOOT0 | out | Puts the modem's STM32 into its bootloader (modem firmware flashing) |
+| 13 | MMDVM RESET / wakeup | out | Modem reset; also used as wake-up line |
+| 17 | OLED SDA | I2C | |
+| 18 | OLED SCL | I2C | |
+| 38 | Status LED | out | Carried over from ETH-Elite as a starting default; confirm against your devkit's actual onboard LED |
+| 43 | MMDVM TX | out | ESP32 → modem RX (UART, Serial2) |
+| 44 | MMDVM RX | in | Modem TX → ESP32 (UART, Serial2) |
+
+### Modem connection
+
+Same as [ETH-Elite's](#modem-connection): UART TX→RX crossed on 43/44, BOOT0 on 4, RESET on 13, shared GND, modem powered from its own regulated 5V supply (not from the ESP32's 5V rail). 115200 baud, 8N1.
+
+### Known gaps
+
+- Two flash sizes exist (16 MB confirmed, 8 MB untested) because PlatformIO's flash-size setting changes
+  compiled ESP-IDF flash/cache driver code, not just upload metadata — the two are not interchangeable
+  over OTA, each gets its own update file and board marker
+- PSRAM type (quad vs octal) is a per-unit unknown until flashed and booted; `-opi` PlatformIO
+  environments exist for a board that turns out to need octal instead
