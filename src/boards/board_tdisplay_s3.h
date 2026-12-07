@@ -63,8 +63,8 @@ inline constexpr BoardProfile BOARD_PROFILE_TDISPLAY_S3 = {
 
   /* button2Pin     */ 14,
   /* batteryPin     */ 4,
-  /* encoderAPin    */ -1,
-  /* encoderBPin    */ -1,
+  /* encoderAPin    */ 2,      // rotary knob of the commercial 1.9" TFT hotspot (free pins on a bare LilyGO)
+  /* encoderBPin    */ 1,
 
   /* tftPowerPin    */ 15,
   /* tftBacklightPin*/ 38,
