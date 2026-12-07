@@ -96,9 +96,12 @@ static uint8_t *downloadBootlogosZip(size_t &zipSizeOut)
   }
 
   int zipContentLen = http.getSize();  // -1 if unknown
-  // Allocate up to 512 KB; if Content-Length is known use that
-  int bufLen = (zipContentLen > 0 && zipContentLen <= 512 * 1024)
-               ? zipContentLen : 512 * 1024;
+  // Allocate the exact known size (PSRAM, > 4 KB), capped at 4 MB as a sane upper bound; falls
+  // back to the cap itself only if Content-Length is unknown. Was capped at 512 KB regardless of
+  // the real size, silently truncating any ZIP bigger than that (found 2026-12-07: the TFT colour
+  // pack is 833 KB, truncation meant the EOCD record at the end of the file never got downloaded).
+  int bufLen = (zipContentLen > 0 && zipContentLen <= 4 * 1024 * 1024)
+               ? zipContentLen : 4 * 1024 * 1024;
 
   uint8_t *zipBuf = (uint8_t *)malloc(bufLen);
   if (!zipBuf) {

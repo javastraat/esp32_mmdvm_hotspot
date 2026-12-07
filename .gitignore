@@ -1,4 +1,4 @@
-/.DS_Store
+*/.DS_Store
 .DS_Store
 /sharkrf/
 /sharkrf/*
@@ -48,3 +48,4 @@ todo.md
 
 # Generator scripts are part of the project (exception to *.py above)
 !tools/*.py
+.DS_Store
