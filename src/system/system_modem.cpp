@@ -277,6 +277,19 @@ void setupMMDVM()
   modemFirmwareVersion = "Unknown";
 
   addLogMessage("[MODEM Task] Initializing MMDVM...");
+
+  // Reset the modem by its pins on every start. A restart of the ESP32 alone (OTA, reboot from the
+  // knob or the web) does not reset the STM32, which could stay stuck mid-frame and not answer until
+  // a power cycle. BOOT0 low first, so it starts its firmware and not the bootloader.
+  if (mmdvmResetPin >= 0) {
+    if (mmdvmBootPin >= 0) { pinMode(mmdvmBootPin, OUTPUT); digitalWrite(mmdvmBootPin, LOW); }
+    pinMode(mmdvmResetPin, OUTPUT);
+    digitalWrite(mmdvmResetPin, LOW);
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+    digitalWrite(mmdvmResetPin, HIGH);
+    vTaskDelay(500 / portTICK_PERIOD_MS);
+    addLogMessage("[MODEM Task] Modem reset by its RESET pin (GPIO " + String(mmdvmResetPin) + ")");
+  }
   publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"initializing\"}");
 
   // CRITICAL: Initialize main MMDVM serial FIRST (per working hotspot code)
