@@ -70,6 +70,7 @@ POCSAG protocol task (initPocsagTask)
 
 // System modules
 #include "src/system/system_wifi.h"
+#include "src/system/system_power.h"
 #include "src/system/system_tls_psram.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_webserver.h"
@@ -122,6 +123,7 @@ uint8_t tftScreenTimeoutMin = 0;   // TFT boards: backlight off after N minutes 
 int encoderAPin = -1;              // rotary encoder (commercial TFT board: A = GPIO 2, B = GPIO 1), -1 = none
 int encoderBPin = -1;
 bool tftFlip = false;              // TFT boards: screen rotated 180° (commercial 1.9" board: panel mounted the other way)
+// powerMode (0 performance, 1 balanced, 2 saver) is defined in system_power.cpp
 
 // DAPNET / POCSAG Network Settings (loaded from NVS or defaults from config.h)
 uint32_t pocsagFrequency = POCSAG_FREQUENCY;
@@ -374,6 +376,7 @@ void loadSettings()
     cwidAtBoot      = preferences.getBool("cwid_boot",   CWID_AT_BOOT);
     tftScreenTimeoutMin = preferences.getUChar("tft_timeout", 0);
     tftFlip = preferences.getBool("tft_flip", false);
+    powerMode = preferences.getUChar("pwr_mode", 1);
     encoderAPin = preferences.getInt("enc_a", BOARD.encoderAPin);
     encoderBPin = preferences.getInt("enc_b", BOARD.encoderBPin);
     // Earlier builds had no knob pins in the board profile, so every save stored -1 ("none") and the
@@ -807,6 +810,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("cwid_boot", cwidAtBoot), "cwid_boot");
   nvsCheck(preferences.putUChar("tft_timeout", tftScreenTimeoutMin), "tft_timeout");
   nvsCheck(preferences.putBool("tft_flip", tftFlip), "tft_flip");
+  nvsCheck(preferences.putUChar("pwr_mode", powerMode), "pwr_mode");
   nvsCheck(preferences.putInt("enc_a", encoderAPin), "enc_a");
   nvsCheck(preferences.putInt("enc_b", encoderBPin), "enc_b");
   preferences.putBool("enc_chk", true);
@@ -1237,6 +1241,7 @@ void setup()
 
   addLogMessage("[Setup] All system modules initialized!");
   addLogMessage("[Setup] RTOS scheduler managing all tasks");
+  initPower();
   addLogMessage("[Setup] --- System is up and running ---");
   HEAP_MARK("setup done");
 }
@@ -1261,5 +1266,6 @@ void loop()
   // RTOS tasks do all the work.
   // This loop is actually part of the "idle" task.
   // (Serial input: Improv Wi-Fi + hidden origin command are handled by the serial task, system_improv.cpp)
+  powerTick();
   vTaskDelay(1000 / portTICK_PERIOD_MS);
 }

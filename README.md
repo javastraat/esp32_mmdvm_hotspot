@@ -392,6 +392,25 @@ For commercial licensing, contact the authors.
 - **RadioID.net Database:** https://radioid.net/
 - **BrandMeister Dashboard:** https://brandmeister.network/
 
+### Community forks
+
+[fernandofatech/esp32-mmdvm-hotspot-ce](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce) is an
+independently maintained "Community Edition" fork with a lot of its own work: full i18n (6 languages),
+a documentation/install site, a serial console, CPU/Wi-Fi power profiles, talkgroup favourites with
+link/unlink/disconnect from the TFT, a "Today" stats screen, an on-device firmware updater, and more.
+Full credit to Fernando for all of it. He has also sent us several pull requests directly, merged with
+full authorship credit.
+
+Adapted into this repo so far, reimplemented against our own menu/event architecture and backends (idea
+and layout credited to his fork, see the relevant source file headers):
+- **Radio setup**, **Wi-Fi networks** and **Web page (QR code)** TFT menu screens
+- **Power profiles** (performance/balanced/saver) — `src/system/system_power.cpp`
+
+Not ported yet (open, see `todo.md` for engineering notes — bigger lifts, since we don't have the
+underlying data model/backend he built for these): Today stats screen, talkgroup favourites/link/unlink
+from the TFT, on-device firmware updater, serial console, i18n. D-Star, YSF, P25 and NXDN are untouched
+in his fork too — same mode code as upstream.
+
 ---
 
 **73 and enjoy your ESP32 MMDVM Hotspot!**

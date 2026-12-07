@@ -39,6 +39,7 @@
 #include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows)
 #include "src/services/service_mqtt.h"  // publishMqtt (battery)
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
+#include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
 
 extern String userCallsign;
@@ -1024,8 +1025,9 @@ static int page = 0;
 enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, About };
 static ScreenMode mode = ScreenMode::Normal;
 // Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
-enum MenuItem { MI_SYSTEM, MI_RADIO, MI_WIFI, MI_QR, MI_CWID, MI_ABOUT, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Radio setup", "Wi-Fi networks", "Web page (QR code)",
+// MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
+enum MenuItem { MI_SYSTEM, MI_POWER, MI_RADIO, MI_WIFI, MI_QR, MI_CWID, MI_ABOUT, MI_COUNT };
+static const char *MENU_ITEMS[] = { "System", "Power", "Radio setup", "Wi-Fi networks", "Web page (QR code)",
                                      "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
 static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1037,15 +1039,15 @@ static bool appliedFlip = false;   // rotation currently set on the panel (setti
 static void drawMenuPage() {
   g->fillScreen(C_BG);
   drawHeader("MENU", true);
-  int16_t y = 30;
+  int16_t y = 27;
   for (int i = 0; i < MENU_COUNT; i++) {
     bool sel = (i == menuIndex);
-    if (sel) g->fillRect(10, y - 3, g->width() - 20, 17, C_BAR);
+    if (sel) g->fillRect(10, y - 3, g->width() - 20, 15, C_BAR);
     g->setTextSize(1);
     g->setTextColor(sel ? RGB565_WHITE : C_MUTED);
     g->setCursor(20, y + 2);
-    g->print(MENU_ITEMS[i]);
-    y += 19;
+    g->print(i == MI_POWER ? (String("Power: ") + powerModeName(powerMode)) : String(MENU_ITEMS[i]));
+    y += 16;
   }
   centerText("Turn=select  Push=open  Hold=back", g->height() - 24, 1, C_DIM);
   flush();
@@ -1434,6 +1436,13 @@ static void tftTask(void *) {
           case EV_PUSH:
             switch ((MenuItem)menuIndex) {
               case MI_SYSTEM: mode = ScreenMode::System; break;
+              case MI_POWER: {                            // cycles in place, stays in the menu
+                extern void saveSettings();
+                powerMode = (powerMode + 1) % 3;
+                saveSettings();
+                addLogMessage(String("[TFT Task] Power profile: ") + powerModeName(powerMode));
+                break;
+              }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
               case MI_WIFI:
                 mode = ScreenMode::Wifi;

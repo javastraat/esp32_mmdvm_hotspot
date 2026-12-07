@@ -16,6 +16,7 @@
 #include "src/system/system_wifi.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_power.h"
 #include "src/system/system_oled.h"
 #include "src/system/system_firmware.h"
 #include "src/system/modem_flasher.h"
@@ -285,6 +286,7 @@ void webServerTask(void *parameter) {
 #endif
   // Global auth middleware - protects all routes when webEnabled is true
   server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
+    powerActivity();   // full CPU clock while someone uses the web interface
     // Setup wizard on a brand-new hotspot (default callsign AND default web password): no login
     // needed, the default password is public anyway. Everything else stays protected.
     if (setupNeeded() && webUsername == WEB_USERNAME && webPassword == WEB_PASSWORD) {
@@ -428,6 +430,22 @@ void webServerTask(void *parameter) {
     server.send(200, "application/json", tftStateJson(tftGetBrightnessStep()));
   });
 #endif
+  // Power profile (CPU clock + Wi-Fi power save by activity), all boards - see system_power.h
+  server.on("/api/power-mode", HTTP_GET, []() {
+    server.send(200, "application/json", String("{\"mode\":\"") + powerModeName(powerMode) +
+                "\",\"idle\":" + (powerIsIdle() ? "true" : "false") +
+                ",\"cpu_mhz\":" + String(getCpuFrequencyMhz()) + "}");
+  });
+  server.on("/api/power-mode", HTTP_POST, []() {
+    extern void saveSettings();
+    String m = server.arg("mode");
+    int mode = m == "performance" ? 0 : m == "saver" ? 2 : m == "balanced" ? 1 : -1;
+    if (mode < 0) { server.send(400, "text/plain", "mode must be performance|balanced|saver"); return; }
+    powerMode = (uint8_t)mode;
+    saveSettings();
+    addLogMessage(String("[Power] Profile: ") + powerModeName(powerMode) + " (web)");
+    server.send(200, "application/json", String("{\"mode\":\"") + powerModeName(powerMode) + "\"}");
+  });
   server.on("/api/origin", []() {   // unlisted: not linked from any page
     server.send(200, "application/json", getOriginJson());
   });

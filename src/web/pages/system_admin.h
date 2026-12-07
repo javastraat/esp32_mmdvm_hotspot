@@ -99,6 +99,23 @@ String getSystemAdminPageHTML()
   html += "<div id='nvs-namespaces-list' style='margin-top:15px;'></div>";
   html += "</div>";
 
+  // Card 4: Power Profile
+  html += "<div class='card'>";
+  html += "<h3>Power Profile</h3>";
+  html += "<p>CPU clock and Wi-Fi power save by activity</p>";
+  html += "<div class='action-buttons-vertical'>";
+  html += "<button id='pwr-performance' class='btn btn-primary' onclick=\"setPowerMode('performance')\">Performance (240 MHz always)</button>";
+  html += "<button id='pwr-balanced' class='btn btn-primary' onclick=\"setPowerMode('balanced')\">Balanced (default)</button>";
+  html += "<button id='pwr-saver' class='btn btn-primary' onclick=\"setPowerMode('saver')\">Saver (longest battery life)</button>";
+  html += "</div>";
+  html += "<div class='info' style='margin-top:15px'>";
+  html += "<small><strong>Performance:</strong> lowest latency, highest drain.<br>"
+          "<strong>Balanced:</strong> full speed while busy (a call, web use, OTA), slower when idle for 20 s.<br>"
+          "<strong>Saver:</strong> like balanced, plus deeper Wi-Fi sleep while idle - the first packets of a call "
+          "can arrive a little later.<br>Current: <span id='pwr-status'>...</span></small>";
+  html += "</div>";
+  html += "</div>";
+
   // End of grid
   html += "</div>"; // Close admin-grid
 
@@ -297,7 +314,25 @@ String getSystemAdminPageHTML()
   html += "  importConfig();";
   html += "});";
 
-  html += "window.onload = function() { showNvsNamespaces(); }";
+  html += "function setPowerModeState(mode, idle, mhz) {";
+  html += "  var btns = {performance:'pwr-performance',balanced:'pwr-balanced',saver:'pwr-saver'};";
+  html += "  Object.keys(btns).forEach(function(k) {";
+  html += "    var b = document.getElementById(btns[k]); if(!b) return;";
+  html += "    b.style.background = (k === mode) ? '#28a745' : '';";
+  html += "    b.style.color      = (k === mode) ? '#fff'    : '';";
+  html += "    b.style.borderColor= (k === mode) ? '#28a745' : '#555';";
+  html += "  });";
+  html += "  var s = document.getElementById('pwr-status');";
+  html += "  if (s) s.textContent = mode + ', ' + mhz + ' MHz' + (idle ? ' (idle)' : '');";
+  html += "}";
+  html += "function setPowerMode(mode) {";
+  html += "  fetch('/api/power-mode?mode='+mode, {method:'POST'}).then(function(r){return r.json();}).then(function(d){ fetchPowerMode(); }).catch(function(){});";
+  html += "}";
+  html += "function fetchPowerMode() {";
+  html += "  fetch('/api/power-mode').then(function(r){return r.json();}).then(function(d){ setPowerModeState(d.mode, d.idle, d.cpu_mhz); }).catch(function(){});";
+  html += "}";
+
+  html += "window.onload = function() { showNvsNamespaces(); fetchPowerMode(); }";
 
   html += "</script>";
 
