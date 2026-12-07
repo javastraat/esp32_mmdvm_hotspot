@@ -55,6 +55,8 @@ extern String hotspotUrl;
 extern String dmrApiUrl;
 extern bool   modeDmrEnabled;
 extern volatile bool dmrTestTxRequested;
+extern bool dmrSingleTg;
+extern void dmrRequestUnlink();
 extern String qrzLookupUrl;
 extern void saveSettings();
 
@@ -183,6 +185,23 @@ void registerDmrSettingsRoutes()
 
     addLogMessage("[Settings] DMR network reset to defaults");
     server.send(200, "text/plain", "DMR network reset to defaults"); });
+
+  // Disconnect talkgroups (call to 4000), sent by the DMR task; the log shows the result
+  server.on("/api/dmr-unlink", HTTP_POST, []()
+            {
+    if (!modeDmrEnabled) { server.send(200, "text/plain", "DMR mode is off"); return; }
+    dmrRequestUnlink();
+    addLogMessage("[Settings] Disconnect talkgroups (4000) requested");
+    server.send(200, "text/plain", "Disconnect (4000) queued. If your radio is transmitting or the network "
+                "is not connected, the log says so."); });
+
+  // One talkgroup at a time: when the radio calls another TG, drop the old ones (4000) and keep the new one
+  server.on("/api/dmr-single", HTTP_POST, []()
+            {
+    dmrSingleTg = server.arg("on") == "1";
+    saveSettings();
+    addLogMessage(String("[Settings] One talkgroup at a time: ") + (dmrSingleTg ? "on" : "off"));
+    server.send(200, "application/json", String("{\"on\":") + (dmrSingleTg ? "true" : "false") + "}"); });
 
   // DMR test transmission: the DMR task checks the modem state and logs the result
   server.on("/api/dmr-test-tx", HTTP_POST, []()
