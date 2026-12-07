@@ -39,7 +39,7 @@
 #include "src/display/worldmap_data.h"
 #include "src/display/flags_data.h"
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
-#include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows)
+#include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows), dmrRequestUnlink()
 #include "src/services/service_mqtt.h"  // publishMqtt (battery)
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
@@ -1032,8 +1032,8 @@ enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, Ab
 static ScreenMode mode = ScreenMode::Normal;
 // Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
 // MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
-enum MenuItem { MI_SYSTEM, MI_POWER, MI_RADIO, MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_ABOUT, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Power", "Radio setup", "Wi-Fi networks", "Web page (QR code)",
+enum MenuItem { MI_SYSTEM, MI_POWER, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_ABOUT, MI_COUNT };
+static const char *MENU_ITEMS[] = { "System", "Power", "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
 static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1047,6 +1047,18 @@ static bool appliedFlip = false;   // rotation currently set on the panel (setti
 static const int MENU_ROWS = 5;
 static int menuTop = 0;                                   // first item shown
 
+// "Disconnect talkgroups" (a call to 4000, Fernando's dmrRequestUnlink() from PR #10): the label names
+// the TG it drops when known, and says "sent" for a few seconds after a push (stays in the menu)
+static unsigned long unlinkSentMs = 0;
+static String menuLabel(int i) {
+  if (i == MI_POWER) return String("Power: ") + powerModeName(powerMode);
+  if (i == MI_UNLINK) {
+    if (unlinkSentMs && millis() - unlinkSentMs < 3000) return "Disconnect: sent (4000)";
+    return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
+  }
+  return MENU_ITEMS[i];
+}
+
 static void drawMenuPage() {
   g->fillScreen(C_BG);
   drawHeader("MENU", true);
@@ -1058,7 +1070,7 @@ static void drawMenuPage() {
     int16_t y = Y0 + r * ROW_H;
     bool sel = (i == menuIndex);
     if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
-    String label = i == MI_POWER ? (String("Power: ") + powerModeName(powerMode)) : String(MENU_ITEMS[i]);
+    String label = menuLabel(i);
     printFit(label, 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 23);
   }
   if (MENU_COUNT > MENU_ROWS) {                           // scrollbar
@@ -2031,6 +2043,13 @@ static void tftTask(void *) {
                 break;
               }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
+              case MI_UNLINK:                            // an action: stays in the menu, label says "sent"
+                if (modeDmrEnabled) {
+                  dmrRequestUnlink();
+                  unlinkSentMs = millis();
+                  addLogMessage("[TFT Task] Disconnect talkgroups (4000) from the menu");
+                }
+                break;
               case MI_WIFI:
                 mode = ScreenMode::Wifi;
                 wifiOpenPage();
