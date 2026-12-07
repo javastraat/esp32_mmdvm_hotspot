@@ -927,6 +927,39 @@ void writeDMRStart(bool tx)
   addLogMessage(tx ? "[DMR] Modem TX START" : "[DMR] Modem TX STOP");
 }
 
+#if DMR_TX_FLOW_CONTROL
+// Modem-paced Net->RF: ask GET_STATUS (E0 03 01) and return the free space of the DMR slot 2 TX queue
+// (byte 8 of the MMDVM_HS protocol 1 status reply; in simplex this is dmrDMOTX.getSpace()), or -1 when
+// the modem does not answer within 30 ms. Same approach as the factory 20260801 firmware of the
+// commercial 1.9" TFT hotspot, which sounds clean on air.
+static int dmrModemTxSpace()
+{
+  // Never throw input away: bytes waiting here can be the start of an RF frame. The caller only asks
+  // when the receive parser is idle and nothing is pending, so this is just a safety net.
+  if (MMDVM_SERIAL.available()) return -2;
+  const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
+  MMDVM_SERIAL.write(req, 3);
+  MMDVM_SERIAL.flush();
+  uint8_t r[32];
+  int n = 0;
+  unsigned long t0 = millis();
+  while (millis() - t0 < 30)
+  {
+    if (!MMDVM_SERIAL.available()) { delayMicroseconds(200); continue; }
+    uint8_t b = MMDVM_SERIAL.read();
+    if (n == 0 && b != MMDVM_FRAME_START) continue;
+    if (n < (int)sizeof(r)) r[n++] = b;
+    if (n >= 3 && (r[1] < 3 || r[1] > sizeof(r))) { n = 0; continue; }
+    if (n >= 3 && n >= r[1])
+    {
+      if (r[2] == CMD_GET_STATUS && r[1] >= 9) return r[8];
+      n = 0;  // another frame (ACK, data): skip it and keep waiting for the status
+    }
+  }
+  return -1;
+}
+#endif
+
 /*
  * TASK: DMR Protocol Handler
  * Priority: High - Real-time digital voice protocol
@@ -1081,6 +1114,11 @@ void dmrTask(void *parameter)
         writeDMRStart(false);
         dmrTxActive = false;
       }
+#if DMR_TX_FLOW_CONTROL
+      // drop leftovers so a late frame of this call never leaks into the next one
+      dmrTxHead = 0;
+      dmrTxTail = 0;
+#endif
       addLogMessage("[DMR] Net→RF ended: " + String(netRxSrcId) + "→" + String(netRxDstId));
       String json = "{\"event\":\"ended\""
                     ",\"src\":" + String(netRxSrcId) +
@@ -1095,8 +1133,45 @@ void dmrTask(void *parameter)
       startDmrTestTx();
     }
 
-    // ===== 5. Paced DMR TX to modem (skip if POCSAG owns modem) =====
+    // ===== 5. DMR TX to modem (skip if POCSAG owns modem) =====
     static unsigned long lastTxPaced = 0;
+#if DMR_TX_FLOW_CONTROL
+    // Modem-paced: every 10 ms ask the modem for its DMR queue space and send one frame only when it
+    // has room for two. The modem plays out exactly one frame per 60 ms on its own clock, so its queue
+    // stays full and absorbs Wi-Fi bursts. A fixed 55 ms timer on the ESP side drifts against the modem
+    // clock and lets its queue run dry mid-call (choppy, robotic audio on the radio).
+    // Fallback: no status reply for 300 ms -> one frame per 60 ms, so speech never stalls.
+    static unsigned long lastStatusMs = 0, lastStatusReplyMs = 0, lastFallbackMs = 0;
+    // RF has priority: no status poll while a radio call is in progress (dmrRfRxActive, rfCallBusy())
+    // or while the receive parser holds part of a frame (modemRxPtr) or bytes are waiting. A DMR frame
+    // takes ~38 ms at 9600 baud, longer than this 10 ms poll, so the poll waits for the parser to finish
+    // instead of resetting it. The status reply is read only from an idle line.
+    bool rfBusy = dmrRfRxActive || rfCallBusy() || modemRxPtr != 0 || MMDVM_SERIAL.available();
+    if (dmrTxTail != dmrTxHead && !pocsagTxInProgress && !rfBusy && millis() - lastStatusMs >= 10)
+    {
+      lastStatusMs = millis();
+      int space = dmrModemTxSpace();
+      if (space >= 0) lastStatusReplyMs = millis();
+      bool fallback = space == -1 && millis() - lastStatusReplyMs > 300 && millis() - lastFallbackMs >= 60;
+      if (space >= 2 || fallback)
+      {
+        if (fallback) lastFallbackMs = millis();
+        DmrTxFrame &frame = dmrTxBuffer[dmrTxTail];
+        if (frame.valid)
+        {
+          if (!dmrTxActive)
+          {
+            writeDMRStart(true);
+            dmrTxActive = true;
+          }
+          sendMMDVMCommand(frame.cmd, frame.data, 34);
+          frame.valid = false;
+          lastTxPaced = millis();
+        }
+        dmrTxTail = (dmrTxTail + 1) % DMR_TX_BUFFER_SIZE;
+      }
+    }
+#else
     if (dmrTxTail != dmrTxHead && !pocsagTxInProgress)
     {
       unsigned long nowPaced = millis();
@@ -1118,6 +1193,7 @@ void dmrTask(void *parameter)
         }
       }
     }
+#endif
     // Test transmission: all frames handed to the modem → let it finish on air, then stop TX
     if (dmrTestTxActive && dmrTxTail == dmrTxHead && millis() - lastTxPaced > 500) {
       dmrTestTxActive = false;
