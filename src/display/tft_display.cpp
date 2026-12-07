@@ -124,6 +124,21 @@ static void setBacklight(uint8_t level) {
   if (BOARD.tftBacklightPin >= 0) ledcWrite(BOARD.tftBacklightPin, level);
 }
 
+// The last brightness that is not "off" is saved (NVS "tft_bright"), so the screen comes back at that
+// level after a reboot. "Off" is never saved: the screen must not start blank. Saved 3 s after the
+// last change (button / menu / web), so clicking through the levels writes the settings only once.
+extern uint8_t tftBrightness;
+static unsigned long brightnessChangedMs = 0;     // 0 = nothing to save
+static void rememberBrightness() { brightnessChangedMs = millis(); }
+static void brightnessSaveTick() {
+  if (!brightnessChangedMs || millis() - brightnessChangedMs < 3000) return;
+  brightnessChangedMs = 0;
+  if (lastOnStep == tftBrightness || lastOnStep < 0 || lastOnStep > 2) return;
+  extern void saveSettings();
+  tftBrightness = lastOnStep;
+  saveSettings();
+}
+
 // Snapshot for the web interface: the web server asks for a frame, the TFT task copies the next
 // complete frame into this PSRAM buffer right after drawing it (no half-drawn frames / tearing).
 static uint16_t *webSnapshot = nullptr;
@@ -1032,8 +1047,9 @@ enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, Ab
 static ScreenMode mode = ScreenMode::Normal;
 // Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
 // MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
-enum MenuItem { MI_SYSTEM, MI_POWER, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_ABOUT, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Power", "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
+enum MenuItem { MI_SYSTEM, MI_POWER, MI_BRIGHT, MI_ROTATE, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID,
+                MI_ABOUT, MI_COUNT };
+static const char *MENU_ITEMS[] = { "System", "Power", "Brightness", "Rotate 180", "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
 static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1052,6 +1068,11 @@ static int menuTop = 0;                                   // first item shown
 static unsigned long unlinkSentMs = 0;
 static String menuLabel(int i) {
   if (i == MI_POWER) return String("Power: ") + powerModeName(powerMode);
+  if (i == MI_BRIGHT) {                                   // steps 0..2 (off is not offered in the menu)
+    static const char *const NAMES[] = {"Full", "Mid", "Dim"};
+    return String("Brightness: ") + NAMES[constrain(lastOnStep, 0, 2)];
+  }
+  if (i == MI_ROTATE) { extern bool tftFlip; return String("Rotate 180: ") + (tftFlip ? "on" : "off"); }
   if (i == MI_UNLINK) {
     if (unlinkSentMs && millis() - unlinkSentMs < 3000) return "Disconnect: sent (4000)";
     return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
@@ -1969,6 +1990,7 @@ static void tftTask(void *) {
 
   if (BOARD.tftBacklightPin >= 0) {
     ledcAttach(BOARD.tftBacklightPin, 5000, 8);
+    brightnessStep = lastOnStep = min<int>(tftBrightness, 2);   // saved level (see rememberBrightness)
     setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
   }
   addLogMessage("[TFT Task] Display ready " + String(panel->width()) + "x" + String(panel->height()));
@@ -2001,6 +2023,7 @@ static void tftTask(void *) {
       if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
       setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
       addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (web)");
+      rememberBrightness();
       lastDraw = 0;
     }
     // Buttons become events too: button 1 short = push, long = push-long, button 2 = right
@@ -2040,6 +2063,20 @@ static void tftTask(void *) {
                 powerMode = (powerMode + 1) % 3;
                 saveSettings();
                 addLogMessage(String("[TFT Task] Power profile: ") + powerModeName(powerMode));
+                break;
+              }
+              case MI_BRIGHT:                            // full -> mid -> dim, cycles in place
+                brightnessStep = (lastOnStep + 1) % 3;
+                lastOnStep = brightnessStep;
+                setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+                addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (menu)");
+                rememberBrightness();
+                break;
+              case MI_ROTATE: {                          // same setting as the web page; the loop applies it
+                extern bool tftFlip;
+                extern void saveSettings();
+                tftFlip = !tftFlip;
+                saveSettings();
                 break;
               }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
@@ -2121,6 +2158,7 @@ static void tftTask(void *) {
           if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
           setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
           addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
+          rememberBrightness();
           break;
         case EV_PUSH_LONG:                             // hold: open the menu
           mode = ScreenMode::Menu;
@@ -2187,6 +2225,7 @@ static void tftTask(void *) {
     }
     batteryReport();
     screenTimeoutCheck();
+    brightnessSaveTick();
     if (snapshotRequested && !activityShown) lastDraw = 0;   // web wants a frame: draw now
     // idle page: once per second, faster while DMRD packets flow (so the data arrows light up)
     unsigned long pageInterval = (dataFlowing(dmrLastNetTxMs) || dataFlowing(dmrLastNetRxMs)) ? 150 : 1000;

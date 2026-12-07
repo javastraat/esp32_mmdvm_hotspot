@@ -410,6 +410,7 @@ and layout credited to his fork, see the relevant source file headers):
 - **Power profiles** (performance/balanced/saver) — `src/system/system_power.cpp`
 - **Today** page after Recent Calls (calls, airtime, longest call, busiest talkgroups; reset at midnight, also
   `/api/today`) — Fernando's own code, `src/system/system_activity.cpp` and `src/display/tft_display.cpp`
+- **Brightness** and **Rotate 180** as TFT menu items — idea from his knob menu
 - **Firmware update** from the TFT menu — idea from his on-device updater, built on our own OTA code
 
 Not ported yet (open, see `todo.md` for engineering notes — bigger lifts, since we don't have the
