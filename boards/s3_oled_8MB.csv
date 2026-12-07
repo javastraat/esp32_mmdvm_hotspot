@@ -1,0 +1,11 @@
+# ESP32-S3 DevKit + OLED hotspot board — 8 MB flash
+# app0/app1 : 3 MB each — same split proven on the Ulanzi (8 MB) and TFT (16 MB, same slot size) builds.
+# Current firmware is ~2.7 MB, so this leaves less OTA headroom than the 16 MB variant — watch the
+# PlatformIO size report on this env as the firmware grows.
+#
+# Name,     Type, SubType,  Offset,    Size,
+nvs,        data, nvs,      0x9000,    0x5000,
+otadata,    data, ota,      0xe000,    0x2000,
+app0,       app,  ota_0,    0x10000,   0x300000,
+app1,       app,  ota_1,    0x310000,  0x300000,
+spiffs,     data, spiffs,   0x610000,  0x1F0000,

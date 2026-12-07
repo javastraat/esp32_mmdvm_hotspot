@@ -20,6 +20,10 @@
 __attribute__((used)) static const char BOARD_MARKER[] =
 #if defined(BOARD_TDISPLAY_S3)
   MARKER_TEXT_("tdisplay-s3");
+#elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB)
+  MARKER_TEXT_("s3-oled-8mb");
+#elif defined(BOARD_S3_OLED)
+  MARKER_TEXT_("s3-oled-16mb");
 #else
   MARKER_TEXT_("eth-elite");
 #endif

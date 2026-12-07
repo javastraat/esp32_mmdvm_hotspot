@@ -24,6 +24,8 @@ static const PinPreset PIN_PRESETS[] = {
   {"ETH-Elite + JumboSPOT",                44, 43,  4, 13, 13, 0, -1, -1, false},
   {"LilyGO T-Display-S3 + JumboSPOT",      44, 43, 17, 18, -1, 0, -1, -1, true},
   {"1.9\" TFT hotspot (commercial board)", 44, 43, 17, 18, 15, 1,  2,  1, true},
+  {"ESP32-S3 DevKit + MMDVM Hotspot (OLED)",
+                                           44, 43,  4, 13, 13, 0, -1, -1, false},
 };
 static const int PIN_PRESET_COUNT = sizeof(PIN_PRESETS) / sizeof(PIN_PRESETS[0]);
 

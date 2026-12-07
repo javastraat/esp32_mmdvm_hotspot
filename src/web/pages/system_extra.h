@@ -42,11 +42,17 @@ String getSystemExtraPageHTML()
   html += "<p>Extra tools and packages for the ESP32 MMDVM hotspot.</p>";
   html += "<div class='admin-grid'>";
 
-  // Card: Bootlogos installer
+  // Card: Bootlogos installer (OLED mono pack or TFT colour pack, picked at compile time)
   html += "<div class='card'>";
+#if BOARD_HAS_TFT
+  html += "<h3>Colour Bootlogos Package</h3>";
+  html += "<p style='font-size:0.85em;color:#666;margin-bottom:12px;'>Download the official colour bootlogos package from GitHub and extract it to <code>/bootlogos_tft</code> on the target filesystem. Existing files are overwritten. "
+          "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos_tft' target='_blank' style='color:#1976d2;'>Preview available logos &rarr;</a></p>";
+#else
   html += "<h3>Bootlogos Package</h3>";
   html += "<p style='font-size:0.85em;color:#666;margin-bottom:12px;'>Download the official bootlogos package from GitHub and extract it to <code>/bootlogos</code> on the target filesystem. Existing files are overwritten. "
           "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos' target='_blank' style='color:#1976d2;'>Preview available logos &rarr;</a></p>";
+#endif
 
   html += "<button class='btn btn-primary' id='bl-lfs-btn' onclick='blInstall(\"littlefs\")' style='margin-right:8px;margin-bottom:8px;'>Install to Flash (LittleFS)</button>";
   if (sdcardEnabled) {

@@ -11,8 +11,9 @@
 /*
  * web_handlers_bootlogos.cpp — Bootlogos Package Installer
  *
- * Downloads bootlogos.zip from GitHub via HTTPS, extracts each .bin file
- * and writes it to /bootlogos on either LittleFS or SD card.
+ * Downloads the boot logo ZIP from GitHub via HTTPS and extracts each .bin file to
+ * either LittleFS or SD card — bootlogos.zip → /bootlogos on OLED boards,
+ * bootlogo_tft.zip → /bootlogos_tft on TFT boards (BOARD_HAS_TFT, compile-time).
  *
  * ZIP local file headers are parsed in-memory; DEFLATE entries are
  * decompressed with tinfl_decompress_mem_to_mem() from the ESP32 ROM
@@ -38,9 +39,19 @@ extern "C" {
                      // Provides tinfl_decompress() for raw DEFLATE
 }
 
-// Direct raw URL (avoids github.com redirect)
+// Direct raw URL (avoids github.com redirect). TFT boards get the colour logo pack
+// (/bootlogo_tft.bin format) from images/bootlogos_tft/, OLED boards the monochrome
+// pack (/bootlogo.bin format) from images/bootlogos/ — same ZIP layout (flat .bin files),
+// same extraction code below, only the source/destination differ.
+#if BOARD_HAS_TFT
+#define BOOTLOGOS_ZIP_URL \
+  "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/main/images/bootlogos_tft/bootlogo_tft.zip"
+#define BOOTLOGOS_DEST_DIR "/bootlogos_tft"
+#else
 #define BOOTLOGOS_ZIP_URL \
   "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/main/images/bootlogos/bootlogos.zip"
+#define BOOTLOGOS_DEST_DIR "/bootlogos"
+#endif
 
 // ── Status globals (read by status endpoint) ─────────────────────────────────
 volatile bool   bootlogosInstallRequested = false;
@@ -152,16 +163,16 @@ static uint8_t *downloadBootlogosZip(size_t &zipSizeOut)
 // ─────────────────────────────────────────────────────────────────────────────
 static void extractBootlogosZip(uint8_t *zipBuf, size_t zipSize, bool toLittleFS)
 {
-  // ── 3. Create /bootlogos directory ──────────────────────────────────────
+  // ── 3. Create the destination directory ─────────────────────────────────
   bootlogosInstallStatus = "Extracting...";
 
   if (toLittleFS) {
-    if (!LittleFS.exists("/bootlogos"))
-      LittleFS.mkdir("/bootlogos");
+    if (!LittleFS.exists(BOOTLOGOS_DEST_DIR))
+      LittleFS.mkdir(BOOTLOGOS_DEST_DIR);
   } else {
     if (xSemaphoreTake(sdCardMutex, pdMS_TO_TICKS(5000)) == pdTRUE) {
-      if (!SD.exists("/bootlogos"))
-        SD.mkdir("/bootlogos");
+      if (!SD.exists(BOOTLOGOS_DEST_DIR))
+        SD.mkdir(BOOTLOGOS_DEST_DIR);
       xSemaphoreGive(sdCardMutex);
     }
   }
@@ -238,7 +249,7 @@ static void extractBootlogosZip(uint8_t *zipBuf, size_t zipSize, bool toLittleFS
     }
 
     uint8_t *dataPtr  = zipBuf + dataOff;
-    String   destPath = "/bootlogos/" + String(base);
+    String   destPath = String(BOOTLOGOS_DEST_DIR) + "/" + String(base);
     bool     writeOk  = false;
 
     // ── Decompress if needed ──────────────────────────────────────────────
@@ -303,7 +314,7 @@ static void extractBootlogosZip(uint8_t *zipBuf, size_t zipSize, bool toLittleFS
   bootlogosInstallProgress = 100;
   bootlogosInstallStatus   = "Done: " + String(fileCount) + " files installed";
   addLogMessage("[Bootlogos] Install complete: " + String(fileCount) +
-                " files → /bootlogos (" +
+                " files → " + String(BOOTLOGOS_DEST_DIR) + " (" +
                 String(toLittleFS ? "LittleFS" : "SD card") + ")");
   bootlogosInstallActive = false;
 }

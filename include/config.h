@@ -17,8 +17,8 @@
 #define CONFIG_H
 
 // Firmware version
-//#define FIRMWARE_VERSION "20261206_ESP32"
-#define FIRMWARE_VERSION "20261206_ESP32_BETA"
+//#define FIRMWARE_VERSION "20261207_ESP32"
+#define FIRMWARE_VERSION "20261207_ESP32_BETA"
 
 // ========================================
 // Default User Settings
@@ -390,12 +390,21 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 #define OTA_FIRMWARE_RTOS_URL_BETA "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_beta.bin"
 
 // Update file for THIS board (online update + size check). ETH-Elite keeps the old names (existing
-// devices fetch those); TFT boards have their own files. The version files are shared: both builds are
+// devices fetch those); other boards have their own files. The version files are shared: all builds are
 // made together by build-firmware.sh. Every build carries a board marker (src/system/fw_board_check.h),
 // so a file for another board is refused before it is activated.
-#if BOARD_HAS_TFT
+#if defined(BOARD_TDISPLAY_S3)
   #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft.bin"
   #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_beta.bin"
+#elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB)
+  // NOT the same file as the 16 MB build: PlatformIO's flash-size setting changes compiled
+  // ESP-IDF flash/cache driver code, not just upload metadata (confirmed 2026-12-07) - the two
+  // flash sizes need their own OTA files, they are not byte-compatible.
+  #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_8mb.bin"
+  #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_8mb_beta.bin"
+#elif defined(BOARD_S3_OLED)
+  #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_16mb.bin"
+  #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_16mb_beta.bin"
 #else
   #define OTA_BOARD_UPDATE_URL      OTA_UPDATE_URL
   #define OTA_BOARD_UPDATE_BETA_URL OTA_UPDATE_BETA_URL

@@ -56,8 +56,11 @@
 <div class="card">
   <h2>Which device do you have?</h2>
   <select id="board" onchange="pickBoard(this.value)">
-    <option value="tft" selected>1.9" TFT hotspot (colour screen, knob) or LilyGO T-Display-S3 (newly added)</option>
-    <option value="eth">ETH-Elite + JumboSPOT (OLED display, Ethernet): our own hardware</option>
+    <option value="eth" selected>ETH-Elite + JumboSPOT (OLED display, Ethernet): our own hardware</option>
+    <option value="tft19">1.9" TFT hotspot (eBay/commercial board, colour screen, knob)</option>
+    <option value="tdisplay">LilyGO T-Display-S3 (same hardware as the 1.9" eBay version)</option>
+    <option value="s3oled16">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash (OLED, no Ethernet/SD) — experimental</option>
+    <option value="s3oled8">ESP32-S3 devkit + MMDVM hotspot board, 8 MB flash (OLED, no Ethernet/SD) — experimental</option>
   </select>
 </div>
 
@@ -69,6 +72,16 @@
     So we have now <strong>added them to our list of supported boards</strong>! We don't sell or endorse these devices,
     but every ham is welcome here. It is tested on the LilyGO T-Display-S3 and in first tests on the commercial board,
     so please let us know if something does not work. 73!
+  </p>
+</div>
+
+<div class="card info board-s3oled">
+  <strong>Experimental &mdash; read this first</strong>
+  <p>
+    This build is for a generic ESP32-S3 devkit wired to an MMDVM hotspot board yourself (OLED display,
+    no Ethernet, no SD card, modem RX/TX/BOOT0/RESET all connected). It has only been confirmed booting
+    on one test unit so far &mdash; GPIO pins, PSRAM type and flash size can vary between devkits sold as
+    similar, so treat this as early support rather than a finished, widely-tested board.
   </p>
 </div>
 
@@ -105,6 +118,7 @@
     <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
     <li class="board-tft"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>1.9" TFT hotspot (commercial board)</strong> (on a LilyGO T-Display-S3: <strong>LilyGO T-Display-S3 + JumboSPOT</strong>) and click Save.</li>
     <li class="board-eth"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
+    <li class="board-s3oled"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>ESP32-S3 DevKit + MMDVM Hotspot (OLED)</strong> and click Save.</li>
     <li><strong>Modes &rarr; DMR Mode</strong>: tick <strong>Enable DMR</strong>, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>), then save.</li>
     <li><strong>Last:</strong> <strong>Network &rarr; WiFi Config</strong>: add your home WiFi and click <strong>Save All &amp; Reboot</strong>. The hotspot leaves the <code>MMDVM-Setup</code> network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <code>http://esp32-mmdvm.local</code> (or the IP address shown on the device screen). If it cannot join your WiFi, <code>MMDVM-Setup</code> comes back after a few attempts.</li>
   </ol>
@@ -118,6 +132,7 @@
     <li><strong>Connection fails:</strong> unplug, hold BOOT while plugging in again, then retry.</li>
     <li class="board-tft"><strong>Screen stays black:</strong> did you select the board preset and save (step 2.3)?</li>
     <li class="board-eth"><strong>OLED stays dark:</strong> make sure you picked the ETH-Elite above, not the TFT version.</li>
+    <li class="board-s3oled"><strong>Modem not detected:</strong> check the wiring (RX/TX crossed between ESP32 and modem board, BOOT0/RESET connected too — not just the UART, shared GND, modem on its own 5V) and that the board preset is selected under Modem Settings.</li>
     <li class="board-tft"><strong>Want the original firmware back?</strong> A full dump of the seller's factory firmware, shared by a fellow radio amateur, is
       <a href="https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica/releases">here</a> (not made or supported by us). Flash it with the
       <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/FLASH-TFT.md#back-to-the-factory-firmware">steps in the guide</a>.</li>
@@ -135,10 +150,21 @@
 </footer>
 
 <script>
+  var BOARD_MANIFEST = {
+    eth:      'manifest_eth_elite.json',
+    tft19:    'manifest_tft.json',
+    tdisplay: 'manifest_tft.json',
+    s3oled16: 'manifest_s3_oled_16mb.json',
+    s3oled8:  'manifest_s3_oled_8mb.json'
+  };
+  var TFT_VALUES = ['tft19', 'tdisplay'];
+  var S3OLED_VALUES = ['s3oled16', 's3oled8'];
+
   function pickBoard(v) {
-    document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (v !== 'tft'); });
+    document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (TFT_VALUES.indexOf(v) === -1); });
     document.querySelectorAll('.board-eth').forEach(function (e) { e.hidden = (v !== 'eth'); });
-    document.getElementById('installer').setAttribute('manifest', v === 'eth' ? 'manifest_eth_elite.json' : 'manifest_tft.json');
+    document.querySelectorAll('.board-s3oled').forEach(function (e) { e.hidden = (S3OLED_VALUES.indexOf(v) === -1); });
+    document.getElementById('installer').setAttribute('manifest', BOARD_MANIFEST[v]);
   }
   pickBoard(document.getElementById('board').value);
 </script>

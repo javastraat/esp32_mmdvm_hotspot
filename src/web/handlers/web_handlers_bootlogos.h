@@ -11,8 +11,9 @@
 /*
  * web_handlers_bootlogos.h — Bootlogos Package Installer Routes
  *
- * Downloads bootlogos.zip from GitHub and extracts the .bin files
- * into /bootlogos on either LittleFS (internal flash) or SD card.
+ * Downloads the boot logo ZIP from GitHub and extracts the .bin files onto
+ * either LittleFS (internal flash) or SD card — the OLED pack (/bootlogos)
+ * or the TFT colour pack (/bootlogos_tft), picked at compile time by board type.
  *
  * Routes:
  *   POST /api/bootlogos/install?target=littlefs|sdcard
