@@ -21,6 +21,10 @@
 #include "src/mmdvm/mmdvm_dmr.h"
 #include <Preferences.h>
 
+extern int mmdvmTxLevel;
+// TX level byte for CMD_SET_CONFIG (MMDVM_HS: deviation = nominal * level / 128)
+uint8_t modemTxLevelByte() { return (uint8_t)constrain(mmdvmTxLevel, 0, 255); }
+
 // Global modem state
 bool mmdvmReady = false;
 bool mmdvmWakeupActive = false;
@@ -538,14 +542,17 @@ void setupMMDVM()
   config[20] = 0x00;
   config[22] = 0x00;
 
-  // Bytes 9-21: TX levels for each mode (set to 0xFF for max)
-  config[9] = 0xFF;   // D-Star
-  config[10] = 0xFF;  // DMR
-  config[11] = 0xFF;  // YSF
-  config[12] = 0xFF;  // P25
-  config[15] = 0xFF;  // NXDN
-  config[17] = 0xFF;  // POCSAG
-  config[21] = 0xFF;  // M17
+  // Bytes 9-21: TX level of each mode. MMDVM_HS scales the deviation by level/128, so 128 is the
+  // nominal deviation; 0xFF (as before) nearly doubled it and radios decoded the hotspot badly
+  // (choppy audio, no caller shown). The level saved in Modem Settings (default 128) is used.
+  const uint8_t txl = modemTxLevelByte();
+  config[9] = txl;   // D-Star
+  config[10] = txl;  // DMR
+  config[11] = txl;  // YSF
+  config[12] = txl;  // P25
+  config[15] = txl;  // NXDN
+  config[17] = txl;  // POCSAG
+  config[21] = txl;  // M17
 
   addLogMessage("[MODEM Task] Setting configuration - Mode: " + modeStr + ", Color Code: " + String(dmrColorCode));
   publishMqtt(mqttModemTaskTopic.c_str(),
@@ -698,9 +705,10 @@ static void restoreModemAfterCwid()
   config[3]  = MODE_IDLE;
   config[4]  = 0xFF; config[5]  = 0xFF;
   config[6]  = dmrColorCode;
-  config[9]  = 0xFF; config[10] = 0xFF; config[11] = 0xFF;
-  config[12] = 0xFF; config[15] = 0xFF; config[17] = 0xFF;
-  config[21] = 0xFF;
+  const uint8_t txl = modemTxLevelByte();
+  config[9]  = txl; config[10] = txl; config[11] = txl;
+  config[12] = txl; config[15] = txl; config[17] = txl;
+  config[21] = txl;
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
   sendMMDVMCommand(CMD_SET_CONFIG, config, 23);
   waitForModemAck(1000);

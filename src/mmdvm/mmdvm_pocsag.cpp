@@ -251,10 +251,10 @@ void setModemPocsagMode()
   cfg[3]  = MODE_IDLE;       // modemState = IDLE (won't call io.ifConf, won't reset ADF7021)
   cfg[4]  = 0xFF;  cfg[5]  = 0xFF;
   cfg[6]  = dmrColorCode;
-  cfg[9]  = 0xFF;  cfg[10] = 0xFF; cfg[11] = 0xFF;
-  cfg[12] = 0xFF;  cfg[15] = 0xFF;
+  cfg[9]  = modemTxLevelByte();  cfg[10] = modemTxLevelByte(); cfg[11] = modemTxLevelByte();
+  cfg[12] = modemTxLevelByte();  cfg[15] = modemTxLevelByte();
   cfg[17] = 128;   // POCSAG TX level (max)
-  cfg[21] = 0xFF;
+  cfg[21] = modemTxLevelByte();
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read(); // flush before SET_CONFIG
   sendMMDVMCommand(CMD_SET_CONFIG, cfg, 23);
   if (!waitForModemAck(1000)) {
@@ -366,9 +366,9 @@ static void restoreModemAfterPocsag()
   config[3] = MODE_IDLE;
   config[4] = 0xFF;  config[5] = 0xFF;
   config[6] = dmrColorCode;
-  config[9] = 0xFF; config[10] = 0xFF; config[11] = 0xFF;
-  config[12] = 0xFF; config[15] = 0xFF; config[17] = 0xFF;
-  config[21] = 0xFF;
+  config[9] = modemTxLevelByte(); config[10] = modemTxLevelByte(); config[11] = modemTxLevelByte();
+  config[12] = modemTxLevelByte(); config[15] = modemTxLevelByte(); config[17] = modemTxLevelByte();
+  config[21] = modemTxLevelByte();
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read(); // flush before SET_CONFIG
   sendMMDVMCommand(CMD_SET_CONFIG, config, 23);
   waitForModemAck(1000);
