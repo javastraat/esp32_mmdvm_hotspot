@@ -280,7 +280,7 @@ String getSystemInfoPageHTML()
   html += "<div class='metric'><span class='metric-label'>Arduino Core:</span><span class='metric-value'>" + String(ESP_ARDUINO_VERSION_STR) + "</span></div>";
 #endif
 
-  // If you have FIRMWARE_VERSION defined in config.h, uncomment this:
+  // FIRMWARE_VERSION is only in include/version.h (included by system_firmware.cpp); use firmwareVersion:
   // html += "<div class='metric'><span class='metric-label'>Firmware Version:</span><span class='metric-value'>" + String(FIRMWARE_VERSION) + "</span></div>";
 
   html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(__DATE__) + " " + String(__TIME__) + "</span></div>";

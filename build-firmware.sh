@@ -14,7 +14,9 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-CONFIG_FILE="include/config.h"
+# The version lives in its own header that only system_firmware.cpp includes: changing it recompiles
+# one file + link, not the whole firmware (config.h is included by ~60 files)
+VERSION_FILE="include/version.h"
 NORMAL_VERSION_SUFFIX="ESP32"
 BETA_VERSION_SUFFIX="ESP32_BETA"
 NO_PUSH=false  # Default: push to git
@@ -58,15 +60,15 @@ get_version_date() {
     date +%Y%m%d
 }
 
-# Function to update version in config.h
+# Function to update version in version.h
 update_version() {
     local version_string="$1"
-    local backup_file="${CONFIG_FILE}.bak"
+    local backup_file="${VERSION_FILE}.bak"
 
     print_info "Updating version to: $version_string"
 
     # Create backup
-    cp "$CONFIG_FILE" "$backup_file"
+    cp "$VERSION_FILE" "$backup_file"
 
     # Update the version line
     # Comment out the non-matching version and uncomment/update the matching one
@@ -78,7 +80,7 @@ update_version() {
             -e '/^#define FIRMWARE_VERSION.*_ESP32"/s/^#define/\/\/#define/' \
             -e '/FIRMWARE_VERSION.*_ESP32_BETA"/s/^\/\///' \
             -e '/FIRMWARE_VERSION.*_ESP32_BETA"/s/"[^"]*"/"'"$version_string"'"/' \
-            "$CONFIG_FILE"
+            "$VERSION_FILE"
     else
         # Building normal version
         # 1. Uncomment and update normal ESP32 version (ends with _ESP32" not _ESP32_BETA")
@@ -87,20 +89,20 @@ update_version() {
             -e '/FIRMWARE_VERSION.*_ESP32"/s/^\/\///' \
             -e '/FIRMWARE_VERSION.*_ESP32"/s/"[^"]*"/"'"$version_string"'"/' \
             -e '/^#define FIRMWARE_VERSION.*_ESP32_BETA"/s/^#define/\/\/#define/' \
-            "$CONFIG_FILE"
+            "$VERSION_FILE"
     fi
 
     # Remove the temp file created by sed on macOS
-    rm -f "${CONFIG_FILE}.tmp"
+    rm -f "${VERSION_FILE}.tmp"
 
-    print_success "Version updated in $CONFIG_FILE"
+    print_success "Version updated in $VERSION_FILE"
 }
 
-# Function to restore config.h from backup
+# Function to restore version.h from backup
 restore_config() {
-    if [ -f "${CONFIG_FILE}.bak" ]; then
-        print_info "Restoring original config.h"
-        mv "${CONFIG_FILE}.bak" "$CONFIG_FILE"
+    if [ -f "${VERSION_FILE}.bak" ]; then
+        print_info "Restoring original version.h"
+        mv "${VERSION_FILE}.bak" "$VERSION_FILE"
     fi
 }
 
@@ -133,7 +135,7 @@ copy_binary() {
     print_success "Binary copied to $output_file"
 }
 
-# Function to build the TFT firmware (PlatformIO, same config.h version string) and copy it
+# Function to build the TFT firmware (PlatformIO, same version.h version string) and copy it
 build_tft() {
     local output_file="$1"
     if [ "$NO_TFT" = true ]; then
@@ -178,7 +180,7 @@ build_tft_commercial() {
     print_success "TFT-commercial USB flash image copied to $factory_file"
 }
 
-# Function to build the S3-OLED firmware (PlatformIO, same config.h version string) and copy it.
+# Function to build the S3-OLED firmware (PlatformIO, same version.h version string) and copy it.
 # UNTESTED on M0FXB's own board as of 2026-12-07 — confirmed only on a separate test T8-S3.
 build_s3_oled() {
     local output_file="$1"
@@ -238,8 +240,22 @@ build_eth_factory() {
         print_warning "Skipping ETH-Elite USB image (--no-tft): $factory_file is NOT updated"
         return
     fi
-    print_info "Building ETH-Elite bootloader + partition table (PlatformIO env eth-elite)..."
-    "$PIO" run -e eth-elite
+    # Only the bootloader + partition table are used from this env (the app comes from arduino-cli), and
+    # they don't depend on the firmware version: skip the full compile while they're newer than
+    # everything they're built from. Delete .pio/build/eth-elite to force a rebuild.
+    local need_pio=false
+    for f in "$pio_dir/bootloader.bin" "$pio_dir/partitions.bin"; do
+        if [ ! -f "$f" ]; then need_pio=true; fi
+        for src in platformio.ini boards/ethelite_16MB.csv boards/mmdvm.json; do
+            if [ "$src" -nt "$f" ]; then need_pio=true; fi
+        done
+    done
+    if [ "$need_pio" = true ]; then
+        print_info "Building ETH-Elite bootloader + partition table (PlatformIO env eth-elite)..."
+        "$PIO" run -e eth-elite
+    else
+        print_info "ETH-Elite bootloader + partition table up to date (no PlatformIO compile needed)"
+    fi
     "$pio_py" "$esptool" --chip esp32s3 merge_bin -o "$factory_file" \
         --flash_mode dio --flash_freq 80m --flash_size 16MB \
         0x0 "$pio_dir/bootloader.bin" 0x8000 "$pio_dir/partitions.bin" 0xe000 "$boot_app0" 0x10000 "$app_file"
@@ -325,7 +341,7 @@ build_normal() {
     print_info "========================================="
     echo ""
 
-    # Update version in config.h
+    # Update version in version.h
     update_version "$version_string"
 
     # Clean and compile
@@ -384,7 +400,7 @@ build_normal() {
     fi
 
     # Clean up backup file
-    rm -f "${CONFIG_FILE}.bak"
+    rm -f "${VERSION_FILE}.bak"
 
     print_success "Normal firmware build completed!"
 }
@@ -407,7 +423,7 @@ build_beta() {
     print_info "========================================="
     echo ""
 
-    # Update version in config.h
+    # Update version in version.h
     update_version "$version_string"
 
     # Clean and compile
@@ -464,7 +480,7 @@ build_beta() {
     fi
 
     # Clean up backup file
-    rm -f "${CONFIG_FILE}.bak"
+    rm -f "${VERSION_FILE}.bak"
 
     print_success "Beta firmware build completed!"
 }
@@ -479,7 +495,7 @@ build_both() {
     build_beta
 
     # Clean up backup file
-    rm -f "${CONFIG_FILE}.bak"
+    rm -f "${VERSION_FILE}.bak"
 
     echo ""
     print_success "========================================="

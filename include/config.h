@@ -16,9 +16,8 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-// Firmware version
-//#define FIRMWARE_VERSION "20261207_ESP32"
-#define FIRMWARE_VERSION "20261207_ESP32_BETA"
+// Firmware version: in include/version.h (only system_firmware.cpp includes it, so a version
+// change does not recompile everything that includes this file)
 
 // ========================================
 // Default User Settings

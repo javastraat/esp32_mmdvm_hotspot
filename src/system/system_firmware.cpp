@@ -20,6 +20,7 @@
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 #include <Preferences.h>
+#include "include/version.h"   // FIRMWARE_VERSION (only included here, see version.h)
 
 extern String mqttArduinoOtaTaskTopic; // MQTT topic for firmware task status updates
 
