@@ -278,8 +278,12 @@ On connect the device publishes an announce message listing all available comman
 
 ## RTOS Architecture
 
-The firmware runs on FreeRTOS with tasks pinned to specific cores:
+The firmware runs on FreeRTOS with tasks pinned to specific cores, keeping modem/RF timing isolated from networking and the web interface:
 
+| Core | Tasks |
+|---|---|
+| **Core 1** — modem and RF-driven protocols, never blocked by network/web work | MODEM, DMR, D-Star, YSF, P25, NXDN, POCSAG, TFT display (TFT boards), Serial (Improv Wi-Fi) |
+| **Core 0** — networking, storage and services | WiFi, Ethernet, Web Server, OLED display, SD Card, NTP, ArduinoOTA, DAPNET, MQTT, Telegram, WireGuard, ESP-NOW, Sensor, LED |
 
 A separate low-priority **DMR Database** task runs on Core 0 and performs blocking SQLite / HTTP lookups asynchronously so DMR keepalives are never delayed.
 
