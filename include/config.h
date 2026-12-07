@@ -172,6 +172,12 @@ const int WEB_SERVER_PORT = 80;
 // #define DMR_SERVER "45.248.50.1"   // BrandMeister Australia
 #define DMR_SERVER "api.brandmeister.network"  // Main BrandMeister hub
 #define DMR_PORT 62031    // BrandMeister default port
+
+// Net->RF pacing. 1: send a frame only when the modem reports room in its DMR queue (GET_STATUS),
+// like the factory firmware of the 1.9" TFT hotspot. 0: legacy fixed 55 ms timer.
+#ifndef DMR_TX_FLOW_CONTROL
+#define DMR_TX_FLOW_CONTROL 1
+#endif
 #define DMR_LOCAL_PORT 0  // Local UDP port for hotspot (0 = ephemeral port for NAT compatibility)
 // Your DMR credentials
 #define DMR_PASSWORD "passw0rd"  // Your hotspot password from BrandMeister
