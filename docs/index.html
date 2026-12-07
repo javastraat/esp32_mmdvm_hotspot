@@ -90,7 +90,7 @@
   <ul>
     <li>Flashing <strong>erases all settings</strong> (WiFi, callsign, DMR ID, passwords). Write them down first.</li>
     <li>Use <strong>Chrome or Edge</strong> on a computer, and a USB-C <strong>data</strong> cable (some cables only charge).</li>
-    <li class="board-tft">Never use the "Update" button of the <em>factory</em> firmware: it installs the OLED build and the screen goes dark.</li>
+    <li class="board-tft19">Never use the "Update" button of the <em>factory</em> firmware: it installs the OLED build and the screen goes dark.</li>
   </ul>
 </div>
 
@@ -98,7 +98,7 @@
   <h2>1. Connect and install</h2>
   <ol>
     <li>Unplug the USB cable. Press and hold the <strong>BOOT</strong> button, plug the cable in, then release.
-        <span class="board-tft">On the 1.9" TFT hotspot this is also the push button of the knob.</span>
+        <span class="board-tft19">On the 1.9" TFT hotspot this is also the push button of the knob.</span>
         The screen may stay dark, that is normal.</li>
     <li>Click the button, pick the serial port of the device, and keep <strong>Erase device</strong> ticked.</li>
   </ol>
@@ -122,7 +122,7 @@
     <li><strong>Modes &rarr; DMR Mode</strong>: tick <strong>Enable DMR</strong>, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>), then save.</li>
     <li><strong>Last:</strong> <strong>Network &rarr; WiFi Config</strong>: add your home WiFi and click <strong>Save All &amp; Reboot</strong>. The hotspot leaves the <code>MMDVM-Setup</code> network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <code>http://esp32-mmdvm.local</code> (or the IP address shown on the device screen). If it cannot join your WiFi, <code>MMDVM-Setup</code> comes back after a few attempts.</li>
   </ol>
-  <p class="board-tft">If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
+  <p class="board-tft19">If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
 </div>
 
 <div class="card">
@@ -133,7 +133,7 @@
     <li class="board-tft"><strong>Screen stays black:</strong> did you select the board preset and save (step 2.3)?</li>
     <li class="board-eth"><strong>OLED stays dark:</strong> make sure you picked the ETH-Elite above, not the TFT version.</li>
     <li class="board-s3oled"><strong>Modem not detected:</strong> check the wiring (RX/TX crossed between ESP32 and modem board, BOOT0/RESET connected too — not just the UART, shared GND, modem on its own 5V) and that the board preset is selected under Modem Settings.</li>
-    <li class="board-tft"><strong>Want the original firmware back?</strong> A full dump of the seller's factory firmware, shared by a fellow radio amateur, is
+    <li class="board-tft19"><strong>Want the original firmware back?</strong> A full dump of the seller's factory firmware, shared by a fellow radio amateur, is
       <a href="https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica/releases">here</a> (not made or supported by us). Flash it with the
       <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/FLASH-TFT.md#back-to-the-factory-firmware">steps in the guide</a>.</li>
     <li><strong>Prefer the command line?</strong> See the
@@ -162,6 +162,7 @@
 
   function pickBoard(v) {
     document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (TFT_VALUES.indexOf(v) === -1); });
+    document.querySelectorAll('.board-tft19').forEach(function (e) { e.hidden = (v !== 'tft19'); });
     document.querySelectorAll('.board-eth').forEach(function (e) { e.hidden = (v !== 'eth'); });
     document.querySelectorAll('.board-s3oled').forEach(function (e) { e.hidden = (S3OLED_VALUES.indexOf(v) === -1); });
     document.getElementById('installer').setAttribute('manifest', BOARD_MANIFEST[v]);
