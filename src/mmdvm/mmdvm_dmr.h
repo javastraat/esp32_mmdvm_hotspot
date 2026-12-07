@@ -67,6 +67,12 @@ extern volatile bool dmrRfRxActive;
 // ~2 s from the user's own DMR ID to TG 9 on TS2 (silent voice), see mmdvm_dmr.cpp
 extern volatile bool dmrTestTxRequested;
 
+// Disconnect talkgroups: the DMR task sends a call to 4000 to the master (private call on
+// BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Safe to call from any task (web, menu).
+void dmrRequestUnlink();
+extern bool dmrSingleTg;                     // NVS "dmr_single": one talkgroup at a time (default off)
+extern uint32_t dmrLinkedTg[3];              // last group called from the radio per slot (0 = none)
+
 // millis() of the last DMRD packet sent to / received from the network (0 = none yet), for the
 // TFT data arrows. Keepalives and login packets do not count.
 extern volatile unsigned long dmrLastNetTxMs;

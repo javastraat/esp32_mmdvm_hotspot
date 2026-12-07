@@ -33,6 +33,8 @@ extern bool modeDmrEnabled;
 extern bool dmrServerEspNow;
 extern uint32_t userDmrId;
 extern String userCallsign;
+extern bool dmrSingleTg;
+extern uint32_t dmrLinkedTg[3];
 
 String getModeDmrPageHTML()
 {
@@ -113,6 +115,23 @@ String getModeDmrPageHTML()
   html += "</div>";
   html += "</form>";
   html += "<div id='network-status' style='margin-top:10px;padding:10px;display:none;'></div>";
+  html += "</div>";
+
+  // Card: talkgroups (drop the dynamic talkgroups without a 4000 contact on the radio)
+  html += "<div class='card'>";
+  html += "<h3>Talkgroups</h3>";
+  html += "<p>Last talkgroup called from your radio: <b>" +
+          String(dmrLinkedTg[2] ? "TG " + String(dmrLinkedTg[2]) : String("none")) + "</b></p>";
+  html += "<p>Disconnect drops the dynamic talkgroups on the network, the same as calling 4000 from the radio "
+          "(useful when the radio has no 4000 contact).</p>";
+  html += "<div class='action-buttons-vertical'>";
+  html += "<button class='btn btn-danger' type='button' onclick='dmrUnlink()'>Disconnect talkgroups (4000)</button>";
+  html += "</div>";
+  html += "<div class='metric' style='margin-top:12px;'><span class='metric-label'>One talkgroup at a time:</span>";
+  html += "<label class='switch'><input type='checkbox' id='dmr-single'" + String(dmrSingleTg ? " checked" : "") +
+          " onchange='dmrSingle(this.checked)'><span class='slider'></span></label></div>";
+  html += "<p style='font-size:0.85em;opacity:0.8;'>When your radio calls a different talkgroup, the hotspot "
+          "sends 4000 after that call and links the new one again, so only the new one stays linked.</p>";
   html += "</div>";
 
   // Card 3: test transmission (TX path check without a network call)
@@ -254,6 +273,8 @@ String getModeDmrPageHTML()
   html += "  });\n";
   html += "}\n";
 
+  html += "function dmrUnlink() { fetch('/api/dmr-unlink', {method:'POST'}).then(function(r){return r.text();}).then(showAlert); }\n";
+  html += "function dmrSingle(on) { fetch('/api/dmr-single?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
   html += "function dmrTestTx() {\n";
   html += "  showConfirm('Transmit a DMR test now?<br><br>From " + userCallsign + " (" + String(userDmrId) + ") to TG 9, TS2, about 2 seconds.<br><br>Set your radio to TS2 / TG 9 and listen.', function() {\n";
   html += "    fetch('/api/dmr-test-tx', {method: 'POST'}).then(r => r.text()).then(msg => { showAlert(msg); });\n";
