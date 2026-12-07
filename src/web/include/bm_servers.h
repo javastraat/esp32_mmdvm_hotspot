@@ -65,7 +65,9 @@ const BMServer bmServers[] = {
   {"5151.master.brandmeister.network", "BM_5151_Philippines"},
   {"6551.master.brandmeister.network", "BM_6551_South_Africa"},
   {"7242.master.brandmeister.network", "BM_7242_Brazil"},
-  {"7301.master.brandmeister.network", "BM_7301_Chile"}
+  {"7301.master.brandmeister.network", "BM_7301_Chile"},
+  // Other Homebrew networks (same login as BrandMeister: DMR ID + hotspot password from their self-care page)
+  {"tgif.network", "TGIF_Network"},
 };
 const int bmServerCount = sizeof(bmServers) / sizeof(bmServers[0]);
 
