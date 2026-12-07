@@ -43,4 +43,12 @@ bool         wifiRequestTry(const String &ssid, const String &pass);
 WifiTryState wifiTryState();
 void         wifiTryClear();   // back to idle after the result was reported
 
+// One-off switch to a different saved slot (TFT Wi-Fi networks screen): connects to that slot
+// directly instead of the usual try-all-slots order. wifiRequestSwitch() returns false while an
+// earlier switch is still running.
+enum WifiSwitchState : uint8_t { WIFI_SWITCH_IDLE, WIFI_SWITCH_REQUESTED, WIFI_SWITCH_BUSY, WIFI_SWITCH_OK, WIFI_SWITCH_FAILED };
+bool            wifiRequestSwitch(int slot);
+WifiSwitchState wifiSwitchState();
+void            wifiSwitchClear();   // back to idle after the result was reported
+
 #endif // SYSTEM_WIFI_H

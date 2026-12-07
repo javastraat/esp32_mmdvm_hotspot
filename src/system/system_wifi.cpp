@@ -71,6 +71,33 @@ void wifiTryClear()
 
 static bool tryRequested() { return tryState.load() == WIFI_TRY_REQUESTED; }
 
+// Switch to a different saved slot (TFT Wi-Fi networks screen, idea from fernandofatech's
+// Community Edition fork). Same hand-over pattern as the Improv try above, just a slot index
+// instead of new credentials.
+static std::atomic<uint8_t> switchState{WIFI_SWITCH_IDLE};
+static int switchSlot = -1;
+
+bool wifiRequestSwitch(int slot)
+{
+  uint8_t st = switchState.load();
+  if (st == WIFI_SWITCH_REQUESTED || st == WIFI_SWITCH_BUSY)
+    return false;
+  switchSlot = slot;
+  switchState.store(WIFI_SWITCH_REQUESTED);
+  return true;
+}
+
+WifiSwitchState wifiSwitchState() { return (WifiSwitchState)switchState.load(); }
+
+void wifiSwitchClear()
+{
+  uint8_t st = switchState.load();
+  if (st == WIFI_SWITCH_OK || st == WIFI_SWITCH_FAILED)
+    switchState.store(WIFI_SWITCH_IDLE);
+}
+
+static bool switchRequested() { return switchState.load() == WIFI_SWITCH_REQUESTED; }
+
 /*
  * Add fallback DNS server (called after DHCP completes)
  */
@@ -292,6 +319,17 @@ static void handleTryRequest()
   tryState.store(WIFI_TRY_OK);
 }
 
+static void handleSwitchRequest()
+{
+  switchState.store(WIFI_SWITCH_BUSY);
+  int slot = switchSlot;
+  addLogMessage("[WiFi Task] Switching to slot " + String(slot) + " (TFT menu)");
+  bool ok = tryConnectSlot(slot);
+  if (ok) onWiFiConnected();
+  else addLogMessage("[WiFi Task] Switch to slot " + String(slot) + " failed, keeping the old connection");
+  switchState.store(ok ? WIFI_SWITCH_OK : WIFI_SWITCH_FAILED);
+}
+
 /*
  * TASK: WiFi Connection Monitor
  * Priority: High - Network connectivity is important
@@ -331,6 +369,14 @@ void wifiTask(void *parameter)
     if (tryRequested())
     {
       handleTryRequest();
+      if (WiFi.status() == WL_CONNECTED)
+        retryCount = 0;
+    }
+
+    // Switch to a different saved slot (TFT Wi-Fi networks screen)
+    if (switchRequested())
+    {
+      handleSwitchRequest();
       if (WiFi.status() == WL_CONNECTED)
         retryCount = 0;
     }

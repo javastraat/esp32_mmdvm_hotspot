@@ -14,6 +14,10 @@
  * Panel initialisation sequence for the T-Display-S3 (ST7789, 170x320) from LilyGO's official
  * T-Display-S3 repository (https://github.com/Xinyuan-LilyGO/T-Display-S3), Copyright (c) LilyGO,
  * MIT license. Library: GFX Library for Arduino (Arduino_GFX), BSD license.
+ *
+ * Radio setup, Wi-Fi networks and Web page (QR code) menu screens: the idea and layout are from
+ * fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce),
+ * reimplemented here against our own menu/event architecture and backends.
  */
 
 #include "src/display/tft_display.h"
@@ -34,6 +38,8 @@
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows)
 #include "src/services/service_mqtt.h"  // publishMqtt (battery)
+#include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
+#include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -1010,15 +1016,19 @@ static bool drawVoiceActivityScreen(int pulse) {
 // ------------------------------------------ Task -----------------------------------------------
 
 // Pages (button 2 / encoder cycles): main (live call / last heard), recent calls, status.
-// System, Send CW ID and About are menu-only (long-press button 1 opens the menu, same long-press
+// Everything in MenuItem is menu-only (long-press button 1 opens the menu, same long-press
 // closes it again from anywhere inside it) — see ScreenMode below.
 static const int PAGE_COUNT = 3;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, About };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, About };
 static ScreenMode mode = ScreenMode::Normal;
-static const char *MENU_ITEMS[] = { "System", "Send CW ID", "About" };   // About always last
+// Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
+enum MenuItem { MI_SYSTEM, MI_RADIO, MI_WIFI, MI_QR, MI_CWID, MI_ABOUT, MI_COUNT };
+static const char *MENU_ITEMS[] = { "System", "Radio setup", "Wi-Fi networks", "Web page (QR code)",
+                                     "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
+static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 static int menuIndex = 0;
 
 static int pulsePhase = 0;
@@ -1027,15 +1037,15 @@ static bool appliedFlip = false;   // rotation currently set on the panel (setti
 static void drawMenuPage() {
   g->fillScreen(C_BG);
   drawHeader("MENU", true);
-  int16_t y = 36;
+  int16_t y = 30;
   for (int i = 0; i < MENU_COUNT; i++) {
     bool sel = (i == menuIndex);
-    if (sel) g->fillRect(10, y - 3, g->width() - 20, 18, C_BAR);
+    if (sel) g->fillRect(10, y - 3, g->width() - 20, 17, C_BAR);
     g->setTextSize(1);
     g->setTextColor(sel ? RGB565_WHITE : C_MUTED);
     g->setCursor(20, y + 2);
     g->print(MENU_ITEMS[i]);
-    y += 24;
+    y += 19;
   }
   centerText("Turn=select  Push=open  Hold=back", g->height() - 24, 1, C_DIM);
   flush();
@@ -1058,13 +1068,153 @@ static void drawAboutPage() {
   flush();
 }
 
+// ---- Radio setup: what to program in the radio's channel ---------------------------------------
+static void drawRadioPage() {
+  extern uint32_t dmrRxFreq, dmrTxFreq, userDmrId;
+  extern uint8_t dmrColorCode;
+  g->fillScreen(C_BG);
+  drawHeader("RADIO SETUP", false);
+  auto mhz = [](uint32_t hz) { char b[16]; snprintf(b, sizeof(b), "%lu.%04lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 100)); return String(b); };
+  bool simplex = dmrRxFreq == dmrTxFreq;
+  auto row = [&](int y, const char *k, const String &v, uint8_t size, uint16_t c) {
+    g->setTextSize(1); g->setTextColor(C_MUTED); g->setCursor(8, y + (size > 1 ? 4 : 0)); g->print(k);
+    printFit(v, 100, y, size, c, size > 1 ? 16 : 36);
+  };
+  if (simplex) row(28, "Frequency", mhz(dmrRxFreq) + " MHz", 2, C_GREEN);
+  else {
+    row(28, "Radio RX", mhz(dmrTxFreq) + " MHz", 2, C_GREEN);   // the radio listens to what the hotspot sends
+    row(48, "Radio TX", mhz(dmrRxFreq) + " MHz", 2, C_GREEN);
+  }
+  int y = simplex ? 52 : 72;
+  row(y,      "Color code", String(dmrColorCode), 2, RGB565_WHITE);
+  row(y + 22, "Time slot",  simplex ? String("2") : String("1 or 2"), 2, RGB565_WHITE);
+  row(y + 44, "Your ID",    String(userDmrId) + "  " + (userCallsign.length() ? userCallsign : String("NOCALL")), 1, C_MUTED);
+  centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
+  drawFooter();
+  flush();
+}
+
+// ---- Wi-Fi networks: the saved slots, signal from a scan, push to connect ----------------------
+#define WIFI_SLOT_COUNT 6
+extern String wifiSlotLabel[WIFI_SLOT_COUNT];
+extern String wifiSlotSsid[WIFI_SLOT_COUNT];
+static int wifiSel = 0;                                  // index among the saved (non-empty) slots
+static int8_t wifiRssi[WIFI_SLOT_COUNT];                  // 0 = not seen in the scan
+static bool wifiScanning = false;
+static int wifiConnectingSlot = -1;                       // slot being tried, -1 = none
+
+static int wifiSavedSlots(int *slots) {
+  int n = 0;
+  for (int i = 0; i < WIFI_SLOT_COUNT; i++) if (wifiSlotSsid[i].length()) slots[n++] = i;
+  return n;
+}
+
+static void wifiStartScan() {
+  memset(wifiRssi, 0, sizeof(wifiRssi));
+  wifiScanning = WiFi.scanNetworks(true /* async */, false) == WIFI_SCAN_RUNNING;
+}
+
+static void wifiPollScan() {
+  if (!wifiScanning) return;
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_RUNNING) return;
+  wifiScanning = false;
+  for (int k = 0; k < n; k++)
+    for (int i = 0; i < WIFI_SLOT_COUNT; i++)
+      if (wifiSlotSsid[i].length() && WiFi.SSID(k) == wifiSlotSsid[i] && (wifiRssi[i] == 0 || WiFi.RSSI(k) > wifiRssi[i]))
+        wifiRssi[i] = WiFi.RSSI(k);
+  WiFi.scanDelete();
+}
+
+static void drawWifiPage() {
+  wifiPollScan();
+  if (wifiConnectingSlot >= 0) {
+    WifiSwitchState st = wifiSwitchState();
+    if (st == WIFI_SWITCH_OK || st == WIFI_SWITCH_FAILED) { wifiSwitchClear(); wifiConnectingSlot = -1; }
+  }
+  int slots[WIFI_SLOT_COUNT];
+  int n = wifiSavedSlots(slots);
+  g->fillScreen(C_BG);
+  drawHeader("WI-FI", true);
+  bool sta = WiFi.status() == WL_CONNECTED;
+  if (n == 0) {
+    centerText("No saved networks", 60, 1, C_MUTED);
+    centerText("Add them on the web page (Wi-Fi)", 80, 1, C_DIM);
+  }
+  for (int i = 0; i < n; i++) {
+    int s = slots[i];
+    int16_t y = 28 + i * 18;
+    bool sel = i == wifiSel;
+    bool cur = sta && WiFi.SSID() == wifiSlotSsid[s];
+    if (sel) g->fillRoundRect(2, y - 5, g->width() - 4, 18, 3, C_BAR);
+    g->fillCircle(10, y + 3, 3, cur ? C_GREEN : C_ICON_OFF);
+    String name = wifiSlotLabel[s].length() ? wifiSlotLabel[s] + " (" + wifiSlotSsid[s] + ")" : wifiSlotSsid[s];
+    printFit(name, 20, y, 1, sel ? RGB565_WHITE : C_MUTED, 34);
+    String sig = wifiConnectingSlot == s ? String("connecting") : wifiScanning ? String("...")
+               : wifiRssi[s] ? String(wifiRssi[s]) + " dBm" : String("not seen");
+    printFit(sig, 236, y, 1, wifiConnectingSlot == s ? C_ORANGE : wifiRssi[s] ? C_GREEN : C_DIM, 14);
+  }
+  centerText("turn: move   push: connect   hold: back", g->height() - 24, 1, C_DIM);
+  drawFooter();
+  flush();
+}
+
+// ---- Web page QR code: point the phone camera at the screen, no IP to type ----------------------
+static uint8_t qrBits[57 * 57 / 8 + 1];
+static int qrSize = 0;
+static void qrCapture(esp_qrcode_handle_t q) {
+  qrSize = esp_qrcode_get_size(q);
+  memset(qrBits, 0, sizeof(qrBits));
+  for (int y = 0; y < qrSize; y++)
+    for (int x = 0; x < qrSize; x++)
+      if (esp_qrcode_get_module(q, x, y)) { int k = y * qrSize + x; qrBits[k >> 3] |= 1 << (k & 7); }
+}
+
+static void drawQrPage() {
+  extern String mdnsHostname;
+  bool ap = !(WiFi.getMode() & WIFI_MODE_STA) || WiFi.status() != WL_CONNECTED;
+  String ip = (ap ? WiFi.softAPIP() : WiFi.localIP()).toString();
+  String url = "http://" + ip + "/";
+  esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
+  cfg.display_func = qrCapture;
+  cfg.max_qrcode_version = 10;
+  qrSize = 0;
+  esp_qrcode_generate(&cfg, url.c_str());
+  g->fillScreen(C_BG);
+  drawHeader("WEB PAGE", false);
+  if (qrSize > 0) {
+    int scale = min(4, 130 / (qrSize + 4));
+    int side = (qrSize + 4) * scale, x0 = 8, y0 = 26;
+    g->fillRect(x0, y0, side, side, RGB565_WHITE);
+    for (int y = 0; y < qrSize; y++)
+      for (int x = 0; x < qrSize; x++) {
+        int k = y * qrSize + x;
+        if (qrBits[k >> 3] & (1 << (k & 7))) g->fillRect(x0 + (x + 2) * scale, y0 + (y + 2) * scale, scale, scale, RGB565(0, 0, 0));
+      }
+    int tx = x0 + side + 12;
+    g->setTextSize(1); g->setTextColor(C_MUTED);
+    g->setCursor(tx, 36); g->print("Scan with the phone");
+    g->setCursor(tx, 48); g->print("camera to open the");
+    g->setCursor(tx, 60); g->print("dashboard:");
+    g->setTextColor(C_GREEN); g->setCursor(tx, 80); g->print(ip);
+    g->setTextColor(C_DIM); g->setCursor(tx, 96); g->print(mdnsHostname + ".local");
+    if (ap) { g->setTextColor(C_ORANGE); g->setCursor(tx, 112); g->print("Join its Wi-Fi first"); }
+  }
+  centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
+  drawFooter();
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
   switch (mode) {
-    case ScreenMode::Menu:   drawMenuPage();   return;
-    case ScreenMode::System: drawSystemPage(); return;
-    case ScreenMode::About:  drawAboutPage();  return;
+    case ScreenMode::Menu:        drawMenuPage();   return;
+    case ScreenMode::System:     drawSystemPage(); return;
+    case ScreenMode::RadioSetup: drawRadioPage();  return;
+    case ScreenMode::Wifi:        drawWifiPage();   return;
+    case ScreenMode::Qr:          drawQrPage();     return;
+    case ScreenMode::About:       drawAboutPage();  return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -1282,12 +1432,23 @@ static void tftTask(void *) {
           case EV_RIGHT: menuIndex = (menuIndex + 1) % MENU_COUNT; break;
           case EV_LEFT:  menuIndex = (menuIndex + MENU_COUNT - 1) % MENU_COUNT; break;
           case EV_PUSH:
-            if (menuIndex == 1) {                      // "Send CW ID": an action, not a screen
-              cwidTestRequested = true;
-              addLogMessage("[TFT Task] CW ID triggered from the menu");
-              mode = ScreenMode::Normal;
-            } else {
-              mode = (menuIndex == 0) ? ScreenMode::System : ScreenMode::About;
+            switch ((MenuItem)menuIndex) {
+              case MI_SYSTEM: mode = ScreenMode::System; break;
+              case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
+              case MI_WIFI:
+                mode = ScreenMode::Wifi;
+                wifiSel = 0;
+                wifiConnectingSlot = -1;
+                wifiStartScan();
+                break;
+              case MI_QR:   mode = ScreenMode::Qr; break;
+              case MI_CWID:                              // an action, not a screen
+                cwidTestRequested = true;
+                addLogMessage("[TFT Task] CW ID triggered from the menu");
+                mode = ScreenMode::Normal;
+                break;
+              case MI_ABOUT: mode = ScreenMode::About; break;
+              default: break;
             }
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
@@ -1296,7 +1457,26 @@ static void tftTask(void *) {
         lastDraw = 0;
         continue;
       }
-      if (mode == ScreenMode::System || mode == ScreenMode::About) {   // viewing a menu destination
+      if (mode == ScreenMode::Wifi) {                  // Wi-Fi networks: move/connect/back
+        int slots[WIFI_SLOT_COUNT];
+        int n = wifiSavedSlots(slots);
+        switch (ev) {
+          case EV_RIGHT: if (n) wifiSel = (wifiSel + 1) % n; break;
+          case EV_LEFT:  if (n) wifiSel = (wifiSel + n - 1) % n; break;
+          case EV_PUSH:
+            if (n && wifiRequestSwitch(slots[wifiSel])) {
+              wifiConnectingSlot = slots[wifiSel];
+              addLogMessage("[TFT Task] Wi-Fi switch requested: slot " + String(wifiConnectingSlot));
+            }
+            break;
+          case EV_PUSH_LONG: mode = ScreenMode::Menu; break;   // hold: back to the list
+        }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::System || mode == ScreenMode::RadioSetup ||
+          mode == ScreenMode::Qr || mode == ScreenMode::About) {   // viewing a menu destination
         mode = (ev == EV_PUSH_LONG) ? ScreenMode::Normal : ScreenMode::Menu;  // hold = straight back, else back to the list
         lastButtonMs = millis();
         lastDraw = 0;
@@ -1310,7 +1490,7 @@ static void tftTask(void *) {
           setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
           addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
           break;
-        case EV_PUSH_LONG:                             // hold: open the menu (System / Send CW ID / About)
+        case EV_PUSH_LONG:                             // hold: open the menu
           mode = ScreenMode::Menu;
           menuIndex = 0;
           addLogMessage("[TFT Task] Menu opened");
