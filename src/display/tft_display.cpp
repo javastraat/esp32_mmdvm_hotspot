@@ -607,6 +607,7 @@ static void drawSystemPage() {
     g->print(r.value);
     y += 16;
   }
+  centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
   drawFooter();
   flush();
 }
@@ -1008,16 +1009,64 @@ static bool drawVoiceActivityScreen(int pulse) {
 
 // ------------------------------------------ Task -----------------------------------------------
 
-// Pages (button 2 cycles): main (live call / last heard), recent calls, status, system
-static const int PAGE_COUNT = 4;
+// Pages (button 2 / encoder cycles): main (live call / last heard), recent calls, status.
+// System, Send CW ID and About are menu-only (long-press button 1 opens the menu, same long-press
+// closes it again from anywhere inside it) — see ScreenMode below.
+static const int PAGE_COUNT = 3;
 static int page = 0;
+
+enum class ScreenMode { Normal, Menu, System, About };
+static ScreenMode mode = ScreenMode::Normal;
+static const char *MENU_ITEMS[] = { "System", "Send CW ID", "About" };   // About always last
+static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
+static int menuIndex = 0;
 
 static int pulsePhase = 0;
 static bool appliedFlip = false;   // rotation currently set on the panel (setting tftFlip may change)
 
+static void drawMenuPage() {
+  g->fillScreen(C_BG);
+  drawHeader("MENU", true);
+  int16_t y = 36;
+  for (int i = 0; i < MENU_COUNT; i++) {
+    bool sel = (i == menuIndex);
+    if (sel) g->fillRect(10, y - 3, g->width() - 20, 18, C_BAR);
+    g->setTextSize(1);
+    g->setTextColor(sel ? RGB565_WHITE : C_MUTED);
+    g->setCursor(20, y + 2);
+    g->print(MENU_ITEMS[i]);
+    y += 24;
+  }
+  centerText("Turn=select  Push=open  Hold=back", g->height() - 24, 1, C_DIM);
+  flush();
+}
+
+static void drawAboutPage() {
+  g->fillScreen(C_BG);
+  drawHeader("ABOUT", true);
+  int16_t y = 30;
+  centerText("ESP32 MMDVM Hotspot", y, 2, RGB565_WHITE);     y += 20;
+  centerText("PD2EMC & PD8JO", y, 1, C_ORANGE);               y += 14;
+  centerText("Version " + firmwareVersion, y, 1, C_MUTED);    y += 12;
+  centerText(String(BOARD.name), y, 1, C_MUTED);              y += 18;
+  centerText("Free for licensed hams", y, 1, C_DIM);          y += 12;
+  centerText("github.com/javastraat/", y, 1, C_DIM);          y += 10;
+  centerText("esp32_mmdvm_hotspot", y, 1, C_DIM);             y += 18;
+  centerText("73!", y, 1, C_GREEN);
+  centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
+  drawFooter();
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
+  switch (mode) {
+    case ScreenMode::Menu:   drawMenuPage();   return;
+    case ScreenMode::System: drawSystemPage(); return;
+    case ScreenMode::About:  drawAboutPage();  return;
+    default: break;   // Normal: the page rotation below
+  }
   switch (page) {
     case 0: {                                             // main: live call, or last heard
       DmrCallInfo call = getDmrCallInfo();
@@ -1026,8 +1075,7 @@ static void drawPage() {
       break;
     }
     case 1:  drawRecentCallsPage(); break;
-    case 2:  drawStatusPage(); break;
-    default: drawSystemPage(); break;
+    default: drawStatusPage(); break;
   }
 }
 
@@ -1228,6 +1276,33 @@ static void tftTask(void *) {
     uint8_t ev;
     while (inputQueue && xQueueReceive(inputQueue, &ev, 0) == pdTRUE) {
       if (wakeScreen()) { lastDraw = 0; continue; }   // asleep: the first input only wakes the screen
+
+      if (mode == ScreenMode::Menu) {                 // navigating the menu list
+        switch (ev) {
+          case EV_RIGHT: menuIndex = (menuIndex + 1) % MENU_COUNT; break;
+          case EV_LEFT:  menuIndex = (menuIndex + MENU_COUNT - 1) % MENU_COUNT; break;
+          case EV_PUSH:
+            if (menuIndex == 1) {                      // "Send CW ID": an action, not a screen
+              cwidTestRequested = true;
+              addLogMessage("[TFT Task] CW ID triggered from the menu");
+              mode = ScreenMode::Normal;
+            } else {
+              mode = (menuIndex == 0) ? ScreenMode::System : ScreenMode::About;
+            }
+            break;
+          case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
+        }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::System || mode == ScreenMode::About) {   // viewing a menu destination
+        mode = (ev == EV_PUSH_LONG) ? ScreenMode::Normal : ScreenMode::Menu;  // hold = straight back, else back to the list
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+
       switch (ev) {
         case EV_PUSH:                                  // brightness full → mid → dim → off
           brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
@@ -1235,9 +1310,10 @@ static void tftTask(void *) {
           setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
           addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
           break;
-        case EV_PUSH_LONG:                             // CW ID (same as the OLED button)
-          cwidTestRequested = true;
-          addLogMessage("[TFT Task] CW ID triggered by button hold");
+        case EV_PUSH_LONG:                             // hold: open the menu (System / Send CW ID / About)
+          mode = ScreenMode::Menu;
+          menuIndex = 0;
+          addLogMessage("[TFT Task] Menu opened");
           break;
         case EV_RIGHT:                                 // next screen (manual mode for 15 s)
           page = (page + 1) % PAGE_COUNT;
@@ -1246,7 +1322,7 @@ static void tftTask(void *) {
           page = (page + PAGE_COUNT - 1) % PAGE_COUNT;
           break;
       }
-      if (ev != EV_PUSH_LONG) lastButtonMs = millis();
+      lastButtonMs = millis();
       lastDraw = 0;
     }
 
@@ -1256,6 +1332,7 @@ static void tftTask(void *) {
     bool manual = lastButtonMs != 0 && millis() - lastButtonMs < MANUAL_HOLD_MS;
     if (wasManual && !manual) {
       page = 0;
+      mode = ScreenMode::Normal;   // don't leave the menu/System/About stuck on screen if walked away from
       lastDraw = 0;
     }
     wasManual = manual;
