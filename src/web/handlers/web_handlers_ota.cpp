@@ -22,6 +22,7 @@
 #include "src/system/system_firmware.h"    // handleSwitchPartition(), modemFirmwareVersion
 #include "src/system/modem_flasher.h"     // modem flash functions and state globals
 #include "src/system/fw_board_check.h"
+#include "src/system/system_fwupdate.h"   // fwDownloadAndStage()
 #include "include/config.h"            // OTA URLs, MMDVM_RX_PIN, OTA_TIMEOUT …
 #include <HTTPClient.h>
 #include <Update.h>
@@ -79,147 +80,11 @@ void registerOtaRoutes()
       addLogMessage("[OTA] Downloading stable firmware from GitHub...");
     }
 
-    addLogMessage("[OTA] URL: " + downloadUrl);
-
-    espFirmwareUpdateActive = true;
-    espFirmwareUpdateProgress = 0;
-    espFirmwareBytesTotal = 0;
-    espFirmwareBytesWritten = 0;
-
-    int maxRetries = 3;
-    bool downloadSuccess = false;
-    String lastError = "";
-
-    for (int attempt = 1; attempt <= maxRetries && !downloadSuccess; attempt++) {
-      if (attempt > 1) {
-        addLogMessage("[OTA] Retry attempt " + String(attempt) + " of " + String(maxRetries));
-        delay(1000);
-      }
-
-      HTTPClient http;
-      http.begin(downloadUrl);
-      http.setTimeout(OTA_TIMEOUT);
-      http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
-      int httpCode = http.GET();
-      HEAP_MARK("after GET ota #1");
-
-      addLogMessage("[OTA] HTTP Response: " + String(httpCode));
-
-      if (httpCode == HTTP_CODE_OK) {
-        int contentLength = http.getSize();
-        addLogMessage("[OTA] Content Length: " + String(contentLength) + " bytes");
-
-        espFirmwareBytesTotal = contentLength;
-
-        if (contentLength > 0) {
-          if (!Update.begin(contentLength)) {
-            lastError = "Not enough space for update";
-            addLogMessage("[OTA] Update.begin failed: " + String(Update.getError()));
-            http.end();
-            continue;
-          }
-
-          WiFiClient* client = http.getStreamPtr();
-          FwBoardScanner boardScan;                    // refuse firmware for another board
-          boardScan.reset();
-          uint8_t buff[1024];
-          size_t written = 0;
-          unsigned long lastProgressMs = millis();
-          bool writeError = false;
-
-          while (http.connected() && (written < contentLength) && !writeError) {
-            size_t available = client->available();
-            if (available) {
-              size_t toRead = min(available, sizeof(buff));
-              size_t bytesRead = client->read(buff, toRead);
-              if (bytesRead > 0) {
-                boardScan.feed(buff, bytesRead);
-                if (Update.write(buff, bytesRead) != bytesRead) {
-                  addLogMessage("[OTA] Write failed at " + String(written) + " bytes");
-                  writeError = true;
-                  break;
-                }
-                written += bytesRead;
-                espFirmwareBytesWritten = written;
-                espFirmwareUpdateProgress = (written * 100) / contentLength;
-
-                if (millis() - lastProgressMs > 2000) {
-                  addLogMessage("[OTA] Progress: " + String(written) + "/" + String(contentLength) + " bytes");
-                  lastProgressMs = millis();
-                }
-              }
-            }
-            delay(1);
-          }
-
-          if (writeError) {
-            Update.abort();
-            lastError = "Write failed during download";
-            http.end();
-            continue;
-          }
-
-          addLogMessage("[OTA] Download complete. Written: " + String(written) + ", Expected: " + String(contentLength));
-
-          String boardProblem = (written == contentLength) ? fwBoardCheckResult(boardScan) : String("");
-          if (boardProblem.length()) {
-            Update.abort();
-            espFirmwareUpdateActive = false;
-            addLogMessage("[OTA] REFUSED: " + boardProblem);
-            server.send(400, "text/plain", "ERROR: Wrong firmware - " + boardProblem);
-            http.end();
-            return;
-          }
-          if (written == contentLength) {
-            if (Update.end(true)) {
-              espFirmwareUpdateProgress = 100;
-              delay(1000);
-              espFirmwareUpdateActive = false;
-              espFirmwareReadyToFlash = true;
-              firmwareReadyMessageActive = true;
-              addLogMessage("[OTA] Download successful: " + String(contentLength) + " bytes");
-              server.send(200, "text/plain", "SUCCESS: Firmware ready for flash (" + String(contentLength) + " bytes)");
-              http.end();
-              downloadSuccess = true;
-              return;
-            } else {
-              uint8_t error = Update.getError();
-              String errorMsg = "Unknown error";
-              switch (error) {
-                case 1: errorMsg = "Flash write failed"; break;
-                case 2: errorMsg = "Flash erase failed"; break;
-                case 3: errorMsg = "Flash read failed"; break;
-                case 4: errorMsg = "Bad partition"; break;
-                case 5: errorMsg = "Bad size"; break;
-                case 6: errorMsg = "Bad MD5"; break;
-                case 7: errorMsg = "Insufficient space"; break;
-                case 8: errorMsg = "Partition size mismatch"; break;
-                case 9: errorMsg = "MD5 validation failed"; break;
-              }
-              Update.abort();
-              lastError = errorMsg + " (code " + String(error) + ")";
-              addLogMessage("[OTA] Update.end failed: Error " + String(error) + " - " + errorMsg);
-            }
-          } else {
-            Update.abort();
-            lastError = "Download incomplete (" + String(written) + "/" + String(contentLength) + " bytes)";
-            addLogMessage("[OTA] Download incomplete: " + String(written) + "/" + String(contentLength));
-          }
-        } else {
-          lastError = "Invalid content length";
-          addLogMessage("[OTA] Invalid content length");
-        }
-      } else {
-        lastError = "Failed to download (HTTP " + String(httpCode) + ")";
-        addLogMessage("[OTA] Download failed, HTTP " + String(httpCode));
-      }
-
-      http.end();
-    }
-
-    espFirmwareUpdateActive = false;
-    addLogMessage("[OTA] All " + String(maxRetries) + " download attempts failed");
-    server.send(500, "text/plain", "ERROR: " + lastError + " - Failed after " + String(maxRetries) + " attempts"); });
+    String message;
+    FwStageResult r = fwDownloadAndStage(downloadUrl, message);
+    if (r == FW_STAGE_OK)            server.send(200, "text/plain", "SUCCESS: " + message);
+    else if (r == FW_STAGE_REFUSED)  server.send(400, "text/plain", "ERROR: " + message);
+    else                             server.send(500, "text/plain", "ERROR: " + message); });
 
   server.on("/flash-firmware", HTTP_POST, []()
             {

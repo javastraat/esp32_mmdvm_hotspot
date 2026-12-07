@@ -46,6 +46,7 @@
 #include "src/system/system_origin.h"
 #include "src/system/system_heapdebug.h"
 #include "src/system/system_fwcheck.h"
+#include "src/system/system_fwupdate.h"   // processDeviceFirmwareUpdate()
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"
 #endif
@@ -508,6 +509,8 @@ void webServerTask(void *parameter) {
 
     // Remote firmware check requested by the Firmware page (runs here, not in a separate task)
     processRemoteFirmwareCheck();
+    // Firmware download asked for from the device menu (TFT "Firmware update"), same reason
+    processDeviceFirmwareUpdate();
 
     // Process captive portal DNS queries while AP is active
     if (softAPActive)

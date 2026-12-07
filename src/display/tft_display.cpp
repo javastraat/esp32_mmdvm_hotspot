@@ -41,6 +41,8 @@
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
+#include "src/system/system_fwcheck.h"  // latest version on GitHub (Firmware update screen)
+#include "src/system/system_fwupdate.h" // requestDeviceFirmwareUpdate() (Firmware update screen)
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -60,6 +62,7 @@ extern volatile bool csvDownloadActive;           extern volatile int csvDownloa
 extern volatile bool sqliteDownloadActive;        extern volatile int sqliteDownloadProgress;
 extern volatile bool rebootPending;
 extern volatile bool firmwareReadyMessageActive;
+extern volatile bool espFirmwareReadyToFlash;
 
 // ---------------------------------------------------------------------------------------------
 // Panel init (LilyGO T-Display-S3, TFT_eSPI INIT_SEQUENCE_3), verified on hardware 2026-12-04
@@ -983,8 +986,8 @@ static bool drawSystemMessageScreen() {
     drawMessageScreen("SYSTEM", "Rebooting...", "");
     return true;
   }
-  if (firmwareReadyMessageActive) {
-    drawMessageScreen("FIRMWARE", "Firmware ready", "Reboot to install");
+  if (firmwareReadyMessageActive) {   // input: push = reboot now, hold = later (see tftTask)
+    drawMessageScreen("FIRMWARE", "Firmware ready", "Push=reboot now   Hold=later");
     return true;
   }
   return false;
@@ -1022,13 +1025,13 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 3;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, About };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About };
 static ScreenMode mode = ScreenMode::Normal;
 // Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
 // MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
-enum MenuItem { MI_SYSTEM, MI_POWER, MI_RADIO, MI_WIFI, MI_QR, MI_CWID, MI_ABOUT, MI_COUNT };
+enum MenuItem { MI_SYSTEM, MI_POWER, MI_RADIO, MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_ABOUT, MI_COUNT };
 static const char *MENU_ITEMS[] = { "System", "Power", "Radio setup", "Wi-Fi networks", "Web page (QR code)",
-                                     "Send CW ID", "About" };
+                                     "Firmware update", "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
 static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 static int menuIndex = 0;
@@ -1039,15 +1042,15 @@ static bool appliedFlip = false;   // rotation currently set on the panel (setti
 static void drawMenuPage() {
   g->fillScreen(C_BG);
   drawHeader("MENU", true);
-  int16_t y = 27;
+  int16_t y = 26;
   for (int i = 0; i < MENU_COUNT; i++) {
     bool sel = (i == menuIndex);
-    if (sel) g->fillRect(10, y - 3, g->width() - 20, 15, C_BAR);
+    if (sel) g->fillRect(10, y - 3, g->width() - 20, 14, C_BAR);
     g->setTextSize(1);
     g->setTextColor(sel ? RGB565_WHITE : C_MUTED);
     g->setCursor(20, y + 2);
     g->print(i == MI_POWER ? (String("Power: ") + powerModeName(powerMode)) : String(MENU_ITEMS[i]));
-    y += 16;
+    y += 15;
   }
   centerText("Turn=select  Push=open  Hold=back", g->height() - 24, 1, C_DIM);
   flush();
@@ -1207,6 +1210,87 @@ static void drawQrPage() {
   flush();
 }
 
+// ---- Firmware update: same online update as the web Firmware page, confirmed with the knob ----------
+// Versions are dates ("20261207_ESP32"), and several builds can share one, so "same version" may still
+// be a newer build: reinstalling is allowed, the page only says what it found.
+static bool fwConfirm = false;                            // "Install ...?" question on screen
+
+static String fwBaseVersion(const String &v) {           // without _BETA / _RTOS, compares as a date
+  String b = v;
+  b.replace("_BETA", "");
+  b.replace("_RTOS", "");
+  return b;
+}
+
+static bool fwLatestKnown(const RemoteFirmwareInfo &r) {
+  return r.checked && !r.running && r.latestVersion != "N/A" && r.latestVersion.length();
+}
+
+static void drawFirmwarePage() {
+  RemoteFirmwareInfo r = getRemoteFirmwareInfo();
+  DeviceFwState st = deviceFwState();
+  bool beta = firmwareVersion.indexOf("_BETA") != -1;
+  g->fillScreen(C_BG);
+  drawHeader("FIRMWARE UPDATE", true);
+  auto row = [&](int y, const char *k, const String &v, uint16_t c) {
+    g->setTextSize(1); g->setTextColor(C_MUTED); g->setCursor(8, y); g->print(k);
+    printFit(v, 90, y, 1, c, 37);
+  };
+  String latest = (!r.checked || r.running) ? String("checking...") : r.latestVersion == "N/A" ? String("not reachable") : r.latestVersion;
+  row(30, "Installed", firmwareVersion, RGB565_WHITE);
+  row(44, beta ? "Latest beta" : "Latest", latest, fwLatestKnown(r) ? C_GREEN : C_DIM);
+  row(58, "Board", String(BOARD.name), C_MUTED);
+
+  String status, hint;
+  uint16_t sc = C_MUTED;
+  if (st == DeviceFwState::Failed) {
+    status = "Failed: " + deviceFwError(); sc = RGB565_RED;
+    hint = "Push=try again  Hold=back";
+  } else if (espFirmwareReadyToFlash) {
+    status = "New firmware installs on next reboot"; sc = C_ORANGE;
+    hint = "Push=reboot now  Hold=back";
+  } else if (st == DeviceFwState::Pending || st == DeviceFwState::Running) {
+    status = "Starting download..."; sc = C_ORANGE;
+    hint = "";
+  } else if (!r.checked || r.running) {
+    status = "Asking GitHub for the latest version";
+    hint = "Hold=back";
+  } else if (!fwLatestKnown(r)) {
+    status = "No answer from GitHub (no internet?)"; sc = RGB565_RED;
+    hint = "Push=check again  Hold=back";
+  } else {
+    String cur = fwBaseVersion(firmwareVersion), lat = fwBaseVersion(r.latestVersion);
+    if (cur == lat)     { status = "Up to date (reinstall possible)"; sc = C_GREEN; }
+    else if (cur < lat) { status = "Update available";                sc = C_ORANGE; }
+    else                { status = "This build is newer (dev build)"; sc = C_DIM; }
+    hint = "Push=install  Hold=back";
+  }
+
+  if (fwConfirm) {
+    g->fillRoundRect(6, 76, g->width() - 12, 50, 4, C_BAR);
+    centerText((fwBaseVersion(firmwareVersion) == fwBaseVersion(r.latestVersion) ? "Reinstall " : "Install ") + r.latestVersion + "?",
+               84, 1, RGB565_WHITE);
+    centerText("Downloads, then asks to reboot", 98, 1, C_MUTED);
+    centerText("Push=yes  Hold=cancel", 112, 1, C_ORANGE);
+  } else {
+    printFit(status, 8, 82, 1, sc, 52);
+    centerText("Keep the power on during the update", 100, 1, C_DIM);
+    if (hint.length()) centerText(hint, g->height() - 24, 1, C_DIM);
+  }
+  drawFooter();
+  flush();
+}
+
+// Rebooting into the downloaded firmware (same as "Flash" on the web Firmware page)
+static void fwRebootNow() {
+  addLogMessage("[OTA] Rebooting into the new firmware (device menu)");
+  espFirmwareReadyToFlash = false;
+  firmwareReadyMessageActive = false;
+  drawMessageScreen("SYSTEM", "Rebooting...", "Installing the new firmware");
+  delay(800);
+  ESP.restart();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -1216,6 +1300,7 @@ static void drawPage() {
     case ScreenMode::RadioSetup: drawRadioPage();  return;
     case ScreenMode::Wifi:        drawWifiPage();   return;
     case ScreenMode::Qr:          drawQrPage();     return;
+    case ScreenMode::Firmware:    drawFirmwarePage(); return;
     case ScreenMode::About:       drawAboutPage();  return;
     default: break;   // Normal: the page rotation below
   }
@@ -1429,6 +1514,18 @@ static void tftTask(void *) {
     while (inputQueue && xQueueReceive(inputQueue, &ev, 0) == pdTRUE) {
       if (wakeScreen()) { lastDraw = 0; continue; }   // asleep: the first input only wakes the screen
 
+      if (firmwareReadyMessageActive && espFirmwareReadyToFlash) {   // "Firmware ready" on screen (web or menu)
+        if (ev == EV_PUSH) fwRebootNow();
+        if (ev == EV_PUSH_LONG) {                      // later: it still installs on the next reboot
+          firmwareReadyMessageActive = false;
+          deviceFwClear();
+          addLogMessage("[OTA] Reboot postponed - the new firmware installs on the next reboot");
+        }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+
       if (mode == ScreenMode::Menu) {                 // navigating the menu list
         switch (ev) {
           case EV_RIGHT: menuIndex = (menuIndex + 1) % MENU_COUNT; break;
@@ -1451,6 +1548,12 @@ static void tftTask(void *) {
                 wifiStartScan();
                 break;
               case MI_QR:   mode = ScreenMode::Qr; break;
+              case MI_FIRMWARE:
+                mode = ScreenMode::Firmware;
+                fwConfirm = false;
+                deviceFwClear();
+                requestRemoteFirmwareCheck(false, 5UL * 60UL * 1000UL);   // reuse a result up to 5 min old
+                break;
               case MI_CWID:                              // an action, not a screen
                 cwidTestRequested = true;
                 addLogMessage("[TFT Task] CW ID triggered from the menu");
@@ -1479,6 +1582,31 @@ static void tftTask(void *) {
             }
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Menu; break;   // hold: back to the list
+        }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Firmware) {              // Firmware update: check / confirm / install
+        RemoteFirmwareInfo r = getRemoteFirmwareInfo();
+        DeviceFwState st = deviceFwState();
+        bool busy = st == DeviceFwState::Pending || st == DeviceFwState::Running || espFirmwareUpdateActive;
+        if (ev == EV_PUSH_LONG) {
+          if (fwConfirm) fwConfirm = false;            // hold on the question = cancel
+          else if (!busy) { mode = ScreenMode::Menu; deviceFwClear(); }
+        } else if (ev == EV_PUSH && !busy) {
+          if (fwConfirm) {
+            fwConfirm = false;
+            deviceFwClear();
+            requestDeviceFirmwareUpdate();
+            addLogMessage("[TFT Task] Firmware update started from the menu: " + r.latestVersion);
+          } else if (espFirmwareReadyToFlash) {
+            fwRebootNow();
+          } else if (r.checked && !r.running && !fwLatestKnown(r)) {
+            requestRemoteFirmwareCheck(true);          // GitHub did not answer: ask again
+          } else if (fwLatestKnown(r)) {
+            fwConfirm = true;
+          }
         }
         lastButtonMs = millis();
         lastDraw = 0;
@@ -1518,6 +1646,11 @@ static void tftTask(void *) {
     // Manual mode: after a button press the chosen screen stays, also during calls, until
     // MANUAL_HOLD_MS without buttons. Then automatic again: back to the main screen, and calls /
     // pages take over the screen. System messages (updates, reboot) always take over.
+    // A download from the Firmware update screen takes longer than MANUAL_HOLD_MS: stay on that
+    // screen until it is done, so a failure is still shown afterwards.
+    if (mode == ScreenMode::Firmware &&
+        (deviceFwState() == DeviceFwState::Pending || deviceFwState() == DeviceFwState::Running))
+      lastButtonMs = millis();
     bool manual = lastButtonMs != 0 && millis() - lastButtonMs < MANUAL_HOLD_MS;
     if (wasManual && !manual) {
       page = 0;
