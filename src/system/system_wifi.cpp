@@ -48,16 +48,73 @@ extern void saveSettings();
 static std::atomic<uint8_t> tryState{WIFI_TRY_IDLE};
 static char trySsid[33];
 static char tryPass[65];
+static int trySaveSlot = 0;        // 0 = Default (Improv), WIFI_SAVE_ANY = wifiSlotFor(), else that slot
+static int trySavedSlot = -1;
+static char tryLabel[21];          // slot name chosen on the screen, "" = keep
 
-bool wifiRequestTry(const String &ssid, const String &pass)
+bool wifiRequestTry(const String &ssid, const String &pass, int saveSlot, const String &label)
 {
   uint8_t st = tryState.load();
   if (st == WIFI_TRY_REQUESTED || st == WIFI_TRY_BUSY)
     return false;
   strlcpy(trySsid, ssid.c_str(), sizeof(trySsid));
   strlcpy(tryPass, pass.c_str(), sizeof(tryPass));
+  strlcpy(tryLabel, label.c_str(), sizeof(tryLabel));
+  trySaveSlot = saveSlot;
+  trySavedSlot = -1;
   tryState.store(WIFI_TRY_REQUESTED);
   return true;
+}
+
+int wifiTrySavedSlot() { return trySavedSlot; }
+
+// Joined from the screen with WIFI_SAVE_ASK: connected, not saved yet (slot + name are chosen next)
+static String joinedSsid, joinedPass;
+
+static void saveToSlot(int slot, const String &ssid, const String &pass, const char *label)
+{
+  if (slot < 0 || slot >= WIFI_SLOT_COUNT) slot = 0;
+  bool replaced = !wifiSlotSsid[slot].isEmpty() && wifiSlotSsid[slot] != ssid;
+  wifiSlotSsid[slot] = ssid;
+  wifiSlotPass[slot] = pass;
+  if (label && label[0]) wifiSlotLabel[slot] = label;  // name chosen on the screen
+  else if (replaced && slot != 0) wifiSlotLabel[slot] = "";  // old label belonged to the network replaced
+  saveSettings();
+  trySavedSlot = slot;
+  addLogMessage("[WiFi Task] New WiFi settings saved as slot " + String(slot) + (slot == 0 ? " (Default)" : ""));
+}
+
+bool wifiJoinedPending() { return joinedSsid.length() > 0; }
+
+bool wifiSaveJoined(int slot, const String &label)
+{
+  if (!joinedSsid.length()) return false;
+  saveToSlot(slot, joinedSsid, joinedPass, label.c_str());
+  joinedSsid = ""; joinedPass = "";
+  return true;
+}
+
+void wifiForgetJoined()
+{
+  if (joinedSsid.length()) addLogMessage("[WiFi Task] " + joinedSsid + " not saved (connected until reboot)");
+  joinedSsid = ""; joinedPass = "";
+}
+
+// Where a network typed on the screen is saved: the slot that already has this name (new password),
+// else the first free one, else the last slot that is neither Default (0) nor the network in use.
+// From fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
+int wifiSlotFor(const String &ssid, bool *replaces)
+{
+  if (replaces) *replaces = false;
+  for (int i = 0; i < WIFI_SLOT_COUNT; i++)
+    if (wifiSlotUsed(wifiSlotSsid[i]) && wifiSlotSsid[i] == ssid) return i;
+  for (int i = 1; i < WIFI_SLOT_COUNT; i++)
+    if (!wifiSlotUsed(wifiSlotSsid[i])) return i;
+  if (!wifiSlotUsed(wifiSlotSsid[0])) return 0;
+  if (replaces) *replaces = true;
+  for (int i = WIFI_SLOT_COUNT - 1; i > 0; i--)
+    if (WiFi.status() != WL_CONNECTED || WiFi.SSID() != wifiSlotSsid[i]) return i;
+  return WIFI_SLOT_COUNT - 1;
 }
 
 WifiTryState wifiTryState() { return (WifiTryState)tryState.load(); }
@@ -284,7 +341,7 @@ static void handleTryRequest()
   String pass = tryPass;
   memset(tryPass, 0, sizeof(tryPass));
 
-  addLogMessage("[WiFi Task] Trying new WiFi settings (Improv): " + ssid);
+  addLogMessage(String("[WiFi Task] Trying new WiFi settings (") + (trySaveSlot == 0 ? "Improv" : "screen") + "): " + ssid);
   publishMqtt(mqttWifiTaskTopic.c_str(), "{\"event\":\"improv_connecting\",\"ssid\":\"" + ssid + "\"}");
   if (!softAPActive)
     WiFi.mode(WIFI_STA);
@@ -304,11 +361,14 @@ static void handleTryRequest()
     return;
   }
 
-  // Works: becomes slot 0 (Default) and is saved
-  wifiSlotSsid[0] = ssid;
-  wifiSlotPass[0] = pass;
-  saveSettings();
-  addLogMessage("[WiFi Task] New WiFi settings saved as slot 0 (Default)");
+  // Works: saved (Improv: slot 0 / Default; screen: same name, else a free slot; or held back until the
+  // screen has asked for the slot and name - WIFI_SAVE_ASK)
+  if (trySaveSlot == WIFI_SAVE_ASK) {
+    joinedSsid = ssid; joinedPass = pass;
+    addLogMessage("[WiFi Task] Connected to " + ssid + " - slot and name are chosen on the screen");
+  } else {
+    saveToSlot(trySaveSlot == WIFI_SAVE_ANY ? wifiSlotFor(ssid) : trySaveSlot, ssid, pass, tryLabel);
+  }
 
   if (softAPActive)
   {

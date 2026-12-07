@@ -404,11 +404,15 @@ full authorship credit.
 Adapted into this repo so far, reimplemented against our own menu/event architecture and backends (idea
 and layout credited to his fork, see the relevant source file headers):
 - **Radio setup**, **Wi-Fi networks** and **Web page (QR code)** TFT menu screens
+- **Wi-Fi search + on-screen keyboard**: find networks in range, type the password with the knob,
+  saved in a free slot when it connects — Fernando's own code, `src/display/tft_display.cpp` and
+  `src/system/system_wifi.cpp`
 - **Power profiles** (performance/balanced/saver) — `src/system/system_power.cpp`
+- **Firmware update** from the TFT menu — idea from his on-device updater, built on our own OTA code
 
 Not ported yet (open, see `todo.md` for engineering notes — bigger lifts, since we don't have the
 underlying data model/backend he built for these): Today stats screen, talkgroup favourites/link/unlink
-from the TFT, on-device firmware updater, serial console, i18n. D-Star, YSF, P25 and NXDN are untouched
+from the TFT, serial console, i18n. D-Star, YSF, P25 and NXDN are untouched
 in his fork too — same mode code as upstream.
 
 ---

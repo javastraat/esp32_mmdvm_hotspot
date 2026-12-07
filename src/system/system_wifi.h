@@ -35,11 +35,29 @@ void initWiFiTask();
 // WiFi task function
 void wifiTask(void *parameter);
 
-// One-off try of new credentials (Improv Wi-Fi from the web flasher). The WiFi task connects with
-// them; only when that works they become slot 0 (Default) and are saved to NVS, otherwise the old
-// settings stay. wifiRequestTry() returns false while an earlier try is still running.
+#ifndef WIFI_SLOT_COUNT
+#define WIFI_SLOT_COUNT 6
+#endif
+// A slot is used when it has an SSID; "-" is what an emptied slot may hold
+inline bool wifiSlotUsed(const String &ssid) { return ssid.length() && ssid != "-"; }
+
+// One-off try of new credentials (Improv Wi-Fi from the web flasher, or a network picked and typed
+// on the screen). The WiFi task connects with them; only when that works they are saved to NVS,
+// otherwise the old settings stay. saveSlot 0 = slot 0 (Default, Improv); WIFI_SAVE_ANY = the slot
+// wifiSlotFor() picks (same name, else a free one), or a slot number chosen on the screen. label:
+// name for that slot ("" = keep the slot's name). wifiRequestTry() returns false while an earlier
+// try is still running. Screen part from fernandofatech's Community Edition fork.
 enum WifiTryState : uint8_t { WIFI_TRY_IDLE, WIFI_TRY_REQUESTED, WIFI_TRY_BUSY, WIFI_TRY_OK, WIFI_TRY_FAILED };
-bool         wifiRequestTry(const String &ssid, const String &pass);
+#define WIFI_SAVE_ANY -1
+#define WIFI_SAVE_ASK -2   // screen: connect only; save afterwards with wifiSaveJoined() (slot + name chosen then)
+bool         wifiRequestTry(const String &ssid, const String &pass, int saveSlot = 0, const String &label = "");
+// After a WIFI_SAVE_ASK try connected: save that network in slot, with name label ("" = keep the slot's
+// name). false when there is nothing to save. wifiForgetJoined() drops it (stays connected until reboot).
+bool         wifiSaveJoined(int slot, const String &label);
+void         wifiForgetJoined();
+bool         wifiJoinedPending();
+int          wifiSlotFor(const String &ssid, bool *replaces = nullptr);   // where a new network is saved
+int          wifiTrySavedSlot();   // slot the last successful try was saved in, -1 = none
 WifiTryState wifiTryState();
 void         wifiTryClear();   // back to idle after the result was reported
 
