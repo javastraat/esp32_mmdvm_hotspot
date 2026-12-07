@@ -934,7 +934,9 @@ void writeDMRStart(bool tx)
 // commercial 1.9" TFT hotspot, which sounds clean on air.
 static int dmrModemTxSpace()
 {
-  while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
+  // Never throw input away: bytes waiting here can be the start of an RF frame. The caller only asks
+  // when the receive parser is idle and nothing is pending, so this is just a safety net.
+  if (MMDVM_SERIAL.available()) return -2;
   const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
   MMDVM_SERIAL.write(req, 3);
   MMDVM_SERIAL.flush();
@@ -1140,13 +1142,17 @@ void dmrTask(void *parameter)
     // clock and lets its queue run dry mid-call (choppy, robotic audio on the radio).
     // Fallback: no status reply for 300 ms -> one frame per 60 ms, so speech never stalls.
     static unsigned long lastStatusMs = 0, lastStatusReplyMs = 0, lastFallbackMs = 0;
-    if (dmrTxTail != dmrTxHead && !pocsagTxInProgress && millis() - lastStatusMs >= 10)
+    // RF has priority: no status poll while a radio call is in progress (dmrRfRxActive, rfCallBusy())
+    // or while the receive parser holds part of a frame (modemRxPtr) or bytes are waiting. A DMR frame
+    // takes ~38 ms at 9600 baud, longer than this 10 ms poll, so the poll waits for the parser to finish
+    // instead of resetting it. The status reply is read only from an idle line.
+    bool rfBusy = dmrRfRxActive || rfCallBusy() || modemRxPtr != 0 || MMDVM_SERIAL.available();
+    if (dmrTxTail != dmrTxHead && !pocsagTxInProgress && !rfBusy && millis() - lastStatusMs >= 10)
     {
       lastStatusMs = millis();
-      modemRxPtr = 0;  // the status request discards partial input (no RF RX while transmitting in simplex)
       int space = dmrModemTxSpace();
       if (space >= 0) lastStatusReplyMs = millis();
-      bool fallback = space < 0 && millis() - lastStatusReplyMs > 300 && millis() - lastFallbackMs >= 60;
+      bool fallback = space == -1 && millis() - lastStatusReplyMs > 300 && millis() - lastFallbackMs >= 60;
       if (space >= 2 || fallback)
       {
         if (fallback) lastFallbackMs = millis();
