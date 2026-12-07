@@ -1039,20 +1039,33 @@ static int menuIndex = 0;
 static int pulsePhase = 0;
 static bool appliedFlip = false;   // rotation currently set on the panel (setting tftFlip may change)
 
+// 5 rows in text size 2 (same size as Recent Calls, readable from a distance); the list scrolls
+// with the knob, the bar on the right shows where you are.
+static const int MENU_ROWS = 5;
+static int menuTop = 0;                                   // first item shown
+
 static void drawMenuPage() {
   g->fillScreen(C_BG);
   drawHeader("MENU", true);
-  int16_t y = 26;
-  for (int i = 0; i < MENU_COUNT; i++) {
+  if (menuIndex < menuTop) menuTop = menuIndex;           // keep the selection in view
+  if (menuIndex >= menuTop + MENU_ROWS) menuTop = menuIndex - MENU_ROWS + 1;
+  const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
+  for (int r = 0; r < MENU_ROWS && menuTop + r < MENU_COUNT; r++) {
+    int i = menuTop + r;
+    int16_t y = Y0 + r * ROW_H;
     bool sel = (i == menuIndex);
-    if (sel) g->fillRect(10, y - 3, g->width() - 20, 14, C_BAR);
-    g->setTextSize(1);
-    g->setTextColor(sel ? RGB565_WHITE : C_MUTED);
-    g->setCursor(20, y + 2);
-    g->print(i == MI_POWER ? (String("Power: ") + powerModeName(powerMode)) : String(MENU_ITEMS[i]));
-    y += 15;
+    if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
+    String label = i == MI_POWER ? (String("Power: ") + powerModeName(powerMode)) : String(MENU_ITEMS[i]);
+    printFit(label, 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 23);
   }
-  centerText("Turn=select  Push=open  Hold=back", g->height() - 24, 1, C_DIM);
+  if (MENU_COUNT > MENU_ROWS) {                           // scrollbar
+    int16_t trackY = Y0 - 4, trackH = MENU_ROWS * ROW_H - 2;
+    int16_t thumbH = max(8, trackH * MENU_ROWS / MENU_COUNT);
+    int16_t thumbY = trackY + (trackH - thumbH) * menuTop / (MENU_COUNT - MENU_ROWS);
+    g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
+    g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
+  }
+  drawFooter();
   flush();
 }
 
@@ -1630,6 +1643,7 @@ static void tftTask(void *) {
         case EV_PUSH_LONG:                             // hold: open the menu
           mode = ScreenMode::Menu;
           menuIndex = 0;
+          menuTop = 0;
           addLogMessage("[TFT Task] Menu opened");
           break;
         case EV_RIGHT:                                 // next screen (manual mode for 15 s)
