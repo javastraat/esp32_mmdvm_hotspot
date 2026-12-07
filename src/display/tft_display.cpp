@@ -780,7 +780,9 @@ static void drawCallView(const CallView &v, int pulse) {
   // Under the map: network + mode, talkgroup + slot (or connection state when empty)
   String net = dmrServer;
   net.toLowerCase();
-  net = (net.indexOf("brandmeister") >= 0) ? String("BRANDMEISTER - DMR") : String("DMR - ") + dmrServer;
+  net = (net.indexOf("brandmeister") >= 0) ? String("BRANDMEISTER - DMR")
+      : (net.indexOf("tgif") >= 0)       ? String("TGIF - DMR")
+                                         : String("DMR - ") + dmrServer;
   printFit(net, 6, 110, 1, C_MUTED, 31);
   if (v.empty) {
     bool connected = modeDmrEnabled && dmrLoggedIn;
