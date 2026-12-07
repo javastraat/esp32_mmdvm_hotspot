@@ -78,6 +78,21 @@ void        clearDmrTxUserInfo();
 DmrCallInfo getDmrCallInfo();
 String      getDmrActivityJson();       // current call + last 15 calls (web interface)
 DmrLastHeard getDmrLastHeard();         // newest history entry (displays)
+// Today's summary (local day, reset at midnight): calls heard and made, airtime, busiest talkgroups.
+// From fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
+struct DmrTodayStats {
+  uint16_t calls;              // all calls (network + own radio)
+  uint16_t rfCalls;            // calls from the user's own radio
+  uint32_t airSec;             // total airtime, seconds
+  uint32_t rfAirSec;           // own radio airtime, seconds
+  uint8_t  tgCount;            // talkgroups below, busiest first
+  uint32_t tg[6];
+  uint16_t tgCalls[6];
+  uint32_t longestSec;         // longest call
+  String   longestCallsign;
+};
+DmrTodayStats getDmrToday();
+String        getDmrTodayJson();     // /api/today
 int          getDmrCallHistoryList(DmrLastHeard *out, int maxCount);  // up to maxCount, newest first, secondsAgo filled in (TFT Recent Calls page)
 // RF call quality: store the measured bit error rate in the newest history entry of this DMR ID
 void        setDmrLastCallBer(const String& id, float berPercent);

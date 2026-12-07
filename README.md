@@ -408,10 +408,12 @@ and layout credited to his fork, see the relevant source file headers):
   saved in a free slot when it connects — Fernando's own code, `src/display/tft_display.cpp` and
   `src/system/system_wifi.cpp`
 - **Power profiles** (performance/balanced/saver) — `src/system/system_power.cpp`
+- **Today** page after Recent Calls (calls, airtime, longest call, busiest talkgroups; reset at midnight, also
+  `/api/today`) — Fernando's own code, `src/system/system_activity.cpp` and `src/display/tft_display.cpp`
 - **Firmware update** from the TFT menu — idea from his on-device updater, built on our own OTA code
 
 Not ported yet (open, see `todo.md` for engineering notes — bigger lifts, since we don't have the
-underlying data model/backend he built for these): Today stats screen, talkgroup favourites/link/unlink
+underlying data model/backend he built for these): talkgroup favourites/link/unlink
 from the TFT, serial console, i18n. D-Star, YSF, P25 and NXDN are untouched
 in his fork too — same mode code as upstream.
 

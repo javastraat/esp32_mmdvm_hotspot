@@ -47,6 +47,7 @@
 #include "src/system/system_heapdebug.h"
 #include "src/system/system_fwcheck.h"
 #include "src/system/system_fwupdate.h"   // processDeviceFirmwareUpdate()
+#include "src/system/system_activity.h"   // getDmrTodayJson() (/api/today)
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"
 #endif
@@ -431,6 +432,10 @@ void webServerTask(void *parameter) {
     server.send(200, "application/json", tftStateJson(tftGetBrightnessStep()));
   });
 #endif
+  // Today's DMR summary (calls, airtime, busiest talkgroups; reset at midnight) - system_activity.h
+  server.on("/api/today", HTTP_GET, []() {
+    server.send(200, "application/json", getDmrTodayJson());
+  });
   // Power profile (CPU clock + Wi-Fi power save by activity), all boards - see system_power.h
   server.on("/api/power-mode", HTTP_GET, []() {
     server.send(200, "application/json", String("{\"mode\":\"") + powerModeName(powerMode) +

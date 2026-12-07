@@ -15,6 +15,7 @@
 #include "src/system/system_activity.h"
 #include "src/system/callsign_country.h"
 #include <time.h>
+#include <utility>   // std::swap (Today's summary)
 
 // One mutex for all activity data (created on first use)
 static SemaphoreHandle_t activityMutex() {
@@ -168,6 +169,56 @@ static String dmrJsonEscape(const String& s) {
 }
 
 // Caller must hold the lock
+// ---- Today's summary (fernandofatech's Community Edition fork, taken over with credit) -------
+static DmrTodayStats today = {};
+static int todayYday = -1;
+
+static void todayRollover() {                 // caller holds the lock
+  struct tm t;
+  if (!getLocalTime(&t, 0)) return;           // no clock yet: keep counting in the current day
+  if (t.tm_yday != todayYday) {
+    today = DmrTodayStats();
+    todayYday = t.tm_yday;
+  }
+}
+
+static void todayAddCall(uint32_t tg, bool groupCall, bool fromNetwork, uint32_t dur, const String &callsign) {
+  todayRollover();
+  if (today.calls < 65535) today.calls++;
+  today.airSec += dur;
+  if (!fromNetwork) { if (today.rfCalls < 65535) today.rfCalls++; today.rfAirSec += dur; }
+  if (dur > today.longestSec) { today.longestSec = dur; today.longestCallsign = callsign; }
+  if (!groupCall || tg == 0) return;
+  int i = 0;
+  while (i < today.tgCount && today.tg[i] != tg) i++;
+  if (i == today.tgCount) {
+    if (today.tgCount < 6) today.tgCount++;
+    else i = 5;                               // full: replace the quietest one
+    today.tg[i] = tg; today.tgCalls[i] = 0;
+  }
+  today.tgCalls[i]++;
+  while (i > 0 && today.tgCalls[i] > today.tgCalls[i - 1]) {   // keep busiest first
+    std::swap(today.tg[i], today.tg[i - 1]); std::swap(today.tgCalls[i], today.tgCalls[i - 1]); i--;
+  }
+}
+
+DmrTodayStats getDmrToday() {
+  ActivityLock lock;
+  todayRollover();
+  return today;
+}
+
+String getDmrTodayJson() {
+  DmrTodayStats d = getDmrToday();
+  String j = "{\"calls\":" + String(d.calls) + ",\"rf_calls\":" + String(d.rfCalls) +
+             ",\"air_sec\":" + String(d.airSec) + ",\"rf_air_sec\":" + String(d.rfAirSec) +
+             ",\"longest_sec\":" + String(d.longestSec) + ",\"longest_callsign\":\"" + dmrJsonEscape(d.longestCallsign) +
+             "\",\"talkgroups\":[";
+  for (int i = 0; i < d.tgCount; i++)
+    j += String(i ? "," : "") + "{\"tg\":" + String(d.tg[i]) + ",\"calls\":" + String(d.tgCalls[i]) + "}";
+  return j + "]}";
+}
+
 static void clearDmrTxUserInfoLocked() {
   // Backfill duration into the last history entry (subtract the 2s display linger timeout)
   if (dmrCallHistoryCount > 0) {
@@ -177,6 +228,10 @@ static void clearDmrTxUserInfoLocked() {
                    ? (elapsed - DMR_TX_USER_DISPLAY_TIMEOUT) / 1000
                    : 0;
     dmrCallHistory[prevIdx].durationSec = dur;
+    if (dmrTxUserActive) {                    // a call that was on air ends: count it for today
+      const DmrCallEntry &e = dmrCallHistory[prevIdx];
+      todayAddCall(e.talkgroup, e.groupCall, e.fromNetwork, dur, e.callsign);
+    }
   }
   dmrTxUserActive = false;
   dmrTxUserCallsign = "";

@@ -20,6 +20,7 @@
  * reimplemented here against our own menu/event architecture and backends. The Wi-Fi network
  * search, on-screen keyboard and join-and-save code is Fernando's own code from that fork, taken
  * over with his work credited (adapted: no translations / privacy mode, our slot-switch request).
+ * The Today screen (and its tracker in system_activity.cpp) is also Fernando's code from that fork.
  */
 
 #include "src/display/tft_display.h"
@@ -1021,10 +1022,10 @@ static bool drawVoiceActivityScreen(int pulse) {
 
 // ------------------------------------------ Task -----------------------------------------------
 
-// Pages (button 2 / encoder cycles): main (live call / last heard), recent calls, status.
+// Pages (button 2 / encoder cycles): main (live call / last heard), recent calls, today, status.
 // Everything in MenuItem is menu-only (long-press button 1 opens the menu, same long-press
 // closes it again from anywhere inside it) — see ScreenMode below.
-static const int PAGE_COUNT = 3;
+static const int PAGE_COUNT = 4;
 static int page = 0;
 
 enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About };
@@ -1084,6 +1085,41 @@ static void drawAboutPage() {
   centerText("esp32_mmdvm_hotspot", y, 1, C_DIM);             y += 18;
   centerText("73!", y, 1, C_GREEN);
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
+  drawFooter();
+  flush();
+}
+
+// ---- Today: calls, airtime, busiest talkgroups (reset at midnight) -----------------------------
+// fernandofatech's Community Edition fork, taken over with credit (no translations / privacy mode).
+// Here a page in the rotation after Recent Calls (his fork has it in the menu).
+static String fmtDur(uint32_t s) {
+  if (s >= 3600) return String(s / 3600) + "h" + (s % 3600 / 60 < 10 ? "0" : "") + String(s % 3600 / 60);
+  if (s >= 60) return String(s / 60) + " min " + String(s % 60) + " s";
+  return String(s) + " s";
+}
+
+static void drawTodayPage() {
+  DmrTodayStats d = getDmrToday();
+  g->fillScreen(C_BG);
+  drawHeader("TODAY", true);
+  g->setTextSize(1);
+  auto row = [&](int y, const char *k, const String &v, uint16_t c) {
+    g->setTextColor(C_DIM); g->setCursor(8, y); g->print(k);
+    printFit(v, 96, y, 1, c, 36);
+  };
+  row(30, "Calls", String(d.calls) + "  (your radio " + String(d.rfCalls) + ")", RGB565_WHITE);
+  row(46, "On air", fmtDur(d.airSec) + "  (you " + fmtDur(d.rfAirSec) + ")", RGB565_WHITE);
+  row(62, "Longest", d.longestSec ? fmtDur(d.longestSec) + "  " + d.longestCallsign : String("-"), C_MUTED);
+  g->setTextColor(C_DIM); g->setCursor(8, 82); g->print("Busiest talkgroups");
+  if (!d.tgCount) printFit("none yet", 8, 98, 1, C_MUTED, 40);
+  uint16_t maxC = d.tgCount ? d.tgCalls[0] : 1;
+  for (int i = 0; i < d.tgCount && i < 3; i++) {
+    int y = 96 + i * 14;
+    printFit("TG " + String(d.tg[i]), 8, y, 1, C_ORANGE, 10);
+    int w = 150 * d.tgCalls[i] / max<uint16_t>(maxC, 1);
+    g->fillRoundRect(80, y, max(w, 3), 8, 2, C_GREEN);
+    printFit(String(d.tgCalls[i]), 236, y, 1, C_MUTED, 6);
+  }
   drawFooter();
   flush();
 }
@@ -1615,6 +1651,7 @@ static void drawPage() {
       break;
     }
     case 1:  drawRecentCallsPage(); break;
+    case 2:  drawTodayPage(); break;
     default: drawStatusPage(); break;
   }
 }
