@@ -62,7 +62,7 @@ void registerOtaRoutes()
 
     String downloadUrl;
     if (version == "beta") {
-      downloadUrl = OTA_BOARD_UPDATE_BETA_URL;
+      downloadUrl = otaBoardUpdateUrl(true);
       addLogMessage("[OTA] Downloading BETA firmware from GitHub...");
     } else if (version == "factory") {
 #if BOARD_HAS_TFT
@@ -72,10 +72,10 @@ void registerOtaRoutes()
       downloadUrl = OTA_UPDATE_FACTORY_URL;
       addLogMessage("[OTA] Downloading Factory Setup firmware from GitHub...");
     } else if (version == "rtos") {
-      downloadUrl = OTA_BOARD_UPDATE_BETA_URL;
+      downloadUrl = otaBoardUpdateUrl(true);
       addLogMessage("[OTA] Downloading RTOS Development firmware...");
     } else {
-      downloadUrl = OTA_BOARD_UPDATE_URL;
+      downloadUrl = otaBoardUpdateUrl(false);
       addLogMessage("[OTA] Downloading stable firmware from GitHub...");
     }
 

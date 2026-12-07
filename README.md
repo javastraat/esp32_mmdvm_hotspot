@@ -147,8 +147,8 @@ An ESP32-S3 board with 16 MB flash and PSRAM, plus an MMDVM_HS-compatible modem 
 | Board | Display | Status | Web flasher choice | Update file |
 |-------|---------|--------|--------------------|-------------|
 | ETH-Elite ESP32-S3 + JumboSPOT | OLED, Ethernet, SD card | Reference hardware, developed and tested here | ETH-Elite | `update.bin` |
-| LilyGO T-Display-S3 + MMDVM_HS modem | 1.9" colour TFT | Supported, tested | 1.9" TFT hotspot or LilyGO | `update_tft.bin` |
-| 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | TFT build available, first tests | 1.9" TFT hotspot or LilyGO | `update_tft.bin` |
+| LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | 1.9" colour TFT | Supported, tested | LilyGO | `update_tft.bin` |
+| 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | TFT build available, first tests | 1.9" TFT hotspot | `update_tft_commercial.bin` |
 | Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD) | OLED | Experimental, confirmed on one test unit (16 MB flash); 8 MB untested | ESP32-S3 devkit (16/8 MB) | `update_s3_oled_16mb.bin` / `update_s3_oled_8mb.bin` |
 
 Modem firmware: MMDVM_HS_Hat v1.6.1 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).
@@ -209,7 +209,7 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 2. Open a browser and navigate to `http://192.168.4.1`
 3. Log in with `admin` / `pi-star`
 4. Enter your callsign and DMR ID in the **First-time Setup** card on the home page (later under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
-5. On a TFT board: **Settings → Modem Settings → Board preset**, choose *1.9" TFT hotspot (commercial board)* (LilyGO: *LilyGO T-Display-S3 + JumboSPOT*) and Save. The ETH-Elite needs no preset
+5. On a LilyGO T-Display-S3 (no built-in modem): **Settings → Modem Settings → Board preset**, choose *LilyGO T-Display-S3 + JumboSPOT* and Save. The ETH-Elite and the commercial 1.9" TFT hotspot need no preset - their builds already default to the right pins
 6. Go to **Modes → DMR Mode**, tick **Enable DMR**, check the BrandMeister server, your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`), the RX/TX frequency and the colour code, and save
 7. **Last:** go to **Network → WiFi Config**, add your home WiFi and click **Save All & Reboot**. The hotspot leaves its setup network, joins your WiFi and connects to BrandMeister. Reconnect your phone or computer to your home WiFi and open `http://esp32-mmdvm.local` (or the IP address shown on the device screen or in your router)
 
@@ -220,14 +220,15 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | File in `firmware/` | Use |
 |---------------------|-----|
 | `update.bin`, `update_beta.bin` | OTA update for the ETH-Elite (stable / beta) |
-| `update_tft.bin`, `update_tft_beta.bin` | OTA update for the TFT boards (stable / beta) |
+| `update_tft.bin`, `update_tft_beta.bin` | OTA update for the LilyGO T-Display-S3 (bare board, stable / beta) |
+| `update_tft_commercial.bin`, `update_tft_commercial_beta.bin` | OTA update for the commercial 1.9" TFT hotspot (stable / beta) |
 | `update_s3_oled_16mb.bin`, `update_s3_oled_8mb.bin` (and `_beta`) | OTA update for the generic ESP32-S3 devkit board, per flash size (stable / beta) |
-| `factory_eth_elite.bin`, `factory_tft.bin`, `factory_s3_oled_16mb.bin`, `factory_s3_oled_8mb.bin` (and `_beta`) | Complete USB image (bootloader, partition table and firmware), flashed at address `0x0`. Used by the web flasher |
+| `factory_eth_elite.bin`, `factory_tft.bin`, `factory_tft_commercial.bin`, `factory_s3_oled_16mb.bin`, `factory_s3_oled_8mb.bin` (and `_beta`) | Complete USB image (bootloader, partition table and firmware), flashed at address `0x0`. Used by the web flasher |
 | `mmdvm/` | MMDVM modem firmware |
 
 ### Building from source
 
-- **PlatformIO** (pinned core and libraries, see [platformio.ini](platformio.ini)): `pio run -e eth-elite`, `pio run -e tdisplay-s3`, or `pio run -e s3-oled-16mb` / `s3-oled-8mb`; add `-t upload` to flash over USB.
+- **PlatformIO** (pinned core and libraries, see [platformio.ini](platformio.ini)): `pio run -e eth-elite`, `pio run -e tdisplay-s3`, `pio run -e tft-commercial`, or `pio run -e s3-oled-16mb` / `s3-oled-8mb`; add `-t upload` to flash over USB.
 - **Arduino IDE / arduino-cli:** the ETH-Elite build; board definitions are in [boards/](boards/).
 - **Release builds** (maintainers): `./build-firmware.sh [normal|beta|both] [--no-push] [--no-commit] [--no-tft]` builds the update files and USB images, checks the board markers and updates the version files and the web flasher manifests.
 

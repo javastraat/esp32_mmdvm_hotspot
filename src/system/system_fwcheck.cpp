@@ -21,6 +21,7 @@
 #include "include/config.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_heapdebug.h"
+#include "src/system/fw_board_check.h"
 #include <HTTPClient.h>
 
 extern String firmwareVersion;
@@ -61,7 +62,7 @@ void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs) {
 
 static void runCheck() {
   bool isBeta = firmwareVersion.indexOf("_BETA") != -1;
-  String otaUrl     = isBeta ? String(OTA_BOARD_UPDATE_BETA_URL) : String(OTA_BOARD_UPDATE_URL);   // file for this board
+  String otaUrl     = otaBoardUpdateUrl(isBeta);   // file for this board
   String versionUrl = isBeta ? String(OTA_VERSION_BETA_URL) : String(OTA_VERSION_URL);
 
   size_t otaSize = 0;

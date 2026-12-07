@@ -14,12 +14,15 @@
 
 #include "src/system/fw_board_check.h"
 #include "src/boards/board.h"
+#include "include/config.h"
 
 // The marker of this build. "used" + referenced from fwBoardMarker() so the linker keeps it.
 #define MARKER_TEXT_(id) "MMDVM-BOARD:" id ";"
 __attribute__((used)) static const char BOARD_MARKER[] =
 #if defined(BOARD_TDISPLAY_S3)
   MARKER_TEXT_("tdisplay-s3");
+#elif defined(BOARD_TFT_COMMERCIAL)
+  MARKER_TEXT_("tft-commercial");
 #elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB)
   MARKER_TEXT_("s3-oled-8mb");
 #elif defined(BOARD_S3_OLED)
@@ -29,6 +32,18 @@ __attribute__((used)) static const char BOARD_MARKER[] =
 #endif
 
 const char *fwBoardMarker() { return BOARD_MARKER; }
+
+String otaBoardUpdateUrl(bool beta) {
+#if defined(BOARD_TDISPLAY_S3)
+  extern int encoderAPin, encoderBPin;
+  if (encoderAPin == 2 && encoderBPin == 1) {
+    return beta
+      ? "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_commercial_beta.bin"
+      : "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_commercial.bin";
+  }
+#endif
+  return beta ? String(OTA_BOARD_UPDATE_BETA_URL) : String(OTA_BOARD_UPDATE_URL);
+}
 
 // The scanner's own prefix is stored XOR-encoded: a plain "MMDVM-BOARD:" here would itself be
 // found in the binary (followed by unrelated bytes) and look like a foreign marker.
@@ -70,8 +85,18 @@ void FwBoardScanner::feed(const uint8_t *data, size_t len) {
 String fwBoardCheckResult(const FwBoardScanner &scanner) {
   const String &f = scanner.foundBoard();
   if (f == BOARD.id) return "";
-  if (f.length()) return "this firmware is for board '" + f + "', this device is '" + String(BOARD.id) + "'";
 #if defined(BOARD_TDISPLAY_S3)
+  // One-time migration: a device currently running the old shared tdisplay-s3 build can move to
+  // the dedicated tft-commercial build IF its own saved pins already prove it's that board (the
+  // encoder preset was selected, or an earlier build's fallback already set them). A bare LilyGO
+  // never has these saved, so this can't misfire onto one by chance.
+  if (f == "tft-commercial") {
+    extern int encoderAPin, encoderBPin;
+    if (encoderAPin == 2 && encoderBPin == 1) return "";
+  }
+#endif
+  if (f.length()) return "this firmware is for board '" + f + "', this device is '" + String(BOARD.id) + "'";
+#if defined(BOARD_TDISPLAY_S3) || defined(BOARD_TFT_COMMERCIAL)
   return "no board marker in this firmware (older or ETH-Elite build) - not installed on a TFT board";
 #else
   return "";                                        // older ETH-Elite releases have no marker

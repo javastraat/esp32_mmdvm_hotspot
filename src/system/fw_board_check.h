@@ -46,4 +46,9 @@ String fwBoardCheckResult(const FwBoardScanner &scanner);
 // The marker of this build (kept in the binary)
 const char *fwBoardMarker();
 
+// The OTA URL for this board, except on a tdisplay-s3 build whose saved encoder pins already
+// prove it's actually a commercial board - that one resolves to the tft-commercial file instead,
+// so those devices migrate to the correct build on their own. See fwBoardCheckResult().
+String otaBoardUpdateUrl(bool beta);
+
 #endif // FW_BOARD_CHECK_H

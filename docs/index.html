@@ -58,7 +58,7 @@
   <select id="board" onchange="pickBoard(this.value)">
     <option value="eth" selected>ETH-Elite + JumboSPOT (OLED display, Ethernet): our own hardware</option>
     <option value="tft19">1.9" TFT hotspot (eBay/commercial board, colour screen, knob)</option>
-    <option value="tdisplay">LilyGO T-Display-S3 (same hardware as the 1.9" eBay version)</option>
+    <option value="tdisplay">LilyGO T-Display-S3 (bare board + your own modem, same screen as the 1.9" eBay version)</option>
     <option value="s3oled16">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash (OLED, no Ethernet/SD) — experimental</option>
     <option value="s3oled8">ESP32-S3 devkit + MMDVM hotspot board, 8 MB flash (OLED, no Ethernet/SD) — experimental</option>
   </select>
@@ -116,7 +116,8 @@
   <ol>
     <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
     <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
-    <li class="board-tft"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>1.9" TFT hotspot (commercial board)</strong> (on a LilyGO T-Display-S3: <strong>LilyGO T-Display-S3 + JumboSPOT</strong>) and click Save.</li>
+    <li class="board-tft19"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match this board. You can check that the board preset says <strong>1.9" TFT hotspot (commercial board)</strong>.</li>
+    <li class="board-tdisplay"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>LilyGO T-Display-S3 + JumboSPOT</strong> and click Save (this board has no built-in modem, so the pins depend on how you wired yours).</li>
     <li class="board-eth"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
     <li class="board-s3oled"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>ESP32-S3 DevKit + MMDVM Hotspot (OLED)</strong> and click Save.</li>
     <li><strong>Modes &rarr; DMR Mode</strong>: tick <strong>Enable DMR</strong>, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>), then save.</li>
@@ -130,7 +131,7 @@
   <ul>
     <li><strong>No serial port in the list:</strong> try another (data) cable and repeat step 1, holding BOOT while plugging in.</li>
     <li><strong>Connection fails:</strong> unplug, hold BOOT while plugging in again, then retry.</li>
-    <li class="board-tft"><strong>Screen stays black:</strong> did you select the board preset and save (step 2.3)?</li>
+    <li class="board-tft"><strong>Screen stays black:</strong> on the LilyGO, did you select the board preset and save (step 2.3)? On the commercial board this should work out of the box.</li>
     <li class="board-eth"><strong>OLED stays dark:</strong> make sure you picked the ETH-Elite above, not the TFT version.</li>
     <li class="board-s3oled"><strong>Modem not detected:</strong> check the wiring (RX/TX crossed between ESP32 and modem board, BOOT0/RESET connected too — not just the UART, shared GND, modem on its own 5V) and that the board preset is selected under Modem Settings.</li>
     <li class="board-tft19"><strong>Want the original firmware back?</strong> A full dump of the seller's factory firmware, shared by a fellow radio amateur, is
@@ -152,7 +153,7 @@
 <script>
   var BOARD_MANIFEST = {
     eth:      'manifest_eth_elite.json',
-    tft19:    'manifest_tft.json',
+    tft19:    'manifest_tft_commercial.json',
     tdisplay: 'manifest_tft.json',
     s3oled16: 'manifest_s3_oled_16mb.json',
     s3oled8:  'manifest_s3_oled_8mb.json'
@@ -163,6 +164,7 @@
   function pickBoard(v) {
     document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (TFT_VALUES.indexOf(v) === -1); });
     document.querySelectorAll('.board-tft19').forEach(function (e) { e.hidden = (v !== 'tft19'); });
+    document.querySelectorAll('.board-tdisplay').forEach(function (e) { e.hidden = (v !== 'tdisplay'); });
     document.querySelectorAll('.board-eth').forEach(function (e) { e.hidden = (v !== 'eth'); });
     document.querySelectorAll('.board-s3oled').forEach(function (e) { e.hidden = (S3OLED_VALUES.indexOf(v) === -1); });
     document.getElementById('installer').setAttribute('manifest', BOARD_MANIFEST[v]);

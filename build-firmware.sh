@@ -24,6 +24,7 @@ NO_TFT=false     # Default: also build the TFT boards (PlatformIO env tdisplay-s
 # PlatformIO (TFT + S3-OLED builds). Override with PIO=/path/to/pio if needed.
 PIO="${PIO:-$HOME/.platformio/penv/bin/pio}"
 TFT_ENV="tdisplay-s3"
+TFT_COMMERCIAL_ENV="tft-commercial"
 S3OLED_ENV="s3-oled-16mb"
 S3OLED_8MB_ENV="s3-oled-8mb"
 
@@ -154,6 +155,29 @@ build_tft() {
     print_success "TFT USB flash image copied to $factory_file"
 }
 
+# Function to build the commercial 1.9" TFT hotspot firmware (PlatformIO, own board profile:
+# board_tft_commercial.h - same display/modem wiring as tdisplay-s3, but with the rotary encoder
+# and modem wakeup pins that board doesn't have) and copy it
+build_tft_commercial() {
+    local output_file="$1"
+    if [ "$NO_TFT" = true ]; then
+        print_warning "Skipping TFT-commercial build (--no-tft): $output_file is NOT updated"
+        return
+    fi
+    if [ ! -x "$PIO" ]; then
+        print_error "PlatformIO not found at $PIO (set PIO=..., or use --no-tft)"
+        exit 1
+    fi
+    print_info "Compiling TFT-commercial firmware (PlatformIO env $TFT_COMMERCIAL_ENV)..."
+    "$PIO" run -e "$TFT_COMMERCIAL_ENV"
+    mkdir -p firmware
+    cp ".pio/build/${TFT_COMMERCIAL_ENV}/firmware.bin" "$output_file"
+    print_success "TFT-commercial binary copied to $output_file"
+    local factory_file="${output_file/update_tft_commercial/factory_tft_commercial}"
+    cp ".pio/build/${TFT_COMMERCIAL_ENV}/firmware.factory.bin" "$factory_file"
+    print_success "TFT-commercial USB flash image copied to $factory_file"
+}
+
 # Function to build the S3-OLED firmware (PlatformIO, same config.h version string) and copy it.
 # UNTESTED on M0FXB's own board as of 2026-12-07 — confirmed only on a separate test T8-S3.
 build_s3_oled() {
@@ -276,7 +300,7 @@ git_commit_push() {
 write_flasher_manifest() {
     local version_string="$1"
     local manifest
-    for manifest in docs/manifest_tft.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_8mb.json; do
+    for manifest in docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_8mb.json; do
         [ -f "$manifest" ] || continue
         sed "s/\"version\": \"[^\"]*\"/\"version\": \"${version_string}\"/" "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
     done
@@ -289,6 +313,7 @@ build_normal() {
     local version_string="${version_date}_${NORMAL_VERSION_SUFFIX}"
     local output_file="firmware/update.bin"
     local tft_file="firmware/update_tft.bin"
+    local tft_commercial_file="firmware/update_tft_commercial.bin"
     local s3oled_file="firmware/update_s3_oled_16mb.bin"
     local s3oled_8mb_file="firmware/update_s3_oled_8mb.bin"
     local version_file="version.txt"
@@ -316,6 +341,10 @@ build_normal() {
     build_tft "$tft_file"
     [ "$NO_TFT" = true ] || check_board_marker "$tft_file" "$TFT_ENV"
 
+    # Commercial TFT hotspot (own update file, same version)
+    build_tft_commercial "$tft_commercial_file"
+    [ "$NO_TFT" = true ] || check_board_marker "$tft_commercial_file" "$TFT_COMMERCIAL_ENV"
+
     # S3-OLED (own update file, same version)
     build_s3_oled "$s3oled_file"
     [ "$NO_TFT" = true ] || check_board_marker "$s3oled_file" "s3-oled-16mb"
@@ -335,13 +364,14 @@ build_normal() {
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
         [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}" "${output_file/update/factory_eth_elite}"
+        [ "$NO_TFT" = true ] || git add "$tft_commercial_file" "${tft_commercial_file/update_tft_commercial/factory_tft_commercial}"
         [ "$NO_TFT" = true ] || git add "$s3oled_file" "${s3oled_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_8mb_file" "${s3oled_8mb_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
-        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_8mb.json
+        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_8mb.json
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else
-            git commit -m "Updated update files (update.bin, update_tft.bin, update_s3_oled_16mb.bin, update_s3_oled_8mb.bin) - Version: $version_string"
+            git commit -m "Updated update files (update.bin, update_tft.bin, update_tft_commercial.bin, update_s3_oled_16mb.bin, update_s3_oled_8mb.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -365,6 +395,7 @@ build_beta() {
     local version_string="${version_date}_${BETA_VERSION_SUFFIX}"
     local output_file="firmware/update_beta.bin"
     local tft_file="firmware/update_tft_beta.bin"
+    local tft_commercial_file="firmware/update_tft_commercial_beta.bin"
     local s3oled_file="firmware/update_s3_oled_16mb_beta.bin"
     local s3oled_8mb_file="firmware/update_s3_oled_8mb_beta.bin"
     local version_file="version_beta.txt"
@@ -392,6 +423,10 @@ build_beta() {
     build_tft "$tft_file"
     [ "$NO_TFT" = true ] || check_board_marker "$tft_file" "$TFT_ENV"
 
+    # Commercial TFT hotspot (own update file, same version)
+    build_tft_commercial "$tft_commercial_file"
+    [ "$NO_TFT" = true ] || check_board_marker "$tft_commercial_file" "$TFT_COMMERCIAL_ENV"
+
     # S3-OLED (own update file, same version)
     build_s3_oled "$s3oled_file"
     [ "$NO_TFT" = true ] || check_board_marker "$s3oled_file" "s3-oled-16mb"
@@ -410,12 +445,13 @@ build_beta() {
     if [ "$NO_COMMIT" = false ]; then
         git add "$output_file" "$version_file"
         [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}" "${output_file/update/factory_eth_elite}"
+        [ "$NO_TFT" = true ] || git add "$tft_commercial_file" "${tft_commercial_file/update_tft_commercial/factory_tft_commercial}"
         [ "$NO_TFT" = true ] || git add "$s3oled_file" "${s3oled_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_8mb_file" "${s3oled_8mb_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for beta version"
         else
-            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin, update_s3_oled_16mb_beta.bin, update_s3_oled_8mb_beta.bin) - Version: $version_string"
+            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin, update_tft_commercial_beta.bin, update_s3_oled_16mb_beta.bin, update_s3_oled_8mb_beta.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -461,10 +497,11 @@ show_usage() {
     echo "  both        - Build both normal and beta versions (default)"
     echo "  --no-push   - Build and commit locally, but don't push to GitHub"
     echo "  --no-commit - Build and copy files only, skip all git operations"
-    echo "  --no-tft    - Only the ETH-Elite (arduino-cli); update_tft*.bin / update_s3_oled*.bin not rebuilt"
+    echo "  --no-tft    - Only the ETH-Elite (arduino-cli); update_tft*.bin / update_tft_commercial*.bin / update_s3_oled*.bin not rebuilt"
     echo ""
     echo "Each run builds the ETH-Elite (arduino-cli → update.bin / update_beta.bin), the TFT boards"
-    echo "(PlatformIO env tdisplay-s3 → update_tft.bin / update_tft_beta.bin), and the S3-OLED board"
+    echo "(PlatformIO env tdisplay-s3 → update_tft.bin / update_tft_beta.bin, env tft-commercial →"
+    echo "update_tft_commercial.bin / update_tft_commercial_beta.bin), and the S3-OLED board"
     echo "(PlatformIO env s3-oled-16mb → update_s3_oled_16mb.bin / update_s3_oled_16mb_beta.bin), all with the same version."
     echo ""
     echo "Examples:"

@@ -16,6 +16,13 @@
  * (https://github.com/Xinyuan-LilyGO/T-Display-S3, examples/factory/pin_config.h, MIT license),
  * verified on hardware 2026-12-04 (test-sketches/tdisplay-s3-test). See HARDWARE.md.
  * Modem BOOT0/RESET on 17/18: same as the commercially sold 1.9" TFT devices.
+ *
+ * This is the BARE board only - no rotary encoder, GPIO 1/2/15 are free. The commercially sold
+ * 1.9" TFT hotspot looks identical but wires a rotary encoder to GPIO 1/2 and reuses GPIO 15 for
+ * the modem wakeup line: see board_tft_commercial.h for that board's own profile. Sharing one
+ * profile between both used to bite us here - a fix for the commercial board's encoder once
+ * leaked into this file's own defaults, which would have made a bare LilyGO drive interrupts on
+ * two floating pins.
  */
 
 #ifndef BOARD_TDISPLAY_S3_H
@@ -63,8 +70,8 @@ inline constexpr BoardProfile BOARD_PROFILE_TDISPLAY_S3 = {
 
   /* button2Pin     */ 14,
   /* batteryPin     */ 4,
-  /* encoderAPin    */ 2,      // rotary knob of the commercial 1.9" TFT hotspot (free pins on a bare LilyGO)
-  /* encoderBPin    */ 1,
+  /* encoderAPin    */ -1,     // no encoder on a bare LilyGO - see board_tft_commercial.h
+  /* encoderBPin    */ -1,
 
   /* tftPowerPin    */ 15,
   /* tftBacklightPin*/ 38,

@@ -5,7 +5,11 @@ The official firmware has a build for this screen. This guide puts it on your de
 
 > **ETH-Elite owners:** the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) also installs the ETH-Elite
 > firmware (choose *ETH-Elite*). The steps below are the same; you need no board preset afterwards, and the file is
-> `factory_eth_elite.bin` instead of `factory_tft.bin`.
+> `factory_eth_elite.bin` instead of `factory_tft_commercial.bin`.
+>
+> **LilyGO T-Display-S3 owners (bare board, your own modem wiring):** use `factory_tft.bin` instead, and choose the
+> *LilyGO T-Display-S3 + JumboSPOT* board preset in step 3.4 - that board has no rotary encoder and needs its own
+> build, it is not interchangeable with the file below.
 
 **Black screen?** That is the typical sign that the standard (OLED) firmware was installed, for example with the
 "Update" button of the factory firmware. The hotspot still runs, but nothing drives the colour display.
@@ -14,14 +18,14 @@ Flashing the TFT build below fixes that.
 > **Please read first**
 > - Flashing **erases all settings** (WiFi, callsign, DMR ID, passwords). Write them down first.
 > - Never use the "Update" button of the *factory* firmware: it installs the OLED build and the screen goes dark.
-> - This guide is new. The TFT build runs on the LilyGO T-Display-S3 (same pinout) and on the commercial board in
->   first tests. If something here does not match your device, please open an issue: it helps the next person.
+> - This guide is new. The TFT build runs on this commercial board in first tests. If something here does not
+>   match your device, please open an issue: it helps the next person.
 
 ## What you need
 
 - A USB-C **data** cable (some cables only charge).
 - A computer with **Chrome or Edge** (the web flasher needs Web Serial; Firefox and Safari do not work).
-- The firmware file: [firmware/factory_tft.bin](https://github.com/javastraat/esp32_mmdvm_hotspot/raw/main/firmware/factory_tft.bin)
+- The firmware file: [firmware/factory_tft_commercial.bin](https://github.com/javastraat/esp32_mmdvm_hotspot/raw/main/firmware/factory_tft_commercial.bin)
   (about 2.7 MB, the complete image: bootloader, partition table and firmware).
 
 ## 1. Put the device in download mode
@@ -46,7 +50,7 @@ serial port and keep **Erase device** ticked. That's all: the page flashes the r
 2. Set the baud rate to **460800** and click **Connect**. Pick the serial port of the device
    (it may be called "USB JTAG/serial debug unit" or "USB Serial"; these boards use the chip's own USB, so it is
    `COMx` on Windows, `/dev/cu.usbmodem*` on a Mac and `/dev/ttyACM0` on Linux).
-3. Under *Program*, set **Flash Address** to `0x0` and choose `factory_tft.bin`.
+3. Under *Program*, set **Flash Address** to `0x0` and choose `factory_tft_commercial.bin`.
 4. Tick **Erase all**. This is important: the factory firmware leaves data behind that fills the settings memory,
    and the new firmware would then not be able to save all its settings.
 5. Click **Program** and wait until it says it is finished (about a minute).
@@ -57,7 +61,7 @@ serial port and keep **Erase device** ticked. That's all: the page flashes the r
 ```
 pip install esptool
 esptool --chip esp32s3 erase-flash
-esptool --chip esp32s3 --baud 460800 write-flash 0x0 factory_tft.bin
+esptool --chip esp32s3 --baud 460800 write-flash 0x0 factory_tft_commercial.bin
 ```
 
 (With older esptool versions the commands are `esptool.py erase_flash` and `esptool.py write_flash`.)
@@ -67,9 +71,8 @@ esptool --chip esp32s3 --baud 460800 write-flash 0x0 factory_tft.bin
 1. The hotspot starts its own WiFi: connect to **`MMDVM-Setup`** (password `mmdvm1234`).
 2. Open <http://192.168.4.1> and log in with `admin` / `pi-star`.
 3. Home page, **First-time Setup** card: enter your callsign and DMR ID (later you can change them under **Settings → Hotspot Config**).
-4. **Settings → Modem Settings**: under *Board preset* choose **1.9" TFT hotspot (commercial board)** and click **Save**.
-   This sets the modem pins, the rotary knob and the screen rotation for this board.
-   (On a LilyGO T-Display-S3 choose **LilyGO T-Display-S3 + JumboSPOT** instead. The same firmware image works on both.)
+4. **Settings → Modem Settings**: this build already defaults to the right modem pins, rotary knob and screen
+   rotation for this board. You can check that *Board preset* says **1.9" TFT hotspot (commercial board)**.
 5. **Modes → DMR Mode**: tick **Enable DMR**, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default `passw0rd`), then save.
 6. **Last:** **Network → WiFi Config**: add your home WiFi and click **Save All & Reboot**. The hotspot leaves the `MMDVM-Setup` network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <http://esp32-mmdvm.local> (or the IP address shown on the screen). If it cannot join your WiFi, `MMDVM-Setup` comes back after a few attempts.
 
@@ -84,7 +87,7 @@ From now on the **Firmware** page can update the device: it downloads the build 
 |---|---|
 | The computer does not see a serial port | Another USB cable (data, not charge-only). Repeat step 1: hold BOOT *while* plugging in. |
 | "Failed to connect" in the flasher | Lower the baud rate to 115200, repeat step 1. |
-| Screen stays black after flashing | Did you choose the *Board preset* and click Save (step 3.4)? Check that the device is on your WiFi or reachable at `192.168.4.1`. |
+| Screen stays black after flashing | Check that you flashed `factory_tft_commercial.bin` (not the LilyGO or OLED build), and that the device is on your WiFi or reachable at `192.168.4.1`. |
 | Settings do not stick | Flash again with **Erase all** ticked. |
 | I want the original firmware back | See [Back to the factory firmware](#back-to-the-factory-firmware) below. |
 

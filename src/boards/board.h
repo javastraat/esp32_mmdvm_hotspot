@@ -12,9 +12,10 @@
  * board.h - Selects the board profile for this build
  *
  * Pick the board with a build flag:
- *   -DBOARD_ETH_ELITE     ETH-Elite ESP32-S3 + JumboSPOT + OLED (default)
- *   -DBOARD_TDISPLAY_S3   LilyGO T-Display-S3 (1.9" TFT) + MMDVM_HS modem
- *   -DBOARD_S3_OLED       Generic ESP32-S3 devkit + MMDVM hotspot board (OLED, no Ethernet/SD)
+ *   -DBOARD_ETH_ELITE       ETH-Elite ESP32-S3 + JumboSPOT + OLED (default)
+ *   -DBOARD_TDISPLAY_S3     LilyGO T-Display-S3 (1.9" TFT) + MMDVM_HS modem (bare board, no encoder)
+ *   -DBOARD_TFT_COMMERCIAL  Commercially sold 1.9" TFT hotspot (same display, has a rotary encoder)
+ *   -DBOARD_S3_OLED         Generic ESP32-S3 devkit + MMDVM hotspot board (OLED, no Ethernet/SD)
  *
  * PlatformIO sets the flag per environment (platformio.ini). Builds without a flag
  * (Arduino IDE, arduino-cli, build-firmware.sh) use the default board.
@@ -30,6 +31,10 @@
 #if defined(BOARD_TDISPLAY_S3)
   #include "src/boards/board_tdisplay_s3.h"
   inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_TDISPLAY_S3;
+  #define BOARD_HAS_TFT 1
+#elif defined(BOARD_TFT_COMMERCIAL)
+  #include "src/boards/board_tft_commercial.h"
+  inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_TFT_COMMERCIAL;
   #define BOARD_HAS_TFT 1
 #elif defined(BOARD_S3_OLED)
   #include "src/boards/board_s3_oled.h"

@@ -12,8 +12,8 @@ Which firmware goes on which board:
 | Board | Web flasher choice | Update file (Firmware page) |
 |---|---|---|
 | ETH-Elite + JumboSPOT | ETH-Elite | `firmware/update.bin` |
-| LilyGO T-Display-S3 + MMDVM_HS modem | 1.9" TFT hotspot or LilyGO | `firmware/update_tft.bin` |
-| Commercially sold 1.9" TFT hotspot | 1.9" TFT hotspot or LilyGO | `firmware/update_tft.bin` |
+| LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | LilyGO | `firmware/update_tft.bin` |
+| Commercially sold 1.9" TFT hotspot | 1.9" TFT hotspot | `firmware/update_tft_commercial.bin` |
 | Generic ESP32-S3 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB | `firmware/update_s3_oled_16mb.bin` |
 | Generic ESP32-S3 devkit + MMDVM board, 8 MB flash | ESP32-S3 devkit, 8 MB | `firmware/update_s3_oled_8mb.bin` |
 

@@ -396,6 +396,9 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 #if defined(BOARD_TDISPLAY_S3)
   #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft.bin"
   #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_beta.bin"
+#elif defined(BOARD_TFT_COMMERCIAL)
+  #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_commercial.bin"
+  #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_tft_commercial_beta.bin"
 #elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB)
   // NOT the same file as the 16 MB build: PlatformIO's flash-size setting changes compiled
   // ESP-IDF flash/cache driver code, not just upload metadata (confirmed 2026-12-07) - the two
