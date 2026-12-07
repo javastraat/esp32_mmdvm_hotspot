@@ -256,8 +256,8 @@ build_eth_factory() {
     else
         print_info "ETH-Elite bootloader + partition table up to date (no PlatformIO compile needed)"
     fi
-    "$pio_py" "$esptool" --chip esp32s3 merge_bin -o "$factory_file" \
-        --flash_mode dio --flash_freq 80m --flash_size 16MB \
+    "$pio_py" "$esptool" --chip esp32s3 merge-bin -o "$factory_file" \
+        --flash-mode dio --flash-freq 80m --flash-size 16MB \
         0x0 "$pio_dir/bootloader.bin" 0x8000 "$pio_dir/partitions.bin" 0xe000 "$boot_app0" 0x10000 "$app_file"
     # The app inside the image must be byte-identical to the update file
     if ! cmp -s <(tail -c +65537 "$factory_file") "$app_file"; then

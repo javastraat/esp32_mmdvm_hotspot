@@ -129,7 +129,9 @@ swapout(uint8_t *out, limb_t *x) {
     memcpy(out,x,sizeof(fe));
 }
 
-static void mul(fe out, const fe a, const fe b, unsigned nb) {
+// b is a pointer, not "const fe": the a24 call passes a 1-limb array with nb = 1, and the array type
+// made GCC warn about reading 32 bytes from it (-Wstringop-overread), although only nb limbs are read.
+static void mul(fe out, const fe a, const limb_t *b, unsigned nb) {
     /* GCC at least produces pretty decent asm for this, so don't need to have dedicated asm. */
     limb_t accum[2*NLIMBS] = {0};
     unsigned i,j;

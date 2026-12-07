@@ -1239,6 +1239,20 @@ static bool fwLatestKnown(const RemoteFirmwareInfo &r) {
   return r.checked && !r.running && r.latestVersion != "N/A" && r.latestVersion.length();
 }
 
+// Same test as the web Firmware page: the running firmware is "up to date" when its size equals the
+// size of this board's update file on GitHub (so a new build with the same date still counts as an
+// update). Only when GitHub gave no size does it fall back to comparing the version names.
+static size_t fwSketchSize() {
+  static size_t size = 0;                                 // ESP.getSketchSize() reads the whole image: once
+  if (size == 0) size = ESP.getSketchSize();
+  return size;
+}
+
+static bool fwSameBuild(const RemoteFirmwareInfo &r) {
+  if (r.otaSize > 0) return fwSketchSize() == r.otaSize;
+  return fwBaseVersion(firmwareVersion) == fwBaseVersion(r.latestVersion);
+}
+
 static void drawFirmwarePage() {
   RemoteFirmwareInfo r = getRemoteFirmwareInfo();
   DeviceFwState st = deviceFwState();
@@ -1250,9 +1264,11 @@ static void drawFirmwarePage() {
     printFit(v, 90, y, 1, c, 37);
   };
   String latest = (!r.checked || r.running) ? String("checking...") : r.latestVersion == "N/A" ? String("not reachable") : r.latestVersion;
-  row(30, "Installed", firmwareVersion, RGB565_WHITE);
-  row(44, beta ? "Latest beta" : "Latest", latest, fwLatestKnown(r) ? C_GREEN : C_DIM);
-  row(58, "Board", String(BOARD.name), C_MUTED);
+  row(28, "Installed", firmwareVersion, RGB565_WHITE);
+  row(40, beta ? "Latest beta" : "Latest", latest, fwLatestKnown(r) ? C_GREEN : C_DIM);
+  row(52, "Size", String((unsigned long)fwSketchSize()) + " / " +
+                  (r.otaSize > 0 ? String((unsigned long)r.otaSize) : String("?")) + " (here / GitHub)", C_MUTED);
+  row(64, "Board", String(BOARD.name), C_MUTED);
 
   String status, hint;
   uint16_t sc = C_MUTED;
@@ -1273,15 +1289,15 @@ static void drawFirmwarePage() {
     hint = "Push=check again  Hold=back";
   } else {
     String cur = fwBaseVersion(firmwareVersion), lat = fwBaseVersion(r.latestVersion);
-    if (cur == lat)     { status = "Up to date (reinstall possible)"; sc = C_GREEN; }
-    else if (cur < lat) { status = "Update available";                sc = C_ORANGE; }
-    else                { status = "This build is newer (dev build)"; sc = C_DIM; }
+    if (fwSameBuild(r)) { status = "Up to date (reinstall possible)";       sc = C_GREEN; }
+    else if (cur <= lat) { status = cur == lat ? "Update available (new build)" : "Update available"; sc = C_ORANGE; }
+    else                 { status = "This build is newer (dev build)";      sc = C_DIM; }
     hint = "Push=install  Hold=back";
   }
 
   if (fwConfirm) {
     g->fillRoundRect(6, 76, g->width() - 12, 50, 4, C_BAR);
-    centerText((fwBaseVersion(firmwareVersion) == fwBaseVersion(r.latestVersion) ? "Reinstall " : "Install ") + r.latestVersion + "?",
+    centerText((fwSameBuild(r) ? "Reinstall " : "Install ") + r.latestVersion + "?",
                84, 1, RGB565_WHITE);
     centerText("Downloads, then asks to reboot", 98, 1, C_MUTED);
     centerText("Push=yes  Hold=cancel", 112, 1, C_ORANGE);

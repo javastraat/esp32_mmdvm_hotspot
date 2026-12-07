@@ -455,7 +455,9 @@ bool queuePocsagMessage(uint32_t ric, const String& message, uint8_t functional)
 
   taskENTER_CRITICAL(&pocsagDisplayMux);
   if (pocsagQueueDisplayCount < POCSAG_QUEUE_SIZE) {
-    pocsagQueueDisplay[pocsagQueueDisplayCount++] = item;
+    uint8_t n = pocsagQueueDisplayCount;           // volatile: one read, one write (++ on volatile is deprecated)
+    pocsagQueueDisplay[n] = item;
+    pocsagQueueDisplayCount = n + 1;
   }
   taskEXIT_CRITICAL(&pocsagDisplayMux);
 
@@ -543,7 +545,7 @@ void pocsagTask(void *parameter)
       if (pocsagQueueDisplayCount > 0) {
         for (uint8_t i = 0; i < pocsagQueueDisplayCount - 1; i++)
           pocsagQueueDisplay[i] = pocsagQueueDisplay[i + 1];
-        pocsagQueueDisplayCount--;
+        pocsagQueueDisplayCount = pocsagQueueDisplayCount - 1;
       }
       taskEXIT_CRITICAL(&pocsagDisplayMux);
     } else {
