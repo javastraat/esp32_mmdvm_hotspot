@@ -1,0 +1,17 @@
+{
+  "name": "ESP32 MMDVM Hotspot - S3-OLED (8MB flash)",
+  "version": "20261207_ESP32",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 15,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/factory_s3_oled_8mb.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}
