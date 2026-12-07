@@ -87,6 +87,18 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 - **Request:** Form params: `mode` (dmr, dstar, ysf, p25, nxdn, pocsag, dapnet), `enable` (true/false)
 - **Response:** Plain text: `dmr mode enabled. Reboot required for changes to take effect.`
 
+### GET `/api/power-mode`
+- **Description:** Current power profile.
+- **Response:** JSON: `{"mode":"balanced","idle":true,"cpu_mhz":80}`
+
+### POST `/api/power-mode?mode=performance|balanced|saver`
+- **Description:** Set and save the power profile (CPU clock and Wi-Fi power save when idle).
+- **Response:** JSON: `{"mode":"saver"}`; 400 for an unknown mode.
+
+### POST `/api/firmware-check`
+- **Description:** Check GitHub now for the latest version and the size of this board's update file (runs in the background, a few seconds). The Firmware page and the TFT Firmware update screen show the result.
+- **Response:** Plain text: `Firmware check started`
+
 ### POST `/api/reboot`
 - **Description:** Reboots the device.
 - **Response:** Plain text: `Rebooting...`
@@ -104,6 +116,20 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 ### GET `/api/service-status`
 - **Description:** Returns enabled/connected status for all system services.
 - **Response:** JSON array.
+
+### GET `/api/today`
+- **Description:** Today's DMR summary (local day, reset at midnight and on reboot).
+- **Response:** JSON, e.g.
+  `{"calls":47,"rf_calls":6,"air_sec":1325,"rf_air_sec":140,"longest_sec":96,"longest_callsign":"K1ABC","talkgroups":[{"tg":91,"calls":21},{"tg":3100,"calls":12}]}`
+  (`rf_*` = calls from your own radio; talkgroups busiest first, up to 6).
+
+### POST `/api/dmr-unlink`
+- **Description:** Disconnect the dynamic talkgroups: the DMR task sends a call to 4000 to the master (private call on BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Refused while the radio is transmitting or when not logged in (see the log).
+- **Response:** Plain text: `Disconnect (4000) queued. ...` or `DMR mode is off`.
+
+### POST `/api/dmr-single?on=0|1`
+- **Description:** One talkgroup at a time: when the radio calls a different talkgroup, the old ones are dropped (4000) after that call and the new one is linked again. Saved (NVS `dmr_single`), off by default.
+- **Response:** JSON: `{"on":true}`
 
 ## WiFi
 

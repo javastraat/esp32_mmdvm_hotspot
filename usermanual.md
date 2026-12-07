@@ -93,6 +93,7 @@ All pins are configurable via the web interface.
 
 #### DMR Page Cards
 - **DMR Activity:** Current call, last 15 calls, talker alias, and call history.
+- **Talkgroups:** last talkgroup called from your radio, **Disconnect talkgroups (4000)** (the hotspot sends the 4000 call itself, no contact needed on the radio) and **One talkgroup at a time** (off by default).
 
 #### POCSAG/DAPNET Page Cards
 - **POCSAG Queue:** Messages queued for RF transmission, with RIC and type.
@@ -182,9 +183,19 @@ The web UI is accessible from any browser on the local network. It provides conf
 
 ## OTA Firmware Updates
 - **ESP32 OTA:** Download and flash stable/beta/factory images from GitHub.
+- **TFT boards:** the same online update from the knob menu (**Firmware update**); push to reboot into it when it is ready.
 - **MMDVM Modem OTA:** UART bootloader flash from URL or direct upload.
 - **ArduinoOTA:** Optional network upload from Arduino IDE.
 - **Partition Switch:** Manual switch via web UI.
+
+---
+
+## TFT Boards: Screen and Knob
+For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual-full.md, section 13).
+- **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status.
+- **Push:** brightness on the pages; open or change an item in the menu.
+- **Hold:** open the menu / go back.
+- **Menu:** System, Power, Brightness (remembered), Rotate 180, Radio setup, Disconnect talkgroups, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, About.
 
 ---
 

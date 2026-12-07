@@ -17,7 +17,7 @@ This manual provides a complete guide to every feature, page, card, and configur
 10. Serial Monitor Page (Detailed)
 11. Mode Pages (DMR, POCSAG, DAPNET, P25, D-Star, YSF, NXDN) (Detailed)
 12. Service Pages (WiFi, Firmware, Admin, MQTT, WireGuard, SD Card) (Detailed)
-13. Card Explanations
+13. TFT Boards: Screen and Knob
 14. Configuration & Setup
 15. Troubleshooting
 16. Glossary
@@ -1000,6 +1000,27 @@ You change DMR frequency; update the field and click Save to apply.
 
 ---
 
+#### DMR Page: Talkgroups Card
+**Header:** `<h3>Talkgroups</h3>`
+**Purpose:** Drop the dynamic talkgroups on the network without a 4000 contact on the radio, and optionally keep only one talkgroup linked.
+**Fields:**
+- **Last talkgroup called from your radio:** the last group call your radio made on slot 2 (none after a reboot).
+- **Disconnect talkgroups (4000):** the hotspot sends the call to 4000 itself, straight to the master: a private call on BrandMeister, TGIF and XLX, a group call to TG 4000 on FreeDMR, ADN and SystemX (chosen from the server name). It is refused while your radio is transmitting or when the hotspot is not logged in to a network; the log says why.
+- **One talkgroup at a time** (off by default, saved): when your radio calls a different talkgroup than last time, that call goes out unchanged; when it ends, the hotspot sends 4000 and links the new talkgroup again, so only the new one stays linked.
+**Step-by-Step Usage:**
+1. Stop transmitting on the radio.
+2. Click **Disconnect talkgroups (4000)**. Traffic from the dynamic talkgroups stops within a call or two.
+3. Turn on **One talkgroup at a time** if you change talkgroups often and want the old ones dropped automatically.
+**Troubleshooting:**
+- Nothing happens: check the log for "Unlink refused" (radio transmitting) or "not connected to a network".
+- Over the ESP-NOW relay these functions are not available.
+**Good to know:**
+- The relink is a short call to the new talkgroup, so other stations briefly see your ID without audio.
+- On TFT boards the same action is in the knob menu ("Disconnect talkgroups"), see section 13.
+- Thanks to Fernando (PU2TQF, Community Edition) for this feature (pull request #10).
+
+---
+
 ## 12. Service Pages (WiFi, Firmware, Admin, MQTT, WireGuard, SD Card) (Detailed)
 
 ### Service Pages Overview
@@ -1210,6 +1231,68 @@ You add a new SD card; check status and free space before uploading data.
 - Regularly backup SD card files to your computer.
 **Example Scenario:**
 You want to archive log files; download them from SD card and delete old entries.
+
+---
+
+## 13. TFT Boards: Screen and Knob
+
+This section is for the boards with a colour screen: the commercial 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 with an MMDVM_HS modem. The ETH-Elite uses an OLED and has none of this.
+
+### Controls
+| Control | On the pages | In the menu |
+|---|---|---|
+| **Turn the knob** / **button 2** | next / previous page | move up / down |
+| **Push** (knob or button 1) | brightness: full → mid → dim → off | open the item / change it |
+| **Hold** (long push) | open the menu | back (or straight to the main screen from a sub-screen) |
+
+The web home page has the same left / right / push buttons and a live view of the screen.
+
+During the boot screen, **press 3 times** for recovery: a confirmation screen follows, press 3 times again to clear all settings and restart.
+
+### Pages
+Turning the knob cycles through these pages:
+1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard.
+2. **Recent Calls:** the last 5 calls in big rows: callsign, flag, first name, talkgroup and how long ago.
+3. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
+4. **Status:** your callsign, the DMR network (connected or not, and the server), which modes are on, Wi-Fi network with signal and IP address, and your location.
+
+After 15 seconds without input the screen goes back to the main page by itself. Incoming calls and pages, updates and other system messages always take over the screen.
+
+### Menu
+Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the right shows where you are.
+
+| Item | What it does |
+|---|---|
+| **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
+| **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
+| **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
+| **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
+| **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
+| **Disconnect TG …** | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
+| **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
+| **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
+| **Firmware update** | Online update without a computer (below). |
+| **Send CW ID** | Transmits your callsign in Morse now. |
+| **About** | Version, board, authors and license. |
+
+### Joining a new Wi-Fi network with the knob
+1. Menu → **Wi-Fi networks**. You see your saved networks with their signal; push one to connect to it.
+2. Choose **Search for networks...** at the bottom. All networks in range appear, strongest first, with a lock (password) or "open", and "saved" or "in use".
+3. Push a network:
+   - **saved:** connects to it;
+   - **open:** joins it straight away;
+   - **with a password:** a keyboard opens. Turn to walk the keys, push to type. **ABC** / **#+=** switch to capitals and symbols, **del** removes the last character, **show/hide** hides the password, **OK** joins (a Wi-Fi password has at least 8 characters).
+4. Wrong password: the keyboard comes back with "Did not connect: check the password", with what you typed kept.
+5. Connected: choose the **slot** to save it in (the slot that already has this network, or the first free one, is pre-selected; "replaces …" warns when the slot holds another network), then its **name** on the same keyboard, pre-filled with the slot's current name (Home, Mobile, …). Push **OK** to save.
+6. Hold on the slot list to not save it: it stays connected until the next reboot. Walking away saves it in the suggested slot, so it is not lost.
+
+Joining new networks from the screen is Fernando's (PU2TQF, Community Edition) code; choosing the slot and name after connecting was added here.
+
+### Firmware update from the menu
+1. Menu → **Firmware update**. The screen shows the installed version, the latest version on GitHub (beta if you run a beta), both firmware sizes and the board.
+2. The status line says **Up to date** when the installed firmware has the same size as the update file on GitHub, otherwise **Update available**. Several builds can share one date, so the size is what counts, just like on the web Firmware page.
+3. Push, then push again to confirm. The download shows a progress bar. Keep the power on.
+4. **Firmware ready: Push = reboot now, Hold = later.** "Later" still installs it at the next restart. This also works after an update started from the web page.
 
 ---
 

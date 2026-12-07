@@ -91,6 +91,9 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 ### Radio & Protocols
 
 - DMR on BrandMeister: network→RF and RF→network, group/private call flag, call history with BER, CW ID, DMR test transmission
+- Disconnect talkgroups (the hotspot sends the 4000 call itself, from the DMR page or the TFT menu) and an optional "one talkgroup at a time" mode
+- Network audio paced by the modem's own queue, so long calls stay clean (`DMR_TX_FLOW_CONTROL` in `include/config.h`, 0 = the old fixed timer)
+- The modem is reset by its RESET pin at every start, so it never stays silent after an OTA restart
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
 - MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface
@@ -117,7 +120,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 ### Firmware Updates
 
-- Over-the-air updates for the ESP32 (stable and beta) and for the modem, from the **Firmware** page
+- Over-the-air updates for the ESP32 (stable and beta) and for the modem, from the **Firmware** page; on TFT boards also from the knob menu (**Firmware update**, push to reboot into it)
 - The device only accepts the firmware file made for its own board
 - Install or repair over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/)
 
@@ -129,6 +132,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 ### Display & Indicators
 
 - 128×64 OLED (ETH-Elite) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
+- TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status; knob menu with power profile, brightness (remembered), rotate, radio setup, disconnect talkgroups, Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
 ### Monitoring & Logging
