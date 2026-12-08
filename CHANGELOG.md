@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-08
 
+- **New flash layout - one full USB install needed**: the 16 MB boards (ETH-Elite, S3 OLED,
+  T-Display-S3, commercial 1.9" TFT) now share one layout:
+  app0/app1 6 MB each, LittleFS ~3.9 MB. The 3 MB slots were getting tight (firmware ~2.7 MB);
+  the TFT boards no longer mirror the seller's factory layout. Every board (including the 8 MB
+  S3 OLED / Ulanzi and the T-Watch) also gets a 64 KB `coredump` partition at the end of flash, so
+  crash dumps can be read after a panic; LittleFS shrank by 64 KB on those to make room (8 MB: 1.875 MB,
+  T-Watch: 128 KB). OTA cannot resize partitions: everybody needs one full install from the web
+  flasher (settings are erased); updates over the air work as usual afterwards. The web flasher now
+  says so. `board_upload.maximum_size` of the `s3-oled-16mb` envs raised to 6 MB.
 - **Multi-mode core and YSF (System Fusion)** (PR #12, fernandofatech): one voice mode - DMR or
   YSF - active at a time, switched without a reboot. Full YSF reflector protocol (YSFP/YSFD/YSFU)
   with relink, the public reflector list (search, favourites, country grouping), late-entry

@@ -1,12 +1,13 @@
 # ESP32-S3 OLED hotspot board — 16 MB flash, no SD card
-# app0/app1 : 3 MB each — same split as the 8 MB variant and the TFT boards; current firmware
-#             (~2.6 MB) fits with headroom. Not ETH-Elite's huge 8 MB slots: this board has no
-#             SD card for bulk storage, so LittleFS gets the space instead.
-# spiffs    : ~9.9 MB — local storage for the DMR database, bootlogos, etc. in place of an SD card
+# app0/app1 : 6 MB each — same layout as ETH-Elite and the TFT boards; current firmware (~2.7 MB)
+#             has more than 2x headroom. Needs a full USB / web-flasher install to take effect.
+# spiffs    : ~3.9 MB — local storage for the DMR database, bootlogos, etc. in place of an SD card
+# coredump  : 64 KB at the end of flash
 #
 # Name,     Type, SubType,  Offset,    Size,
 nvs,        data, nvs,      0x9000,    0x5000,
 otadata,    data, ota,      0xe000,    0x2000,
-app0,       app,  ota_0,    0x10000,   0x300000,
-app1,       app,  ota_1,    0x310000,  0x300000,
-spiffs,     data, spiffs,   0x610000,  0x9F0000,
+app0,       app,  ota_0,    0x10000,   0x600000,
+app1,       app,  ota_1,    0x610000,  0x600000,
+spiffs,     data, spiffs,   0xC10000,  0x3E0000,
+coredump,   data, coredump, 0xFF0000,  0x10000,

@@ -1,10 +1,12 @@
 # Partition layout for the 1.9" TFT boards (LilyGO T-Display-S3 and the commercial TFT hotspot).
-# Identical to the commercial board's factory layout (read from its factory dump), so those devices
-# can later move to this firmware over OTA as well. App max 3 MB (0x300000) per slot.
+# Same layout as ETH-Elite: app0/app1 at 6 MB each, the rest to spiffs (LittleFS), 64 KB coredump.
+# This is NOT the commercial board's original factory layout (2 x 3 MB app, ~9.9 MB spiffs): a
+# device coming from the seller's firmware needs one full USB / web-flasher install to get it,
+# OTA cannot resize partitions. Later updates are OTA as usual.
 # Name,   Type, SubType,  Offset,    Size,      Flags
 nvs,      data, nvs,      0x9000,    0x5000,
 otadata,  data, ota,      0xe000,    0x2000,
-app0,     app,  ota_0,    0x10000,   0x300000,
-app1,     app,  ota_1,    0x310000,  0x300000,
-spiffs,   data, spiffs,   0x610000,  0x9E0000,
+app0,     app,  ota_0,    0x10000,   0x600000,
+app1,     app,  ota_1,    0x610000,  0x600000,
+spiffs,   data, spiffs,   0xC10000,  0x3E0000,
 coredump, data, coredump, 0xFF0000,  0x10000,

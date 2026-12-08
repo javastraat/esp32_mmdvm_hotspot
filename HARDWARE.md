@@ -122,7 +122,7 @@ The details below were determined from the device's factory settings (NVS) and t
 |---|---|
 | Arduino core | arduino-esp32 3.3.3 (ESP-IDF 5.5.1) |
 | Display library | TFT_eSPI, 8-bit parallel ST7789 driver |
-| Partition scheme | app0 3 MB + app1 3 MB (OTA), ~9.9 MB SPIFFS, 64 KB coredump |
+| Partition scheme | app0 6 MB + app1 6 MB (OTA), ~3.9 MB SPIFFS, 64 KB coredump (`tft_16MB.csv`) |
 
 ### GPIO assignment
 
@@ -282,7 +282,7 @@ populated.
 |---|---|
 | Board (FQBN) | `esp32:esp32:mmdvm` (same custom board definition as ETH-Elite) |
 | PlatformIO env | `s3-oled-16mb` or `s3-oled-8mb` (quad PSRAM, confirmed); `-opi` variants exist for octal PSRAM, untested |
-| Partition scheme | `s3_oled_16MB.csv` / `s3_oled_8MB.csv`: 3 MB + 3 MB OTA app slots, remaining space (~9.9 MB / ~2 MB) to LittleFS ([boards/](boards/)) |
+| Partition scheme | `s3_oled_16MB.csv` / `s3_oled_8MB.csv`: 16 MB: 6 MB + 6 MB OTA app slots, ~3.9 MB LittleFS; 8 MB: 3 MB + 3 MB, ~1.9 MB LittleFS; 64 KB coredump on both ([boards/](boards/)) |
 | Flash mode | QIO, 80 MHz |
 | PSRAM | QSPI (quad) |
 
