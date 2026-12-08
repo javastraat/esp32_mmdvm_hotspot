@@ -802,10 +802,11 @@ void handleSQLiteSearch()
     return;
   }
 
-  // Take mutex to protect SD card access
-  if (xSemaphoreTake(sdCardMutex, portMAX_DELAY) != pdTRUE)
+  // Take mutex to protect SD card access. Never wait forever: a database download holds it for
+  // minutes, and waiting here would block the whole web server (every page) until it ends.
+  if (xSemaphoreTake(sdCardMutex, pdMS_TO_TICKS(2000)) != pdTRUE)
   {
-    server.send(200, "application/json", "{\"error\":\"SD card busy\"}");
+    server.send(200, "application/json", "{\"error\":\"SD card busy (database download running), try again\"}");
     return;
   }
 

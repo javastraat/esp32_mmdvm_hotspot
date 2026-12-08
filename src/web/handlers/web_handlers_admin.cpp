@@ -138,174 +138,34 @@ void registerAdminRoutes()
     ESP.restart(); });
 
   // Restart MMDVM - stop all 6 mode tasks, restart only enabled ones
+  // Restarting tasks one by one (vTaskDelete from here) could kill one while it held a lock, the
+  // SD card or NVS, and hang the hotspot later. A clean reboot restarts MMDVM safely.
   server.on("/api/restart-mmdvm", HTTP_POST, []()
             {
-    extern TaskHandle_t dmrTaskHandle, dstarTaskHandle, ysfTaskHandle;
-    extern TaskHandle_t p25TaskHandle, nxdnTaskHandle, pocsagTaskHandle;
-    extern void initDmrTask(), initDstarTask();
-    extern void initP25Task(), initNxdnTask(), initPocsagTask();
-
-    // Stop all running mode tasks
-    if (dmrTaskHandle != NULL) {
-      vTaskDelete(dmrTaskHandle);
-      dmrTaskHandle = NULL;
-    }
-    if (dstarTaskHandle != NULL) {
-      vTaskDelete(dstarTaskHandle);
-      dstarTaskHandle = NULL;
-    }
-    if (ysfTaskHandle != NULL) {
-      vTaskDelete(ysfTaskHandle);
-      ysfTaskHandle = NULL;
-    }
-    if (p25TaskHandle != NULL) {
-      vTaskDelete(p25TaskHandle);
-      p25TaskHandle = NULL;
-    }
-    if (nxdnTaskHandle != NULL) {
-      vTaskDelete(nxdnTaskHandle);
-      nxdnTaskHandle = NULL;
-    }
-    if (pocsagTaskHandle != NULL) {
-      vTaskDelete(pocsagTaskHandle);
-      pocsagTaskHandle = NULL;
-    }
-    addLogMessage("[Admin] All MMDVM mode tasks stopped");
-
-    // Restart only enabled modes
-    int started = 0;
-    {                                  // always: the DMR task parks itself when another mode is active
-      initDmrTask();
-      started++;
-    }
-    if (modeDstarEnabled) {
-      initDstarTask();
-      started++;
-    }
-    if (modeYsfEnabled) started++;     // YSF runs in the multi-mode core task (never stopped here)
-    if (modeP25Enabled) {
-      initP25Task();
-      started++;
-    }
-    if (modeNxdnEnabled) {
-      initNxdnTask();
-      started++;
-    }
-    if (modePocsagEnabled) {
-      initPocsagTask();
-      started++;
-    }
-
-    addLogMessage("[Admin] MMDVM restarted: " + String(started) + " mode(s) enabled");
-    server.send(200, "text/plain", "MMDVM restarted: " + String(started) + " mode(s) started"); });
+    addLogMessage("[Admin] Restart of MMDVM requested: rebooting");
+    server.send(200, "text/plain", "Restarting MMDVM: the hotspot reboots, back in a few seconds.");
+    delay(500);
+    ESP.restart(); });
 
   // Restart MQTT task (only if enabled)
+  // Restarting tasks one by one (vTaskDelete from here) could kill one while it held a lock, the
+  // SD card or NVS, and hang the hotspot later. A clean reboot restarts MQTT safely.
   server.on("/api/restart-mqtt", HTTP_POST, []()
             {
-    extern TaskHandle_t mqttTaskHandle;
-    extern void initMqttTask();
-    extern PubSubClient mqttClient;
-    extern bool mqttConnected;
-    extern unsigned long lastMqttAttempt;
-
-    // Always stop if running
-    if (mqttTaskHandle != NULL) {
-      vTaskDelete(mqttTaskHandle);
-      mqttTaskHandle = NULL;
-      mqttClient.disconnect();
-      mqttConnected = false;
-      addLogMessage("[Admin] MQTT task stopped");
-    }
-
-    if (mqttEnabled) {
-      lastMqttAttempt = 0;
-      initMqttTask();
-      addLogMessage("[Admin] MQTT task restarted");
-      server.send(200, "text/plain", "MQTT service restarted");
-    } else {
-      server.send(200, "text/plain", "MQTT is disabled - task not started");
-    } });
+    addLogMessage("[Admin] Restart of MQTT requested: rebooting");
+    server.send(200, "text/plain", "Restarting MQTT: the hotspot reboots, back in a few seconds.");
+    delay(500);
+    ESP.restart(); });
 
   // Restart all services (MMDVM modes + MQTT)
+  // Restarting tasks one by one (vTaskDelete from here) could kill one while it held a lock, the
+  // SD card or NVS, and hang the hotspot later. A clean reboot restarts MMDVM, MQTT and the services safely.
   server.on("/api/restart-services", HTTP_POST, []()
             {
-    extern TaskHandle_t dmrTaskHandle, dstarTaskHandle, ysfTaskHandle;
-    extern TaskHandle_t p25TaskHandle, nxdnTaskHandle, pocsagTaskHandle;
-    extern TaskHandle_t mqttTaskHandle;
-    extern void initDmrTask(), initDstarTask();
-    extern void initP25Task(), initNxdnTask(), initPocsagTask();
-    extern void initMqttTask();
-    extern PubSubClient mqttClient;
-    extern bool mqttConnected;
-    extern unsigned long lastMqttAttempt;
-
-    // Stop all mode tasks
-    if (dmrTaskHandle != NULL) {
-      vTaskDelete(dmrTaskHandle);
-      dmrTaskHandle = NULL;
-    }
-    if (dstarTaskHandle != NULL) {
-      vTaskDelete(dstarTaskHandle);
-      dstarTaskHandle = NULL;
-    }
-    if (ysfTaskHandle != NULL) {
-      vTaskDelete(ysfTaskHandle);
-      ysfTaskHandle = NULL;
-    }
-    if (p25TaskHandle != NULL) {
-      vTaskDelete(p25TaskHandle);
-      p25TaskHandle = NULL;
-    }
-    if (nxdnTaskHandle != NULL) {
-      vTaskDelete(nxdnTaskHandle);
-      nxdnTaskHandle = NULL;
-    }
-    if (pocsagTaskHandle != NULL) {
-      vTaskDelete(pocsagTaskHandle);
-      pocsagTaskHandle = NULL;
-    }
-
-    // Stop MQTT
-    if (mqttTaskHandle != NULL) {
-      vTaskDelete(mqttTaskHandle);
-      mqttTaskHandle = NULL;
-      mqttClient.disconnect();
-      mqttConnected = false;
-    }
-    addLogMessage("[Admin] All services stopped");
-
-    // Restart only enabled modes
-    int started = 0;
-    {                                  // always: the DMR task parks itself when another mode is active
-      initDmrTask();
-      started++;
-    }
-    if (modeDstarEnabled) {
-      initDstarTask();
-      started++;
-    }
-    if (modeYsfEnabled) started++;     // YSF runs in the multi-mode core task (never stopped here)
-    if (modeP25Enabled) {
-      initP25Task();
-      started++;
-    }
-    if (modeNxdnEnabled) {
-      initNxdnTask();
-      started++;
-    }
-    if (modePocsagEnabled) {
-      initPocsagTask();
-      started++;
-    }
-
-    // Restart MQTT only if enabled
-    if (mqttEnabled) {
-      lastMqttAttempt = 0;
-      initMqttTask();
-    }
-
-    addLogMessage("[Admin] Services restarted: " + String(started) + " mode(s)" + String(mqttEnabled ? " + MQTT" : ""));
-    server.send(200, "text/plain", "Services restarted: " + String(started) + " mode(s)" + String(mqttEnabled ? " + MQTT" : "")); });
+    addLogMessage("[Admin] Restart of MMDVM, MQTT and the services requested: rebooting");
+    server.send(200, "text/plain", "Restarting MMDVM, MQTT and the services: the hotspot reboots, back in a few seconds.");
+    delay(500);
+    ESP.restart(); });
 
   // Mode toggle - enable/disable any radio mode
   server.on("/api/mode-toggle", HTTP_POST, []()
