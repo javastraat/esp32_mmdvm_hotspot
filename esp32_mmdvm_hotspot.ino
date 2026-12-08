@@ -72,6 +72,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/system/system_wifi.h"
 #include "src/system/system_power.h"
 #include "src/system/system_tls_psram.h"
+#include "src/system/system_fwupdate.h"      // fwBootUpdate()
 #include "src/system/system_eth.h"
 #include "src/system/system_webserver.h"
 #include "src/system/system_oled.h"
@@ -1124,6 +1125,9 @@ void setup()
   // Initialize WiFi task
   addLogMessage("[Setup] Initializing WiFi task");
   initWiFiTask();
+  // An update that failed for lack of memory is downloaded now, before DMR, the modem and the web
+  // server start (restarts into the new firmware on success), see system_fwupdate.h
+  fwBootUpdate();
 
   // Optionally initialize Ethernet (can run alongside WiFi)
   if (ethEnabled && BOARD.hasEthernet)

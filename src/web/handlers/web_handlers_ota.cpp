@@ -82,6 +82,12 @@ void registerOtaRoutes()
 
     String message;
     FwStageResult r = fwDownloadAndStage(downloadUrl, message);
+    if (r == FW_STAGE_FAILED && fwLastHttpCode() < 0 && fwScheduleBootUpdate(downloadUrl)) {
+      // connection error (low internal RAM for HTTPS): download at startup, see system_fwupdate.h
+      server.send(200, "text/plain", "SUCCESS: Not enough free memory now. The hotspot restarts, downloads the update at startup and restarts again with it (about a minute).");
+      delay(1500);
+      ESP.restart();
+    }
     if (r == FW_STAGE_OK)            server.send(200, "text/plain", "SUCCESS: " + message);
     else if (r == FW_STAGE_REFUSED)  server.send(400, "text/plain", "ERROR: " + message);
     else                             server.send(500, "text/plain", "ERROR: " + message); });

@@ -22,6 +22,8 @@
 #include <WiFi.h>        // WiFiClient (download stream)
 #include <HTTPClient.h>
 #include <Update.h>
+#include <LittleFS.h>
+#include <esp_heap_caps.h>
 
 extern String firmwareVersion;
 
@@ -49,6 +51,11 @@ static String updateErrorText(uint8_t error) {
   }
 }
 
+static int lastHttpCode = 0;
+static const char *BOOT_UPDATE_FILE = "/fw_boot_update.txt";
+
+int fwLastHttpCode() { return lastHttpCode; }
+
 FwStageResult fwDownloadAndStage(const String &url, String &message) {
   addLogMessage("[OTA] URL: " + url);
 
@@ -71,6 +78,7 @@ FwStageResult fwDownloadAndStage(const String &url, String &message) {
     http.setTimeout(OTA_TIMEOUT);
     http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
     int httpCode = http.GET();
+    lastHttpCode = httpCode;
     HEAP_MARK("after GET ota #1");
 
     addLogMessage("[OTA] HTTP Response: " + String(httpCode));
@@ -209,7 +217,51 @@ void processDeviceFirmwareUpdate() {
   bool beta = firmwareVersion.indexOf("_BETA") != -1;
   addLogMessage(String("[OTA] Downloading ") + (beta ? "BETA" : "stable") + " firmware (device menu)...");
   String msg;
-  FwStageResult r = fwDownloadAndStage(otaBoardUpdateUrl(beta), msg);
+  String url = otaBoardUpdateUrl(beta);
+  FwStageResult r = fwDownloadAndStage(url, msg);
+  if (r == FW_STAGE_FAILED && fwLastHttpCode() < 0 && fwScheduleBootUpdate(url)) {
+    delay(1500);
+    ESP.restart();
+  }
   devError = r == FW_STAGE_OK ? String("") : msg;
   devState = r == FW_STAGE_OK ? DeviceFwState::Ready : DeviceFwState::Failed;
+}
+
+// ---- Download right after a restart (see system_fwupdate.h) ---------------------------------------
+
+bool fwScheduleBootUpdate(const String &url) {
+  File f = LittleFS.open(BOOT_UPDATE_FILE, "w");
+  if (!f) return false;
+  size_t n = f.print(url);
+  f.close();
+  if (n != url.length()) return false;
+  addLogMessage("[OTA] Not enough free memory for HTTPS now: restarting to download the update at startup");
+  return true;
+}
+
+void fwBootUpdate() {
+  if (!LittleFS.exists(BOOT_UPDATE_FILE)) return;
+  File f = LittleFS.open(BOOT_UPDATE_FILE, "r");
+  String url = f ? f.readString() : String("");
+  if (f) f.close();
+  LittleFS.remove(BOOT_UPDATE_FILE);       // removed first: a failure never loops through restarts
+  url.trim();
+  if (!url.startsWith("http")) return;
+  addLogMessage("[OTA] Update at startup, internal RAM free " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) +
+                ", largest block " + String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
+  unsigned long t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 45000) delay(200);
+  if (WiFi.status() != WL_CONNECTED) {
+    addLogMessage("[OTA] No Wi-Fi for the update at startup, starting normally");
+    return;
+  }
+  delay(500);                              // DHCP and DNS settle
+  String msg;
+  if (fwDownloadAndStage(url, msg) != FW_STAGE_OK) {
+    addLogMessage("[OTA] Update at startup failed: " + msg + ", starting normally");
+    return;
+  }
+  addLogMessage("[OTA] Update at startup done, restarting into the new firmware");
+  delay(1000);
+  ESP.restart();
 }

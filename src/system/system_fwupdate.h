@@ -36,6 +36,17 @@ enum FwStageResult : uint8_t {
 // success. message: the success text or the reason it failed. Blocks until done.
 FwStageResult fwDownloadAndStage(const String &url, String &message);
 
+// ---- Download right after a restart -----------------------------------------------------------
+// HTTPS needs internal (DMA-capable) RAM for the AES engine. On a hotspot that has been on the air
+// for hours that RAM is fragmented and the TLS handshake fails ("esp-aes: Failed to allocate
+// memory", HTTPClient -5 / -1), so the update fails with "Failed to download (HTTP -5)". When a
+// download fails with such a connection error, the URL is kept in LittleFS and the hotspot
+// restarts; fwBootUpdate() downloads it right after the next boot, before DMR, the modem and the
+// web server take that memory, and restarts into the new firmware.
+int  fwLastHttpCode();                         // HTTP code of the last attempt (< 0 = connection error)
+bool fwScheduleBootUpdate(const String &url);  // remember url for the next boot
+void fwBootUpdate();                           // call in setup() right after the Wi-Fi task starts
+
 // ---- On-device update (TFT menu) ----------------------------------------------------------------
 enum class DeviceFwState : uint8_t { Idle, Pending, Running, Ready, Failed };
 
