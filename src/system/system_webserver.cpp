@@ -13,6 +13,7 @@
  */
 
 #include "src/system/system_webserver.h"
+#include <esp_system.h>   // esp_random() - session token (login page)
 #include "src/system/system_wifi.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_logger.h"
@@ -23,6 +24,7 @@
 #include <HTTPClient.h>
 #include <PubSubClient.h>
 #include "src/web/pages/main.h"
+#include "src/web/pages/system_login.h"
 #include "src/web/pages/mode_dmr.h"
 #include "src/web/pages/mode_dstar.h"
 #include "src/web/pages/mode_ysf.h"
@@ -191,6 +193,30 @@ extern bool webEnabled;
 extern uint16_t webServerPort;
 extern String webUsername;
 extern String webPassword;
+
+// Session cookie, replacing HTTP Basic Auth's native browser popup with our own login page
+// (src/web/pages/system_login.h). Single admin session: a new login just replaces the old token.
+// Token lives in RAM only (reboot or logout clears it); SESSION_MAX_AGE_MS limits how long an old
+// cookie stays valid.
+static String        sessionToken;         // "" = no active session
+static unsigned long sessionCreatedMs = 0;
+static const unsigned long SESSION_MAX_AGE_MS = 24UL * 60 * 60 * 1000;   // 24 h
+
+static String makeSessionToken() {
+  String t;
+  for (int i = 0; i < 4; i++) { char b[9]; snprintf(b, sizeof(b), "%08lx", (unsigned long)esp_random()); t += b; }
+  return t;
+}
+
+static bool sessionValid(WebServer &srv) {
+  if (!sessionToken.length() || millis() - sessionCreatedMs > SESSION_MAX_AGE_MS) return false;
+  String cookie = srv.header("Cookie");
+  int i = cookie.indexOf("session=");
+  if (i < 0) return false;
+  int end = cookie.indexOf(';', i);
+  String v = cookie.substring(i + 8, end < 0 ? cookie.length() : (unsigned int)end);
+  return v == sessionToken;
+}
 extern String wifiSsid;
 extern String wifiPassword;
 #define WIFI_SLOT_COUNT 6
@@ -269,6 +295,8 @@ void webServerTask(void *parameter) {
     // so no socket is open and placement new is safe.
     server.~WebServer();
     new (&server) WebServer(webServerPort);
+    static const char *COLLECT_HEADERS[] = {"Cookie"};   // for the session cookie, see sessionValid()
+    server.collectHeaders(COLLECT_HEADERS, 1);
     addLogMessage("[WebServer Task] Listening on port " + String(webServerPort));
   registerRadioRoutes();
   registerPocsagRoutes();
@@ -302,8 +330,10 @@ void webServerTask(void *parameter) {
       if (srv.uri() == "/setup" || srv.uri().startsWith("/api/setup"))
         return next();
     }
-    if (webEnabled && !srv.authenticate(webUsername.c_str(), webPassword.c_str())) {
-      srv.requestAuthentication();
+    if (webEnabled && !sessionValid(srv)) {
+      if (srv.uri() == "/api/login") return next();          // the login endpoint itself
+      if (srv.uri().startsWith("/api/")) { srv.send(401, "text/plain", "Not logged in"); return true; }
+      srv.send(200, "text/html", getLoginPageHTML());
       return true;
     }
     return next();
@@ -456,6 +486,26 @@ void webServerTask(void *parameter) {
   });
   server.on("/api/origin", []() {   // unlisted: not linked from any page
     server.send(200, "application/json", getOriginJson());
+  });
+  // Login/logout for the session cookie - see getLoginPageHTML() and the auth middleware above
+  server.on("/api/login", HTTP_POST, []() {
+    String u = server.arg("user");
+    String p = server.arg("pass");
+    if (u != webUsername || p != webPassword) {
+      addLogMessage("[WebServer] Login failed (" + u + ")");
+      server.send(401, "text/plain", "Wrong username or password");
+      return;
+    }
+    sessionToken = makeSessionToken();
+    sessionCreatedMs = millis();
+    server.sendHeader("Set-Cookie", "session=" + sessionToken + "; Path=/; HttpOnly; Max-Age=86400");
+    server.send(200, "text/plain", "OK");
+    addLogMessage("[WebServer] Login OK (" + u + ")");
+  });
+  server.on("/api/logout", HTTP_POST, []() {
+    sessionToken = "";
+    server.sendHeader("Set-Cookie", "session=; Path=/; HttpOnly; Max-Age=0");
+    server.send(200, "text/plain", "OK");
   });
   server.on("/system-hardware", handleSystemHardware);
   server.on("/system-network", handleSystemNetwork);

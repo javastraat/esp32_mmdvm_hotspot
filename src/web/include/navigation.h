@@ -129,7 +129,8 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<button class='theme-toggle' onclick='toggleTheme()' title='Toggle Dark/Light Mode'>";
   nav += "<span id='themeIcon'>&#127769;</span>";  // Moon emoji
   nav += "</button>";
-  
+  nav += "<button class='theme-toggle' onclick='logoutNow()' title='Log out'>&#128274;</button>";
+
   nav += "</nav>";
   
   // JavaScript for dropdown and theme toggle
@@ -142,6 +143,7 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "document.addEventListener('click',function(e){";
   nav += "if(!e.target.closest('.dropdown')){document.getElementById('menuDropdown').classList.remove('active');}";
   nav += "});";
+  nav += "function logoutNow(){ fetch('/api/logout',{method:'POST'}).then(function(){ location.reload(); }); }";
   
   // Submenu toggle — close any other open submenus before opening the clicked one
   nav += "function toggleSubmenu(e){";
