@@ -20,6 +20,7 @@
 #include "lwip/dns.h"
 
 #include <ESPmDNS.h>
+#include <esp_wifi.h>
 #include <atomic>
 
 DNSServer dnsServer;
@@ -269,6 +270,44 @@ int wifiScanSync()
 }
 
 /*
+ * A network with several access points under one name (mesh pods, repeaters): by default the
+ * ESP32 stops at the first one it hears, often a far, weak one, and the attempt times out. Scan
+ * every channel and join the strongest.
+ */
+static void strongestAp()
+{
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+}
+
+/*
+ * WiFi.begin() right after a disconnect or a scan: the driver may still be busy and refuse the
+ * connect at once (WL_CONNECT_FAILED). Nothing is then attempted and the caller waits the whole
+ * timeout for nothing (the "does not join a saved network after boot" bug). Ask again.
+ */
+static wl_status_t beginStation(const char *ssid, const char *pass)
+{
+  strongestAp();
+  wl_status_t r = WiFi.begin(ssid, pass);
+  if (r != WL_CONNECT_FAILED) return r;
+  // begin() stored the network but its connect call was refused; a plain connect now goes through.
+  // Only when the driver really holds this network (begin() may have refused before storing it,
+  // e.g. an SSID over 32 characters, and a connect would then join the previous network).
+  wifi_config_t held;
+  if (esp_wifi_get_config(WIFI_IF_STA, &held) != ESP_OK ||
+      strncmp((const char *)held.sta.ssid, ssid, sizeof(held.sta.ssid)) != 0) {
+    addLogMessage("[WiFi Task] The Wi-Fi driver refused this network (name or password too long?)");
+    return r;
+  }
+  for (int i = 0; i < 4; i++) {
+    if (esp_wifi_connect() == ESP_OK) return WL_IDLE_STATUS;
+    vTaskDelay(pdMS_TO_TICKS(250));
+  }
+  addLogMessage("[WiFi Task] The Wi-Fi driver refused the connection request");
+  return r;
+}
+
+/*
  * Try connecting to a single WiFi slot. Returns true if connected.
  * Checks for Ethernet connection and respects timeout.
  */
@@ -285,7 +324,9 @@ bool tryConnectSlot(int slot)
               ",\"label\":\"" + label + "\",\"ssid\":\"" + wifiSlotSsid[slot] + "\"}");
 
   WiFi.disconnect();
-  WiFi.begin(wifiSlotSsid[slot].c_str(), wifiSlotPass[slot].c_str());
+  // Own copies: the web page may save this slot (a new String) while the driver reads it
+  String ssid = wifiSlotSsid[slot], pass = wifiSlotPass[slot];
+  beginStation(ssid.c_str(), pass.c_str());
 
   unsigned long startTime = millis();
   while (WiFi.status() != WL_CONNECTED)
@@ -373,7 +414,7 @@ static void handleTryRequest()
   if (!softAPActive)
     WiFi.mode(WIFI_STA);
   WiFi.disconnect();
-  WiFi.begin(ssid.c_str(), pass.c_str());
+  beginStation(ssid.c_str(), pass.c_str());
 
   unsigned long startTime = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - startTime < (unsigned long)WIFI_CONNECT_TIMEOUT)
