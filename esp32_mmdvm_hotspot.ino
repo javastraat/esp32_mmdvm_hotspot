@@ -56,7 +56,7 @@ MMDVM/Protocol Tasks:
 Modem task (initModemTask)
 DMR protocol task (initDmrTask)
 D-STAR protocol task (initDstarTask)
-YSF protocol task (initYsfTask)
+YSF mode (runs in the multi-mode core, initModeCore)
 P25 protocol task (initP25Task)
 NXDN protocol task (initNxdnTask)
 POCSAG protocol task (initPocsagTask)
@@ -98,6 +98,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/mmdvm_dstar.h"
 #include "src/mmdvm/mmdvm_ysf.h"
+#include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_pocsag.h"
@@ -1073,6 +1074,8 @@ void setup()
 
   // Load settings from NVS (or defaults on first boot)
   loadSettings();
+  // Multi-mode core: pick the active voice mode (NVS) and set the mode flags to match (src/mmdvm/MODES.md)
+  mmdvmModeBoot();
   // Write keys that are missing in NVS (new firmware version, first boot). Unchanged values are
   // skipped by ESP-IDF NVS itself (it compares before writing), so this causes no flash wear.
   saveSettings();
@@ -1208,20 +1211,15 @@ void setup()
   // addLogMessage("");
   addLogMessage("[Setup] Initializing MMDVM Protocol Tasks...");
 
-  if (modeDmrEnabled)
-  {
-    initDmrTask();
-    initDmrLookupTask();
-  }
+  // DMR task always runs: it parks itself while another mode is active, so switching modes needs
+  // no reboot. The mode core runs YSF and switches between the modes (src/mmdvm/MODES.md).
+  initDmrTask();
+  initDmrLookupTask();
+  initModeCore();
 
   if (modeDstarEnabled)
   {
     initDstarTask();
-  }
-
-  if (modeYsfEnabled)
-  {
-    initYsfTask();
   }
 
   if (modeP25Enabled)

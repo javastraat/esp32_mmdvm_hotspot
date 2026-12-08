@@ -71,6 +71,8 @@
 #include "src/web/handlers/web_handlers_config.h"
 #include "src/web/handlers/web_handlers_nvs.h"
 #include "src/web/handlers/web_handlers_dmr_settings.h"
+#include "src/web/handlers/web_handlers_modes.h"
+#include "src/system/system_ysfdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
 #include "src/web/handlers/web_handlers_wg_settings.h"
@@ -491,6 +493,7 @@ void webServerTask(void *parameter) {
   registerNvsRoutes();
   registerSnapshotRoutes();
   registerBootlogosRoutes();
+  registerModeRoutes();            // multi-mode core + YSF (src/mmdvm/MODES.md)
 
   // Captive portal detection endpoints (iOS, Android, Windows, Firefox).
   // When in AP mode these redirect the device's portal-check to the main page,
@@ -516,6 +519,8 @@ void webServerTask(void *parameter) {
     processRemoteFirmwareCheck();
     // Firmware download asked for from the device menu (TFT "Firmware update"), same reason
     processDeviceFirmwareUpdate();
+    // YSF reflector list / caller names (YSF mode), same reason
+    processYsfDirectory();
 
     // Process captive portal DNS queries while AP is active
     if (softAPActive)

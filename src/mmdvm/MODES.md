@@ -1,0 +1,128 @@
+# Multi-mode core
+
+The hotspot runs **one voice mode at a time**. DMR is the default; YSF (System Fusion) is the first
+alternative. Other modes can plug into the same core later. This file explains how a mode fits in.
+
+Files:
+
+| File | What it holds |
+|---|---|
+| `mmdvm_mode_logic.h` | Pure helpers (no Arduino): mode ids, names, enable bits, SET_CONFIG builder, boot choice, pacing rule |
+| `mmdvm_mode.h/.cpp` | The core: registry, mode switch, "Mode Core" task, modem RX dispatch, TX queue and pacing |
+| `mmdvm_dmr.cpp` | DMR keeps its own task. It only learned to *park* (see below) |
+| `mmdvm_ysf.h/.cpp` | YSF: RF side, YSF reflector protocol, activity, statistics |
+| `ysf_codec.h/.cpp` | Pure YSF codec (no Arduino): FICH, Golay, CRC, CSD/VD2 callsigns, network packets, host list |
+| `../system/system_ysfdir.*` | YSF reflector list (HTTPS into PSRAM) and the radioid.net name lookup by callsign |
+
+## Mode ids
+
+`MMDVM_MODE_NONE 0, DSTAR 1, DMR 2, YSF 3, P25 4, NXDN 5` are the MMDVM `SET_MODE` values.
+`mmdvmModeBit(m)` is the enable bit in `SET_CONFIG` byte 1. `mmdvmModeKey()` gives the lower case key used
+in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`). Only DMR and YSF are implemented in this
+firmware; the flags of the other modes are left as the user set them.
+
+## Who owns what
+
+* `mmdvmActiveMode` (volatile) says which mode owns the modem serial port and the network. Only the core
+  task writes it.
+* **DMR** keeps its own task. When `mmdvmActiveMode != DMR` the DMR task *parks*: it ends any call,
+  sends `RPTCL` to the master, clears its queue, shows "Standby" and sets `dmrParked = true`. It does not
+  touch the serial port while parked. When DMR becomes active again it reconnects from scratch.
+* **Every other mode** is a table of hooks (`MmdvmModeOps`) run by the "Mode Core" task. All hooks run in
+  that one task, so a mode needs no locks for its own state.
+* POCSAG and CW ID borrow the serial port with `pocsagTxInProgress`, as before. The core stops reading
+  while that flag is set (or while `mmdvmReady` is false, e.g. the modem flasher) and sends `SET_CONFIG`
+  and `SET_MODE` again when it clears, because POCSAG leaves the modem in its own configuration.
+
+## Adding a mode
+
+1. Write `mmdvm_<mode>.cpp` with a `const MmdvmModeOps` table and a `<mode>RegisterMode()` that calls
+   `mmdvmRegisterMode(&ops)`.
+2. Call it from `registerBuiltinModes()` in `mmdvm_mode.cpp`.
+3. Fill the hooks:
+
+| Hook | When | What to do |
+|---|---|---|
+| `implemented()` | anywhere | `true` when the mode works in this build. `false` keeps it out of the knob menu "Mode" page and the dashboard mode selector. This is the capability flag |
+| `configure(in)` | before each `SET_CONFIG` | set your TX level / hang / deviation in `MmdvmConfigInput` (optional) |
+| `start()` | the mode became active | load settings, open the network (non blocking), reset state |
+| `stop()` | before the mode goes | say goodbye to the network (YSF sends `YSFU`), drop sockets, clear activity |
+| `loop(now)` | every 5 to 50 ms | network RX/TX, keepalives, timeouts, end of call detection |
+| `onModemFrame(cmd, data, len)` | each modem frame | RF frames for your mode (`cmd` is the MMDVM command, `data` the payload after it) |
+| `statusJson(out)` | status requests | append `,"key":value` pairs for `/api/mode-core` (optional) |
+
+Table fields:
+
+| Field | Meaning | YSF |
+|---|---|---|
+| `txCmd` | modem command for frames to transmit | `0x20` |
+| `spaceIndex` | byte of the `GET_STATUS` reply with your free TX space (index on the whole frame) | `9` |
+| `minSpace` | keep this many frames free in the modem buffer | `2` |
+| `prebuffer` | frames to collect before the first one goes out (jitter) | `3` |
+| `frameMs` | air time of one frame (fallback pacing without status replies) | `100` |
+
+Status reply indexes (protocol 1, MMDVM_HS): D-Star 6, DMR slot 1 7, DMR slot 2 8, YSF 9, P25 10, NXDN 11.
+
+## Frame routing
+
+**Modem to network (RF).** The core reads the serial port, answers `GET_STATUS` itself (free space,
+transmitting flag), ignores ACK/NAK, and passes every other frame to the active mode's `onModemFrame()`.
+A mode decides itself which commands are its own (YSF: `0x20` data, `0x21` lost).
+
+**Network to modem (NET).** A mode calls `mmdvmTxEnqueue(payload, len)` with the payload of `txCmd`
+(YSF: `[0x00, 120 bytes]`). The queue (40 frames, PSRAM) is drained by the core:
+
+* the first frame waits for `prebuffer` frames or 250 ms;
+* then a frame goes out whenever the last status reply shows more than `minSpace` free frames, counting
+  the frames sent since that reply (`mmdvmPaceAllowed()`);
+* while transmitting the core polls status every 40 ms (1 s when idle);
+* without status replies it falls back to one frame per `frameMs`.
+
+`mmdvmTxClear()` drops what is queued (end of call, RF took over). `mmdvmModemTransmitting()` is true while
+the queue has frames or the modem reports TX.
+
+## Mode selection
+
+* `mmdvmRequestMode(mode, from)`: from the knob menu ("Mode") and the web (dashboard selector, YSF page,
+  `POST /api/mode-select`, `/api/mode-toggle`).
+* The switch runs in the core task: `stop()` of the old mode (or DMR parks, up to 3 s), then
+  `SET_CONFIG` with **only** the new mode's enable bit (plus POCSAG if on), `SET_MODE`, a status check,
+  then the new mode's `start()`. If the modem refuses, the core goes back to DMR and keeps the error in
+  `mmdvmCoreStats.lastSwitchError`.
+* The choice is saved in NVS (`mmode/active`) and restored at boot (`mmdvmModeBoot()`). The old
+  `modeXxxEnabled` flags are set to match, so code that reads them keeps working.
+* There is **no automatic mode scanning**. A future option could cycle `SET_CONFIG` through several
+  enable bits and lock on the first mode heard, as MMDVMHost does with its mode hang; it would need care
+  with the network sessions (only one can be logged in) and is not planned for now.
+
+## Activity (screen, dashboard, status)
+
+A mode reports calls with the same functions DMR uses (`src/system/system_activity.h`):
+
+1. `setModeCallRoute(MMDVM_MODE_YSF, destination, fromNetwork)` at the start: mode tag, destination or
+   room, RF/NET.
+2. `setDmrTxUserInfo(callsign, id, name, city, state, country)`: who is talking. Call it again when more
+   is known (YSF fills the name from radioid.net by callsign, `ysfNameRequest()` / `ysfNameLookup()`).
+3. Nothing special at the end: as with DMR, each `setDmrTxUserInfo()` pushes the display timeout forward,
+   so refresh it every few frames during the call (YSF: every 5) and the call closes on its own and goes
+   into last heard and the history.
+
+The call record keeps `mode` and `dest`. The TFT call screen shows "YSF - reflector" and the destination
+instead of TG/slot, recent calls show the mode instead of the talkgroup, the dashboard tags non-DMR calls,
+and `/api/dmr-activity` carries `"mode"` and `"dest"`. `/api/mode-core` has the active mode and the core
+counters.
+
+The DMR busy flags (`dmrTxActive`, `dmrRfRxActive`, `dmrLastNetRxMs/TxMs`) double as "modem busy" for
+CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up to date.
+
+## YSF notes
+
+* Network: `YSFP` poll every 5 s (1 s for the first three), 155 byte `YSFD` both ways, `YSFU` on leave,
+  relink after 60 s of silence. Only packets from the reflector's address are accepted.
+* RF: the FICH is decoded (Golay, Viterbi, CRC) and repaired from the last good one; header and
+  terminator carry the callsigns in CSD1; late entry takes the source from VD2 (FN 1) or VD1/FR (FN 0).
+  VD1, VD2 and FR payloads pass through unchanged.
+* Not supported: Wires-X commands from the radio and "YSF via DMR" cross mode. Choose the reflector on
+  the screen or the web page.
+* Reflector list: pistar.uk `YSF_Hosts.txt`, parsed while it streams in, sorted by name in PSRAM and cached
+  in LittleFS (`/ysf_hosts.bin`, 7 days) when there is room (`system_ysfdir`).
