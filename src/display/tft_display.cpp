@@ -40,6 +40,9 @@
 #include "src/display/flags_data.h"
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_dmr.h"       // dmrLastNetTxMs / dmrLastNetRxMs (data arrows), dmrRequestUnlink()
+#include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch (Mode menu item)
+#include "src/mmdvm/mmdvm_ysf.h"       // YSF reflector, link state
+#include "src/system/system_ysfdir.h"   // YSF reflector list (YSF reflectors menu item)
 #include "src/services/service_mqtt.h"  // publishMqtt (battery)
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
@@ -466,7 +469,7 @@ static void bootScreenWithRecovery() {
 //   TX      = hotspot transmitting on RF (network traffic, e.g. a call on TG 91)
 //   RX      = hotspot receiving the user's radio (RF → network)
 //   NO MODEM = the modem gave no answer at init (not connected / wrong pins in Modem Settings)
-//   IDLE    = connected, nobody talking;  OFFLINE = DMR enabled but not logged in
+//   IDLE    = connected, nobody talking;  OFFLINE = DMR enabled but not logged in (YSF: no reflector linked)
 static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
   const char *state;
   uint16_t bg, fg;
@@ -476,7 +479,7 @@ static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
     state = "TX";      bg = RGB565(230, 40, 40);   fg = RGB565_WHITE;
   } else if (mmdvmReady && !modemPresent) {
     state = "NO MODEM"; bg = RGB565(220, 50, 50);  fg = RGB565_WHITE;
-  } else if (modeDmrEnabled && !dmrLoggedIn) {
+  } else if ((modeDmrEnabled && !dmrLoggedIn) || (mmdvmActiveMode == MMDVM_MODE_YSF && !ysfLinked())) {
     state = "OFFLINE"; bg = C_ORANGE;              fg = RGB565_BLACK;
   } else {
     state = "IDLE";    bg = RGB565(60, 75, 85);    fg = RGB565_WHITE;
@@ -552,10 +555,14 @@ static void drawStatusPage() {
   g->setTextSize(1);
   g->setTextColor(C_MUTED);
   g->setCursor(6, 28);
-  g->print("DMR NETWORK");
+  bool ysfActive = mmdvmActiveMode == MMDVM_MODE_YSF;
+  g->print(ysfActive ? "YSF REFLECTOR" : "DMR NETWORK");
   g->setTextSize(2);
   g->setCursor(6, 40);
-  if (!modeDmrEnabled) {
+  if (ysfActive) {
+    g->setTextColor(ysfLinked() ? C_GREEN : C_ORANGE);
+    g->print(ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState()));
+  } else if (!modeDmrEnabled) {
     g->setTextColor(C_DIM);
     g->print("DMR off");
   } else if (dmrLoggedIn) {
@@ -568,7 +575,8 @@ static void drawStatusPage() {
   g->setTextSize(1);
   g->setTextColor(C_MUTED);
   g->setCursor(6, 60);
-  g->print(dmrServer.substring(0, 50));
+  if (ysfActive) g->print(String(ysfSettings.reflName) + (ysfSettings.reflHost[0] ? String("  ") + ysfSettings.reflHost : String("")));
+  else g->print(dmrServer.substring(0, 50));
 
   // Modes
   int16_t x = 6;
@@ -774,6 +782,8 @@ struct CallView {
   uint8_t  slot;
   bool     groupCall;
   String   bottomLine;    // duration (live) or "LAST HEARD hh:mm"
+  uint8_t  mode = MMDVM_MODE_DMR;   // multi-mode: YSF calls show the reflector instead of TG / slot
+  String   dest;
 };
 
 static void drawCallView(const CallView &v, int pulse) {
@@ -812,13 +822,19 @@ static void drawCallView(const CallView &v, int pulse) {
   net = (net.indexOf("brandmeister") >= 0) ? String("BRANDMEISTER - DMR")
       : (net.indexOf("tgif") >= 0)       ? String("TGIF - DMR")
                                          : String("DMR - ") + dmrServer;
+  uint8_t viewMode = v.empty ? (uint8_t)mmdvmActiveMode : v.mode;
+  if (viewMode == MMDVM_MODE_YSF)
+    net = String("YSF - ") + (ysfSettings.reflName[0] ? String(ysfSettings.reflName) : String("no reflector"));
   printFit(net, 6, 110, 1, C_MUTED, 31);
-  if (v.empty) {
+  if (v.empty && viewMode == MMDVM_MODE_YSF) {
+    printFit(ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState()), 6, 126, 2, ysfLinked() ? C_GREEN : C_ORANGE, 15);
+  } else if (v.empty) {
     bool connected = modeDmrEnabled && dmrLoggedIn;
     printFit(!modeDmrEnabled ? "DMR off" : (connected ? "CONNECTED" : "connecting..."),
              6, 126, 2, connected ? C_GREEN : C_ORANGE, 15);
   } else {
     String route;
+    if (v.mode != MMDVM_MODE_DMR) route = String(mmdvmModeName(v.mode)) + " " + v.dest;   // YSF: the reflector
     if (v.talkgroup) route = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
     if (v.slot) route += (route.length() ? "  TS" : "TS") + String(v.slot);
     printFit(route, 6, 126, 2, accent, 15);
@@ -861,6 +877,7 @@ static void drawCallScreen(const DmrCallInfo &call, int pulse) {
   v.callsign = call.callsign.length() ? call.callsign : call.id;
   v.name = call.name; v.city = call.city; v.state = call.state; v.country = call.country;
   v.talkgroup = call.talkgroup; v.slot = call.slot; v.groupCall = call.groupCall;
+  v.mode = call.mode; v.dest = call.dest;
   unsigned long secs = (millis() - call.startMillis) / 1000;
   char dur[12];
   snprintf(dur, sizeof(dur), "%lu:%02lu", secs / 60, secs % 60);
@@ -877,6 +894,7 @@ static void drawLastHeardPage() {
   if (h.valid) {
     v.callsign = h.callsign; v.name = h.name; v.city = h.city; v.state = h.state; v.country = h.country;
     v.talkgroup = h.talkgroup; v.slot = h.slot; v.groupCall = h.groupCall;
+    v.mode = h.mode; v.dest = h.dest;
     v.bottomLine = "LAST HEARD " + h.time.substring(0, 5);
     if (!h.fromNetwork && h.berX10 >= 0)          // own RF call: time + bit error rate
       v.bottomLine = "RF " + h.time.substring(0, 5) + " BER " + String(h.berX10 / 10) + "." + String(h.berX10 % 10) + "%";
@@ -926,7 +944,7 @@ static void drawRecentCallsPage() {
       int16_t ageCol = g->width() - 6 - 3 * CW;
       printFit(ago, ageCol + (3 - (int16_t)ago.length()) * CW, y, 2, C_DIM, 3);
 
-      String tg = String(r.groupCall ? "TG" : "PV") + String(r.talkgroup);
+      String tg = r.mode != MMDVM_MODE_DMR ? String(mmdvmModeName(r.mode)) : String(r.groupCall ? "TG" : "PV") + String(r.talkgroup);
       int16_t tgX = ageCol - CW - (int16_t)tg.length() * CW;
       printFit(tg, tgX, y, 2, C_MUTED, 9);
 
@@ -1043,14 +1061,14 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf };
 static ScreenMode mode = ScreenMode::Normal;
 // Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
 // MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
-enum MenuItem { MI_SYSTEM, MI_POWER, MI_BRIGHT, MI_ROTATE, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID,
-                MI_ABOUT, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Power", "Brightness", "Rotate 180", "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
-                                     "Firmware update", "Send CW ID", "About" };
+enum MenuItem { MI_SYSTEM, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_ROTATE, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE,
+                MI_CWID, MI_ABOUT, MI_COUNT };
+static const char *MENU_ITEMS[] = { "System", "Mode", "YSF reflectors", "Power", "Brightness", "Rotate 180", "Radio setup", "Disconnect talkgroups",
+                                     "Wi-Fi networks", "Web page (QR code)", "Firmware update", "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
 static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 static int menuIndex = 0;
@@ -1068,6 +1086,8 @@ static int menuTop = 0;                                   // first item shown
 static unsigned long unlinkSentMs = 0;
 static String menuLabel(int i) {
   if (i == MI_POWER) return String("Power: ") + powerModeName(powerMode);
+  if (i == MI_MODE) return String("Mode: ") + (mmdvmActiveMode == MMDVM_MODE_NONE ? "off" : mmdvmModeName(mmdvmActiveMode));
+  if (i == MI_YSF && ysfSettings.reflName[0]) return String("YSF: ") + ysfSettings.reflName;
   if (i == MI_BRIGHT) {                                   // steps 0..2 (off is not offered in the menu)
     static const char *const NAMES[] = {"Full", "Mid", "Dim"};
     return String("Brightness: ") + NAMES[constrain(lastOnStep, 0, 2)];
@@ -1674,6 +1694,154 @@ static void fwRebootNow() {
   ESP.restart();
 }
 
+// ---- Multi-mode: choose the active mode, YSF reflectors (src/mmdvm/MODES.md) -------------------
+// Mode screen: the modes this firmware runs and "Off"; push switches at once (no reboot).
+static int modeSel = 0;
+static uint8_t modeChoices[MMDVM_MODE_COUNT + 1];
+static int modeChoiceCount = 0;
+
+static void modeBuild() {
+  static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR};
+  modeChoiceCount = 0;
+  for (uint8_t m : ORDER) if (mmdvmModeImplemented(m)) modeChoices[modeChoiceCount++] = m;
+  modeChoices[modeChoiceCount++] = MMDVM_MODE_NONE;
+}
+
+static void drawModePage() {
+  modeBuild();
+  g->fillScreen(C_BG);
+  drawHeader("MODE", true);
+  const int16_t ROW_H = 26, Y0 = 28;
+  for (int i = 0; i < modeChoiceCount; i++) {
+    int16_t y = Y0 + i * ROW_H;
+    bool sel = i == modeSel;
+    uint8_t m = modeChoices[i];
+    if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, ROW_H - 2, 3, C_BAR);
+    String label = m == MMDVM_MODE_NONE ? String("Off") : String(mmdvmModeName(m));
+    if (m == mmdvmActiveMode) label += " (active)";
+    printFit(label, 12, y, 2, sel ? RGB565_WHITE : (m == mmdvmActiveMode ? C_GREEN : C_MUTED), 23);
+  }
+  int16_t y = Y0 + modeChoiceCount * ROW_H;
+  if (mmdvmModeSwitching()) printFit("switching...", 12, y, 1, C_ORANGE, 50);
+  else if (mmdvmCoreStats.lastSwitchError[0]) printFit(mmdvmCoreStats.lastSwitchError, 12, y, 1, C_ORANGE, 50);
+  centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+  drawFooter();
+  flush();
+}
+
+// YSF screen: chooser (favourites, by country, all, favourite on/off, unlink) and the lists
+enum YsfView : uint8_t { YV_CHOOSER, YV_GROUPS, YV_LIST };
+static uint8_t ysfView = YV_CHOOSER;
+static int ysfChooseSel = 0, ysfGroupSel = 0, ysfListSel = 0;
+static char ysfListCc[3] = "";
+static int8_t ysfListKind = 0;                 // 0 = all, 1 = favourites, 2 = one country
+static const int YSF_LIST_CAP = 700;           // entries of one country / the favourites
+static uint16_t *ysfListIdx = nullptr;         // PSRAM, made the first time a list opens
+static int ysfListCount = 0;
+static const YsfDirData *ysfListFor = nullptr;
+static const int YSF_CHOICES = 5;
+
+static void ysfBuildList() {
+  const YsfDirData *d = ysfDirData();
+  ysfListFor = d;
+  ysfListCount = 0;
+  if (!d) return;
+  if (ysfListKind == 0) { ysfListCount = d->count; return; }   // all: the directory itself, by name
+  if (!ysfListIdx) ysfListIdx = (uint16_t *)ps_malloc(YSF_LIST_CAP * sizeof(uint16_t));
+  if (!ysfListIdx) ysfListIdx = (uint16_t *)malloc(YSF_LIST_CAP * sizeof(uint16_t));
+  if (!ysfListIdx) return;
+  for (int i = 0; i < d->count && ysfListCount < YSF_LIST_CAP; i++)
+    if (ysfListKind == 1 ? ysfIsFavorite(d->entries[i].id) : ysfDirInGroup(d->entries[i], ysfListCc))
+      ysfListIdx[ysfListCount++] = (uint16_t)i;
+}
+
+static const YsfReflector *ysfItem(int i) {
+  const YsfDirData *d = ysfListFor;
+  if (!d || i < 0 || i >= ysfListCount) return nullptr;
+  return &d->entries[ysfListKind == 0 ? i : ysfListIdx[i]];
+}
+
+static void ysfOpenList(int kind, const char *cc) {
+  ysfListKind = kind;
+  strlcpy(ysfListCc, cc ? cc : "", sizeof(ysfListCc));
+  ysfBuildList();
+  ysfListSel = 0;
+  for (int i = 0; i < ysfListCount; i++) if (ysfItem(i)->id == ysfSettings.reflId) ysfListSel = i;
+  ysfView = YV_LIST;
+}
+
+static String ysfDirStateText() {
+  return ysfDirState() == YSD_FAILED ? "List download failed, push to retry" : "Loading the reflector list...";
+}
+
+static void drawYsfRows(const String *rows, int count, int sel, const bool *green) {
+  for (int i = 0; i < count; i++) {
+    int16_t y = 32 + i * 19;
+    bool s = i == sel;
+    if (s) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
+    printFit(rows[i], 12, y, 1, s ? RGB565_WHITE : (green && green[i] ? C_GREEN : C_MUTED), 50);
+  }
+}
+
+static void drawYsfPage() {
+  g->fillScreen(C_BG);
+  const YsfDirData *d = ysfDirData();
+  switch (ysfView) {
+    case YV_GROUPS: {
+      drawHeader("COUNTRY", true);
+      if (!d) { centerText(ysfDirStateText(), 70, 1, C_MUTED); break; }
+      int n = d->groupCount;
+      int first = max(0, min(ysfGroupSel - 3, n - 6));
+      String rows[6];
+      for (int i = 0; i < 6 && first + i < n; i++)
+        rows[i] = String(d->groups[first + i].cc[0] ? d->groups[first + i].cc : "Other") + "  (" + String(d->groups[first + i].count) + ")";
+      drawYsfRows(rows, min(6, n - first), ysfGroupSel - first, nullptr);
+      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      break;
+    }
+    case YV_LIST: {
+      drawHeader(ysfListKind == 1 ? String("YSF FAVS") : ysfListKind == 2 ? String("YSF ") + ysfListCc : String("YSF ALL"), true);
+      if (!d) { centerText(ysfDirStateText(), 70, 1, C_MUTED); break; }
+      if (d != ysfListFor) ysfBuildList();
+      if (!ysfListCount) { centerText(ysfListKind == 1 ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
+      String rows[6];
+      bool green[6];
+      int first = max(0, min(ysfListSel - 3, ysfListCount - 6));
+      for (int i = 0; i < 6 && first + i < ysfListCount; i++) {
+        const YsfReflector *r = ysfItem(first + i);
+        char num[8];
+        snprintf(num, sizeof(num), "%05lu", (unsigned long)r->id);
+        rows[i] = String(ysfIsFavorite(r->id) ? "* " : "  ") + num + "  " + r->name + "  " + r->desc;
+        green[i] = r->id == ysfSettings.reflId && ysfLinked();
+      }
+      drawYsfRows(rows, min(6, ysfListCount - first), ysfListSel - first, green);
+      centerText(String(ysfListSel + 1) + "/" + String(ysfListCount) + "   Push=link  Hold=back", g->height() - 24, 1, C_DIM);
+      break;
+    }
+    default: {
+      drawHeader("YSF", true);
+      String state = ysfSettings.reflName[0] ? String(ysfSettings.reflName) + "  -  " + ysfLinkStateName(ysfLinkState())
+                                             : String("No reflector linked");
+      if (mmdvmActiveMode != MMDVM_MODE_YSF) state += "  (YSF not active)";
+      printFit(state, 12, 26, 1, ysfLinked() ? C_GREEN : C_ORANGE, 50);
+      bool fav = ysfSettings.reflId && ysfIsFavorite(ysfSettings.reflId);
+      String items[YSF_CHOICES] = {String("Favourites (") + String(ysfFavoriteCount) + ")", "By country",
+                                   "All reflectors (by name)", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
+      for (int i = 0; i < YSF_CHOICES; i++) {
+        int16_t y = 44 + i * 19;
+        bool sel = i == ysfChooseSel;
+        if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
+        bool off = (i == 3 && !ysfSettings.reflId) || (i == 4 && !ysfSettings.reflName[0]);
+        printFit(items[i], 12, y, 1, sel ? RGB565_WHITE : off ? C_DIM : (i == 4 ? C_ORANGE : C_MUTED), 50);
+      }
+      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      break;
+    }
+  }
+  drawFooter();
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -1685,6 +1853,8 @@ static void drawPage() {
     case ScreenMode::Qr:          drawQrPage();     return;
     case ScreenMode::Firmware:    drawFirmwarePage(); return;
     case ScreenMode::About:       drawAboutPage();  return;
+    case ScreenMode::Mode:        drawModePage();   return;
+    case ScreenMode::Ysf:         drawYsfPage();    return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -1873,6 +2043,67 @@ static bool wifiInput(uint8_t ev) {
     }
     default:                                            // trying: it goes on in the background
       if (back) wifiView = WV_SAVED;
+      return false;
+  }
+}
+
+// Knob on the Mode screen. Returns true when it goes back to the menu.
+static bool modeInput(uint8_t ev) {
+  if (ev == EV_PUSH_LONG) return true;
+  modeBuild();
+  if (ev == EV_RIGHT) modeSel = (modeSel + 1) % modeChoiceCount;
+  else if (ev == EV_LEFT) modeSel = (modeSel + modeChoiceCount - 1) % modeChoiceCount;
+  else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeChoices[modeSel] != mmdvmActiveMode)
+    mmdvmRequestMode(modeChoices[modeSel], "knob menu");   // stays on the screen: it shows the switch
+  return false;
+}
+
+static int ysfMove(int sel, int count, int dir) {
+  if (count <= 0) return 0;
+  int step = count > 200 ? 10 : 1;                 // long lists: ten at a time
+  if (step == 1) return (sel + dir + count) % count;
+  return constrain(sel + dir * step, 0, count - 1);
+}
+
+// Knob on the YSF screen. Returns true when it goes back to the menu.
+static bool ysfInput(uint8_t ev) {
+  const YsfDirData *d = ysfDirData();
+  bool back = ev == EV_PUSH_LONG;
+  switch (ysfView) {
+    case YV_GROUPS:
+      if (back) { ysfView = YV_CHOOSER; return false; }
+      if (!d) { if (ev == EV_PUSH && ysfDirState() == YSD_FAILED) ysfDirRequest(); return false; }
+      if (ev == EV_RIGHT) ysfGroupSel = ysfMove(ysfGroupSel, d->groupCount, 1);
+      else if (ev == EV_LEFT) ysfGroupSel = ysfMove(ysfGroupSel, d->groupCount, -1);
+      else if (ev == EV_PUSH && ysfGroupSel < d->groupCount) ysfOpenList(2, d->groups[ysfGroupSel].cc);
+      return false;
+    case YV_LIST:
+      if (back) { ysfView = ysfListKind == 2 ? YV_GROUPS : YV_CHOOSER; return false; }
+      if (!d) { if (ev == EV_PUSH && ysfDirState() == YSD_FAILED) ysfDirRequest(); return false; }
+      if (d != ysfListFor) ysfBuildList();
+      if (ev == EV_RIGHT) ysfListSel = ysfMove(ysfListSel, ysfListCount, 1);
+      else if (ev == EV_LEFT) ysfListSel = ysfMove(ysfListSel, ysfListCount, -1);
+      else if (ev == EV_PUSH && ysfItem(ysfListSel)) {
+        const YsfReflector *r = ysfItem(ysfListSel);
+        ysfRequestLink(r->id, r->name, r->host, r->port);
+        addLogMessage("[TFT Task] YSF link " + String(r->name) + " from the menu");
+        ysfView = YV_CHOOSER;                          // the chooser shows the link state
+      }
+      return false;
+    default:
+      if (back) return true;
+      if (ev == EV_RIGHT) ysfChooseSel = (ysfChooseSel + 1) % YSF_CHOICES;
+      else if (ev == EV_LEFT) ysfChooseSel = (ysfChooseSel + YSF_CHOICES - 1) % YSF_CHOICES;
+      else if (ev == EV_PUSH) {
+        ysfDirRequest();
+        switch (ysfChooseSel) {
+          case 0: ysfOpenList(1, ""); break;
+          case 1: ysfView = YV_GROUPS; ysfGroupSel = 0; break;
+          case 2: ysfOpenList(0, ""); break;
+          case 3: if (ysfSettings.reflId) ysfToggleFavorite(ysfSettings.reflId); break;
+          default: if (ysfSettings.reflName[0]) ysfRequestUnlink(); break;
+        }
+      }
       return false;
   }
 }
@@ -2069,6 +2300,18 @@ static void tftTask(void *) {
           case EV_PUSH:
             switch ((MenuItem)menuIndex) {
               case MI_SYSTEM: mode = ScreenMode::System; break;
+              case MI_MODE:                              // active voice mode, switched without a reboot
+                mode = ScreenMode::Mode;
+                modeBuild();
+                modeSel = 0;
+                for (int i = 0; i < modeChoiceCount; i++) if (modeChoices[i] == mmdvmActiveMode) modeSel = i;
+                break;
+              case MI_YSF:                               // YSF reflectors: favourites, by country, all
+                mode = ScreenMode::Ysf;
+                ysfView = YV_CHOOSER;
+                ysfChooseSel = 0;
+                ysfDirRequest();
+                break;
               case MI_POWER: {                            // cycles in place, stays in the menu
                 extern void saveSettings();
                 powerMode = (powerMode + 1) % 3;
@@ -2120,6 +2363,12 @@ static void tftTask(void *) {
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
         }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Mode || mode == ScreenMode::Ysf) {   // Mode / YSF reflectors: hold goes back
+        if (mode == ScreenMode::Mode ? modeInput(ev) : ysfInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;

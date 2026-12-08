@@ -292,6 +292,11 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "<div id='mode-status-list' style='display:flex;flex-direction:column;gap:8px;'>";
   html += "<span style='color:var(--text-secondary);font-size:0.85em;'>Loading...</span>";
   html += "</div>";
+  // Active voice mode (multi-mode core): one at a time, switched without a reboot
+  html += "<div style='display:flex;align-items:center;justify-content:space-between;margin-top:12px;'>";
+  html += "<span style='font-size:0.9em;'>Active mode</span>";
+  html += "<select id='active-mode' onchange='selectMode(this.value)' style='background:var(--bg-primary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:3px 8px;'></select>";
+  html += "</div>";
   html += "</div>";
 
   // Card 7: Service Status
@@ -471,7 +476,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + (h.callsign||'') + '</td>';";
   // TG column: destination + direction (RF = from the user's radio, NET = from BrandMeister)
   html += "    var dir = h.rf ? '<span style=\"background:#28a745;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">RF</span>' : '<span style=\"background:#6c757d;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">NET</span>';";
-  html += "    var tg = h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";
+  html += "    var tg = (h.mode && h.mode !== 'dmr') ? '<span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-right:4px;\">' + h.mode.toUpperCase() + '</span>' + (h.dest||'') : h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + tg + dir + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.name||'') + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.city||'') + '</td>';";
@@ -532,6 +537,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "        ih += '<span style=\"font-size:1.6em;font-weight:bold;letter-spacing:2px;color:var(--text-primary);\">'+c.callsign+'</span>';";
   html += "        if(c.name) ih += '<span style=\"color:var(--text-secondary);padding:0 4px;\">·</span><span style=\"font-size:1em;\">'+c.name+'</span>';";
   html += "        if(loc)    ih += '<span style=\"color:var(--text-secondary);padding:0 4px;\">·</span><span style=\"font-size:0.9em;color:var(--text-secondary);\">'+loc+'</span>';";
+  html += "        if(c.mode && c.mode !== 'dmr') ih += '<span style=\"color:var(--text-secondary);padding:0 4px;\">·</span><span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 6px;font-size:0.8em;\">'+c.mode.toUpperCase()+'</span> <span style=\"font-size:0.9em;\">'+(c.dest||'')+'</span>';";
   html += "        info.innerHTML = ih;";
   html += "      } else { info.innerHTML = ''; }";
   html += "    }";
@@ -642,8 +648,21 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    renderStatusList('mode-status-list', d);";
   html += "  }).catch(function(){});";
   html += "}";
+  html += "function pollModeCore() {";
+  html += "  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(d){";
+  html += "    var s=document.getElementById('active-mode'); if(!s||document.activeElement===s) return;";
+  html += "    var o='';d.modes.forEach(function(m){ if(m.implemented) o+='<option value=\"'+m.key+'\">'+m.name+'</option>'; });";
+  html += "    o+='<option value=\"off\">Off</option>';";
+  html += "    if(s.innerHTML!==o) s.innerHTML=o; s.value=d.active;";
+  html += "  }).catch(function(){});";
+  html += "}";
+  html += "function selectMode(m) {";
+  html += "  fetch('/api/mode-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+m}).then(function(){setTimeout(function(){pollModeStatus();pollModeCore();},2500);});";
+  html += "}";
   html += "setInterval(pollModeStatus, 5000);";
   html += "pollModeStatus();";
+  html += "setInterval(pollModeCore, 5000);";
+  html += "pollModeCore();";
 
   html += "</script>";
 

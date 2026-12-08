@@ -28,6 +28,7 @@
 
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/mmdvm_pocsag.h"
+#include "src/mmdvm/mmdvm_mode.h"           // multi-mode core: DMR parks while another mode is active
 #include "src/system/system_logger.h"
 #include "src/system/system_modem.h"
 #include "src/services/service_mqtt.h"
@@ -1115,6 +1116,48 @@ static int dmrModemTxSpace()
  * - Incoming network DMR data
  * - Incoming modem DMR frames
  */
+// ===== Multi-mode: DMR stands aside while another mode is active (src/mmdvm/MODES.md) =====
+// Only one mode runs at a time. When the active mode is not DMR, this task closes its network
+// session (RPTCL), stops any call, empties the TX queue and leaves the modem serial port to the
+// mode core. When DMR becomes active again it logs in at once.
+volatile bool dmrParked = false;
+static bool dmrResumeNow = false;
+
+static bool dmrParkStep()
+{
+  if (mmdvmActiveMode == MMDVM_MODE_DMR) {
+    if (dmrParked) {
+      dmrParked = false;
+      dmrResumeNow = true;
+      dmrLoginStatus = "Connecting";
+      addLogMessage("[DMR] Active mode again - logging in");
+    }
+    return false;
+  }
+  if (!dmrParked) {
+    endRfToNet("mode change");
+    netRxActive = false;
+    if (dmrTxActive) { writeDMRStart(false); dmrTxActive = false; }
+    dmrRfRxActive = false;
+    dmrTxHead = 0;
+    dmrTxTail = 0;
+    if (!dmrServerEspNow && dmrLoggedIn) {
+      uint32_t id = getDmrIdToSend();
+      uint8_t pkt[9] = {'R', 'P', 'T', 'C', 'L', (uint8_t)(id >> 24), (uint8_t)(id >> 16), (uint8_t)(id >> 8), (uint8_t)id};
+      dmrUdp.beginPacket(dmrServer.c_str(), dmrPort);
+      dmrUdp.write(pkt, sizeof(pkt));
+      dmrUdp.endPacket();
+      addLogMessage("[DMR] Network session closed (RPTCL): another mode is active");
+    }
+    dmrLoggedIn = false;
+    dmrState = DMR_STATE::DISCONNECTED;
+    dmrLoginStatus = "Standby";
+    dmrParked = true;
+  }
+  while (dmrUdp.parsePacket() > 0) dmrUdp.clear();    // nothing from an old session piles up
+  return true;
+}
+
 void dmrTask(void *parameter)
 {
   // Buffer for incoming modem serial frames
@@ -1161,6 +1204,7 @@ void dmrTask(void *parameter)
 
   while (true)
   {
+    if (dmrParkStep()) { vTaskDelay(50 / portTICK_PERIOD_MS); continue; }
     unsigned long now = millis();
 
     // ===== 1. Handle incoming DMR network packets (UDP or ESP-NOW queue) =====
@@ -1200,13 +1244,14 @@ void dmrTask(void *parameter)
         // Auto-reconnect: immediate on first boot, 30s delay after a disconnect
         static unsigned long lastReconnectAttempt = 0;
         static bool firstConnect = true;
-        if (firstConnect || (now - lastReconnectAttempt >= 30000))
+        if (firstConnect || dmrResumeNow || (now - lastReconnectAttempt >= 30000))
         {
           if (firstConnect)
             addLogMessage("[DMR] Connecting to BrandMeister...");
           else
             addLogMessage("[DMR] Auto-reconnecting to BrandMeister...");
           firstConnect = false;
+          dmrResumeNow = false;
           publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"reconnecting\"}");
           loginAttempts = 0;
           connectToDMRNetwork();

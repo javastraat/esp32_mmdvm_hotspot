@@ -41,6 +41,8 @@
 #include <PubSubClient.h>
 #include <WiFi.h>
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
+#include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch
+#include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
 
 // Forward declaration only — the page headers define functions in the header body,
 // so including them in multiple .cpp files causes duplicate symbol errors at link time.
@@ -140,7 +142,7 @@ void registerAdminRoutes()
             {
     extern TaskHandle_t dmrTaskHandle, dstarTaskHandle, ysfTaskHandle;
     extern TaskHandle_t p25TaskHandle, nxdnTaskHandle, pocsagTaskHandle;
-    extern void initDmrTask(), initDstarTask(), initYsfTask();
+    extern void initDmrTask(), initDstarTask();
     extern void initP25Task(), initNxdnTask(), initPocsagTask();
 
     // Stop all running mode tasks
@@ -172,7 +174,7 @@ void registerAdminRoutes()
 
     // Restart only enabled modes
     int started = 0;
-    if (modeDmrEnabled) {
+    {                                  // always: the DMR task parks itself when another mode is active
       initDmrTask();
       started++;
     }
@@ -180,10 +182,7 @@ void registerAdminRoutes()
       initDstarTask();
       started++;
     }
-    if (modeYsfEnabled) {
-      initYsfTask();
-      started++;
-    }
+    if (modeYsfEnabled) started++;     // YSF runs in the multi-mode core task (never stopped here)
     if (modeP25Enabled) {
       initP25Task();
       started++;
@@ -233,7 +232,7 @@ void registerAdminRoutes()
     extern TaskHandle_t dmrTaskHandle, dstarTaskHandle, ysfTaskHandle;
     extern TaskHandle_t p25TaskHandle, nxdnTaskHandle, pocsagTaskHandle;
     extern TaskHandle_t mqttTaskHandle;
-    extern void initDmrTask(), initDstarTask(), initYsfTask();
+    extern void initDmrTask(), initDstarTask();
     extern void initP25Task(), initNxdnTask(), initPocsagTask();
     extern void initMqttTask();
     extern PubSubClient mqttClient;
@@ -277,7 +276,7 @@ void registerAdminRoutes()
 
     // Restart only enabled modes
     int started = 0;
-    if (modeDmrEnabled) {
+    {                                  // always: the DMR task parks itself when another mode is active
       initDmrTask();
       started++;
     }
@@ -285,10 +284,7 @@ void registerAdminRoutes()
       initDstarTask();
       started++;
     }
-    if (modeYsfEnabled) {
-      initYsfTask();
-      started++;
-    }
+    if (modeYsfEnabled) started++;     // YSF runs in the multi-mode core task (never stopped here)
     if (modeP25Enabled) {
       initP25Task();
       started++;
@@ -322,9 +318,18 @@ void registerAdminRoutes()
     String mode = server.arg("mode");
     bool enable = server.arg("enable") == "true";
 
-    if (mode == "dmr") modeDmrEnabled = enable;
-    else if (mode == "dstar") modeDstarEnabled = enable;
-    else if (mode == "ysf") modeYsfEnabled = enable;
+    // DMR and YSF: only one is active at a time and switching needs no reboot (multi-mode core)
+    uint8_t voice = mmdvmModeFromName(mode.c_str());
+    if (voice != MMDVM_MODE_NONE && mmdvmModeImplemented(voice)) {
+      uint8_t target = enable ? voice : (mmdvmActiveMode == voice ? (uint8_t)MMDVM_MODE_NONE : (uint8_t)mmdvmActiveMode);
+      mmdvmRequestMode(target, "web");
+      mode.toUpperCase();
+      server.send(200, "text/plain", enable ? mode + " is now the active mode (no reboot needed)."
+                                            : mode + " switched off (no reboot needed).");
+      return;
+    }
+
+    if (mode == "dstar") modeDstarEnabled = enable;
     else if (mode == "p25") modeP25Enabled = enable;
     else if (mode == "nxdn") modeNxdnEnabled = enable;
     else if (mode == "pocsag") modePocsagEnabled = enable;
@@ -382,7 +387,7 @@ void registerAdminRoutes()
     String noModem = modemPresent ? "" : ",\"nomodem\":true";
     json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") + "},";
     json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") + "},";
-    json += "{\"id\":\"ysf\",\"label\":\"YSF\",\"enabled\":" + String(modeYsfEnabled ? "true" : "false") + "},";
+    json += "{\"id\":\"ysf\",\"label\":\"YSF\",\"enabled\":" + String(modeYsfEnabled ? "true" : "false") + ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (modeYsfEnabled ? noModem : "") + "},";
     json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") + "},";
     json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled ? "true" : "false") + "},";
     json += "{\"id\":\"pocsag\",\"label\":\"POCSAG\",\"enabled\":" + String(modePocsagEnabled ? "true" : "false") + (modePocsagEnabled ? noModem : "") + "}";

@@ -41,6 +41,8 @@ struct DmrCallInfo {
   uint8_t       slot;          // 1 or 2, 0 = unknown
   bool          groupCall;     // true = talkgroup, false = private call
   bool          fromNetwork;   // true = network → RF (received from BrandMeister)
+  uint8_t       mode;          // MMDVM_MODE_* (2 = DMR); other modes use `dest` instead of talkgroup
+  String        dest;          // non-DMR modes: destination / room / reflector ("" for DMR)
 };
 
 // Last entry of the DMR call history (copy), for "last heard" displays
@@ -60,6 +62,8 @@ struct DmrLastHeard {
   bool          fromNetwork;   // false = from the user's radio (RF → network)
   int16_t       berX10;        // RF calls: bit error rate in 0.1 % units, -1 = not measured
   uint32_t      secondsAgo;    // filled in by getDmrCallHistoryList() only
+  uint8_t       mode;          // MMDVM_MODE_* (2 = DMR)
+  String        dest;          // non-DMR modes: destination / room / reflector
 };
 
 // Snapshot of the current POCSAG transmission (copy)
@@ -75,6 +79,10 @@ void        setDmrTxUserInfo(const String& callsign, const String& id, const Str
                              const String& city = "", const String& state = "", const String& country = "");
 void        setDmrCallRoute(uint32_t talkgroup, uint8_t slot, bool groupCall, bool fromNetwork);
 void        clearDmrTxUserInfo();
+// Other voice modes (YSF): call this instead of setDmrCallRoute(), then setDmrTxUserInfo() with the
+// source callsign (as id too) as DMR does. mode = MMDVM_MODE_*. The call list, TFT and the web
+// dashboard then show it with the mode tag and the destination instead of the talkgroup.
+void        setModeCallRoute(uint8_t mode, const String& dest, bool fromNetwork);
 DmrCallInfo getDmrCallInfo();
 String      getDmrActivityJson();       // current call + last 15 calls (web interface)
 DmrLastHeard getDmrLastHeard();         // newest history entry (displays)
