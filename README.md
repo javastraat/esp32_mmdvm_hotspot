@@ -80,8 +80,8 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **DMR** | ✅ Implemented | BrandMeister, network→RF and RF→network, call history with BER, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
+| **YSF (System Fusion)** | ✅ Implemented | Reflector protocol (YSFP/YSFD/YSFU) with relink, public reflector list with search/favourites, late-entry callsigns. Runs on the new multi-mode core: DMR or YSF active at a time, switched without a reboot (see `src/mmdvm/MODES.md`) |
 | D-Star | ❌ Not in firmware | Framework stub only |
-| YSF (System Fusion) | ❌ Not in firmware | Framework stub only |
 | P25 | ❌ Not in firmware | Framework stub only |
 | NXDN | ❌ Not in firmware | Framework stub only |
 
@@ -408,19 +408,23 @@ full authorship credit.
 Adapted into this repo so far, reimplemented against our own menu/event architecture and backends (idea
 and layout credited to his fork, see the relevant source file headers):
 - **Radio setup**, **Wi-Fi networks** and **Web page (QR code)** TFT menu screens
-- **Wi-Fi search + on-screen keyboard**: find networks in range, type the password with the knob,
-  saved in a free slot when it connects — Fernando's own code, `src/display/tft_display.cpp` and
-  `src/system/system_wifi.cpp`
 - **Power profiles** (performance/balanced/saver) — `src/system/system_power.cpp`
-- **Today** page after Recent Calls (calls, airtime, longest call, busiest talkgroups; reset at midnight, also
-  `/api/today`) — Fernando's own code, `src/system/system_activity.cpp` and `src/display/tft_display.cpp`
 - **Brightness** and **Rotate 180** as TFT menu items — idea from his knob menu
 - **Firmware update** from the TFT menu — idea from his on-device updater, built on our own OTA code
+- **Wi-Fi search + on-screen keyboard** (find networks in range, type the password with the knob)
+  and a **Today** page (calls, airtime, longest call, busiest talkgroups) — our own implementation
+  of ideas we saw on his fork, not his code
+
+His own PRs, merged with full authorship credit:
+- **Disconnect talkgroups (4000)**, one TG at a time — `src/mmdvm/mmdvm_dmr.cpp`
+- **Multi-mode core and YSF (System Fusion)**: one voice mode (DMR or YSF) active at a time,
+  switched without a reboot; full YSF reflector protocol with relink, favourites and search. See
+  `src/mmdvm/MODES.md`
 
 Not ported yet (open, see `todo.md` for engineering notes — bigger lifts, since we don't have the
-underlying data model/backend he built for these): talkgroup favourites/link/unlink
-from the TFT, serial console, i18n. D-Star, YSF, P25 and NXDN are untouched
-in his fork too — same mode code as upstream.
+underlying data model/backend he built for these): talkgroup favourites (a saved list to actively
+link to — disconnect/unlink above is done, picking a favourite isn't), serial console, i18n.
+D-Star, P25 and NXDN are untouched in his fork too — same mode code as upstream.
 
 ---
 
