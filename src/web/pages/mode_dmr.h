@@ -33,6 +33,8 @@ extern bool modeDmrEnabled;
 extern bool dmrServerEspNow;
 extern uint32_t userDmrId;
 extern String userCallsign;
+extern String dmrXlxNum;
+extern uint8_t dmrXlxModuleWanted;
 extern bool dmrSingleTg;
 extern uint32_t dmrLinkedTg[3];
 
@@ -132,6 +134,25 @@ String getModeDmrPageHTML()
           " onchange='dmrSingle(this.checked)'><span class='slider'></span></label></div>";
   html += "<p style='font-size:0.85em;opacity:0.8;'>When your radio calls a different talkgroup, the hotspot "
           "sends 4000 after that call and links the new one again, so only the new one stays linked.</p>";
+  html += "</div>";
+
+  // Card: XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
+  html += "<div class='card'>";
+  html += "<h3>XLX Reflector</h3>";
+  html += "<p>Pick an XLX reflector by number and a module (A-Z) instead of a custom server. Your "
+          "BrandMeister/other master settings above are kept and used again once this is switched off.</p>";
+  html += "<p id='xlx-status' style='font-weight:bold;'>Loading...</p>";
+  html += "<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;'>";
+  html += "<input type='text' id='xlx-num' placeholder='Reflector, e.g. 950' value='" +
+          dmrXlxNum + "' style='width:140px;'>";
+  html += "<button class='btn btn-secondary' type='button' onclick='xlxBrowse()'>Browse&hellip;</button>";
+  html += "<select id='xlx-module'>";
+  for (char m = 'A'; m <= 'Z'; m++)
+    html += "<option value='" + String(m) + "'" + String((char)dmrXlxModuleWanted == m ? " selected" : "") + ">" + String(m) + "</option>";
+  html += "</select>";
+  html += "<button class='btn btn-primary' type='button' onclick='xlxLink()'>Link</button>";
+  html += "<button class='btn btn-danger' type='button' onclick='xlxOff()'>Off (back to master)</button>";
+  html += "</div>";
   html += "</div>";
 
   // Card 3: test transmission (TX path check without a network call)
@@ -280,6 +301,68 @@ String getModeDmrPageHTML()
   html += "    fetch('/api/dmr-test-tx', {method: 'POST'}).then(r => r.text()).then(msg => { showAlert(msg); });\n";
   html += "  });\n";
   html += "}\n";
+
+  // XLX reflector
+  html += "function xlxStatus() {\n";
+  html += "  fetch('/api/xlx-status').then(function(r){return r.json();}).then(function(d){\n";
+  html += "    var el = document.getElementById('xlx-status'); if (!el) return;\n";
+  html += "    if (!d.active) { el.textContent = 'Off: using the master above.'; el.style.color = ''; return; }\n";
+  html += "    el.textContent = d.label + (d.country ? ' (' + d.country + ')' : '') + (d.linked ? ' - module linked' : ' - linking...');\n";
+  html += "    el.style.color = d.linked ? '#28a745' : '#fd7e14';\n";
+  html += "  }).catch(function(){});\n";
+  html += "}\n";
+  html += "function xlxLink() {\n";
+  html += "  var num = document.getElementById('xlx-num').value.trim();\n";
+  html += "  var mod = document.getElementById('xlx-module').value;\n";
+  html += "  if (!num) { showAlert('Type a reflector number, e.g. 950'); return; }\n";
+  html += "  fetch('/api/xlx-link?num=' + encodeURIComponent(num) + '&module=' + mod, {method:'POST'})\n";
+  html += "    .then(function(r){return r.text();}).then(function(msg){ showAlert(msg); xlxStatus(); }).catch(function(){});\n";
+  html += "}\n";
+  html += "function xlxOff() {\n";
+  html += "  fetch('/api/xlx-off', {method:'POST'}).then(function(r){return r.text();}).then(function(msg){ showAlert(msg); xlxStatus(); }).catch(function(){});\n";
+  html += "}\n";
+  html += "function xlxFetchList(q, cb) {\n";
+  html += "  fetch('/api/xlx-reflectors' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function(r){return r.json();})\n";
+  html += "    .then(function(d){ cb(d.items, d.state); }).catch(function(){ cb([], -1); });\n";
+  html += "}\n";
+  html += "function xlxBrowse() {\n";
+  html += "  showModal(function(box, close) {\n";
+  html += "    box.style.minWidth = '320px';\n";
+  html += "    box.innerHTML = '<h4>XLX reflectors</h4>"
+          "<input type=\"text\" id=\"xlx-browse-q\" placeholder=\"Search number or address\" style=\"width:100%;margin-bottom:10px;\">"
+          "<div id=\"xlx-browse-list\" style=\"max-height:260px;overflow-y:auto;\">Loading...</div>';\n";
+  html += "    var listEl = box.querySelector('#xlx-browse-list');\n";
+  html += "    var fill = function(q) {\n";
+  html += "      xlxFetchList(q, function(items, state) {\n";
+  html += "        if (!items.length) {\n";
+  html += "          if ((state === 0 || state === 1) && !q && document.body.contains(listEl)) {\n";
+  html += "            listEl.innerHTML = 'Loading the reflector list...';\n";
+  html += "            setTimeout(function(){ if (document.body.contains(listEl)) fill(''); }, 2000);\n";
+  html += "            return;\n";
+  html += "          }\n";
+  html += "          listEl.innerHTML = (state === 3) ? 'Download failed, try again later.' : 'No match.';\n";
+  html += "          return;\n";
+  html += "        }\n";
+  html += "        var h = '';\n";
+  html += "        items.forEach(function(r){\n";
+  html += "          h += '<div style=\"padding:6px 4px;cursor:pointer;border-bottom:1px solid var(--border-color);\" ' +\n";
+  html += "               'onclick=\"document.getElementById(\\'xlx-num\\').value=\\''+r.num+'\\';this.closest(\\'.modal-overlay\\').remove();\">' +\n";
+  html += "               '<b>XLX' + r.num + '</b> &nbsp; ' + (r.country ? r.country + ' &nbsp; ' : '') + r.host + '</div>';\n";
+  html += "        });\n";
+  html += "        listEl.innerHTML = h;\n";
+  html += "      });\n";
+  html += "    };\n";
+  html += "    fill('');\n";
+  html += "    var deb = null;\n";
+  html += "    box.querySelector('#xlx-browse-q').addEventListener('input', function(e) {\n";
+  html += "      clearTimeout(deb); var v = e.target.value; deb = setTimeout(function(){ fill(v); }, 250);\n";
+  html += "    });\n";
+  html += "    var btns = document.createElement('div'); btns.className = 'modal-buttons';\n";
+  html += "    var cancel = document.createElement('button'); cancel.textContent = 'Close'; cancel.className = 'btn btn-secondary';\n";
+  html += "    cancel.onclick = close; btns.appendChild(cancel); box.appendChild(btns);\n";
+  html += "  });\n";
+  html += "}\n";
+  html += "xlxStatus(); setInterval(xlxStatus, 5000);\n";
 
   // Save All & Reboot
   html += "function saveAllSettings() {\n";

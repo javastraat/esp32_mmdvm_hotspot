@@ -390,10 +390,13 @@ void registerAdminRoutes()
     // "nomodem": the mode is on but the modem gave no answer at init (see modemPresent)
     String noModem = modemPresent ? "" : ",\"nomodem\":true";
     json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") + "},";
-    json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") + "},";
+    json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") +
+            ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_DSTAR) ? "true" : "false") + "},";
     json += "{\"id\":\"ysf\",\"label\":\"YSF\",\"enabled\":" + String(modeYsfEnabled ? "true" : "false") + ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (modeYsfEnabled ? noModem : "") + "},";
-    json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") + "},";
-    json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled ? "true" : "false") + "},";
+    json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") +
+            ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
+    json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled ? "true" : "false") +
+            ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_NXDN) ? "true" : "false") + "},";
     json += "{\"id\":\"pocsag\",\"label\":\"POCSAG\",\"enabled\":" + String(modePocsagEnabled ? "true" : "false") + (modePocsagEnabled ? noModem : "") + "}";
     json += "]";
     server.send(200, "application/json", json); });

@@ -60,6 +60,16 @@ extern void dmrRequestUnlink();
 extern String qrzLookupUrl;
 extern void saveSettings();
 
+// XLX reflector as the DMR network (src/mmdvm/mmdvm_dmr.h, src/system/system_xlxdir.h)
+#include "src/mmdvm/xlx_logic.h"
+#include "src/system/system_xlxdir.h"
+extern bool   dmrXlxActive();
+extern String dmrXlxLabel();
+extern bool   dmrXlxLink(const char *num, char module, const char *from);
+extern void   dmrXlxOff(const char *from);
+extern volatile uint8_t dmrXlxLinkedModule;
+extern String dmrXlxNum;
+
 void registerDmrSettingsRoutes()
 {
   server.on("/api/save-callsign", HTTP_POST, []()
@@ -202,6 +212,60 @@ void registerDmrSettingsRoutes()
     saveSettings();
     addLogMessage(String("[Settings] One talkgroup at a time: ") + (dmrSingleTg ? "on" : "off"));
     server.send(200, "application/json", String("{\"on\":") + (dmrSingleTg ? "true" : "false") + "}"); });
+
+  // XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
+  server.on("/api/xlx-status", HTTP_GET, []()
+            {
+    bool active = dmrXlxActive();
+    String json = "{\"active\":" + String(active ? "true" : "false");
+    if (active) {
+      const XlxReflector *r = xlxDirFind(dmrXlxNum.c_str());
+      json += ",\"label\":\"" + dmrXlxLabel() + "\",\"linked\":" + String(dmrXlxLinkedModule ? "true" : "false") +
+              ",\"country\":\"" + String((r && r->country[0]) ? r->country : "") + "\"";
+    }
+    json += "}";
+    server.send(200, "application/json", json); });
+
+  server.on("/api/xlx-link", HTTP_POST, []()
+            {
+    if (!modeDmrEnabled) { server.send(200, "text/plain", "DMR mode is off"); return; }
+    String num = server.arg("num");
+    String modArg = server.arg("module");
+    char module = modArg.length() ? modArg[0] : 0;
+    if (!dmrXlxLink(num.c_str(), module, "web")) {
+      server.send(400, "text/plain", "ERROR: unknown reflector number or module"); return;
+    }
+    server.send(200, "text/plain", "Switching to XLX" + num + ", linking shortly"); });
+
+  server.on("/api/xlx-off", HTTP_POST, []()
+            {
+    dmrXlxOff("web");
+    server.send(200, "text/plain", "XLX off, back to the master"); });
+
+  // Reflector list for the datalist / search box (number + address only, see system_xlxdir.h)
+  server.on("/api/xlx-reflectors", HTTP_GET, []()
+            {
+    xlxDirRequest();
+    const XlxReflector *found[60];
+    String q = server.arg("q");
+    int n = q.length() ? xlxDirSearch(q.c_str(), found, 60) : 0;
+    const XlxDirData *d = xlxDirData();
+    String json = "{\"state\":" + String((int)xlxDirState()) + ",\"items\":[";
+    if (!q.length() && d) {
+      for (int i = 0; i < d->count && i < 300; i++) {
+        if (i) json += ',';
+        json += "{\"num\":\"" + String(d->entries[i].num) + "\",\"host\":\"" + String(d->entries[i].host) +
+                "\",\"country\":\"" + String(d->entries[i].country) + "\"}";
+      }
+    } else {
+      for (int i = 0; i < n; i++) {
+        if (i) json += ',';
+        json += "{\"num\":\"" + String(found[i]->num) + "\",\"host\":\"" + String(found[i]->host) +
+                "\",\"country\":\"" + String(found[i]->country) + "\"}";
+      }
+    }
+    json += "]}";
+    server.send(200, "application/json", json); });
 
   // DMR test transmission: the DMR task checks the modem state and logs the result
   server.on("/api/dmr-test-tx", HTTP_POST, []()

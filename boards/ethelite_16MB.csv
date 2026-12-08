@@ -1,6 +1,11 @@
 # Name,   Type, SubType, Offset,   Size,     Flags
+# app0/app1 at 6 MB each (2026-12-08): actual firmware has stayed around 2.75 MB, the old
+# 7.9 MB/7.9 MB split left only 192 KB for spiffs (LittleFS) on a 16 MB chip. 6 MB still gives
+# >2x headroom over current firmware size; the ~3.6 MB freed goes to spiffs for the YSF/XLX
+# reflector caches, bootlogos, etc. A full reflash is required to pick this up - OTA alone
+# writes into the partition table a device already has, it cannot resize it.
 nvs,      data, nvs,     0x9000,   0x5000,
 otadata,  data, ota,     0xe000,   0x2000,
-app0,     app,  ota_0,   0x10000,  0x7E0000,
-app1,     app,  ota_1,   0x7F0000, 0x7E0000,
-spiffs,   data, spiffs,  0xFD0000, 0x30000
+app0,     app,  ota_0,   0x10000,  0x600000,
+app1,     app,  ota_1,   0x610000, 0x600000,
+spiffs,   data, spiffs,  0xC10000, 0x3F0000

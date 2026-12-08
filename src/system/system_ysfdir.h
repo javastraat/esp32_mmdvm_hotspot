@@ -25,6 +25,7 @@ struct YsfGroup { char cc[3]; uint16_t count; };   // country prefix of the name
 
 struct YsfDirData {
   uint32_t savedEpoch;
+  uint32_t savedRemoteSize;    // Content-Length of the source file at the last real download, 0 = unknown
   int count;
   YsfReflector *entries;                           // sorted by name (case-insensitive)
   int groupCount;

@@ -416,6 +416,9 @@ void loadSettings()
     dmrLocalPort = preferences.getUShort("dmr_lport", DMR_LOCAL_PORT);
     dmrPassword = getStringNonEmpty("dmr_pass", DMR_PASSWORD);
     dmrSingleTg = preferences.getBool("dmr_single", false);
+    dmrXlxNum = getStringNonEmpty("dmr_xlx_num", "");
+    dmrXlxHost = getStringNonEmpty("dmr_xlx_host", "");
+    dmrXlxModuleWanted = preferences.getUChar("dmr_xlx_mod", 'A');
     dmrHistorySize = preferences.getUShort("dmr_hist_size", DMR_HISTORY_SIZE);
     dmrActivityTimeout = preferences.getUShort("dmr_act_tout", DMR_ACTIVITY_TIMEOUT);
     dmrUserCacheSize = preferences.getUShort("dmr_usr_cache", DMR_USER_CACHE_SIZE);
@@ -846,6 +849,9 @@ void saveSettings()
   nvsCheck(preferences.putUShort("dmr_lport", dmrLocalPort), "dmr_lport");
   nvsPutString("dmr_pass", dmrPassword);
   nvsCheck(preferences.putBool("dmr_single", dmrSingleTg), "dmr_single");
+  nvsPutString("dmr_xlx_num", dmrXlxNum);
+  nvsPutString("dmr_xlx_host", dmrXlxHost);
+  nvsCheck(preferences.putUChar("dmr_xlx_mod", dmrXlxModuleWanted), "dmr_xlx_mod");
   nvsCheck(preferences.putUShort("dmr_hist_size", dmrHistorySize), "dmr_hist_size");
   nvsCheck(preferences.putUShort("dmr_act_tout", dmrActivityTimeout), "dmr_act_tout");
   nvsCheck(preferences.putUShort("dmr_usr_cache", dmrUserCacheSize), "dmr_usr_cache");

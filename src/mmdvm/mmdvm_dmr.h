@@ -73,6 +73,22 @@ void dmrRequestUnlink();
 extern bool dmrSingleTg;                     // NVS "dmr_single": one talkgroup at a time (default off)
 extern uint32_t dmrLinkedTg[3];              // last group called from the radio per slot (0 = none)
 
+// XLX reflector as the DMR network (see xlx_logic.h, system_xlxdir.h): idea from fernandofatech's
+// Community Edition fork. Picking a reflector swaps the live connection to its host:62030 instead of
+// the configured master; BrandMeister/TGIF/etc. settings (dmrServer, dmrPassword, ...) are kept
+// untouched and used again once XLX is switched off.
+extern String dmrXlxNum;                     // NVS "dmr_xlx_num", "" = XLX not active
+extern String dmrXlxHost;                    // NVS "dmr_xlx_host": resolved address, kept across reboots
+extern uint8_t dmrXlxModuleWanted;           // NVS "dmr_xlx_mod": 'A'-'Z' (as uint8_t), the module to link
+extern volatile uint8_t dmrXlxLinkedModule;  // 0 = none linked yet this session (always 0 right after login)
+bool   dmrXlxActive();                       // true when an XLX reflector is the current network
+String dmrXlxLabel();                        // "XLX950 D" / "XLX950" (no module linked yet)
+// Pick (or re-pick) a reflector + module ('A'-'Z', 0 = keep/'A'). Triggers a reconnect when the
+// reflector changes. Returns false for an unknown reflector or module.
+bool   dmrXlxLink(const char *num, char module, const char *from);
+bool   dmrXlxSetModule(char module, const char *from);   // change the module on the current reflector
+void   dmrXlxOff(const char *from);          // back to the normal master
+
 // millis() of the last DMRD packet sent to / received from the network (0 = none yet), for the
 // TFT data arrows. Keepalives and login packets do not count.
 extern volatile unsigned long dmrLastNetTxMs;

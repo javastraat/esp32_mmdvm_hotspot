@@ -75,6 +75,7 @@
 #include "src/web/handlers/web_handlers_dmr_settings.h"
 #include "src/web/handlers/web_handlers_modes.h"
 #include "src/system/system_ysfdir.h"
+#include "src/system/system_xlxdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
 #include "src/web/handlers/web_handlers_wg_settings.h"
@@ -571,6 +572,8 @@ void webServerTask(void *parameter) {
     processDeviceFirmwareUpdate();
     // YSF reflector list / caller names (YSF mode), same reason
     processYsfDirectory();
+    // XLX reflector list (DMR network XLX), same reason
+    processXlxDirectory();
 
     // Process captive portal DNS queries while AP is active
     if (softAPActive)

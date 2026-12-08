@@ -27,7 +27,7 @@ extern uint16_t dmrApiTimeout;
 static const char *YSFDIR_URL = "https://www.pistar.uk/downloads/YSF_Hosts.txt";
 static const char *YSFDIR_CACHE = "/ysf_hosts.bin";
 static const uint32_t YSFDIR_MAGIC = 0x48465359;            // "YSFH"
-static const uint32_t YSFDIR_FORMAT = 1;
+static const uint32_t YSFDIR_FORMAT = 2;    // v2 adds savedRemoteSize (size-check before re-download)
 static const uint32_t YSFDIR_MAX_AGE_S = 7UL * 24 * 3600;
 
 static volatile YsfDirState state = YSD_EMPTY;
@@ -132,15 +132,32 @@ static void buildGroups(YsfDirData *d) {
   }
 }
 
-static YsfDirData *finish(YsfReflector *e, int count, uint32_t epoch) {
+static YsfDirData *finish(YsfReflector *e, int count, uint32_t epoch, uint32_t remoteSize) {
   YsfDirData *d = (YsfDirData *)psAlloc(sizeof(YsfDirData));
   if (!d) { free(e); return nullptr; }
   qsort(e, count, sizeof(YsfReflector), cmpName);
   d->savedEpoch = epoch;
+  d->savedRemoteSize = remoteSize;
   d->count = count;
   d->entries = e;
   buildGroups(d);
   return d;
+}
+
+// Cheap check before a full re-download: HEAD request, just the Content-Length. -1 = could not tell
+// (no network, no Content-Length header, timeout, ...) - the caller falls back to a real download.
+static long headCheckSize(const char *url) {
+  if (!networkUp()) return -1;
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.begin(client, url);
+  http.setUserAgent("esp32-mmdvm-hotspot");
+  http.setTimeout(max<uint16_t>(dmrApiTimeout, 8000));
+  int code = http.sendRequest("HEAD");
+  long size = (code > 0) ? http.getSize() : -1;
+  http.end();
+  return size;
 }
 
 static void install(YsfDirData *d) {
@@ -153,13 +170,13 @@ static void install(YsfDirData *d) {
 static YsfDirData *loadCache() {
   File f = LittleFS.open(YSFDIR_CACHE, "r");
   if (!f) return nullptr;
-  uint32_t hdr[4];
+  uint32_t hdr[5];
   YsfDirData *d = nullptr;
   if (f.read((uint8_t *)hdr, sizeof(hdr)) == sizeof(hdr) && hdr[0] == YSFDIR_MAGIC && hdr[1] == YSFDIR_FORMAT &&
       hdr[3] > 0 && (int)hdr[3] <= maxEntries()) {
     YsfReflector *e = (YsfReflector *)psAlloc(hdr[3] * sizeof(YsfReflector));
     if (e && f.read((uint8_t *)e, hdr[3] * sizeof(YsfReflector)) == hdr[3] * sizeof(YsfReflector))
-      d = finish(e, hdr[3], hdr[2]);
+      d = finish(e, hdr[3], hdr[2], hdr[4]);
     else free(e);
   }
   f.close();
@@ -169,7 +186,7 @@ static YsfDirData *loadCache() {
 static void saveCache(const YsfDirData *d) {
   // Only when it fits with room to spare: boards with a small LittleFS (eth-elite) would otherwise
   // fill it with a cut file (call history and snapshots need the space)
-  size_t need = 16 + (size_t)d->count * sizeof(YsfReflector);
+  size_t need = 20 + (size_t)d->count * sizeof(YsfReflector);
   LittleFS.remove(YSFDIR_CACHE);
   if (LittleFS.totalBytes() - LittleFS.usedBytes() < need + 32768) {
     addLogMessage(String("[YSF list]") + " Not cached: little LittleFS space (downloaded again when needed)");
@@ -177,7 +194,7 @@ static void saveCache(const YsfDirData *d) {
   }
   File f = LittleFS.open(YSFDIR_CACHE, "w");
   if (!f) return;
-  uint32_t hdr[4] = {YSFDIR_MAGIC, YSFDIR_FORMAT, d->savedEpoch, (uint32_t)d->count};
+  uint32_t hdr[5] = {YSFDIR_MAGIC, YSFDIR_FORMAT, d->savedEpoch, (uint32_t)d->count, d->savedRemoteSize};
   bool ok = f.write((const uint8_t *)hdr, sizeof(hdr)) == sizeof(hdr) &&
             f.write((const uint8_t *)d->entries, d->count * sizeof(YsfReflector)) == d->count * sizeof(YsfReflector);
   f.close();
@@ -226,7 +243,7 @@ static YsfDirData *download() {
   http.end();
   if (count == 0) { free(e); addLogMessage("[YSF list] The list was empty"); return nullptr; }
   time_t now = time(nullptr);
-  YsfDirData *d = finish(e, count, now > 1700000000 ? (uint32_t)now : 0);
+  YsfDirData *d = finish(e, count, now > 1700000000 ? (uint32_t)now : 0, total > 0 ? (uint32_t)total : 0);
   if (d) addLogMessage("[YSF list] " + String(count) + " reflectors downloaded");
   return d;
 }
@@ -339,7 +356,19 @@ void processYsfDirectory() {
       addLogMessage("[YSF list] " + String(d->count) + " reflectors from the cache");
       time_t now = time(nullptr);
       if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < YSFDIR_MAX_AGE_S) return;
-      addLogMessage("[YSF list] Cache is older than 7 days: downloading again");
+      addLogMessage("[YSF list] Cache is older than 7 days: checking for a new one");
+    }
+  }
+  // Older than 7 days, but still have a list in RAM: a HEAD request is far cheaper than the full
+  // file, skip the re-download when the source hasn't actually changed size.
+  if (current && current->savedRemoteSize) {
+    long size = headCheckSize(YSFDIR_URL);
+    if (size > 0 && (uint32_t)size == current->savedRemoteSize) {
+      current->savedEpoch = (uint32_t)time(nullptr);
+      saveCache(current);
+      addLogMessage("[YSF list] Unchanged (" + String(size) + " bytes) - kept the cached list");
+      state = YSD_READY;
+      return;
     }
   }
   YsfDirData *d = download();
