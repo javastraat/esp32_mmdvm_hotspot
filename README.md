@@ -37,7 +37,7 @@ I created this software because I love DMR, amateur radio and our hobby. This pr
 - I am open to discussing commercial licensing, cooperation and even exclusive arrangements.
 - I want to see this project grow, but I also believe that the people putting their time and effort into developing software deserve recognition and respect.
 
-The TFT build is new: it is tested on the LilyGO T-Display-S3 and is in first tests on these commercially sold devices, so please let us know if something does not work.
+The TFT build is tested on the LilyGO T-Display-S3, and these commercially sold devices now have their own dedicated build (correct knob, modem and screen pins out of the box, no longer sharing a build with the bare LilyGO) — fully supported, not just an early test. Please let us know if something still doesn't work.
 
 **The door is still open.**
 
@@ -152,7 +152,7 @@ An ESP32-S3 board with 16 MB flash and PSRAM, plus an MMDVM_HS-compatible modem 
 |-------|---------|--------|--------------------|-------------|
 | ETH-Elite ESP32-S3 + JumboSPOT | OLED, Ethernet, SD card | Reference hardware, developed and tested here | ETH-Elite | `update.bin` |
 | LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | 1.9" colour TFT | Supported, tested | LilyGO | `update_tft.bin` |
-| 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | TFT build available, first tests | 1.9" TFT hotspot | `update_tft_commercial.bin` |
+| 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | Supported, its own dedicated build | 1.9" TFT hotspot | `update_tft_commercial.bin` |
 | Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD) | OLED | Experimental, confirmed on one test unit (16 MB flash); 8 MB untested | ESP32-S3 devkit (16/8 MB) | `update_s3_oled_16mb.bin` / `update_s3_oled_8mb.bin` |
 
 Modem firmware: MMDVM_HS_Hat v1.6.1 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).

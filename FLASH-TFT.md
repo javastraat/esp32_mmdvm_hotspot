@@ -18,8 +18,9 @@ Flashing the TFT build below fixes that.
 > **Please read first**
 > - Flashing **erases all settings** (WiFi, callsign, DMR ID, passwords). Write them down first.
 > - Never use the "Update" button of the *factory* firmware: it installs the OLED build and the screen goes dark.
-> - This guide is new. The TFT build runs on this commercial board in first tests. If something here does not
->   match your device, please open an issue: it helps the next person.
+> - The TFT build is fully supported on this commercial board, with its own dedicated build (correct knob,
+>   modem and screen pins out of the box). If something here does not match your device, please open an
+>   issue: it helps the next person.
 
 ## What you need
 

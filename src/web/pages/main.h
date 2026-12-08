@@ -289,13 +289,20 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // Card 6: Mode Status
   html += "<div class='feature'>";
   html += "<h3 style='margin-top:0;margin-bottom:14px;'>Modes</h3>";
+  // Active voice mode (multi-mode core): one at a time, switched without a reboot. First, since
+  // it's the one control in this card - the rows below just show its effect.
+  html += "<div style='display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;'>";
+  html += "<span style='font-size:0.9em;'>Active mode</span>";
+  html += "<select id='active-mode' onchange='selectMode(this.value)' style='background:var(--bg-primary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:3px 8px;'></select>";
+  html += "</div>";
   html += "<div id='mode-status-list' style='display:flex;flex-direction:column;gap:8px;'>";
   html += "<span style='color:var(--text-secondary);font-size:0.85em;'>Loading...</span>";
   html += "</div>";
-  // Active voice mode (multi-mode core): one at a time, switched without a reboot
-  html += "<div style='display:flex;align-items:center;justify-content:space-between;margin-top:12px;'>";
-  html += "<span style='font-size:0.9em;'>Active mode</span>";
-  html += "<select id='active-mode' onchange='selectMode(this.value)' style='background:var(--bg-primary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:3px 8px;'></select>";
+  // POCSAG isn't one of the exclusive voice modes above (it borrows the serial port briefly to
+  // send a page, independent of whatever voice mode is active) - kept separate so it doesn't read
+  // as "another disabled mode"
+  html += "<div style='border-top:1px solid var(--border-color);margin-top:10px;padding-top:10px;'>";
+  html += "<div id='mode-status-pocsag' style='display:flex;flex-direction:column;gap:8px;'></div>";
   html += "</div>";
   html += "</div>";
 
@@ -612,12 +619,16 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "pollDapnetHistory();";
 
   // Service status polling
-  html += "function renderStatusList(listId, items) {";
+  html += "function renderStatusList(listId, items, order) {";
   html += "  var list = document.getElementById(listId); if(!list) return;";
-  html += "  items.sort(function(a,b){";
-  html += "    function pri(m){ if(!m.enabled)return 3; if(m.nomodem)return -1; if('connected'in m&&!m.connected)return 0; if('connected'in m&&m.connected)return 1; return 2; }";
-  html += "    var d=pri(a)-pri(b); return d!==0?d:a.label.localeCompare(b.label);";
-  html += "  });";
+  html += "  if (order) {";
+  html += "    items.sort(function(a,b){ return order.indexOf(a.id) - order.indexOf(b.id); });";
+  html += "  } else {";
+  html += "    items.sort(function(a,b){";
+  html += "      function pri(m){ if(!m.enabled)return 3; if(m.nomodem)return -1; if('connected'in m&&!m.connected)return 0; if('connected'in m&&m.connected)return 1; return 2; }";
+  html += "      var d=pri(a)-pri(b); return d!==0?d:a.label.localeCompare(b.label);";
+  html += "    });";
+  html += "  }";
   html += "  var h='';";
   html += "  for(var i=0;i<items.length;i++){";
   html += "    var m=items[i]; var col,txt;";
@@ -645,7 +656,10 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // Mode status polling
   html += "function pollModeStatus() {";
   html += "  fetch('/api/mode-status').then(function(r){return r.json();}).then(function(d){";
-  html += "    renderStatusList('mode-status-list', d);";
+  html += "    var pocsag = d.filter(function(m){ return m.id === 'pocsag'; });";
+  html += "    var voice = d.filter(function(m){ return m.id !== 'pocsag'; });";
+  html += "    renderStatusList('mode-status-list', voice, ['dmr','ysf','dstar','nxdn','p25']);";
+  html += "    renderStatusList('mode-status-pocsag', pocsag);";
   html += "  }).catch(function(){});";
   html += "}";
   html += "function pollModeCore() {";

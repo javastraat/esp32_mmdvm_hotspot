@@ -3,7 +3,7 @@
 This document describes the hardware this firmware runs on, with all GPIO assignments.
 
 1. [Reference hardware: ETH-Elite + JumboSPOT](#1-reference-hardware-eth-elite--jumbospot), the setup this project is developed and tested on.
-2. [Commercially sold 1.9" TFT version](#2-commercially-sold-19-tft-version), sold by third parties without our permission. The standard (OLED) firmware does not work on it; the official firmware has a separate TFT build for this screen (in first tests).
+2. [Commercially sold 1.9" TFT version](#2-commercially-sold-19-tft-version), sold by third parties without our permission. The standard (OLED) firmware does not work on it; fully supported with its own dedicated build.
 3. [GPIO comparison](#3-gpio-comparison), side by side, with the conflicts.
 4. [Generic ESP32-S3 devkit + MMDVM board](#4-generic-esp32-s3-devkit--mmdvm-board), a bare devkit wired to a separate MMDVM modem board yourself — experimental, confirmed on one test unit.
 
@@ -98,7 +98,7 @@ UART settings: 115200 baud, 8N1. RX, TX and PTT inversion are off by default.
 
 ## 2. Commercially sold 1.9" TFT version
 
-> **Not supported by the official firmware.** These devices are sold by third parties without our permission. Installing the standard (OLED) official firmware, also through the update button in the web interface, makes the display go dark, because the display uses GPIOs that the official firmware assigns to other functions. See the note at the top of the [README](README.md). There is a separate official build for this screen (in first tests): how to install it over USB is in [FLASH-TFT.md](FLASH-TFT.md).
+> **Sold by third parties without our permission**, but now fully supported with its own dedicated build (`board_tft_commercial.h`, env `tft-commercial`) - correct knob, modem and screen pins out of the box. Installing the *standard (OLED)* official firmware, also through the update button in the web interface, still makes the display go dark, because that build assigns the display's GPIOs to other functions - use the TFT-commercial build instead. See the note at the top of the [README](README.md). How to install it over USB is in [FLASH-TFT.md](FLASH-TFT.md).
 
 The details below were determined from the device's factory settings (NVS) and the factory firmware `20260801_DMR_BETA`. Physical details of the board have not been verified by us.
 
