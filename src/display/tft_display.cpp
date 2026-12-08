@@ -1697,6 +1697,8 @@ static void fwRebootNow() {
 // ---- Multi-mode: choose the active mode, YSF reflectors (src/mmdvm/MODES.md) -------------------
 // Mode screen: the modes this firmware runs and "Off"; push switches at once (no reboot).
 static int modeSel = 0;
+static int modeTop = 0;                                   // first row shown (scrolls, like the menu)
+static const int MODE_ROWS = 5;
 static uint8_t modeChoices[MMDVM_MODE_COUNT + 1];
 static int modeChoiceCount = 0;
 
@@ -1722,16 +1724,19 @@ static void drawModePage() {
   modeBuild();
   g->fillScreen(C_BG);
   drawHeader("MODE", true);
-  const int16_t ROW_H = 26, Y0 = 28;
+  if (modeSel < modeTop) modeTop = modeSel;                 // keep the selection in view
+  if (modeSel >= modeTop + MODE_ROWS) modeTop = modeSel - MODE_ROWS + 1;
+  const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
   static const uint16_t C_GREEN_DIM = RGB565(55, 110, 80);
   static const uint16_t C_RED_DIM   = RGB565(150, 65, 65);
-  for (int i = 0; i < modeChoiceCount; i++) {
-    int16_t y = Y0 + i * ROW_H;
+  for (int r = 0; r < MODE_ROWS && modeTop + r < modeChoiceCount; r++) {
+    int i = modeTop + r;
+    int16_t y = Y0 + r * ROW_H;
     bool sel = i == modeSel;
     uint8_t m = modeChoices[i];
     bool implemented = m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
     bool active = m == mmdvmActiveMode;
-    if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, ROW_H - 2, 3, C_BAR);
+    if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
     String label = m == MMDVM_MODE_NONE ? String("Off") : String(mmdvmModeName(m));
     uint16_t c;
     if (!implemented) { label += " (soon)"; c = C_DIM; }
@@ -1739,10 +1744,16 @@ static void drawModePage() {
     else              { c = C_RED_DIM; }
     printFit(label, 12, y, 2, sel ? RGB565_WHITE : c, 23);
   }
-  int16_t y = Y0 + modeChoiceCount * ROW_H;
-  if (mmdvmModeSwitching()) printFit("switching...", 12, y, 1, C_ORANGE, 50);
-  else if (mmdvmCoreStats.lastSwitchError[0]) printFit(mmdvmCoreStats.lastSwitchError, 12, y, 1, C_ORANGE, 50);
-  centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+  if (modeChoiceCount > MODE_ROWS) {                        // scrollbar
+    int16_t trackY = Y0 - 4, trackH = MODE_ROWS * ROW_H - 2;
+    int16_t thumbH = max(8, trackH * MODE_ROWS / modeChoiceCount);
+    int16_t thumbY = trackY + (trackH - thumbH) * modeTop / (modeChoiceCount - MODE_ROWS);
+    g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
+    g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
+  }
+  if (mmdvmModeSwitching()) printFit("switching...", 12, g->height() - 24, 1, C_ORANGE, 50);
+  else if (mmdvmCoreStats.lastSwitchError[0]) printFit(mmdvmCoreStats.lastSwitchError, 12, g->height() - 24, 1, C_ORANGE, 50);
+  else centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
   drawFooter();
   flush();
 }
