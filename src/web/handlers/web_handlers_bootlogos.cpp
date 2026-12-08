@@ -393,12 +393,24 @@ void performBootlogosInstall()
   if (!zipBuf) return;                       // status/log already set
 
   BootlogosExtractJob *job = new BootlogosExtractJob{zipBuf, zipSize, toLittleFS};
+  // The task's 8 KB stack must come from internal RAM (never PSRAM, unlike zipBuf itself) - right
+  // after closing the HTTPS connection, mbedTLS/lwIP's internal buffers may not have been fully
+  // released back to the heap yet. One short settle-and-retry before giving up, with the actual
+  // free-heap numbers logged either way instead of a bare "failed".
   if (xTaskCreate(bootlogosExtractTask, "BL Install", 8192, job, 1, NULL) != pdPASS) {
-    delete job;
-    free(zipBuf);
-    bootlogosInstallStatus = "ERROR: could not start extract task";
-    addLogMessage("[Bootlogos] ERROR: extract task creation failed");
-    bootlogosInstallActive = false;
+    addLogMessage("[Bootlogos] Extract task creation failed first try (internal free: " +
+                  String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + " B) - retrying in 200 ms");
+    vTaskDelay(pdMS_TO_TICKS(200));
+    if (xTaskCreate(bootlogosExtractTask, "BL Install", 8192, job, 1, NULL) != pdPASS) {
+      delete job;
+      free(zipBuf);
+      bootlogosInstallStatus = "ERROR: could not start extract task (low internal RAM)";
+      addLogMessage("[Bootlogos] ERROR: extract task creation failed again (internal free: " +
+                    String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + " B, total free: " +
+                    String(ESP.getFreeHeap()) + " B) - close other heavy features (SD transfer, "
+                    "firmware check, DMR call) and retry");
+      bootlogosInstallActive = false;
+    }
   }
 }
 

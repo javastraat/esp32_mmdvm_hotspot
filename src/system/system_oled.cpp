@@ -51,30 +51,37 @@ extern String mqttBroker;
 
 TaskHandle_t oledTaskHandle = NULL;
 
-// Both drivers are always constructed; only the one `oledSh1106` selects actually gets begin()
-// called on it. The rest of this file (and a couple of external callers) use `display` - an
-// Adafruit_GFX pointer - for every drawing call, so none of that code needs to know or care which
-// concrete object is active. The few driver-specific calls (begin/clearDisplay/display/getBuffer/
-// raw commands) that aren't part of the Adafruit_GFX interface go through the helpers below.
-static Adafruit_SSD1306 oledSsd1306Display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
-static Adafruit_SH1106G oledSh1106Display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
+// Only the driver `oledSh1106` actually selects gets constructed - both Adafruit_SSD1306 and
+// Adafruit_SH1106G allocate their framebuffer in the CONSTRUCTOR, not in begin(), so declaring
+// both unconditionally (as this used to) permanently wastes a second ~1 KB buffer on every board
+// that compiles this file, whether or not it's ever used. The rest of this file (and a couple of
+// external callers) use `display` - an Adafruit_GFX pointer - for every drawing call, so none of
+// that code needs to know or care which concrete object is active. The few driver-specific calls
+// (begin/clearDisplay/display/getBuffer/raw commands) that aren't part of the Adafruit_GFX
+// interface go through the helpers below.
+static Adafruit_SSD1306 *oledSsd1306Display = nullptr;
+static Adafruit_SH1106G *oledSh1106Display = nullptr;
 Adafruit_GFX *display = nullptr;
 
 static bool oledBeginDisplay() {
   if (oledSh1106) {
-    display = &oledSh1106Display;
-    return oledSh1106Display.begin(OLED_I2C_ADDRESS, true);
+    oledSh1106Display = new Adafruit_SH1106G(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
+    display = oledSh1106Display;
+    return oledSh1106Display->begin(OLED_I2C_ADDRESS, true);
   } else {
-    display = &oledSsd1306Display;
-    return oledSsd1306Display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS);
+    oledSsd1306Display = new Adafruit_SSD1306(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
+    display = oledSsd1306Display;
+    return oledSsd1306Display->begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS);
   }
 }
 
-static void oledClear() { if (oledSh1106) oledSh1106Display.clearDisplay(); else oledSsd1306Display.clearDisplay(); }
-static void oledShow()  { if (oledSh1106) oledSh1106Display.display();      else oledSsd1306Display.display(); }
+static void oledClear() { if (oledSh1106Display) oledSh1106Display->clearDisplay(); else if (oledSsd1306Display) oledSsd1306Display->clearDisplay(); }
+static void oledShow()  { if (oledSh1106Display) oledSh1106Display->display();      else if (oledSsd1306Display) oledSsd1306Display->display(); }
 
 uint8_t *getOledBuffer() {
-  return oledSh1106 ? oledSh1106Display.getBuffer() : oledSsd1306Display.getBuffer();
+  if (oledSh1106Display) return oledSh1106Display->getBuffer();
+  if (oledSsd1306Display) return oledSsd1306Display->getBuffer();
+  return nullptr;
 }
 
 // Identical I2C wire format on both controllers (0x00 control byte + command byte), sent
