@@ -67,11 +67,11 @@ String getServiceTelegramPageHTML()
   html += "<form onsubmit=\"return false;\">";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Bot Token:</span>";
-  html += "<input type='password' id='tg-token' value='" + telegramBotToken + "' placeholder='1234567890:AAF...' style='width:160px;padding-right:8px;font-family:monospace;' autocomplete='off'>";
+  html += "<input type='password' id='tg-token' value='" + htmlEscape(telegramBotToken) + "' placeholder='1234567890:AAF...' style='width:160px;padding-right:8px;font-family:monospace;' autocomplete='off'>";
   html += "</div>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Chat ID:</span>";
-  html += "<input type='text' id='tg-chatid' value='" + telegramChatId + "' placeholder='123456789' style='width:160px;padding-right:8px;'>";
+  html += "<input type='text' id='tg-chatid' value='" + htmlEscape(telegramChatId) + "' placeholder='123456789' style='width:160px;padding-right:8px;'>";
   html += "</div>";
   html += "</form>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
@@ -101,7 +101,7 @@ String getServiceTelegramPageHTML()
   html += "</div>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>RIC List:</span>";
-  html += "<input type='text' id='tg-ric-list' value='" + telegramRicList + "' placeholder='1234567,1123456' style='width:160px;padding-right:8px;'>";
+  html += "<input type='text' id='tg-ric-list' value='" + htmlEscape(telegramRicList) + "' placeholder='1234567,1123456' style='width:160px;padding-right:8px;'>";
   html += "</div>";
   html += "<p style='font-size:0.82em;color:#888;margin-top:4px;margin-bottom:8px;'>Comma-separated list of RICs to monitor</p>";
   html += "<div class='metric'>";

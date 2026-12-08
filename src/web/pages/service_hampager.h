@@ -50,17 +50,17 @@ String getServiceHampagerPageHTML()
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Username:</span>";
-  html += "<input type='text' id='hp_user' value='" + hampagerUser + "' maxlength='32' autocomplete='username' style='width:130px;padding-right:8px;' placeholder='your-callsign'>";
+  html += "<input type='text' id='hp_user' value='" + htmlEscape(hampagerUser) + "' maxlength='32' autocomplete='username' style='width:130px;padding-right:8px;' placeholder='your-callsign'>";
   html += "</div>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Password:</span>";
-  html += "<input type='password' id='hp_pass' value='" + hampagerPassword + "' maxlength='64' autocomplete='current-password' style='width:130px;padding-right:8px;' placeholder='hampager password'>";
+  html += "<input type='password' id='hp_pass' value='" + htmlEscape(hampagerPassword) + "' maxlength='64' autocomplete='current-password' style='width:130px;padding-right:8px;' placeholder='hampager password'>";
   html += "</div>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>TX Group:</span>";
-  html += "<input type='text' id='hp_txg' value='" + hampagerTxGroup + "' maxlength='32' style='width:130px;padding-right:8px;' placeholder='all'>";
+  html += "<input type='text' id='hp_txg' value='" + htmlEscape(hampagerTxGroup) + "' maxlength='32' style='width:130px;padding-right:8px;' placeholder='all'>";
   html += "</div>";
   html += "<p style='font-size:0.80em;color:#888;margin-top:2px;margin-bottom:8px;'>E.g. <code>all</code>, <code>pa-nh</code>, <code>dl-all</code></p>";
 
@@ -78,12 +78,12 @@ String getServiceHampagerPageHTML()
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>To Callsign:</span>";
-  html += "<input type='text' id='hp_dest' value='" + userCallsign + "' maxlength='16' style='width:130px;padding-right:8px;' placeholder='N0CALL'>";
+  html += "<input type='text' id='hp_dest' value='" + htmlEscape(userCallsign) + "' maxlength='16' style='width:130px;padding-right:8px;' placeholder='N0CALL'>";
   html += "</div>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>TX Group:</span>";
-  html += "<input type='text' id='hp_send_txg' value='" + hampagerTxGroup + "' maxlength='32' style='width:130px;padding-right:8px;' placeholder='all'>";
+  html += "<input type='text' id='hp_send_txg' value='" + htmlEscape(hampagerTxGroup) + "' maxlength='32' style='width:130px;padding-right:8px;' placeholder='all'>";
   html += "</div>";
 
   html += "<div class='metric' style='position:relative;'>";

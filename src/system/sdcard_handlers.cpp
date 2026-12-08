@@ -259,6 +259,14 @@ String jsonEscape(const String &s)
       out += "\\n";
     else if (c == '\r')
       out += "\\r";
+    else if (c == '\t')
+      out += "\\t";
+    else if ((uint8_t)c < 0x20)
+    {
+      char u[8];
+      snprintf(u, sizeof(u), "\\u%04x", (uint8_t)c);
+      out += u;
+    }
     else
       out += c;
   }

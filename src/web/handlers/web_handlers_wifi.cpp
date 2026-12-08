@@ -26,6 +26,7 @@
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "include/config.h"            // compile-time defaults + WIFI_SLOT_* constants
 #include "src/system/system_wifi.h"
+#include "src/system/sdcard_handlers.h"  // jsonEscape()
 #include <WiFi.h>                      // WiFi.scanNetworks() etc.
 
 #define WIFI_SLOT_COUNT 6
@@ -43,8 +44,7 @@ void registerWifiRoutes()
     String json = "{\"networks\":[";
     for (int i = 0; i < n; ++i) {
       if (i > 0) json += ",";
-      String ssid = WiFi.SSID(i);
-      ssid.replace("\"", "\\\"");
+      String ssid = jsonEscape(WiFi.SSID(i));
       String enc = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "Open" : "Secured";
       json += "{";
       json += "\"ssid\":\"" + ssid + "\",";
@@ -68,9 +68,9 @@ void registerWifiRoutes()
       return;
     }
     String json = "{";
-    json += "\"label\":\"" + wifiSlotLabel[slot] + "\",";
-    json += "\"ssid\":\"" + wifiSlotSsid[slot] + "\",";
-    json += "\"password\":\"" + wifiSlotPass[slot] + "\"";
+    json += "\"label\":\"" + jsonEscape(wifiSlotLabel[slot]) + "\",";
+    json += "\"ssid\":\"" + jsonEscape(wifiSlotSsid[slot]) + "\",";
+    json += "\"password\":\"" + jsonEscape(wifiSlotPass[slot]) + "\"";
     json += "}";
     server.send(200, "application/json", json); });
 
@@ -109,6 +109,6 @@ void registerWifiRoutes()
     wifiSlotSsid[slot]  = defSsids[slot];
     wifiSlotPass[slot]  = defPasses[slot];
     saveSettings();
-    String json = "{\"label\":\"" + wifiSlotLabel[slot] + "\",\"ssid\":\"" + wifiSlotSsid[slot] + "\",\"password\":\"" + wifiSlotPass[slot] + "\"}";
+    String json = "{\"label\":\"" + jsonEscape(wifiSlotLabel[slot]) + "\",\"ssid\":\"" + jsonEscape(wifiSlotSsid[slot]) + "\",\"password\":\"" + jsonEscape(wifiSlotPass[slot]) + "\"}";
     server.send(200, "application/json", json); });
 }

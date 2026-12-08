@@ -107,6 +107,8 @@ String getLogMessagesJSON()
         else if (c == '"')  json += "\\\"";
         else if (c == '\n') json += "\\n";
         else if (c == '\r') { /* skip */ }
+        else if (c == '\t') json += "\\t";
+        else if ((uint8_t)c < 0x20) { char u[8]; snprintf(u, sizeof(u), "\\u%04x", (uint8_t)c); json += u; }
         else                json += c;
       }
       json += "\"";

@@ -89,7 +89,7 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>mDNS Hostname:</span>";
-  html += "<input type='text' id='hostname' value='" + mdnsHostname + "' maxlength='32' style='width: 120px; padding-right: 8px;'>";
+  html += "<input type='text' id='hostname' value='" + htmlEscape(mdnsHostname) + "' maxlength='32' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>DNS Fallback Enabled:</span>";
@@ -100,7 +100,7 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Fallback DNS IP:</span>";
-  html += "<input type='text' id='dns-fallback-ip' value='" + dnsFallbackIp + "' placeholder='8.8.8.8' style='width: 120px; padding-right: 8px;'>";
+  html += "<input type='text' id='dns-fallback-ip' value='" + htmlEscape(dnsFallbackIp) + "' placeholder='8.8.8.8' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
   html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>mDNS enables network discovery. DNS fallback is used if primary fails.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
@@ -121,7 +121,7 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>NTP Server:</span>";
-  html += "<input type='text' id='ntp-server' list='ntp-servers' value='" + ntpServer + "' style='width: 120px; padding-right: 8px;'>";
+  html += "<input type='text' id='ntp-server' list='ntp-servers' value='" + htmlEscape(ntpServer) + "' style='width: 120px; padding-right: 8px;'>";
   html += "<datalist id='ntp-servers'><option value='pool.ntp.org'><option value='time.google.com'>"
           "<option value='time.cloudflare.com'><option value='time.windows.com'><option value='a.st1.ntp.br'>"
           "<option value='ntp.time.nl'></datalist>";
@@ -171,11 +171,11 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Username:</span>";
-  html += "<input type='text' id='web-username' value='" + webUsername + "' maxlength='32' style='width: 120px; padding-right: 8px;' autocomplete='username'>";
+  html += "<input type='text' id='web-username' value='" + htmlEscape(webUsername) + "' maxlength='32' style='width: 120px; padding-right: 8px;' autocomplete='username'>";
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Password:</span>";
-  html += "<input type='password' id='web-password' value='" + webPassword + "' maxlength='64' style='width: 104px; padding-right: 24px;' autocomplete='current-password'>";
+  html += "<input type='password' id='web-password' value='" + htmlEscape(webPassword) + "' maxlength='64' style='width: 104px; padding-right: 24px;' autocomplete='current-password'>";
   html += "<span id='web-password-eye' style=\"position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer;\" onclick=\"togglePasswordVisibility('web-password', this)\"><svg width=18 height=18 viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z'/><circle cx='12' cy='12' r='3'/></svg></span>";
   html += "</div>";
   html += "</form>";

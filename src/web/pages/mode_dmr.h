@@ -104,9 +104,9 @@ String getModeDmrPageHTML()
     html += "</option>";
   }
   html += "</select>";
-  html += "<input type='text' id='serverInput' name='dmr_server' placeholder='IP or FQDN' value='" + dmrServer + "' style='width:38%;display:inline-block;'>";
+  html += "<input type='text' id='serverInput' name='dmr_server' placeholder='IP or FQDN' value='" + htmlEscape(dmrServer) + "' style='width:38%;display:inline-block;'>";
   html += "</div>";
-  html += "<div class='metric'><span class='metric-label'>Password:</span><input type='password' name='dmr_password' value='" + dmrPassword + "'></div>";
+  html += "<div class='metric'><span class='metric-label'>Password:</span><input type='password' name='dmr_password' value='" + htmlEscape(dmrPassword) + "'></div>";
   html += "</div>"; // end bm-fields
   html += "<div class='metric'><span class='metric-label'>RX Frequency (Hz):</span><input type='text' name='dmr_rx_freq' value='" + String(dmrRxFreq) + "' required maxlength='10' pattern='\\d{1,10}' title='Enter up to 10 digits'></div>";
   html += "<div class='metric'><span class='metric-label'>TX Frequency (Hz):</span><input type='text' name='dmr_tx_freq' value='" + String(dmrTxFreq) + "' required maxlength='10' pattern='\\d{1,10}' title='Enter up to 10 digits'></div>";
