@@ -98,7 +98,7 @@ UART settings: 115200 baud, 8N1. RX, TX and PTT inversion are off by default.
 
 ## 2. Commercially sold 1.9" TFT version
 
-> **Sold by third parties without our permission**, but now fully supported with its own dedicated build (`board_tft_commercial.h`, env `tft-commercial`) - correct knob, modem and screen pins out of the box. Installing the *standard (OLED)* official firmware, also through the update button in the web interface, still makes the display go dark, because that build assigns the display's GPIOs to other functions - use the TFT-commercial build instead. See the note at the top of the [README](README.md). How to install it over USB is in [FLASH-TFT.md](FLASH-TFT.md).
+> **Sold by third parties without our permission**, but now fully supported with its own dedicated build (`board_tft_commercial.h`, env `tft-commercial`) - correct knob, modem and screen pins out of the box. Installing the *standard (OLED)* official firmware, also through the update button in the web interface, still makes the display go dark, because that build assigns the display's GPIOs to other functions - use the TFT-commercial build instead. See [MANUFACTURER-NOTE.md](MANUFACTURER-NOTE.md). How to install it over USB is in [FLASH-TFT.md](FLASH-TFT.md).
 
 The details below were determined from the device's factory settings (NVS) and the factory firmware `20260801_DMR_BETA`. Physical details of the board have not been verified by us.
 
