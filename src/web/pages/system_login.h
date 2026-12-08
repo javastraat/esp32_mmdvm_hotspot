@@ -28,8 +28,8 @@ String getLoginPageHTML() {
   html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Login</title>";
   html += getSharedStyles();
   html += "<style>";
-  html += "body{display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:var(--bg-color)}";
-  html += ".login-box{width:280px}";
+  html += "body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:var(--bg-color)}";
+  html += ".login-box{width:280px;margin-bottom:20px}";
   html += ".login-box h4{text-align:center}";
   html += "#login-error{color:#dc3545;font-size:0.9em;margin-bottom:10px;display:none;text-align:center}";
   html += "</style></head><body>";
