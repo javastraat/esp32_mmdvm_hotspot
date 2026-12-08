@@ -25,6 +25,12 @@ NO_TFT=false     # Default: also build the TFT boards (PlatformIO env tdisplay-s
 
 # PlatformIO (TFT + S3-OLED builds). Override with PIO=/path/to/pio if needed.
 PIO="${PIO:-$HOME/.platformio/penv/bin/pio}"
+# --disable-auto-clean: PlatformIO otherwise wipes ALL of .pio/build when its project checksum changes.
+# That checksum includes every .c/.cpp/.h path under src_dir, which is the whole repo here (src_dir = .),
+# so the temporary esp32_mmdvm_hotspot.ino.cpp of a running build, new libdeps or a background run from
+# the VS Code extension can wipe a build that is in progress (".sconsign311.dblite: No such file or
+# directory"). SCons still recompiles what changed (flags, partition CSV, sources).
+PIO_RUN_OPTS="--disable-auto-clean"
 TFT_ENV="tdisplay-s3"
 TFT_COMMERCIAL_ENV="tft-commercial"
 S3OLED_ENV="s3-oled-16mb"
@@ -147,7 +153,7 @@ build_tft() {
         exit 1
     fi
     print_info "Compiling TFT firmware (PlatformIO env $TFT_ENV)..."
-    "$PIO" run -e "$TFT_ENV"
+    "$PIO" run $PIO_RUN_OPTS -e "$TFT_ENV"
     mkdir -p firmware
     cp ".pio/build/${TFT_ENV}/firmware.bin" "$output_file"
     print_success "TFT binary copied to $output_file"
@@ -171,7 +177,7 @@ build_tft_commercial() {
         exit 1
     fi
     print_info "Compiling TFT-commercial firmware (PlatformIO env $TFT_COMMERCIAL_ENV)..."
-    "$PIO" run -e "$TFT_COMMERCIAL_ENV"
+    "$PIO" run $PIO_RUN_OPTS -e "$TFT_COMMERCIAL_ENV"
     mkdir -p firmware
     cp ".pio/build/${TFT_COMMERCIAL_ENV}/firmware.bin" "$output_file"
     print_success "TFT-commercial binary copied to $output_file"
@@ -193,7 +199,7 @@ build_s3_oled() {
         exit 1
     fi
     print_info "Compiling S3-OLED firmware (PlatformIO env $S3OLED_ENV)..."
-    "$PIO" run -e "$S3OLED_ENV"
+    "$PIO" run $PIO_RUN_OPTS -e "$S3OLED_ENV"
     mkdir -p firmware
     cp ".pio/build/${S3OLED_ENV}/firmware.bin" "$output_file"
     print_success "S3-OLED binary copied to $output_file"
@@ -217,7 +223,7 @@ build_s3_oled_8mb() {
         exit 1
     fi
     print_info "Compiling S3-OLED 8MB firmware (PlatformIO env $S3OLED_8MB_ENV)..."
-    "$PIO" run -e "$S3OLED_8MB_ENV"
+    "$PIO" run $PIO_RUN_OPTS -e "$S3OLED_8MB_ENV"
     mkdir -p firmware
     cp ".pio/build/${S3OLED_8MB_ENV}/firmware.bin" "$output_file"
     print_success "S3-OLED 8MB binary copied to $output_file"
@@ -252,7 +258,7 @@ build_eth_factory() {
     done
     if [ "$need_pio" = true ]; then
         print_info "Building ETH-Elite bootloader + partition table (PlatformIO env eth-elite)..."
-        "$PIO" run -e eth-elite
+        "$PIO" run $PIO_RUN_OPTS -e eth-elite
     else
         print_info "ETH-Elite bootloader + partition table up to date (no PlatformIO compile needed)"
     fi
