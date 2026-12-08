@@ -31,6 +31,12 @@ extern DNSServer dnsServer;
 
 // Function to create and start WiFi task
 void initWiFiTask();
+// A Wi-Fi scan and a connection attempt cannot run together: WiFi.begin() aborts the scan and the
+// list comes back empty. wifiScanHold() pauses the reconnect attempts for a while (and stops the
+// one in progress when there is no connection), wifiScanSync() is the blocking scan with that hold.
+void wifiScanHold(uint32_t ms);
+bool wifiScanHeld();
+int  wifiScanSync();
 
 // WiFi task function
 void wifiTask(void *parameter);

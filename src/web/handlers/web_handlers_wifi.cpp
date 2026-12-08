@@ -25,6 +25,7 @@
 #include "src/web/handlers/web_handlers_wifi.h"
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "include/config.h"            // compile-time defaults + WIFI_SLOT_* constants
+#include "src/system/system_wifi.h"
 #include <WiFi.h>                      // WiFi.scanNetworks() etc.
 
 #define WIFI_SLOT_COUNT 6
@@ -38,7 +39,7 @@ void registerWifiRoutes()
   // API: Scan for available WiFi networks
   server.on("/api/wifiscan", HTTP_GET, []()
             {
-    int n = WiFi.scanNetworks();
+    int n = wifiScanSync();                      // pauses reconnect attempts, retries a failed scan
     String json = "{\"networks\":[";
     for (int i = 0; i < n; ++i) {
       if (i > 0) json += ",";
