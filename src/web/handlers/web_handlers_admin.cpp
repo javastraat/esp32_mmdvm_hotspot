@@ -372,7 +372,11 @@ void registerAdminRoutes()
     json += "{\"id\":\"mqtt\",\"label\":\"MQTT\",\"enabled\":" + String(mqttEnabled ? "true" : "false") + ",\"connected\":" + String(mqttConnected ? "true" : "false") + "},";
     json += "{\"id\":\"ntp\",\"label\":\"NTP\",\"enabled\":" + String(ntpEnabled ? "true" : "false") + ",\"connected\":" + String(ntpSynced ? "true" : "false") + "},";
     json += "{\"id\":\"wireguard\",\"label\":\"WireGuard\",\"enabled\":" + String(wgEnabled ? "true" : "false") + ",\"connected\":" + String(wireguardConnected ? "true" : "false") + "},";
+#if BOARD_HAS_TFT
+    json += "{\"id\":\"tft\",\"label\":\"TFT\",\"enabled\":true},";     // this board has a colour TFT, not an OLED
+#else
     json += "{\"id\":\"oled\",\"label\":\"OLED\",\"enabled\":" + String(oledEnabled ? "true" : "false") + "},";
+#endif
     json += "{\"id\":\"dapnet\",\"label\":\"DAPNET\",\"enabled\":" + String(dapnetEnabled ? "true" : "false") + ",\"connected\":" + String(dapnetLoggedIn ? "true" : "false") + "},";
     json += "{\"id\":\"telegram\",\"label\":\"Telegram\",\"enabled\":" + String(telegramEnabled ? "true" : "false") + "},";
     json += "{\"id\":\"mdns\",\"label\":\"mDNS\",\"enabled\":" + String(mdnsEnabled ? "true" : "false") + "}";

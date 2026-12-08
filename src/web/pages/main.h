@@ -295,6 +295,8 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "<span style='font-size:0.9em;'>Active mode</span>";
   html += "<select id='active-mode' onchange='selectMode(this.value)' style='background:var(--bg-primary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:3px 8px;'></select>";
   html += "</div>";
+  // Divider: the switch (control) above, the modes it affects (status) below
+  html += "<div style='border-top:1px solid var(--border-color);margin-bottom:12px;'></div>";
   html += "<div id='mode-status-list' style='display:flex;flex-direction:column;gap:8px;'>";
   html += "<span style='color:var(--text-secondary);font-size:0.85em;'>Loading...</span>";
   html += "</div>";
