@@ -23,14 +23,27 @@
 
 #include <Wire.h>
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include "include/config.h"
 
 // Task handle
 extern TaskHandle_t oledTaskHandle;
 
-// OLED display instance
-extern Adafruit_SSD1306 display;
+// Active OLED display, chosen at init from the `oledSh1106` setting (SSD1306 is the default;
+// SH1106 is for clone modules that ACK the same I2C address but use an incompatible controller -
+// see the "OLED Settings" card on the Hardware Settings page). Only the Adafruit_GFX drawing
+// primitives (print/setCursor/drawBitmap/fillRect/...) are called through this pointer - they're
+// virtual-dispatched the same way regardless of which concrete driver is active. The handful of
+// driver-specific calls (begin/clearDisplay/display/getBuffer/raw commands) go through the oled*()
+// helpers below instead, since those aren't part of the Adafruit_GFX base interface.
+extern Adafruit_GFX *display;
+
+// Raw framebuffer bytes for /api/oled-framebuffer (1 bit per pixel, OLED_WIDTH*OLED_HEIGHT/8 bytes)
+uint8_t *getOledBuffer();
+
+// Low-level command byte (0x00 control prefix + cmd), identical I2C wire format on both
+// SSD1306 and SH1106 - used directly instead of either library's own command method so the
+// power/contrast code in web_handlers_hw_settings.cpp doesn't need to know which driver is active
+void oledSendCommand(uint8_t cmd);
 
 // Function to create and start OLED task
 void initOledTask();

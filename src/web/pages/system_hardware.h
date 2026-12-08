@@ -40,6 +40,7 @@ extern int oledHeight;
 extern int oledI2cAddress;
 extern bool oledEnabled;
 extern int oledWidth;
+extern bool oledSh1106;
 
 // --- SD Card ---
 extern bool sdcardEnabled;
@@ -147,6 +148,17 @@ String getSystemHardwarePageHTML()
   html += "<span class='slider'></span>";
   html += "</label>";
   html += "</div>";
+  html += "<div class='metric'>";
+  html += "<span class='metric-label'>OLED Controller:</span>";
+  html += "<select id='oled-controller' style='max-width:60%;'>";
+  html += "<option value='0'" + String(!oledSh1106 ? " selected" : "") + ">SSD1306 (default)</option>";
+  html += "<option value='1'" + String(oledSh1106 ? " selected" : "") + ">SH1106</option>";
+  html += "</select>";
+  html += "</div>";
+  html += "<p style='font-size:0.8em;color:#666;margin-top:4px;'>Some generic/clone OLED modules use an SH1106 "
+          "controller instead of SSD1306 - same I2C address, incompatible chip. If your screen stays blank "
+          "with SSD1306 selected (even though this page and the web preview work fine), try SH1106 instead "
+          "and Save - no code/firmware change needed, just this setting + a reboot.</p>";
   html += "<details style='margin-top:10px;'>";
   html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Advanced Pin Configuration</summary>";
   html += "<div style='margin-top:8px;'>";
@@ -316,6 +328,7 @@ String getSystemHardwarePageHTML()
   // OLED Settings
   html += "function saveOledSettings() {";
   html += "  var oledEnabled = document.getElementById('oled-enable').checked ? '1' : '0';";
+  html += "  var oledCtrl = document.getElementById('oled-controller').value;";
   html += "  var i2cSda = document.getElementById('i2c-sda').value;";
   html += "  var i2cScl = document.getElementById('i2c-scl').value;";
   html += "  var oledAddr = document.getElementById('oled-addr').value;";
@@ -330,7 +343,7 @@ String getSystemHardwarePageHTML()
   html += "    fetch('/api/save-oled-settings', {";
   html += "      method: 'POST',";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
-  html += "      body: 'oledenabled=' + oledEnabled + '&i2csda=' + i2cSda + '&i2cscl=' + i2cScl + '&oledaddr=' + oledAddr + '&oledwidth=' + oledWidth + '&oledheight=' + oledHeight";
+  html += "      body: 'oledenabled=' + oledEnabled + '&oledsh1106=' + oledCtrl + '&i2csda=' + i2cSda + '&i2cscl=' + i2cScl + '&oledaddr=' + oledAddr + '&oledwidth=' + oledWidth + '&oledheight=' + oledHeight";
   html += "    }).then(r => r.text()).then(msg => {";
   html += "      showAlert(msg + '<br><br>The device will now reboot.');";
   html += "      fetch('/api/reboot', {method: 'POST'});";
@@ -390,6 +403,7 @@ String getSystemHardwarePageHTML()
   html += "    var lPin = document.getElementById('led-pin').value;";
   html += "    var bPin = document.getElementById('button-pin').value;";
   html += "    var oledEn = document.getElementById('oled-enable').checked ? '1' : '0';";
+  html += "    var oledCtrlAll = document.getElementById('oled-controller').value;";
   html += "    var sda = document.getElementById('i2c-sda').value;";
   html += "    var scl = document.getElementById('i2c-scl').value;";
   html += "    var oAddr = document.getElementById('oled-addr').value;";
@@ -401,7 +415,7 @@ String getSystemHardwarePageHTML()
   html += "    var sSclk = document.getElementById('spi-sclk').value;";
   html += "    var sCsPin = document.getElementById('sd-cs').value;";
   html += "    post('/api/save-led-button-settings', 'ledpin=' + lPin + '&buttonpin=' + bPin)";
-  html += "    .then(function() { return post('/api/save-oled-settings', 'oledenabled=' + oledEn + '&i2csda=' + sda + '&i2cscl=' + scl + '&oledaddr=' + oAddr + '&oledwidth=' + oW + '&oledheight=' + oH); })";
+  html += "    .then(function() { return post('/api/save-oled-settings', 'oledenabled=' + oledEn + '&oledsh1106=' + oledCtrlAll + '&i2csda=' + sda + '&i2cscl=' + scl + '&oledaddr=' + oAddr + '&oledwidth=' + oW + '&oledheight=' + oH); })";
   html += "    .then(function() { return post('/api/save-sdcard-settings', 'sdcard_en=' + sdEn + '&spi_miso=' + sMiso + '&spi_mosi=' + sMosi + '&spi_sclk=' + sSclk + '&sd_cs=' + sCsPin); })";
   html += "    .then(function() {";
   html += "      showAlert('All hardware settings saved.<br><br>The device will now reboot.');";

@@ -275,6 +275,8 @@ int buttonPin = BUTTON_PIN;
 
 // OLED Settings (loaded from NVS or config.h)
 bool oledEnabled = OLED_ENABLED;
+bool oledSh1106 = false;   // false = SSD1306 (default), true = SH1106 - some generic/clone modules
+                           // ACK the same I2C address but use a different, incompatible controller
 int i2cSdaPin = I2C_SDA_PIN;
 int i2cSclPin = I2C_SCL_PIN;
 int oledI2cAddress = OLED_I2C_ADDRESS;
@@ -555,6 +557,7 @@ void loadSettings()
     ledPin = preferences.getInt("led_pin", LED_PIN);
     buttonPin = preferences.getInt("button_pin", BUTTON_PIN);
     oledEnabled = preferences.getBool("oled_en", OLED_ENABLED);
+    oledSh1106 = preferences.getBool("oled_sh1106", false);
     i2cSdaPin = preferences.getInt("i2c_sda", I2C_SDA_PIN);
     i2cSclPin = preferences.getInt("i2c_scl", I2C_SCL_PIN);
     oledI2cAddress = preferences.getInt("oled_addr", OLED_I2C_ADDRESS);
@@ -981,6 +984,7 @@ void saveSettings()
   nvsCheck(preferences.putInt("led_pin", ledPin), "led_pin");
   nvsCheck(preferences.putInt("button_pin", buttonPin), "button_pin");
   nvsCheck(preferences.putBool("oled_en", oledEnabled), "oled_en");
+  nvsCheck(preferences.putBool("oled_sh1106", oledSh1106), "oled_sh1106");
   nvsCheck(preferences.putInt("i2c_sda", i2cSdaPin), "i2c_sda");
   nvsCheck(preferences.putInt("i2c_scl", i2cSclPin), "i2c_scl");
   nvsCheck(preferences.putInt("oled_addr", oledI2cAddress), "oled_addr");

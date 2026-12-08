@@ -223,7 +223,10 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
 #if BOARD_HAS_TFT
   // Card 5: live TFT display (TFT boards)
   html += "<div class='feature'>";
-  html += "<h3 style='margin-top:0;margin-bottom:14px;'>TFT Display</h3>";
+  html += "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;'>";
+  html += "<h3 style='margin:0;'>TFT Display</h3>";
+  html += "<button onclick='openTftFullscreen()' title='Full screen' style='background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:1.3em;padding:2px 6px;line-height:1;'>&#x26F6;</button>";
+  html += "</div>";
   html += "<div style='display:flex;justify-content:center;'>";
   html += "<div style='background:#1a1a2e;border-radius:8px;padding:12px;border:2px solid #333;box-shadow:0 4px 15px rgba(0,0,0,0.5);max-width:100%;'>";
   html += "<canvas id='tft-canvas' width='320' height='170' style='display:block;width:100%;max-width:320px;border-radius:4px;'></canvas>";
@@ -264,7 +267,10 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
 #else
   // Card 5: Virtual OLED Display
   html += "<div class='feature'>";
-  html += "<h3 style='margin-top:0;margin-bottom:14px;'>OLED Display</h3>";
+  html += "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;'>";
+  html += "<h3 style='margin:0;'>OLED Display</h3>";
+  html += "<button onclick='openOledFullscreen()' title='Full screen' style='background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:1.3em;padding:2px 6px;line-height:1;'>&#x26F6;</button>";
+  html += "</div>";
   html += "<div style='display:flex;justify-content:center;'>";
   html += "<div style='background:#1a1a2e;border-radius:8px;padding:12px 16px;border:2px solid #333;box-shadow:0 4px 15px rgba(0,0,0,0.5);'>";
   html += "<canvas id='oled-canvas' width='256' height='128' style='display:block;border-radius:4px;image-rendering:pixelated;'></canvas>";
@@ -341,6 +347,28 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "window.tftLiveStart=function(){if(started) return; started=true; poll();};";
   html += anyVoiceModeEnabled ? "setTimeout(window.tftLiveStart,5000);" : "window.tftLiveStart();";
   html += "})();";
+  // Full screen: reparent the live canvas into an overlay (same element/context, polling keeps drawing
+  // into it) instead of duplicating the draw loop; moved back to its card on close.
+  html += "function openTftFullscreen(){";
+  html += "var c=document.getElementById('tft-canvas'); if(!c||c._fsHome) return;";
+  html += "c._fsHome=c.parentNode; c._fsNext=c.nextSibling;";
+  html += "var ov=document.createElement('div'); ov.id='tft-fs-overlay';";
+  html += "ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:flex;align-items:center;justify-content:center;';";
+  html += "ov.addEventListener('click',function(e){if(e.target===ov) closeTftFullscreen();});";
+  html += "var cl=document.createElement('button'); cl.innerHTML='&times;';";
+  html += "cl.style.cssText='position:absolute;top:16px;right:20px;background:none;border:none;color:#fff;font-size:2.2em;cursor:pointer;line-height:1;';";
+  html += "cl.onclick=closeTftFullscreen;";
+  html += "c.style.width='min(95vw, calc(95vh * 320 / 170))'; c.style.maxWidth='none';";
+  html += "ov.appendChild(cl); ov.appendChild(c); document.body.appendChild(ov);";
+  html += "document.addEventListener('keydown',tftFsEsc);}";
+  html += "function tftFsEsc(e){if(e.key==='Escape') closeTftFullscreen();}";
+  html += "function closeTftFullscreen(){";
+  html += "var c=document.getElementById('tft-canvas'); if(!c||!c._fsHome) return;";
+  html += "c.style.width='100%'; c.style.maxWidth='320px';";
+  html += "if(c._fsNext) c._fsHome.insertBefore(c,c._fsNext); else c._fsHome.appendChild(c);";
+  html += "c._fsHome=null; c._fsNext=null;";
+  html += "var ov=document.getElementById('tft-fs-overlay'); if(ov) ov.remove();";
+  html += "document.removeEventListener('keydown',tftFsEsc);}";
   // TFT power / brightness controls (state also follows the device button: refreshed every 5 s)
   html += "function setTftState(d){";
   html += "var cb=document.getElementById('tft-power-toggle'); if(!cb) return; cb.checked=d.on;";
@@ -396,6 +424,28 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "}";
   html += "setInterval(pollOled, 500);";
   html += "pollOled();";
+  // Full screen: reparent the live canvas into an overlay (same element/context, pollOled keeps
+  // drawing into it) instead of duplicating the draw loop; moved back to its card on close.
+  html += "function openOledFullscreen(){";
+  html += "var c=document.getElementById('oled-canvas'); if(!c||c._fsHome) return;";
+  html += "c._fsHome=c.parentNode; c._fsNext=c.nextSibling;";
+  html += "var ov=document.createElement('div'); ov.id='oled-fs-overlay';";
+  html += "ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:flex;align-items:center;justify-content:center;';";
+  html += "ov.addEventListener('click',function(e){if(e.target===ov) closeOledFullscreen();});";
+  html += "var cl=document.createElement('button'); cl.innerHTML='&times;';";
+  html += "cl.style.cssText='position:absolute;top:16px;right:20px;background:none;border:none;color:#fff;font-size:2.2em;cursor:pointer;line-height:1;';";
+  html += "cl.onclick=closeOledFullscreen;";
+  html += "c.style.width='min(95vw, calc(95vh * 256 / 128))'; c.style.height='auto';";
+  html += "ov.appendChild(cl); ov.appendChild(c); document.body.appendChild(ov);";
+  html += "document.addEventListener('keydown',oledFsEsc);}";
+  html += "function oledFsEsc(e){if(e.key==='Escape') closeOledFullscreen();}";
+  html += "function closeOledFullscreen(){";
+  html += "var c=document.getElementById('oled-canvas'); if(!c||!c._fsHome) return;";
+  html += "c.style.width='256px'; c.style.height='128px';";
+  html += "if(c._fsNext) c._fsHome.insertBefore(c,c._fsNext); else c._fsHome.appendChild(c);";
+  html += "c._fsHome=null; c._fsNext=null;";
+  html += "var ov=document.getElementById('oled-fs-overlay'); if(ov) ov.remove();";
+  html += "document.removeEventListener('keydown',oledFsEsc);}";
   html += "function setOledToggleState(on) {";
   html += "  var cb = document.getElementById('oled-power-toggle'); if(!cb) return;";
   html += "  cb.checked = on;";

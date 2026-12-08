@@ -28,12 +28,14 @@
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_oled.h"
+#include <Adafruit_SSD1306.h>   // SSD1306_DISPLAYON/OFF/SETCONTRAST opcode values - same bytes on SH1106
 #include "include/config.h"
 #include "src/system/sdcard_handlers.h"
 
 extern int ledPin;
 extern int buttonPin;
 extern bool oledEnabled;
+extern bool oledSh1106;
 extern int i2cSdaPin;
 extern int i2cSclPin;
 extern int oledI2cAddress;
@@ -57,7 +59,7 @@ void registerHwSettingsRoutes()
   // OLED framebuffer API - returns raw 1024 bytes (128x64 monochrome)
   server.on("/api/oled-framebuffer", HTTP_GET, []()
             {
-    uint8_t *buffer = display.getBuffer();
+    uint8_t *buffer = getOledBuffer();
     if (buffer) {
       server.send_P(200, "application/octet-stream", (const char *)buffer, OLED_WIDTH * OLED_HEIGHT / 8);
     } else {
@@ -70,10 +72,10 @@ void registerHwSettingsRoutes()
     extern volatile bool oledDisplayOn;
     oledDisplayOn = !oledDisplayOn;
     if (oledDisplayOn) {
-      display.ssd1306_command(SSD1306_DISPLAYON);
+      oledSendCommand(SSD1306_DISPLAYON);
       addLogMessage("[OLED] Display turned ON via web");
     } else {
-      display.ssd1306_command(SSD1306_DISPLAYOFF);
+      oledSendCommand(SSD1306_DISPLAYOFF);
       addLogMessage("[OLED] Display turned OFF via web");
     }
     server.send(200, "application/json",
@@ -99,8 +101,8 @@ void registerHwSettingsRoutes()
     else if (level == "full") val = 255;  // 100%
     else { server.send(400, "text/plain", "level must be dim|mid|full"); return; }
     oledContrast = val;
-    display.ssd1306_command(SSD1306_SETCONTRAST);
-    display.ssd1306_command(val);
+    oledSendCommand(SSD1306_SETCONTRAST);
+    oledSendCommand(val);
     addLogMessage("[OLED] Brightness set to " + level + " (" + String(val) + ")");
     server.send(200, "application/json",
                 String("{\"contrast\":") + val + ",\"level\":\"" + level + "\"}");
@@ -182,13 +184,14 @@ void registerHwSettingsRoutes()
         return;
       }
       oledEnabled = oledEn;
+      if (server.hasArg("oledsh1106")) oledSh1106 = (server.arg("oledsh1106") == "1");
       i2cSdaPin = sda;
       i2cSclPin = scl;
       oledI2cAddress = addr;
       oledWidth = width;
       oledHeight = height;
       saveSettings();
-      addLogMessage("[Settings] OLED settings saved: Enabled=" + String(oledEn) + ", SDA=" + String(sda) + ", SCL=" + String(scl) + ", Addr=0x" + String(addr, HEX) + ", WxH=" + String(width) + "x" + String(height));
+      addLogMessage("[Settings] OLED settings saved: Enabled=" + String(oledEn) + ", Controller=" + (oledSh1106 ? "SH1106" : "SSD1306") + ", SDA=" + String(sda) + ", SCL=" + String(scl) + ", Addr=0x" + String(addr, HEX) + ", WxH=" + String(width) + "x" + String(height));
       server.send(200, "text/plain", "OLED settings saved");
     } else {
       server.send(400, "text/plain", "Missing parameters");
@@ -196,6 +199,7 @@ void registerHwSettingsRoutes()
   server.on("/api/reset-oled-settings", HTTP_POST, []()
             {
     oledEnabled = OLED_ENABLED;
+    oledSh1106 = false;
     i2cSdaPin = I2C_SDA_PIN;
     i2cSclPin = I2C_SCL_PIN;
     oledI2cAddress = OLED_I2C_ADDRESS;

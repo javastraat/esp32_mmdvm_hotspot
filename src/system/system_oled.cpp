@@ -29,8 +29,11 @@ volatile bool firmwareReadyMessageActive = false;
 #include <WiFi.h>
 #include <LittleFS.h>
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
+#include <Adafruit_SSD1306.h>
+#include <Adafruit_SH110X.h>
 
 // External runtime settings from .ino
+extern bool oledSh1106;   // false = SSD1306 (default), true = SH1106 clone module
 extern String userCallsign;
 extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled;
 extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled;
@@ -48,8 +51,40 @@ extern String mqttBroker;
 
 TaskHandle_t oledTaskHandle = NULL;
 
-// Create display object
-Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
+// Both drivers are always constructed; only the one `oledSh1106` selects actually gets begin()
+// called on it. The rest of this file (and a couple of external callers) use `display` - an
+// Adafruit_GFX pointer - for every drawing call, so none of that code needs to know or care which
+// concrete object is active. The few driver-specific calls (begin/clearDisplay/display/getBuffer/
+// raw commands) that aren't part of the Adafruit_GFX interface go through the helpers below.
+static Adafruit_SSD1306 oledSsd1306Display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
+static Adafruit_SH1106G oledSh1106Display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
+Adafruit_GFX *display = nullptr;
+
+static bool oledBeginDisplay() {
+  if (oledSh1106) {
+    display = &oledSh1106Display;
+    return oledSh1106Display.begin(OLED_I2C_ADDRESS, true);
+  } else {
+    display = &oledSsd1306Display;
+    return oledSsd1306Display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS);
+  }
+}
+
+static void oledClear() { if (oledSh1106) oledSh1106Display.clearDisplay(); else oledSsd1306Display.clearDisplay(); }
+static void oledShow()  { if (oledSh1106) oledSh1106Display.display();      else oledSsd1306Display.display(); }
+
+uint8_t *getOledBuffer() {
+  return oledSh1106 ? oledSh1106Display.getBuffer() : oledSsd1306Display.getBuffer();
+}
+
+// Identical I2C wire format on both controllers (0x00 control byte + command byte), sent
+// directly instead of relying on either library's own command method
+void oledSendCommand(uint8_t cmd) {
+  Wire.beginTransmission(OLED_I2C_ADDRESS);
+  Wire.write((uint8_t)0x00);
+  Wire.write(cmd);
+  Wire.endTransmission();
+}
 
 // OLED display state
 volatile bool oledDisplayOn = true;
@@ -64,92 +99,92 @@ const unsigned long BUTTON_HOLD_MS  = 1000;  // 1s hold = long press
 // DMR call and POCSAG data live in src/system/system_activity.* (shared with the web interface)
 
 void drawDmrTxUserInfo(const DmrCallInfo& call) {
-  display.clearDisplay();
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextColor(SSD1306_WHITE);
 
   // Callsign extra big, centered, near top
   // Fall back to DMR ID at size 2 while async lookup is still pending
   int16_t x1, y1; uint16_t w, h;
   if (call.callsign.length() > 0) {
-    display.setTextSize(3);
-    display.getTextBounds(call.callsign, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((OLED_WIDTH - w) / 2, 2);
-    display.print(call.callsign);
+    display->setTextSize(3);
+    display->getTextBounds(call.callsign, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((OLED_WIDTH - w) / 2, 2);
+    display->print(call.callsign);
   } else {
-    display.setTextSize(2);
-    display.getTextBounds(call.id, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((OLED_WIDTH - w) / 2, 8);
-    display.print(call.id);
+    display->setTextSize(2);
+    display->getTextBounds(call.id, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((OLED_WIDTH - w) / 2, 8);
+    display->print(call.id);
   }
 
   // Name, big, centered, moved down 5 pixels
-  display.setTextSize(2);
+  display->setTextSize(2);
   String nameOnly = call.name;
-  display.getTextBounds(nameOnly, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((OLED_WIDTH - w) / 2, 27);
-  display.print(nameOnly);
+  display->getTextBounds(nameOnly, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((OLED_WIDTH - w) / 2, 27);
+  display->print(nameOnly);
 
   // City, small, centered, moved down 5 pixels
-  display.setTextSize(1);
+  display->setTextSize(1);
   String cityOnly = call.city;
-  display.getTextBounds(cityOnly, 0, 0, &x1, &y1, &w, &h);
+  display->getTextBounds(cityOnly, 0, 0, &x1, &y1, &w, &h);
   int cityY = 45;
   if (cityOnly.length() > 0) {
-    display.setCursor((OLED_WIDTH - w) / 2, cityY);
-    display.print(cityOnly);
+    display->setCursor((OLED_WIDTH - w) / 2, cityY);
+    display->print(cityOnly);
   }
 
   // Country, small, centered, bottom row
   String countryOnly = call.country;
-  display.getTextBounds(countryOnly, 0, 0, &x1, &y1, &w, &h);
+  display->getTextBounds(countryOnly, 0, 0, &x1, &y1, &w, &h);
   int countryY = 56;
   if (countryOnly.length() > 0) {
-    display.setCursor((OLED_WIDTH - w) / 2, countryY);
-    display.print(countryOnly);
+    display->setCursor((OLED_WIDTH - w) / 2, countryY);
+    display->print(countryOnly);
   }
 
-  display.display();
+  oledShow();
 }
 
 void drawPocsagTxInfo(const PocsagTxInfo& page) {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
   int16_t x1, y1; uint16_t w, h;
 
   // Row 1: "POCSAG TX" centered
   String header = "POCSAG TX";
-  display.getTextBounds(header, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((OLED_WIDTH - w) / 2, 0);
-  display.print(header);
+  display->getTextBounds(header, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((OLED_WIDTH - w) / 2, 0);
+  display->print(header);
 
-  display.drawLine(0, 10, OLED_WIDTH - 1, 10, SSD1306_WHITE);
+  display->drawLine(0, 10, OLED_WIDTH - 1, 10, SSD1306_WHITE);
 
   // Middle: Message text, size 2, up to 2 lines of 10 chars each, centered
-  display.setTextSize(2);
+  display->setTextSize(2);
   String msg = page.message;
   String line1 = msg.substring(0, 10);
-  display.getTextBounds(line1, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((OLED_WIDTH - w) / 2, 14);
-  display.print(line1);
+  display->getTextBounds(line1, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((OLED_WIDTH - w) / 2, 14);
+  display->print(line1);
   if (msg.length() > 10) {
     String line2 = msg.substring(10, 20);
-    display.getTextBounds(line2, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((OLED_WIDTH - w) / 2, 34);
-    display.print(line2);
+    display->getTextBounds(line2, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((OLED_WIDTH - w) / 2, 34);
+    display->print(line2);
   }
-  display.setTextSize(1);
+  display->setTextSize(1);
 
   // Divider above RIC
-  display.drawLine(0, 54, OLED_WIDTH - 1, 54, SSD1306_WHITE);
+  display->drawLine(0, 54, OLED_WIDTH - 1, 54, SSD1306_WHITE);
 
   // Bottom row: RIC centered
   String ricLabel = "RIC: " + page.ric;
-  display.getTextBounds(ricLabel, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((OLED_WIDTH - w) / 2, 56);
-  display.print(ricLabel);
+  display->getTextBounds(ricLabel, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((OLED_WIDTH - w) / 2, 56);
+  display->print(ricLabel);
 
-  display.display();
+  oledShow();
 }
 
 // Bottom bar cycling state
@@ -301,24 +336,24 @@ void drawUptimeAndHeap()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawDMRmiddle()
@@ -328,24 +363,24 @@ void drawDMRmiddle()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawDSTARmiddle()
@@ -355,24 +390,24 @@ void drawDSTARmiddle()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawYSFmiddle()
@@ -382,24 +417,24 @@ void drawYSFmiddle()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawP25middle()
@@ -409,24 +444,24 @@ void drawP25middle()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawNXDNmiddle()
@@ -436,24 +471,24 @@ void drawNXDNmiddle()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawPOCSAGmiddle()
@@ -463,86 +498,86 @@ void drawPOCSAGmiddle()
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
+  display->setCursor(0, 26);
+  display->print("Up: ");
   if (hrs > 0)
   {
-    display.print(hrs);
-    display.print("h ");
+    display->print(hrs);
+    display->print("h ");
   }
-  display.print(mins);
-  display.print("m ");
-  display.print(secs);
-  display.println("s");
+  display->print(mins);
+  display->print("m ");
+  display->print(secs);
+  display->println("s");
 
   // Free heap + request count at y=38
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawDAPNETmiddle()
 {
-  display.setCursor(0, 26);
-  display.print("Status: ");
-  display.println(dapnetLoggedIn ? "Connected" : "Disconnected");
+  display->setCursor(0, 26);
+  display->print("Status: ");
+  display->println(dapnetLoggedIn ? "Connected" : "Disconnected");
 
-  display.setCursor(0, 38);
+  display->setCursor(0, 38);
   String srv = dapnetServer;
   if (srv.length() > 13) srv = srv.substring(0, 13);
-  display.print("Server: ");
-  display.println(srv);
+  display->print("Server: ");
+  display->println(srv);
 }
 
 void drawMQTTmiddle()
 {
-  display.setCursor(0, 26);
-  display.print("Status: ");
-  display.println(mqttConnected ? "Connected" : "Disconnected");
+  display->setCursor(0, 26);
+  display->print("Status: ");
+  display->println(mqttConnected ? "Connected" : "Disconnected");
 
-  display.setCursor(0, 38);
+  display->setCursor(0, 38);
   String broker = mqttBroker;
   if (broker.length() > 18) broker = broker.substring(0, 18);
-  display.print("Broker: ");
-  display.println(broker);
+  display->print("Broker: ");
+  display->println(broker);
 }
 
 void drawTelegramMiddle()
 {
-  //display.setCursor(0, 24);
-  //display.println("Status: Active");
+  //display->setCursor(0, 24);
+  //display->println("Status: Active");
 
   unsigned long uptimeSec = millis() / 1000;
   unsigned long hrs = uptimeSec / 3600;
   unsigned long mins = (uptimeSec % 3600) / 60;
   unsigned long secs = uptimeSec % 60;
-  display.setCursor(0, 26);
-  display.print("Up: ");
-  if (hrs > 0) { display.print(hrs); display.print("h "); }
-  display.print(mins); display.print("m ");
-  display.print(secs); display.println("s");
+  display->setCursor(0, 26);
+  display->print("Up: ");
+  if (hrs > 0) { display->print(hrs); display->print("h "); }
+  display->print(mins); display->print("m ");
+  display->print(secs); display->println("s");
 
-  display.setCursor(0, 38);
-  display.print("Heap:");
-  display.print(ESP.getFreeHeap() / 1024);
-  display.print("KB Req:");
-  display.println(requestCount);
+  display->setCursor(0, 38);
+  display->print("Heap:");
+  display->print(ESP.getFreeHeap() / 1024);
+  display->print("KB Req:");
+  display->println(requestCount);
 }
 
 void drawWireGuardMiddle()
 {
-  display.setCursor(0, 26);
-  display.print("Status: ");
-  display.println(wireguardConnected ? "Connected" : "Disconnected");
+  display->setCursor(0, 26);
+  display->print("Status: ");
+  display->println(wireguardConnected ? "Connected" : "Disconnected");
 
-  display.setCursor(0, 38);
+  display->setCursor(0, 38);
   if (wireguardConnected && wgLocalIp.length() > 0) {
-    display.print("IP: ");
-    display.println(wgLocalIp);
+    display->print("IP: ");
+    display->println(wgLocalIp);
   } else {
-    display.println("Tunnel down");
+    display->println("Tunnel down");
   }
 }
 
@@ -583,7 +618,7 @@ void oledTask(void *parameter)
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 
   // Initialize OLED display
-  if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_I2C_ADDRESS))
+  if (!oledBeginDisplay())
   {
     addLogMessage("[OLED Task] SSD1306 allocation failed!");
     publishMqtt(mqttOledTaskTopic.c_str(), "{\"event\":\"init_failed\"}");
@@ -595,21 +630,21 @@ void oledTask(void *parameter)
   publishMqtt(mqttOledTaskTopic.c_str(), "{\"event\":\"init_ok\"}");
 
   // Display boot logo — use custom /bootlogo.bin from LittleFS if present (1024 bytes, 128×64 1bpp)
-  display.clearDisplay();
+  oledClear();
   static uint8_t customLogo[LOGO_WIDTH * LOGO_HEIGHT / 8]; // 1024 bytes on stack
   bool usedCustom = false;
   File lf = LittleFS.open("/bootlogo.bin", "r");
   if (lf && lf.size() == sizeof(customLogo)) {
     lf.read(customLogo, sizeof(customLogo));
     lf.close();
-    display.drawBitmap(0, 0, customLogo, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
+    display->drawBitmap(0, 0, customLogo, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
     usedCustom = true;
     addLogMessage("[OLED Task] Custom boot logo loaded from LittleFS");
   } else {
     if (lf) lf.close();
-    display.drawBitmap(0, 0, logo_bmp, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
+    display->drawBitmap(0, 0, logo_bmp, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
   }
-  display.display();
+  oledShow();
   addLogMessage("[OLED Task] Boot logo displayed");
   publishMqtt(mqttOledTaskTopic.c_str(), usedCustom ? "{\"event\":\"boot_logo\",\"custom\":true}" : "{\"event\":\"boot_logo\",\"custom\":false}");
 
@@ -631,18 +666,18 @@ void oledTask(void *parameter)
         if (pressCount >= PRESS_NEEDED) {
           // --- Phase 2: ask for confirmation ---
           addLogMessage("[OLED] Recovery: triple-press detected, asking for confirm");
-          display.clearDisplay();
-          display.setTextSize(1);
-          display.setTextColor(SSD1306_WHITE);
-          display.setCursor(0, 10);
-          display.println("  === RECOVERY ===");
-          display.setCursor(0, 28);
-          display.println("Reset all settings?");
-          display.setCursor(0, 42);
-          display.println("Press 3x to confirm");
-          display.setCursor(0, 54);
-          display.println("  Wait to cancel");
-          display.display();
+          oledClear();
+          display->setTextSize(1);
+          display->setTextColor(SSD1306_WHITE);
+          display->setCursor(0, 10);
+          display->println("  === RECOVERY ===");
+          display->setCursor(0, 28);
+          display->println("Reset all settings?");
+          display->setCursor(0, 42);
+          display->println("Press 3x to confirm");
+          display->setCursor(0, 54);
+          display->println("  Wait to cancel");
+          oledShow();
 
           int confirmCount = 0;
           unsigned long confirmStart = millis();
@@ -654,19 +689,19 @@ void oledTask(void *parameter)
               if (confirmCount >= PRESS_NEEDED) {
                 // --- Confirmed: clear NVS and reboot ---
                 addLogMessage("[OLED] Recovery: confirmed — clearing NVS and rebooting");
-                display.clearDisplay();
-                display.setCursor(0, 20);
-                display.println("  Clearing NVS...");
-                display.setCursor(0, 36);
-                display.println("   Rebooting...");
-                display.display();
+                oledClear();
+                display->setCursor(0, 20);
+                display->println("  Clearing NVS...");
+                display->setCursor(0, 36);
+                display->println("   Rebooting...");
+                oledShow();
                 extern Preferences preferences;
                 preferences.begin("mmdvm", false);
                 preferences.clear();
                 preferences.end();
                 delay(1500);
-                display.clearDisplay();
-                display.display();
+                oledClear();
+                oledShow();
                 ESP.restart();
               }
             }
@@ -675,13 +710,13 @@ void oledTask(void *parameter)
 
           // Confirmation timed out — restore logo and resume normal boot
           addLogMessage("[OLED] Recovery: confirm timed out, continuing normal boot");
-          display.clearDisplay();
+          oledClear();
           if (usedCustom) {
-            display.drawBitmap(0, 0, customLogo, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
+            display->drawBitmap(0, 0, customLogo, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
           } else {
-            display.drawBitmap(0, 0, logo_bmp, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
+            display->drawBitmap(0, 0, logo_bmp, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
           }
-          display.display();
+          oledShow();
           pressCount = 0;
           logoStart = millis(); // restart the logo timer
         }
@@ -694,26 +729,26 @@ void oledTask(void *parameter)
   {
     const char* lines[] = { "ESP32 MMDVM Hotspot", "(c) 2025-2026", "PD2EMC & PD8JO", "Non-commercial use" };
     const int   rows[]  = { 6, 24, 36, 52 };
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
+    oledClear();
+    display->setTextSize(1);
+    display->setTextColor(SSD1306_WHITE);
     for (int i = 0; i < 4; i++) {
-      int x = (display.width() - (int)strlen(lines[i]) * 6) / 2;
-      display.setCursor(x < 0 ? 0 : x, rows[i]);
-      display.print(lines[i]);
+      int x = (display->width() - (int)strlen(lines[i]) * 6) / 2;
+      display->setCursor(x < 0 ? 0 : x, rows[i]);
+      display->print(lines[i]);
     }
-    display.display();
+    oledShow();
     vTaskDelay(2000 / portTICK_PERIOD_MS);
   }
 
   // Clear display
-  // display.clearDisplay();
-  // display.setTextSize(1);
-  // display.setTextColor(SSD1306_WHITE);
-  // display.setCursor(0, 0);
-  // display.println("ESP32 RTOS");
-  // display.println("Initializing...");
-  // display.display();
+  // oledClear();
+  // display->setTextSize(1);
+  // display->setTextColor(SSD1306_WHITE);
+  // display->setCursor(0, 0);
+  // display->println("ESP32 RTOS");
+  // display->println("Initializing...");
+  // oledShow();
 
   // Wait for any network connection (WiFi OR Ethernet)
   while (WiFi.status() != WL_CONNECTED && !ethConnected && !softAPActive)
@@ -736,14 +771,14 @@ void oledTask(void *parameter)
       // Brief confirmation on display
       if (oledDisplayOn)
       {
-        display.clearDisplay();
-        display.setTextSize(1);
-        display.setTextColor(SSD1306_WHITE);
-        display.setCursor(20, 20);
-        display.println("CW ID Queued");
-        display.setCursor(14, 34);
-        display.println(userCallsign);
-        display.display();
+        oledClear();
+        display->setTextSize(1);
+        display->setTextColor(SSD1306_WHITE);
+        display->setCursor(20, 20);
+        display->println("CW ID Queued");
+        display->setCursor(14, 34);
+        display->println(userCallsign);
+        oledShow();
         vTaskDelay(1500 / portTICK_PERIOD_MS);
       }
     }
@@ -758,9 +793,9 @@ void oledTask(void *parameter)
         // Off → Full
         oledDisplayOn = true;
         oledContrast = 255;
-        display.ssd1306_command(SSD1306_DISPLAYON);
-        display.ssd1306_command(SSD1306_SETCONTRAST);
-        display.ssd1306_command(255);
+        oledSendCommand(SSD1306_DISPLAYON);
+        oledSendCommand(SSD1306_SETCONTRAST);
+        oledSendCommand(255);
         addLogMessage("[OLED Task] Display ON (Full)");
         publishMqtt(mqttOledTaskTopic.c_str(), "{\"event\":\"display_full\"}");
       }
@@ -768,8 +803,8 @@ void oledTask(void *parameter)
       {
         // Full → Mid
         oledContrast = 102;
-        display.ssd1306_command(SSD1306_SETCONTRAST);
-        display.ssd1306_command(102);
+        oledSendCommand(SSD1306_SETCONTRAST);
+        oledSendCommand(102);
         addLogMessage("[OLED Task] Display brightness Mid");
         publishMqtt(mqttOledTaskTopic.c_str(), "{\"event\":\"display_mid\"}");
       }
@@ -777,8 +812,8 @@ void oledTask(void *parameter)
       {
         // Mid → Dim
         oledContrast = 26;
-        display.ssd1306_command(SSD1306_SETCONTRAST);
-        display.ssd1306_command(26);
+        oledSendCommand(SSD1306_SETCONTRAST);
+        oledSendCommand(26);
         addLogMessage("[OLED Task] Display brightness Dim");
         publishMqtt(mqttOledTaskTopic.c_str(), "{\"event\":\"display_dim\"}");
       }
@@ -786,7 +821,7 @@ void oledTask(void *parameter)
       {
         // Dim → Off
         oledDisplayOn = false;
-        display.ssd1306_command(SSD1306_DISPLAYOFF);
+        oledSendCommand(SSD1306_DISPLAYOFF);
         addLogMessage("[OLED Task] Display OFF");
         publishMqtt(mqttOledTaskTopic.c_str(), "{\"event\":\"display_off\"}");
       }
@@ -836,9 +871,9 @@ void oledTask(void *parameter)
 
 void displaySystemInfo()
 {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
 
   // ===== TOP BAR: Date (left), Time (center), Icons (right) =====
   String dateStr = "--/--";
@@ -856,15 +891,15 @@ void displaySystemInfo()
   }
 
   // Date on the left
-  display.setCursor(0, 0);
-  display.print(dateStr);
+  display->setCursor(0, 0);
+  display->print(dateStr);
 
   // Time centered
   int16_t x1, y1;
   uint16_t w, h;
-  display.getTextBounds(timeStr, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((OLED_WIDTH - w) / 2, 0);
-  display.print(timeStr);
+  display->getTextBounds(timeStr, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((OLED_WIDTH - w) / 2, 0);
+  display->print(timeStr);
 
   // Icons on the right (right to left): WiFi, ETH, Antenna, DMR, Pager
   int iconX = OLED_WIDTH - ICON_WIDTH;
@@ -872,14 +907,14 @@ void displaySystemInfo()
   // WiFi icon (rightmost)
   if (WiFi.status() == WL_CONNECTED)
   {
-    display.drawBitmap(iconX, 0, icon_wifi, ICON_WIDTH, ICON_HEIGHT, SSD1306_WHITE);
+    display->drawBitmap(iconX, 0, icon_wifi, ICON_WIDTH, ICON_HEIGHT, SSD1306_WHITE);
     iconX -= (ICON_WIDTH + 2);
   }
 
   // Ethernet icon
   if (ethConnected)
   {
-    display.drawBitmap(iconX, 0, icon_ethernet, ICON_WIDTH, ICON_HEIGHT, SSD1306_WHITE);
+    display->drawBitmap(iconX, 0, icon_ethernet, ICON_WIDTH, ICON_HEIGHT, SSD1306_WHITE);
     iconX -= (ICON_WIDTH + 2);
   }
 
@@ -887,52 +922,52 @@ void displaySystemInfo()
   // bool anyModeOn = modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled || modePocsagEnabled;
   // if (anyModeOn)
   // {
-  //   display.drawBitmap(iconX, 0, icon_antenna, ICON_WIDTH, ICON_HEIGHT, SSD1306_WHITE);
+  //   display->drawBitmap(iconX, 0, icon_antenna, ICON_WIDTH, ICON_HEIGHT, SSD1306_WHITE);
   //   iconX -= (ICON_WIDTH + 2);
   // }
 
   // 'T' = Telegram (drawn twice for bold effect)
   if (telegramEnabled)
   {
-    display.setCursor(iconX, 0);     display.print('T');
-    display.setCursor(iconX + 1, 0); display.print('T');
+    display->setCursor(iconX, 0);     display->print('T');
+    display->setCursor(iconX + 1, 0); display->print('T');
     iconX -= (ICON_WIDTH + 2);
   }
 
   // 'M' = MQTT connected (drawn twice for bold effect)
   if (mqttConnected)
   {
-    display.setCursor(iconX, 0);     display.print('M');
-    display.setCursor(iconX + 1, 0); display.print('M');
+    display->setCursor(iconX, 0);     display->print('M');
+    display->setCursor(iconX + 1, 0); display->print('M');
     iconX -= (ICON_WIDTH + 2);
   }
 
   // 'D' = DAPNET/POCSAG pager logged in (drawn twice for bold effect)
   if (dapnetLoggedIn)
   {
-    display.setCursor(iconX, 0);     display.print('D');
-    display.setCursor(iconX + 1, 0); display.print('D');
+    display->setCursor(iconX, 0);     display->print('D');
+    display->setCursor(iconX + 1, 0); display->print('D');
     iconX -= (ICON_WIDTH + 2);
   }
 
     // 'P' = POCSAG (drawn twice for bold effect)
   if (modePocsagEnabled)
   {
-    display.setCursor(iconX, 0);     display.print('P');
-    display.setCursor(iconX + 1, 0); display.print('P');
+    display->setCursor(iconX, 0);     display->print('P');
+    display->setCursor(iconX + 1, 0); display->print('P');
     iconX -= (ICON_WIDTH + 2);
   }
 
   // 'B' = BrandMeister/DMR logged in (drawn twice for bold effect)
   if (dmrLoggedIn)
   {
-    display.setCursor(iconX, 0);     display.print('B');
-    display.setCursor(iconX + 1, 0); display.print('B');
+    display->setCursor(iconX, 0);     display->print('B');
+    display->setCursor(iconX + 1, 0); display->print('B');
     iconX -= (ICON_WIDTH + 2);
   }
 
   // ===== DIVIDER LINE 1 =====
-  display.drawLine(0, 10, OLED_WIDTH - 1, 10, SSD1306_WHITE);
+  display->drawLine(0, 10, OLED_WIDTH - 1, 10, SSD1306_WHITE);
 
   // ===== MIDDLE SECTION (y=12 to y=48) =====
   // --- Smarter mode cycling: show all enabled modes, cycling if more than one ---
@@ -966,75 +1001,75 @@ void displaySystemInfo()
     // No modes enabled - centered messages
     String line1 = "No mode activated";
     String line2 = "Enable mode in web";
-    display.getTextBounds(line1, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((OLED_WIDTH - w) / 2, 20);
-    display.print(line1);
-    display.getTextBounds(line2, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((OLED_WIDTH - w) / 2, 30);
-    display.print(line2);
-    display.setCursor(0, 40);
-    display.print("Heap:");
-    display.print(ESP.getFreeHeap() / 1024);
-    display.print("KB Req:");
-    display.print(requestCount);
+    display->getTextBounds(line1, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((OLED_WIDTH - w) / 2, 20);
+    display->print(line1);
+    display->getTextBounds(line2, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((OLED_WIDTH - w) / 2, 30);
+    display->print(line2);
+    display->setCursor(0, 40);
+    display->print("Heap:");
+    display->print(ESP.getFreeHeap() / 1024);
+    display->print("KB Req:");
+    display->print(requestCount);
   } else {
     int mode = enabledModes[modeCycleIdx];
     switch (mode) {
       case 0:
-        display.setCursor(0, 14);
-        display.println(modemPresent ? "DMR Mode Active" : "DMR: NO MODEM!");
+        display->setCursor(0, 14);
+        display->println(modemPresent ? "DMR Mode Active" : "DMR: NO MODEM!");
         drawDMRmiddle();
         break;
       case 1:
-        display.setCursor(0, 14);
-        display.println("D-Star Mode Active");
+        display->setCursor(0, 14);
+        display->println("D-Star Mode Active");
         drawDSTARmiddle();
         break;
       case 2:
-        display.setCursor(0, 14);
-        display.println("YSF Mode Active");
+        display->setCursor(0, 14);
+        display->println("YSF Mode Active");
         drawYSFmiddle();
         break;
       case 3:
-        display.setCursor(0, 14);
-        display.println("P25 Mode Active");
+        display->setCursor(0, 14);
+        display->println("P25 Mode Active");
         drawP25middle();
         break;
       case 4:
-        display.setCursor(0, 14);
-        display.println("NXDN Mode Active");
+        display->setCursor(0, 14);
+        display->println("NXDN Mode Active");
         drawNXDNmiddle();
         break;
       case 5:
-        display.setCursor(0, 14);
-        display.println("POCSAG Mode Active");
+        display->setCursor(0, 14);
+        display->println("POCSAG Mode Active");
         drawPOCSAGmiddle();
         break;
       case 6:
-        display.setCursor(0, 14);
-        display.println("DAPNET Service");
+        display->setCursor(0, 14);
+        display->println("DAPNET Service");
         drawDAPNETmiddle();
         break;
       case 7:
-        display.setCursor(0, 14);
-        display.println("MQTT Service");
+        display->setCursor(0, 14);
+        display->println("MQTT Service");
         drawMQTTmiddle();
         break;
       case 8:
-        display.setCursor(0, 14);
-        display.println("Telegram Bot Active");
+        display->setCursor(0, 14);
+        display->println("Telegram Bot Active");
         drawTelegramMiddle();
         break;
       case 9:
-        display.setCursor(0, 14);
-        display.println("WireGuard VPN");
+        display->setCursor(0, 14);
+        display->println("WireGuard VPN");
         drawWireGuardMiddle();
         break;
       }
   }
 
   // ===== DIVIDER LINE 2 =====
-  display.drawLine(0, 50, OLED_WIDTH - 1, 50, SSD1306_WHITE);
+  display->drawLine(0, 50, OLED_WIDTH - 1, 50, SSD1306_WHITE);
 
   // ===== BOTTOM BAR (y=54): Cycling network info =====
   // Advance cycle timer
@@ -1074,17 +1109,17 @@ void displaySystemInfo()
   // unsigned long hrs = uptimeSec / 3600;
   // unsigned long mins = (uptimeSec % 3600) / 60;
   // unsigned long secs = uptimeSec % 60;
-  // display.setCursor(0, 26);
-  // display.print("Up: ");
+  // display->setCursor(0, 26);
+  // display->print("Up: ");
   // if (hrs > 0)
   // {
-  //   display.print(hrs);
-  //   display.print("h ");
+  //   display->print(hrs);
+  //   display->print("h ");
   // }
-  // display.print(mins);
-  // display.print("m ");
-  // display.print(secs);
-  // display.println("s");
+  // display->print(mins);
+  // display->print("m ");
+  // display->print(secs);
+  // display->println("s");
 
   // Always add callsign
   bottomLines[bottomCount] = userCallsign + " - ESP32 HS";
@@ -1107,50 +1142,50 @@ void displaySystemInfo()
 
   if (bottomCenter[idx])
   {
-    display.getTextBounds(bottomLine, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((OLED_WIDTH - w) / 2, 54);
+    display->getTextBounds(bottomLine, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((OLED_WIDTH - w) / 2, 54);
   }
   else
   {
-    display.setCursor(0, 54);
+    display->setCursor(0, 54);
   }
-  display.print(bottomLine);
+  display->print(bottomLine);
 
-  display.display();
+  oledShow();
 }
 
 void displayWiFiStatus()
 {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 0);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
+  display->setCursor(0, 0);
 
-  display.println("WiFi Status:");
-  display.println("");
+  display->println("WiFi Status:");
+  display->println("");
 
   if (WiFi.status() == WL_CONNECTED)
   {
-    display.println("Connected!");
-    display.println("");
-    display.print("SSID: ");
-    display.println(WiFi.SSID());
-    display.print("IP: ");
-    display.println(WiFi.localIP());
+    display->println("Connected!");
+    display->println("");
+    display->print("SSID: ");
+    display->println(WiFi.SSID());
+    display->print("IP: ");
+    display->println(WiFi.localIP());
   }
   else
   {
-    display.println("Connecting...");
+    display->println("Connecting...");
   }
 
-  display.display();
+  oledShow();
 }
 
 void displayDownloadProgress()
 {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
 
   // Determine which file is being downloaded
   if (csvDownloadActive)
@@ -1159,36 +1194,36 @@ void displayDownloadProgress()
     String fileType = "RadioID CSV";
     int16_t x1, y1;
     uint16_t w, h;
-    display.getTextBounds(fileType, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 0);
-    display.print(fileType);
+    display->getTextBounds(fileType, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 0);
+    display->print(fileType);
 
     // Progress percentage (medium size, centered)
     String percentText = String(csvDownloadProgress) + "%";
-    display.setTextSize(2);
-    display.getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 12);
-    display.print(percentText);
-    display.setTextSize(1);
+    display->setTextSize(2);
+    display->getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 12);
+    display->print(percentText);
+    display->setTextSize(1);
 
     // Progress bar (20px height)
     int barWidth = 124;
     int barHeight = 20;
     int barY = 32;
     int filledWidth = (barWidth * csvDownloadProgress) / 100;
-    display.drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
+    display->drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
     if (filledWidth > 0)
     {
-      display.fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
+      display->fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
     }
 
     // Bytes transferred at bottom (centered)
     float mbWritten = csvBytesWritten / 1048576.0;
     float mbTotal = csvBytesTotal / 1048576.0;
     String sizeText = String(mbWritten, 1) + " / " + String(mbTotal, 1) + " MB";
-    display.getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 56);
-    display.print(sizeText);
+    display->getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 56);
+    display->print(sizeText);
   }
   else if (sqliteDownloadActive)
   {
@@ -1196,36 +1231,36 @@ void displayDownloadProgress()
     String fileType = "SQLite DB";
     int16_t x1, y1;
     uint16_t w, h;
-    display.getTextBounds(fileType, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 0);
-    display.print(fileType);
+    display->getTextBounds(fileType, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 0);
+    display->print(fileType);
 
     // Progress percentage (medium size, centered)
     String percentText = String(sqliteDownloadProgress) + "%";
-    display.setTextSize(2);
-    display.getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 12);
-    display.print(percentText);
-    display.setTextSize(1);
+    display->setTextSize(2);
+    display->getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 12);
+    display->print(percentText);
+    display->setTextSize(1);
 
     // Progress bar (20px height)
     int barWidth = 124;
     int barHeight = 20;
     int barY = 32;
     int filledWidth = (barWidth * sqliteDownloadProgress) / 100;
-    display.drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
+    display->drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
     if (filledWidth > 0)
     {
-      display.fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
+      display->fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
     }
 
     // Bytes transferred at bottom (centered)
     float mbWritten = sqliteBytesWritten / 1048576.0;
     float mbTotal = sqliteBytesTotal / 1048576.0;
     String sizeText = String(mbWritten, 1) + " / " + String(mbTotal, 1) + " MB";
-    display.getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 56);
-    display.print(sizeText);
+    display->getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 56);
+    display->print(sizeText);
   }
   else if (espFirmwareUpdateActive)
   {
@@ -1233,27 +1268,27 @@ void displayDownloadProgress()
     String fwType = "ESP32 Firmware";
     int16_t x1, y1;
     uint16_t w, h;
-    display.getTextBounds(fwType, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 0);
-    display.print(fwType);
+    display->getTextBounds(fwType, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 0);
+    display->print(fwType);
 
     // Progress percentage (large)
     String percentText = String(espFirmwareUpdateProgress) + "%";
-    display.setTextSize(2);
-    display.getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 12);
-    display.print(percentText);
-    display.setTextSize(1);
+    display->setTextSize(2);
+    display->getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 12);
+    display->print(percentText);
+    display->setTextSize(1);
 
     // Progress bar
     int barWidth = 124;
     int barHeight = 20;
     int barY = 32;
     int filledWidth = (barWidth * espFirmwareUpdateProgress) / 100;
-    display.drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
+    display->drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
     if (filledWidth > 0)
     {
-      display.fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
+      display->fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
     }
 
     // Bytes transferred
@@ -1265,19 +1300,19 @@ void displayDownloadProgress()
     } else {
       sizeText = String(kbWritten, 1) + " KB";
     }
-    display.getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 56);
-    display.print(sizeText);
+    display->getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 56);
+    display->print(sizeText);
   }
 
-  display.display();
+  oledShow();
 }
 
 void displayFirmwareUpdateProgress()
 {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
 
   // Determine which firmware is being updated
   if (modemFirmwareUpdateActive)
@@ -1286,27 +1321,27 @@ void displayFirmwareUpdateProgress()
     String fwType = "Modem Firmware";
     int16_t x1, y1;
     uint16_t w, h;
-    display.getTextBounds(fwType, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 0);
-    display.print(fwType);
+    display->getTextBounds(fwType, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 0);
+    display->print(fwType);
 
     // Progress percentage (large)
     String percentText = String(modemFirmwareUpdateProgress) + "%";
-    display.setTextSize(2);
-    display.getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 12);
-    display.print(percentText);
-    display.setTextSize(1);
+    display->setTextSize(2);
+    display->getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 12);
+    display->print(percentText);
+    display->setTextSize(1);
 
     // Progress bar
     int barWidth = 124;
     int barHeight = 20;
     int barY = 32;
     int filledWidth = (barWidth * modemFirmwareUpdateProgress) / 100;
-    display.drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
+    display->drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
     if (filledWidth > 0)
     {
-      display.fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
+      display->fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
     }
 
     // Bytes transferred
@@ -1318,9 +1353,9 @@ void displayFirmwareUpdateProgress()
     } else {
       sizeText = String(kbWritten, 1) + " KB";
     }
-    display.getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 56);
-    display.print(sizeText);
+    display->getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 56);
+    display->print(sizeText);
   }
   else if (espFirmwareUpdateActive)
   {
@@ -1328,27 +1363,27 @@ void displayFirmwareUpdateProgress()
     String fwType = "ESP32 Firmware";
     int16_t x1, y1;
     uint16_t w, h;
-    display.getTextBounds(fwType, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 0);
-    display.print(fwType);
+    display->getTextBounds(fwType, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 0);
+    display->print(fwType);
 
     // Progress percentage (large)
     String percentText = String(espFirmwareUpdateProgress) + "%";
-    display.setTextSize(2);
-    display.getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 12);
-    display.print(percentText);
-    display.setTextSize(1);
+    display->setTextSize(2);
+    display->getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 12);
+    display->print(percentText);
+    display->setTextSize(1);
 
     // Progress bar
     int barWidth = 124;
     int barHeight = 20;
     int barY = 32;
     int filledWidth = (barWidth * espFirmwareUpdateProgress) / 100;
-    display.drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
+    display->drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
     if (filledWidth > 0)
     {
-      display.fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
+      display->fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
     }
 
     // Bytes transferred
@@ -1360,105 +1395,105 @@ void displayFirmwareUpdateProgress()
     } else {
       sizeText = String(kbWritten, 1) + " KB";
     }
-    display.getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
-    display.setCursor((128 - w) / 2, 56);
-    display.print(sizeText);
+    display->getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
+    display->setCursor((128 - w) / 2, 56);
+    display->print(sizeText);
   }
 
-  display.display();
+  oledShow();
 }
 
 void displayRebootMessage()
 {
-  display.clearDisplay();
-  display.setTextSize(2);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(2);
+  display->setTextColor(SSD1306_WHITE);
 
   // "Rebooting..." centered
   String msg = "Rebooting";
   int16_t x1, y1;
   uint16_t w, h;
-  display.getTextBounds(msg, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 28);
-  display.print(msg);
+  display->getTextBounds(msg, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 28);
+  display->print(msg);
 
-  display.display();
+  oledShow();
 }
 void displayFirmwareReadyMessage()
 {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
 
   // Title
   String title = "Firmware Ready";
   int16_t x1, y1;
   uint16_t w, h;
-  display.getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 10);
-  display.print(title);
+  display->getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 10);
+  display->print(title);
 
   // Message line 1
   String msg1 = "Download complete!";
-  display.getTextBounds(msg1, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 28);
-  display.print(msg1);
+  display->getTextBounds(msg1, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 28);
+  display->print(msg1);
 
   // Message line 2
   String msg2 = "Click FLASH button";
-  display.getTextBounds(msg2, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 40);
-  display.print(msg2);
+  display->getTextBounds(msg2, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 40);
+  display->print(msg2);
 
   // Message line 3
   String msg3 = "on web page";
-  display.getTextBounds(msg3, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 52);
-  display.print(msg3);
+  display->getTextBounds(msg3, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 52);
+  display->print(msg3);
 
-  display.display();
+  oledShow();
 }
 
 void displayArduinoOtaProgress()
 {
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
+  oledClear();
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_WHITE);
 
   // Title at top (centered)
   String title = "Arduino OTA";
   int16_t x1, y1;
   uint16_t w, h;
-  display.getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 0);
-  display.print(title);
+  display->getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 0);
+  display->print(title);
 
   // Progress percentage (large, centered)
   String percentText = String(arduinoOtaProgress) + "%";
-  display.setTextSize(2);
-  display.getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 12);
-  display.print(percentText);
-  display.setTextSize(1);
+  display->setTextSize(2);
+  display->getTextBounds(percentText, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 12);
+  display->print(percentText);
+  display->setTextSize(1);
 
   // Progress bar
   int barWidth = 124;
   int barHeight = 20;
   int barY = 32;
   int filledWidth = (barWidth * arduinoOtaProgress) / 100;
-  display.drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
+  display->drawRect(2, barY, barWidth, barHeight, SSD1306_WHITE);
   if (filledWidth > 0)
   {
-    display.fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
+    display->fillRect(2, barY, filledWidth, barHeight, SSD1306_WHITE);
   }
 
   // Bytes transferred at bottom (centered)
   float kbWritten = arduinoOtaBytesWritten / 1024.0;
   float kbTotal = arduinoOtaBytesTotal / 1024.0;
   String sizeText = String(kbWritten, 1) + " / " + String(kbTotal, 1) + " KB";
-  display.getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
-  display.setCursor((128 - w) / 2, 56);
-  display.print(sizeText);
+  display->getTextBounds(sizeText, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor((128 - w) / 2, 56);
+  display->print(sizeText);
 
-  display.display();
+  oledShow();
 }
