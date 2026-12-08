@@ -17,6 +17,7 @@
 #define WEB_MAIN_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -32,7 +33,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled;
   extern bool modeP25Enabled, modeNxdnEnabled;
   bool anyVoiceModeEnabled = modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled;
-  String html;
+  HtmlOut html;
   html.reserve(59000);
   html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>" + userCallsign + " - " + mdnsHostname + "</title>";
 

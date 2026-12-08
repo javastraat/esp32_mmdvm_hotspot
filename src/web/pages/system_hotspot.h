@@ -19,6 +19,7 @@
 #define WEB_SYSTEM_HOTSPOT_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -38,7 +39,7 @@ extern String hotspotUrl;
 
 String getSystemHotspotPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(38000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";

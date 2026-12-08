@@ -17,6 +17,7 @@
 #define WEB_SYSTEM_FIRMWARE_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include <ESP.h>
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
@@ -38,7 +39,7 @@ extern int arduinoOtaPort;
 
 String getSystemFirmwarePageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(63000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";
