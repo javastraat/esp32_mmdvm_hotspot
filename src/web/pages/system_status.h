@@ -725,12 +725,13 @@ String getSystemStatusAPIJSON()
   json += "\"port\":" + String(mqttPort) + ",";
   json += "\"username\":\"" + mqttUser + "\",";
   json += "\"statusTopic\":\"" + mqttStatusTopic + "\"";
-  json += "},";
+  json += "}";
 
-  // SD Card Status (conditional)
+  // SD Card Status (conditional). The comma goes with it: with the SD card off, a "}," left
+  // before the closing brace made the whole answer invalid JSON.
   if (sdcardEnabled)
   {
-    json += "\"sdCard\":{";
+    json += ",\"sdCard\":{";
     json += "\"mounted\":" + String(sdCardMounted ? "true" : "false");
     if (sdCardMounted)
     {
