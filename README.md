@@ -403,7 +403,7 @@ independently maintained "Community Edition" fork with a lot of its own work: fu
 a documentation/install site, a serial console, CPU/Wi-Fi power profiles, talkgroup favourites with
 link/unlink/disconnect from the TFT, a "Today" stats screen, an on-device firmware updater, and more.
 Full credit to Fernando for all of it. He has also sent us several pull requests directly, merged with
-full authorship credit.
+full authorship credit. Unofficially, we've crowned it *the* official Community Edition 🙂
 
 Adapted into this repo so far, reimplemented against our own menu/event architecture and backends (idea
 and layout credited to his fork, see the relevant source file headers):
