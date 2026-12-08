@@ -17,6 +17,7 @@
 #define WEB_SYSTEM_NETWORK_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/boards/board.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
@@ -57,7 +58,7 @@ extern uint16_t webServerPort;
 
 String getSystemNetworkPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(49000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";

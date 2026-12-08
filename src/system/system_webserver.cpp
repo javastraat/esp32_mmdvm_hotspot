@@ -13,6 +13,7 @@
  */
 
 #include "src/system/system_webserver.h"
+#include "src/web/include/html_out.h"
 #include <esp_system.h>   // esp_random() - session token (login page)
 #include "src/system/system_wifi.h"
 #include "src/system/system_eth.h"
@@ -383,7 +384,7 @@ void webServerTask(void *parameter) {
     server.send(200, "application/json", json);
   });
   server.on("/", handleRoot);
-  server.on("/setup", HTTP_GET, []() { server.send(200, "text/html", getSetupPageHTML()); });
+  server.on("/setup", HTTP_GET, []() { sendPage(getSetupPageHTML); });
   server.on("/mode-dmr", handleModeDmr);
   server.on("/mode-dstar", handleModeDstar);
   server.on("/mode-ysf", handleModeYsf);
@@ -588,6 +589,30 @@ void webServerTask(void *parameter) {
   }
 }
 
+namespace htmlstream {
+bool active = false;
+String buf;
+void flush()
+{
+  if (buf.length()) server.sendContent(buf);
+  buf = "";               // keeps its 4 KB block for the next piece
+}
+}
+
+void sendPage(String (*fn)(), const char *type)
+{
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, type, "");
+  htmlstream::buf.reserve(4200);
+  htmlstream::active = true;
+  String rest = fn();     // the page streams itself through HtmlOut
+  htmlstream::active = false;
+  htmlstream::flush();
+  if (rest.length()) server.sendContent(rest);   // a builder that still returned a plain String
+  server.sendContent("");                        // end of the chunked reply
+  htmlstream::buf = String();                    // give the block back between requests
+}
+
 void handleRoot()
 {
   // Not set up yet (default callsign): go to the setup wizard. "/?skip" shows the home page anyway.
@@ -597,8 +622,7 @@ void handleRoot()
     return;
   }
   requestCount++;
-  String html = getMainPageHTML(requestCount, cpuUsage, ESP.getHeapSize());
-  server.send(200, "text/html", html);
+  sendPage([]() { return getMainPageHTML(requestCount, cpuUsage, ESP.getHeapSize()); });
   //Serial.println("[WebServer] Root page served");
   addLogMessage("[WebServer] Root page served");
 }
@@ -623,167 +647,167 @@ void handleCaptivePortal()
 void handleModeDmr()
 {
   requestCount++;
-  server.send(200, "text/html", getModeDmrPageHTML());
+  sendPage(getModeDmrPageHTML);
 }
 
 void handleModeDstar()
 {
   requestCount++;
-  server.send(200, "text/html", getModeDstarPageHTML());
+  sendPage(getModeDstarPageHTML);
 }
 
 void handleModeYsf()
 {
   requestCount++;
-  server.send(200, "text/html", getModeYsfPageHTML());
+  sendPage(getModeYsfPageHTML);
 }
 
 void handleModeP25()
 {
   requestCount++;
-  server.send(200, "text/html", getModeP25PageHTML());
+  sendPage(getModeP25PageHTML);
 }
 
 void handleModeNxdn()
 {
   requestCount++;
-  server.send(200, "text/html", getModeNxdnPageHTML());
+  sendPage(getModeNxdnPageHTML);
 }
 
 void handleModePocsag()
 {
   requestCount++;
-  server.send(200, "text/html", getModePocsagPageHTML());
+  sendPage(getModePocsagPageHTML);
 }
 
 void handleServiceDapnet()
 {
   requestCount++;
-  server.send(200, "text/html", getServiceDapnetPageHTML());
+  sendPage(getServiceDapnetPageHTML);
 }
 
 void handleServiceHampager()
 {
   requestCount++;
-  server.send(200, "text/html", getServiceHampagerPageHTML());
+  sendPage(getServiceHampagerPageHTML);
 }
 
 void handleSystemSerial()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemSerialPageHTML());
+  sendPage(getSystemSerialPageHTML);
 }
 
 void handleSystemStatus()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemStatusPageHTML());
+  sendPage(getSystemStatusPageHTML);
 }
 
 void handleSystemInfo()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemInfoPageHTML());
+  sendPage(getSystemInfoPageHTML);
 }
 
 void handleSystemLicense()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemLicensePageHTML());
+  sendPage(getSystemLicensePageHTML);
 }
 
 void handleSystemHardware()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemHardwarePageHTML());
+  sendPage(getSystemHardwarePageHTML);
 }
 
 void handleSystemNetwork()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemNetworkPageHTML());
+  sendPage(getSystemNetworkPageHTML);
 }
 
 void handleSystemHotspot()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemHotspotPageHTML());
+  sendPage(getSystemHotspotPageHTML);
 }
 
 void handleSystemModem()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemModemPageHTML());
+  sendPage(getSystemModemPageHTML);
 }
 
 void handleSystemWifi()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemWifiPageHTML());
+  sendPage(getSystemWifiPageHTML);
 }
 
 void handleServiceMqtt()
 {
   requestCount++;
-  server.send(200, "text/html", getServiceMqttPageHTML());
+  sendPage(getServiceMqttPageHTML);
 }
 
 void handleServiceTelegram()
 {
   requestCount++;
-  server.send(200, "text/html", getServiceTelegramPageHTML());
+  sendPage(getServiceTelegramPageHTML);
 }
 
 void handleServiceEspnow()
 {
   requestCount++;
-  server.send(200, "text/html", getServiceEspnowPageHTML());
+  sendPage(getServiceEspnowPageHTML);
 }
 
 void handleServiceWireguard()
 {
   requestCount++;
-  server.send(200, "text/html", getServiceWireguardPageHTML());
+  sendPage(getServiceWireguardPageHTML);
 }
 
 void handleSystemSdcard()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemSdcardPageHTML());
+  sendPage(getSystemSdcardPageHTML);
 }
 
 void handleSystemDatabase()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemDatabasePageHTML());
+  sendPage(getSystemDatabasePageHTML);
 }
 
 void handleSystemFirmware()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemFirmwarePageHTML());
+  sendPage(getSystemFirmwarePageHTML);
 }
 
 void handleSystemAdmin()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemAdminPageHTML());
+  sendPage(getSystemAdminPageHTML);
 }
 
 void handleSystemBackup()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemBackupPageHTML());
+  sendPage(getSystemBackupPageHTML);
 }
 
 void handleSystemExtra()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemExtraPageHTML());
+  sendPage(getSystemExtraPageHTML);
 }
 
 void handleSystemLittlefs()
 {
   requestCount++;
-  server.send(200, "text/html", getSystemLittlefsPageHTML());
+  sendPage(getSystemLittlefsPageHTML);
 }

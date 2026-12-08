@@ -16,6 +16,7 @@
 #define WEB_SYSTEM_INFO_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include <ESP.h>
 #include <WiFi.h>
 #include <esp_system.h>
@@ -33,7 +34,7 @@
 
 String getSystemInfoPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(36000);
   html = "<!DOCTYPE html><html><head>";
   html += "<meta charset='UTF-8'>";

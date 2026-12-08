@@ -17,6 +17,7 @@
 #define WEB_SYSTEM_ADMIN_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -38,7 +39,7 @@ static inline bool anyModeEnabled()
 
 String getSystemAdminPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(40000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";

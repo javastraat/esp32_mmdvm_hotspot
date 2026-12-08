@@ -16,6 +16,7 @@
 #define WEB_SYSTEM_STATUS_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include <WiFi.h>
 #include <ESP.h>
 #include <SD.h>
@@ -78,7 +79,7 @@ extern String firmwareVersion;
 
 String getSystemStatusPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(56000);
   html = "<!DOCTYPE html><html><head>";
   html += "<meta charset='UTF-8'>";

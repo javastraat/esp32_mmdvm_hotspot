@@ -17,13 +17,14 @@
 #define WEB_SYSTEM_SERIAL_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
 
 String getSystemSerialPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(31000);
   html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Serial Monitor</title>";
   html += getSharedStyles();

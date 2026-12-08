@@ -17,12 +17,13 @@
 #define WEB_SYSTEM_LOGIN_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/utils.h"
 
 String getLoginPageHTML() {
   extern String userCallsign;
-  String html;
+  HtmlOut html;
   html.reserve(4000);
   html = "<!DOCTYPE html><html><head><meta charset='UTF-8'>";
   html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Login</title>";

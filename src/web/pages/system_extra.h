@@ -19,6 +19,7 @@
 #define WEB_SYSTEM_EXTRA_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -27,7 +28,7 @@ extern bool sdcardEnabled;
 
 String getSystemExtraPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(32000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";

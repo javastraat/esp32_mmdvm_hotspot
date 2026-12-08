@@ -17,6 +17,7 @@
 #define WEB_SERVICE_MQTT_H
 
 #include <Arduino.h>
+#include "src/web/include/html_out.h"
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
@@ -35,7 +36,7 @@ extern uint16_t mqttSendHardwareInfo;
 extern bool mqttHardwareInfoLog;
 String getServiceMqttPageHTML()
 {
-  String html;
+  HtmlOut html;
   html.reserve(45000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";
