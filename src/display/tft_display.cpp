@@ -1700,11 +1700,22 @@ static int modeSel = 0;
 static uint8_t modeChoices[MMDVM_MODE_COUNT + 1];
 static int modeChoiceCount = 0;
 
+// Shown in this fixed order, implemented or not - "coming soon" modes stay visible (greyed, not
+// selectable) so people know more is on the way, instead of just disappearing from the list.
+static const uint8_t MODE_ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_DSTAR, MMDVM_MODE_P25, MMDVM_MODE_NXDN};
+
 static void modeBuild() {
-  static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR};
   modeChoiceCount = 0;
-  for (uint8_t m : ORDER) if (mmdvmModeImplemented(m)) modeChoices[modeChoiceCount++] = m;
+  for (uint8_t m : MODE_ORDER) modeChoices[modeChoiceCount++] = m;
   modeChoices[modeChoiceCount++] = MMDVM_MODE_NONE;
+}
+
+// Connected state of the currently active mode (for the active row's colour); modes without their
+// own "connected" concept yet (future P25/NXDN/D-Star) just count as connected once active.
+static bool modeActiveConnected() {
+  if (mmdvmActiveMode == MMDVM_MODE_DMR) return dmrLoggedIn || dmrServerEspNow;
+  if (mmdvmActiveMode == MMDVM_MODE_YSF) return ysfLinked();
+  return true;
 }
 
 static void drawModePage() {
@@ -1712,14 +1723,21 @@ static void drawModePage() {
   g->fillScreen(C_BG);
   drawHeader("MODE", true);
   const int16_t ROW_H = 26, Y0 = 28;
+  static const uint16_t C_GREEN_DIM = RGB565(55, 110, 80);
+  static const uint16_t C_RED_DIM   = RGB565(150, 65, 65);
   for (int i = 0; i < modeChoiceCount; i++) {
     int16_t y = Y0 + i * ROW_H;
     bool sel = i == modeSel;
     uint8_t m = modeChoices[i];
+    bool implemented = m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
+    bool active = m == mmdvmActiveMode;
     if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, ROW_H - 2, 3, C_BAR);
     String label = m == MMDVM_MODE_NONE ? String("Off") : String(mmdvmModeName(m));
-    if (m == mmdvmActiveMode) label += " (active)";
-    printFit(label, 12, y, 2, sel ? RGB565_WHITE : (m == mmdvmActiveMode ? C_GREEN : C_MUTED), 23);
+    uint16_t c;
+    if (!implemented) { label += " (soon)"; c = C_DIM; }
+    else if (active)  { c = modeActiveConnected() ? C_GREEN : C_GREEN_DIM; }
+    else              { c = C_RED_DIM; }
+    printFit(label, 12, y, 2, sel ? RGB565_WHITE : c, 23);
   }
   int16_t y = Y0 + modeChoiceCount * ROW_H;
   if (mmdvmModeSwitching()) printFit("switching...", 12, y, 1, C_ORANGE, 50);
@@ -2048,13 +2066,24 @@ static bool wifiInput(uint8_t ev) {
 }
 
 // Knob on the Mode screen. Returns true when it goes back to the menu.
+static bool modeSelectable(int i) {
+  uint8_t m = modeChoices[i];
+  return m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
+}
+
 static bool modeInput(uint8_t ev) {
   if (ev == EV_PUSH_LONG) return true;
   modeBuild();
-  if (ev == EV_RIGHT) modeSel = (modeSel + 1) % modeChoiceCount;
-  else if (ev == EV_LEFT) modeSel = (modeSel + modeChoiceCount - 1) % modeChoiceCount;
-  else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeChoices[modeSel] != mmdvmActiveMode)
+  if (ev == EV_RIGHT || ev == EV_LEFT) {
+    int dir = ev == EV_RIGHT ? 1 : -1;
+    for (int n = 0; n < modeChoiceCount; n++) {       // skip "coming soon" rows, never gets stuck: Off is always selectable
+      modeSel = (modeSel + dir + modeChoiceCount) % modeChoiceCount;
+      if (modeSelectable(modeSel)) break;
+    }
+  } else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeSelectable(modeSel) &&
+             modeChoices[modeSel] != mmdvmActiveMode) {
     mmdvmRequestMode(modeChoices[modeSel], "knob menu");   // stays on the screen: it shows the switch
+  }
   return false;
 }
 
