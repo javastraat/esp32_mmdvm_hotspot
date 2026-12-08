@@ -15,6 +15,7 @@
  * All routes registered here use the global `server` object (extern WebServer server).
  */
 
+#include <esp_ota_ops.h>
 #include "src/web/handlers/web_handlers_ota.h"
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "src/system/system_logger.h"      // addLogMessage()
@@ -109,6 +110,12 @@ void registerOtaRoutes()
 
   server.on("/cancel-flash", HTTP_POST, []()
             {
+    // Update.end(true) already made the new firmware the boot one: point the boot back at the
+    // firmware that is running, or the next power cycle would start the cancelled upload anyway
+    if (espFirmwareReadyToFlash) {
+      const esp_partition_t *running = esp_ota_get_running_partition();
+      if (running) esp_ota_set_boot_partition(running);
+    }
     espFirmwareReadyToFlash = false;
     espFirmwareUpdateActive = false;
     firmwareReadyMessageActive = false;
@@ -144,6 +151,7 @@ void registerOtaRoutes()
             espFirmwareExpectedSize = server.arg("size").toInt();
             espFirmwareBytesTotal = espFirmwareExpectedSize;
           }
+          if (Update.isRunning()) Update.abort();   // an earlier upload that broke off
           if (!Update.begin(UPDATE_SIZE_UNKNOWN))
           {
             addLogMessage("[OTA] Error: Not enough space");
@@ -174,18 +182,20 @@ void registerOtaRoutes()
             espFirmwareUpdateActive = false;
             return;                                   // not activated, nothing to flash
           }
-          if (Update.end(true))
-          {
-            addLogMessage("[OTA] Upload SUCCESS! (" + String(upload.totalSize) + " bytes)");
-          }
-          else
-          {
-            addLogMessage("[OTA] Upload FAILED");
-          }
-          delay(1000);
+          bool ok = Update.end(true);
+          addLogMessage(ok ? "[OTA] Upload SUCCESS! (" + String(upload.totalSize) + " bytes)"
+                           : String("[OTA] Upload FAILED: ") + Update.errorString());
           espFirmwareUpdateActive = false;
-          espFirmwareReadyToFlash = true;
-          firmwareReadyMessageActive = true;
+          espFirmwareReadyToFlash = ok;               // only a complete, verified image
+          firmwareReadyMessageActive = ok;
+        }
+        else if (upload.status == UPLOAD_FILE_ABORTED)
+        {
+          // Browser closed or network dropped mid-upload: free the update, clear the screen
+          Update.abort();
+          espFirmwareUpdateActive = false;
+          espFirmwareUpdateProgress = 0;
+          addLogMessage("[OTA] Upload aborted (connection lost)");
         }
       });
 

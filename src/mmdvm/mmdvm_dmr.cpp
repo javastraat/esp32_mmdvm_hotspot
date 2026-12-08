@@ -1689,20 +1689,40 @@ struct DmrUserCacheEntry {
 static DmrUserCacheEntry dmrUserCache[DMR_USER_CACHE_SIZE];
 static int dmrUserCacheIndex = 0;
 
+// Written by the lookup task (core 0), read by the DMR and P25 tasks (core 1): one lock, or a
+// String could be freed while another task copies it (heap corruption on a busy talkgroup).
+static portMUX_TYPE dmrUserCacheMux = portMUX_INITIALIZER_UNLOCKED;
+static SemaphoreHandle_t dmrUserCacheLock()
+{
+    static SemaphoreHandle_t m = nullptr;
+    if (!m) {
+        taskENTER_CRITICAL(&dmrUserCacheMux);
+        if (!m) m = xSemaphoreCreateMutex();
+        taskEXIT_CRITICAL(&dmrUserCacheMux);
+    }
+    return m;
+}
+
 String getCachedDmrUserInfo(uint32_t dmrId) {
+    String out;
+    if (xSemaphoreTake(dmrUserCacheLock(), pdMS_TO_TICKS(50)) != pdTRUE) return out;
     for (int i = 0; i < DMR_USER_CACHE_SIZE; i++) {
         if (dmrUserCache[i].dmrId == dmrId && dmrUserCache[i].userInfo.length() > 0) {
-            return dmrUserCache[i].userInfo;
+            out = dmrUserCache[i].userInfo;
+            break;
         }
     }
-    return "";
+    xSemaphoreGive(dmrUserCacheLock());
+    return out;
 }
 
 void cacheDmrUserInfo(uint32_t dmrId, String userInfo) {
+    if (xSemaphoreTake(dmrUserCacheLock(), pdMS_TO_TICKS(200)) != pdTRUE) return;
     dmrUserCache[dmrUserCacheIndex].dmrId = dmrId;
     dmrUserCache[dmrUserCacheIndex].userInfo = userInfo;
     dmrUserCache[dmrUserCacheIndex].timestamp = millis();
     dmrUserCacheIndex = (dmrUserCacheIndex + 1) % DMR_USER_CACHE_SIZE;
+    xSemaphoreGive(dmrUserCacheLock());
 }
 
 String lookupDmrUserInfo(uint32_t dmrId, String &source) {
