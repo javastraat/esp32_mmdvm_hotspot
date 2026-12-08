@@ -379,7 +379,7 @@ void loadSettings()
     tftScreenTimeoutMin = preferences.getUChar("tft_timeout", 0);
     tftFlip = preferences.getBool("tft_flip", false);
     tftBrightness = min<uint8_t>(preferences.getUChar("tft_bright", 0), 2);
-    powerMode = preferences.getUChar("pwr_mode", 1);
+    powerMode = preferences.getUChar("pwr_mode", 0);
     encoderAPin = preferences.getInt("enc_a", BOARD.encoderAPin);
     encoderBPin = preferences.getInt("enc_b", BOARD.encoderBPin);
     // Earlier builds had no knob pins in the board profile, so every save stored -1 ("none") and the

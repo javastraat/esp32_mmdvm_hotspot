@@ -6,6 +6,38 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-08
 
+- **DMR Net->RF audio drops ("no voice every few seconds") - diagnosed and fixed**: several things found
+  while chasing a live report of recurring audio gaps on ETH-Elite, in order found:
+  - `dmrModemTxSpace()` (the GET_STATUS poll added by PR #5's flow control): its reply buffer was only 32
+    bytes, smaller than a full DMR data frame (37 bytes), so a real RF frame landing inside the 30 ms poll
+    window got truncated and silently discarded instead of being handed to `handleRfFrame()`. Fixed: buffer
+    grown to 40 bytes, DMR_DATA frames seen during the poll are now dispatched properly instead of dropped.
+  - The POCSAG-active reset of `modemRxPtr` had no RF-activity guard (could wipe a frame mid-reception);
+    gated on `!dmrRfRxActive && !rfCallBusy()`.
+  - `DMR_TX_FLOW_CONTROL` temporarily set to `0` (legacy fixed-55ms TX pacing) while narrowing down the
+    cause - **still 0**, see todo.md "DMR Net->RF audio pacing" for the plan to re-enable it now that the
+    real causes below are fixed.
+  - The actual Net->RF TX ring buffer (`enqueueTxFrame`/the `enqueue` lambda in `processDMRDPacket()`) had
+    **zero logging on a full-buffer drop** - `addLogMessage()` now reports `"[DMR] Net->RF TX buffer full -
+    dropped N frame(s)"` (throttled to 1/sec) instead of silently discarding.
+  - Added real-loss visibility: the Homebrew/DMRD packet's sequence number (`packet[4]`) was parsed but
+    never checked. Now tracked per ongoing transmission and logged as `"[DMR] Net RX sequence gap: expected
+    X, got Y"` when the network actually drops/reorders a packet - capped to gaps <= 20 so a legitimate
+    stream restart (seq resets near 0, e.g. a quick re-key) isn't misreported as 100+ lost packets.
+  - **Root cause, confirmed on air**: almost all of the loss was (a) WiFi power-save (`WIFI_PS_MIN_MODEM`,
+    the "balanced" power profile default) delaying/dropping inbound UDP frames, and (b) NVS settings memory
+    completely full so the Power Profile change itself silently failed to save (`[Settings] ERROR: could
+    not save pwr_mode (NVS full?)`, see the NVS entry below). Neither the TX buffer nor the status-poll bugs
+    above were the dominant cause on this device, but both were real bugs worth fixing regardless.
+  - Power Profile default changed from "balanced" to **"performance"** (no Wi-Fi power-save) for new/erased
+    devices - this is now the one that should be used on a hotspot that's actually relaying live audio.
+- **NVS (settings memory) grown 20 KB -> 84 KB** on all four board partition tables (`ethelite_16MB`,
+  `tft_16MB`, `s3_oled_16MB`, `s3_oled_8MB`), taking the extra space from spiffs (16 MB boards: spiffs
+  shrinks by 64 KB; 8 MB board: same). This is the same 20 KB NVS flagged as a risk back on 2026-12-04/05
+  (todo.md "0e. Settings memory (NVS) full") - it has now actually been seen full in the field on a
+  production ETH-Elite unit (settings writes failing silently, incl. the Power Profile change above).
+  Needs a full erase + reflash per device (same as the app/spiffs partition change earlier today) -
+  settings are wiped, reconfigure WiFi/DMR ID/callsign etc. afterwards.
 - Web menu: **Modes** now lists the working modes first (DMR, YSF, POCSAG), then a separator and
   D-Star / P25 / NXDN grayed out with "(soon)". Their pages stay reachable.
 

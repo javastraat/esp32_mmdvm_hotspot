@@ -948,6 +948,27 @@ static void processDMRDPacket(const uint8_t* packet, int len)
     netRxSlot  = slotNo;
   }
 
+  // Homebrew/DMRD packets carry a sequence number specifically so a receiver can tell when the
+  // network dropped or reordered one - nothing upstream of this reports it on its own, so this is
+  // the only place real BrandMeister/UDP packet loss (as opposed to a local TX issue) becomes visible.
+  {
+    static uint8_t expectedSeqNo = 0;
+    static unsigned long seqGapLogMs = 0;
+    // A large jump (esp. one that lands back near 0) is BrandMeister restarting the seq counter for
+    // a new stream within the same srcId/dstId/slot (e.g. a brief re-key), not real loss that size -
+    // genuine UDP loss on a working link only ever drops a handful of frames at a time.
+    uint8_t gap = (uint8_t)(seqNo - expectedSeqNo);
+    if (!isNewTx && seqNo != expectedSeqNo && gap <= 20) {
+      unsigned long nowSeq = millis();
+      if (nowSeq - seqGapLogMs > 500) {
+        addLogMessage("[DMR] Net RX sequence gap: expected " + String(expectedSeqNo) + ", got " +
+                      String(seqNo) + " - packet(s) lost/reordered on the network before reaching this hotspot");
+        seqGapLogMs = nowSeq;
+      }
+    }
+    expectedSeqNo = seqNo + 1;
+  }
+
   // Get user info — cache only (fast). If not cached, queue an async lookup.
   // The lookup task will update the OLED when it completes without blocking
   // the DMR task, which would otherwise delay keepalives and cause disconnects.
@@ -1015,7 +1036,21 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   uint8_t txCmd = (slotNo == 1) ? CMD_DMR_DATA1 : CMD_DMR_DATA2;
   auto enqueue = [&](const uint8_t* frameData33) -> bool {
     int nextHead = (dmrTxHead + 1) % DMR_TX_BUFFER_SIZE;
-    if (nextHead == dmrTxTail) return false; // full
+    if (nextHead == dmrTxTail) {
+      // TX ring buffer full: the modem isn't draining frames as fast as the network delivers
+      // them (jitter burst, or the pacer falling behind). This is the actual audio-drop path -
+      // silent before, so summarize instead of dropping one line per 60 ms frame.
+      static unsigned long lastTxDropLogMs = 0;
+      static uint32_t txDropCount = 0;
+      txDropCount++;
+      unsigned long now = millis();
+      if (now - lastTxDropLogMs > 1000) {
+        addLogMessage("[DMR] Net→RF TX buffer full - dropped " + String(txDropCount) + " frame(s)");
+        txDropCount = 0;
+        lastTxDropLogMs = now;
+      }
+      return false; // full
+    }
     DmrTxFrame &f = dmrTxBuffer[dmrTxHead];
     f.data[0] = 0x00;
     memcpy(&f.data[1], frameData33, 33);
@@ -1232,12 +1267,13 @@ void writeDMRStart(bool tx)
 static int dmrModemTxSpace()
 {
   // Never throw input away: bytes waiting here can be the start of an RF frame. The caller only asks
-  // when the receive parser is idle and nothing is pending, so this is just a safety net.
+  // when the receive parser is idle and nothing is pending, so this is just a safety net - on a duplex
+  // repeater RX on the other slot can still start right after that check, while this poll is in flight.
   if (MMDVM_SERIAL.available()) return -2;
   const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
   MMDVM_SERIAL.write(req, 3);
   MMDVM_SERIAL.flush();
-  uint8_t r[32];
+  uint8_t r[40];  // big enough for a full DMR data frame (3 header + 34 payload), not just a status reply
   int n = 0;
   unsigned long t0 = millis();
   while (millis() - t0 < 30)
@@ -1250,7 +1286,23 @@ static int dmrModemTxSpace()
     if (n >= 3 && n >= r[1])
     {
       if (r[2] == CMD_GET_STATUS && r[1] >= 9) return r[8];
-      n = 0;  // another frame (ACK, data): skip it and keep waiting for the status
+      if ((r[2] == CMD_DMR_DATA1 || r[2] == CMD_DMR_DATA2) && r[1] >= 3)
+      {
+        // A real RF frame interleaved with the status poll (duplex: RX on one slot while this
+        // slot's TX pacing polls). Dispatch it exactly like the main receive loop would, then give
+        // RF priority by abandoning the poll - the caller's 300ms fallback keeps TX paced either way.
+        uint8_t slot = (r[2] == CMD_DMR_DATA1) ? 1 : 2;
+        if (!modemPresent) {
+          modemPresent = true;
+          addLogMessage("[MODEM Task] Modem responding (frame seen) - clearing NO MODEM");
+        }
+        if (mmdvmDebug) logRfFrameForDebug(slot, &r[3], r[1] - 3);
+        handleRfFrame(slot, &r[3], r[1] - 3);
+        dmrRfRxActive = true;
+        dmrRfRxLastFrameMs = millis();
+        return -1;
+      }
+      n = 0;  // some other frame (ACK, etc): skip it and keep waiting for the status
     }
   }
   return -1;
@@ -1573,7 +1625,9 @@ void dmrTask(void *parameter)
     // Skip reading while POCSAG owns the UART — consuming bytes here would
     // steal the ACK responses that waitForModemAck() is expecting.
     if (pocsagTxInProgress) {
-      modemRxPtr = 0; // reset partial frame so we start clean when POCSAG is done
+      // Don't wipe a frame that's mid-reception for an active RF call - only reset once RF is
+      // actually idle, otherwise a DMR call keying up right as POCSAG grabs the UART loses its frame.
+      if (!dmrRfRxActive && !rfCallBusy()) modemRxPtr = 0;
     } else {
       while (MMDVM_SERIAL.available())
       {

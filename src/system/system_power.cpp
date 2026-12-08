@@ -18,7 +18,7 @@
 #include <WiFi.h>
 #include <esp_wifi.h>
 
-uint8_t powerMode = 1;
+uint8_t powerMode = 0;
 
 static const uint32_t IDLE_AFTER_MS = 20000;
 static volatile unsigned long lastActivityMs = 0;

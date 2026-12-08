@@ -4,9 +4,9 @@
 # device coming from the seller's firmware needs one full USB / web-flasher install to get it,
 # OTA cannot resize partitions. Later updates are OTA as usual.
 # Name,   Type, SubType,  Offset,    Size,      Flags
-nvs,      data, nvs,      0x9000,    0x5000,
-otadata,  data, ota,      0xe000,    0x2000,
-app0,     app,  ota_0,    0x10000,   0x600000,
-app1,     app,  ota_1,    0x610000,  0x600000,
-spiffs,   data, spiffs,   0xC10000,  0x3E0000,
+nvs,      data, nvs,      0x9000,    0x15000,
+otadata,  data, ota,      0x1e000,   0x2000,
+app0,     app,  ota_0,    0x20000,   0x600000,
+app1,     app,  ota_1,    0x620000,  0x600000,
+spiffs,   data, spiffs,   0xC20000,  0x3D0000,
 coredump, data, coredump, 0xFF0000,  0x10000,

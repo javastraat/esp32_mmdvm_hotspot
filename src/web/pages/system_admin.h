@@ -104,8 +104,8 @@ String getSystemAdminPageHTML()
   html += "<h3>Power Profile</h3>";
   html += "<p>CPU clock and Wi-Fi power save by activity</p>";
   html += "<div class='action-buttons-vertical'>";
-  html += "<button id='pwr-performance' class='btn btn-primary' onclick=\"setPowerMode('performance')\">Performance (240 MHz always)</button>";
-  html += "<button id='pwr-balanced' class='btn btn-primary' onclick=\"setPowerMode('balanced')\">Balanced (default)</button>";
+  html += "<button id='pwr-performance' class='btn btn-primary' onclick=\"setPowerMode('performance')\">Performance (default, 240 MHz always)</button>";
+  html += "<button id='pwr-balanced' class='btn btn-primary' onclick=\"setPowerMode('balanced')\">Balanced</button>";
   html += "<button id='pwr-saver' class='btn btn-primary' onclick=\"setPowerMode('saver')\">Saver (longest battery life)</button>";
   html += "</div>";
   html += "<div class='info' style='margin-top:15px'>";
