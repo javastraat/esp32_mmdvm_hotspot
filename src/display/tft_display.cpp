@@ -1239,8 +1239,12 @@ static String wifiShownName(int slot) {
   return wifiSlotLabel[slot].length() ? wifiSlotLabel[slot] + " (" + wifiSlotSsid[slot] + ")" : wifiSlotSsid[slot];
 }
 
+static uint8_t wifiScanRetries = 0;
+
 static void wifiStartScan() {
   memset(wifiRssi, 0, sizeof(wifiRssi));
+  wifiScanHold(15000);                       // no connection attempt while scanning: it aborts the scan
+  wifiScanRetries = 0;
   wifiScanning = WiFi.scanNetworks(true /* async */, false) == WIFI_SCAN_RUNNING;
 }
 
@@ -1248,7 +1252,14 @@ static bool wifiPollScan() {                 // true when results arrived
   if (!wifiScanning) return false;
   int n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING) return false;
+  if (n < 0 && wifiScanRetries < 2) {        // failed (a connection attempt got in the way): again
+    wifiScanRetries++;
+    wifiScanHold(15000);
+    wifiScanning = WiFi.scanNetworks(true, false) == WIFI_SCAN_RUNNING;
+    if (wifiScanning) return false;
+  }
   wifiScanning = false;
+  wifiScanHold(5000);                        // time to pick one before reconnect attempts resume
   scanCount = 0;
   for (int k = 0; k < n; k++) {
     String ssid = WiFi.SSID(k);
