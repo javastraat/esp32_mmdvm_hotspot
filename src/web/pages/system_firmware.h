@@ -396,7 +396,7 @@ String getSystemFirmwarePageHTML()
   html += "<input type='text' name='username' id='ota-username' value='' autocomplete='username' style='position:absolute;left:-9999px;width:1px;height:1px;opacity:0;' tabindex='-1' aria-hidden='true'>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>OTA Password:</span>";
-  html += "<input type='password' id='ota-password' value='" + arduinoOtaPassword + "' placeholder='Leave empty for no password' style='width: 120px; padding-right: 24px;' autocomplete='current-password'>";
+  html += "<input type='password' id='ota-password' value='" + htmlEscape(arduinoOtaPassword) + "' placeholder='Leave empty for no password' style='width: 120px; padding-right: 24px;' autocomplete='current-password'>";
   html += "<span id='ota-password-eye' style=\"position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer;\" onclick=\"togglePasswordVisibility('ota-password', this)\"><svg width=18 height=18 viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z'/><circle cx='12' cy='12' r='3'/></svg></span>";
   html += "</div>";
   html += "</form>";

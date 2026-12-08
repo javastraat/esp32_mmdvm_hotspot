@@ -86,12 +86,12 @@ String getModePocsagPageHTML()
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Whitelist:</span>";
-  html += "<input type='text' id='pocsag_wlist' value='" + pocsagWhitelist + "' placeholder='RIC1,RIC2,...' style='width:120px;padding-right:8px;'>";
+  html += "<input type='text' id='pocsag_wlist' value='" + htmlEscape(pocsagWhitelist) + "' placeholder='RIC1,RIC2,...' style='width:120px;padding-right:8px;'>";
   html += "</div>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Blacklist:</span>";
-  html += "<input type='text' id='pocsag_blist' value='" + pocsagBlacklist + "' placeholder='RIC1,RIC2,...' style='width:120px;padding-right:8px;'>";
+  html += "<input type='text' id='pocsag_blist' value='" + htmlEscape(pocsagBlacklist) + "' placeholder='RIC1,RIC2,...' style='width:120px;padding-right:8px;'>";
   html += "</div>";
 
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
