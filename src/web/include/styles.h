@@ -100,6 +100,9 @@ String getSharedStyles() {
   css += ".dropdown-submenu-menu a:last-child{border-bottom:none}";
   css += ".dropdown-submenu-menu a:hover,.dropdown-submenu-menu a.active{background:var(--topnav-hover)!important;color:var(--topnav-hover-text)!important;text-decoration:none}";
   css += ".dropdown-submenu.active .dropdown-submenu-menu{display:block}";
+  css += ".dropdown-submenu-menu a.menu-soon{opacity:0.45;font-style:italic}";
+  css += ".dropdown-submenu-menu a.menu-soon:hover,.dropdown-submenu-menu a.menu-soon.active{opacity:0.8}";
+  css += ".dropdown-submenu-menu a.menu-sep{border-top:2px solid var(--border-color)}";
 
   // Topnav (legacy/simple navigation)
   css += ".topnav { position: fixed; top: 0; width: 100%; z-index: 1000; background-color: var(--topnav-bg); overflow: hidden; }";

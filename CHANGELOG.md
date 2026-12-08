@@ -6,6 +6,9 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-08
 
+- Web menu: **Modes** now lists the working modes first (DMR, YSF, POCSAG), then a separator and
+  D-Star / P25 / NXDN grayed out with "(soon)". Their pages stay reachable.
+
 - **New flash layout - one full USB install needed**: the 16 MB boards (ETH-Elite, S3 OLED,
   T-Display-S3, commercial 1.9" TFT) now share one layout:
   app0/app1 6 MB each, LittleFS ~3.9 MB. The 3 MB slots were getting tight (firmware ~2.7 MB);
