@@ -25,6 +25,7 @@
 #include <HTTPClient.h>
 #include <PubSubClient.h>
 #include "src/web/pages/main.h"
+#include "src/web/pages/live.h"
 #include "src/web/pages/system_login.h"
 #include "src/web/pages/mode_dmr.h"
 #include "src/web/pages/mode_dstar.h"
@@ -384,6 +385,7 @@ void webServerTask(void *parameter) {
     server.send(200, "application/json", json);
   });
   server.on("/", handleRoot);
+  server.on("/live", handleLive);
   server.on("/setup", HTTP_GET, []() { sendPage(getSetupPageHTML); });
   server.on("/mode-dmr", handleModeDmr);
   server.on("/mode-dstar", handleModeDstar);
@@ -642,6 +644,12 @@ void handleCaptivePortal()
   String apIp = WiFi.softAPIP().toString();
   server.sendHeader("Location", "http://" + apIp + "/", true);
   server.send(302, "text/plain", "");
+}
+
+void handleLive()
+{
+  requestCount++;
+  sendPage(getLivePageHTML);
 }
 
 void handleModeDmr()

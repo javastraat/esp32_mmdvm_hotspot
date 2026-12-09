@@ -38,6 +38,7 @@ void webServerTask(void *parameter);
 
 // HTTP handlers
 void handleRoot();
+void handleLive();
 void handleNotFound();
 void handleModeSelect();
 void handleModeDmr();

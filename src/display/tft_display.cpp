@@ -36,6 +36,7 @@
 #include "src/system/system_logger.h"
 #include "src/system/system_origin.h"
 #include "src/system/system_activity.h"
+#include "src/system/system_worldmap.h"
 #include "src/display/worldmap_data.h"
 #include "src/display/flags_data.h"
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
@@ -688,23 +689,11 @@ static void drawWorldMap() {
   }
 }
 
-// Country name (from the DMR user database, same as the web flags) -> label point. Cached.
+// Country name (from the DMR user database, same as the web flags) -> label point.
+// Shared with the web Live View (src/system/system_worldmap.cpp), which needs the same
+// lookup in boards without a TFT.
 static bool findCountry(const String &name, float &lat, float &lon, const char **iso = nullptr) {
-  static String cachedName;
-  static int cachedIdx = -1;
-  if (name.length() == 0) return false;
-  if (name != cachedName) {
-    cachedName = name;
-    cachedIdx = -1;
-    for (size_t i = 0; i < sizeof(WORLDMAP_COUNTRIES) / sizeof(WORLDMAP_COUNTRIES[0]); i++) {
-      if (strcasecmp(WORLDMAP_COUNTRIES[i].name, name.c_str()) == 0) { cachedIdx = (int)i; break; }
-    }
-  }
-  if (cachedIdx < 0) return false;
-  lat = WORLDMAP_COUNTRIES[cachedIdx].lat10 / 10.0f;
-  lon = WORLDMAP_COUNTRIES[cachedIdx].lon10 / 10.0f;
-  if (iso) *iso = WORLDMAP_COUNTRIES[cachedIdx].iso;
-  return true;
+  return findCountryLatLon(name, lat, lon, iso);
 }
 
 // Small country flag (flag-icons, MIT; generated into flags_data.h by tools/make_flags.py).

@@ -34,7 +34,12 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<div class='nav-item'>";
   nav += "<a href='/' class='nav-link" + String(currentPage == "home" ? " active" : "") + "'>Home</a>";
   nav += "</div>";
-  
+
+  // Live View link
+  nav += "<div class='nav-item'>";
+  nav += "<a href='/live' class='nav-link" + String(currentPage == "live" ? " active" : "") + "'>Live View</a>";
+  nav += "</div>";
+
   // Dropdown menu
   nav += "<div class='nav-item dropdown' id='menuDropdown'>";
   nav += "<div class='nav-link dropdown-toggle' onclick='toggleDropdown()'>Menu</div>";

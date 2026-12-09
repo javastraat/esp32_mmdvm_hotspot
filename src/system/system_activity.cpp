@@ -14,9 +14,12 @@
 
 #include "src/system/system_activity.h"
 #include "src/system/callsign_country.h"
+#include "src/system/system_worldmap.h"
 #include "src/mmdvm/mmdvm_mode_logic.h"
 #include <time.h>
 #include <utility>   // std::swap (Today's summary)
+
+extern String hotspotLatitude, hotspotLongitude;   // Hotspot Config (own position for the Live View map)
 
 // One mutex for all activity data (created on first use)
 static SemaphoreHandle_t activityMutex() {
@@ -57,7 +60,7 @@ struct DmrCallEntry {
   String time;       // "HH:MM:SS"
   time_t epochSec = 0; // when the entry was created, for "N min ago" on the TFT
   uint32_t durationSec = 0; // call length in seconds (backfilled on end)
-  String state;      // not in the web JSON (displays only)
+  String state;
   uint32_t talkgroup = 0;
   uint8_t slot = 0;
   bool groupCall = true;
@@ -348,16 +351,29 @@ String getDmrActivityJson() {
   if (dmrTxUserActive && dmrTxUserDisplayUntil > 0 && millis() > dmrTxUserDisplayUntil) {
     clearDmrTxUserInfoLocked();
   }
+  // Own position for the Live View map (Hotspot Config); 0,0 = not set
+  float ownLat = hotspotLatitude.toFloat(), ownLon = hotspotLongitude.toFloat();
+  bool haveOwn = !(ownLat == 0.0f && ownLon == 0.0f);
+
+  float curLat, curLon;
+  bool haveCurLatLon = findCountryLatLon(dmrTxUserCountry, curLat, curLon);
+
   String json = "{";
   json += "\"active\":" + String(dmrTxUserActive ? "true" : "false");
   json += ",\"elapsed\":" + String(dmrTxUserActive ? (millis() - dmrCallStartMillis) / 1000UL : 0UL);
+  json += ",\"ownLat\":" + (haveOwn ? String(ownLat, 4) : String("null"));
+  json += ",\"ownLon\":" + (haveOwn ? String(ownLon, 4) : String("null"));
   json += ",\"current\":{";
   json += "\"callsign\":\"" + dmrJsonEscape(dmrTxUserCallsign) + "\"";
   json += ",\"id\":\"" + dmrJsonEscape(dmrTxUserId) + "\"";
   json += ",\"name\":\"" + dmrJsonEscape(dmrTxUserName) + "\"";
   json += ",\"city\":\"" + dmrJsonEscape(dmrTxUserCity) + "\"";
+  json += ",\"state\":\"" + dmrJsonEscape(dmrTxUserState) + "\"";
   json += ",\"country\":\"" + dmrJsonEscape(dmrTxUserCountry) + "\"";
+  json += ",\"lat\":" + (haveCurLatLon ? String(curLat, 2) : String("null"));
+  json += ",\"lon\":" + (haveCurLatLon ? String(curLon, 2) : String("null"));
   json += ",\"tg\":" + String(dmrCallTalkgroup);
+  json += ",\"slot\":" + String(dmrCallSlot);
   json += ",\"group\":" + String(dmrCallGroup ? "true" : "false");
   json += ",\"rf\":" + String(dmrCallFromNetwork ? "false" : "true");
   json += ",\"mode\":\"" + String(mmdvmModeKey(dmrCallMode)) + "\"";
@@ -366,13 +382,19 @@ String getDmrActivityJson() {
   for (int i = 0; i < dmrCallHistoryCount; i++) {
     int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
     if (i > 0) json += ",";
+    float hLat, hLon;
+    bool haveHLatLon = findCountryLatLon(dmrCallHistory[idx].country, hLat, hLon);
     json += "{\"callsign\":\"" + dmrJsonEscape(dmrCallHistory[idx].callsign) + "\"";
     json += ",\"id\":\"" + dmrJsonEscape(dmrCallHistory[idx].id) + "\"";
     json += ",\"name\":\"" + dmrJsonEscape(dmrCallHistory[idx].name) + "\"";
     json += ",\"city\":\"" + dmrJsonEscape(dmrCallHistory[idx].city) + "\"";
+    json += ",\"state\":\"" + dmrJsonEscape(dmrCallHistory[idx].state) + "\"";
     json += ",\"country\":\"" + dmrJsonEscape(dmrCallHistory[idx].country) + "\"";
+    json += ",\"lat\":" + (haveHLatLon ? String(hLat, 2) : String("null"));
+    json += ",\"lon\":" + (haveHLatLon ? String(hLon, 2) : String("null"));
     json += ",\"time\":\"" + dmrCallHistory[idx].time + "\"";
     json += ",\"tg\":" + String(dmrCallHistory[idx].talkgroup);
+    json += ",\"slot\":" + String(dmrCallHistory[idx].slot);
     json += ",\"group\":" + String(dmrCallHistory[idx].groupCall ? "true" : "false");
     json += ",\"rf\":" + String(dmrCallHistory[idx].fromNetwork ? "false" : "true");
     json += ",\"mode\":\"" + String(mmdvmModeKey(dmrCallHistory[idx].mode)) + "\"";
