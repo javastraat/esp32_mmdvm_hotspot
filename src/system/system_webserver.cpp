@@ -386,6 +386,17 @@ void webServerTask(void *parameter) {
   });
   server.on("/", handleRoot);
   server.on("/live", handleLive);
+  // Live View map + script: cached by the browser for good, the page links them with ?v=<hash of
+  // the content>, so a changed map/script gets a new URL. Idea from fernandofatech's CE fork.
+  server.on("/js/worldmap.js", HTTP_GET, []() {
+    server.sendHeader("Content-Encoding", "gzip");
+    server.sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+    server.send_P(200, "application/javascript", (const char *)WORLDMAP_JS_GZ, WORLDMAP_JS_GZ_LEN);
+  });
+  server.on("/js/live.js", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+    server.send_P(200, "application/javascript", LIVE_JS, strlen_P(LIVE_JS));
+  });
   server.on("/setup", HTTP_GET, []() { sendPage(getSetupPageHTML); });
   server.on("/mode-dmr", handleModeDmr);
   server.on("/mode-dstar", handleModeDstar);

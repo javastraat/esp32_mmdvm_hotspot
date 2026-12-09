@@ -214,10 +214,18 @@ void registerAdminRoutes()
     delay(500);
     ESP.restart(); });
 
-  // DMR activity: current call + last 15 history
+  // DMR activity: current call + last 15 history.
+  // Several screens (Home, Live View on a TV, a phone...) poll this about once a second: build it
+  // at most every 700 ms and hand out the same copy. The web server runs in one task
+  // (webServerTask), so the static cache needs no lock. Idea from fernandofatech's CE fork
+  // (his liveJson()).
   server.on("/api/dmr-activity", HTTP_GET, []()
             {
-    server.send(200, "application/json", getDmrActivityJson()); });
+    static String cache;
+    static unsigned long builtMs = 0;
+    if (!cache.length() || millis() - builtMs >= 700) { cache = getDmrActivityJson(); builtMs = millis(); }
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", cache); });
 
   // Service status: system services enabled + runtime state
   server.on("/api/service-status", HTTP_GET, []()

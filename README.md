@@ -362,6 +362,10 @@ and layout credited to his fork, see the relevant source file headers):
 - **Wi-Fi search + on-screen keyboard** (find networks in range, type the password with the knob)
   and a **Today** page (calls, airtime, longest call, busiest talkgroups) — our own implementation
   of ideas we saw on his fork, not his code
+- **Live View** (`/live`) map techniques: caller's country highlighted, country-aware auto-zoom,
+  traveling packet dot along the arc, and the light-on-the-hotspot approach (map and script cached
+  by the browser, `/api/dmr-activity` built at most every 0.7 s) — `src/web/pages/live.h`,
+  `src/web/include/live_js.h`, `tools/make_worldmap.py`
 
 His own PRs, merged with full authorship credit:
 - **Disconnect talkgroups (4000)**, one TG at a time — `src/mmdvm/mmdvm_dmr.cpp`
