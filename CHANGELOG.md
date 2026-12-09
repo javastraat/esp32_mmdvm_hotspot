@@ -266,5 +266,6 @@ for what's actually running, and the Firmware page for an update check.
 ---
 
 *This file starts from 2026-12-03, when the project was restructured and its existing
-non-commercial terms made explicit project-wide. Earlier history (back to the first commit,
-2025-11-24) is in `git log`.*
+non-commercial terms made explicit project-wide. The project's first life before that
+(2025-11-24 to 2026-04-02, then an 8-month dormant stretch) is in
+[`CHANGELOG-HISTORY.md`](CHANGELOG-HISTORY.md).*
