@@ -1,6 +1,6 @@
 {
   "name": "ESP32 MMDVM Hotspot - 1.9\" TFT",
-  "version": "20261208_ESP32",
+  "version": "20261209_ESP32",
   "new_install_prompt_erase": true,
   "new_install_improv_wait_time": 15,
   "builds": [
