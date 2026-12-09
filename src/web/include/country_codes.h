@@ -111,9 +111,22 @@ inline String getCountryFlagJS() {
   // Y-Z
   js += "'Yemen':'YE','Zambia':'ZM','Zimbabwe':'ZW'";
   js += "};";
+  // Windows (and some Linux desktops) have no colour flag emoji and show the two letters instead. Find out once
+  // by drawing a flag on a 1-pixel canvas; if it comes out grey, fetch the Twemoji flags font (78 KB, MIT/CC BY,
+  // flags only, cached by the browser) and draw flags with it. Too big for the flash, so it comes from the CDN;
+  // without internet the letters stay.
+  js += "var flagFont=(function(){try{var c=document.createElement('canvas');c.width=c.height=24;"
+        "var x=c.getContext('2d');x.font='20px sans-serif';x.textBaseline='top';"
+        "x.fillText(String.fromCodePoint(0x1F1E7,0x1F1F7),0,0);var d=x.getImageData(0,0,24,24).data;"
+        "for(var i=0;i<d.length;i+=4)if(d[i+3]>40&&(Math.abs(d[i]-d[i+1])>30||Math.abs(d[i+1]-d[i+2])>30))return false;"
+        "var s=document.createElement('style');s.textContent=\"@font-face{font-family:'Flags';unicode-range:U+1F1E6-1F1FF;"
+        "src:url(https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.10/dist/TwemojiCountryFlags.woff2) format('woff2');"
+        "font-display:swap}.flagf{font-family:'Flags',sans-serif;font-style:normal}\";"
+        "document.head.appendChild(s);return true;}catch(e){return false;}})();";
   js += "function countryFlag(name){";
   js += "var iso=countryISO[name];if(!iso)return '\xF0\x9F\x8C\x8D';";
-  js += "return iso.split('').map(function(c){return String.fromCodePoint(c.charCodeAt(0)+0x1F1A5);}).join('');}";
+  js += "var f=iso.split('').map(function(c){return String.fromCodePoint(c.charCodeAt(0)+0x1F1A5);}).join('');";
+  js += "return flagFont?'<span class=\"flagf\">'+f+'</span>':f;}";
   return js;
 }
 
