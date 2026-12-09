@@ -281,7 +281,7 @@ String getLivePageHTML()
   html += "      callEl.textContent=cur.callsign||'?'; callEl.style.color = live ? '#28a745' : 'var(--text-primary)';";
   html += "      var loc=[cur.city,cur.state,cur.country].filter(Boolean).join(', ');";
   html += "      subEl.innerHTML=[cur.name,loc].filter(Boolean).join('<br>');";
-  html += "      flagEl.textContent=countryFlag(cur.country||'');";
+  html += "      flagEl.innerHTML=countryFlag(cur.country||'');";
   html += "      if(live){ botEl.textContent=fmtSec(d.elapsed||0); botEl.style.color='#28a745'; }";
   html += "      else { botEl.textContent='LAST HEARD '+((cur.time||'').substring(0,5)); botEl.style.color='var(--text-secondary)'; }";
   html += "      var route = (cur.mode && cur.mode!=='dmr') ? (cur.mode.toUpperCase()+' '+(cur.dest||'')) : ((cur.group?'TG ':'PRIV ')+(cur.tg||'')+(cur.slot?'  TS'+cur.slot:''));";
