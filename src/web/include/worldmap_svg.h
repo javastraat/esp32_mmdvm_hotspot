@@ -3,7 +3,7 @@
  *
  * World map outline + country borders from Natural Earth (public domain),
  * https://www.naturalearthdata.com - for the web Live View (src/web/pages/live.h).
- * Borders are web-only: the TFT's screen is too small for the extra detail to read.
+ * The TFT has its own pixel borders in worldmap_data.h.
  */
 #ifndef WORLDMAP_SVG_H
 #define WORLDMAP_SVG_H

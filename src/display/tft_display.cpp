@@ -666,7 +666,13 @@ static bool mapInside(float lat) {
   return lat <= WORLDMAP_LAT_TOP && lat >= WORLDMAP_LAT_BOTTOM;
 }
 
-static void drawWorldMap() {
+// Land with soft borders (a darker shade where the country changes) and, optionally, one country lit up
+// in the call colour. The country of each pixel is run-length encoded; a row is decoded into a small
+// buffer next to the previous one, so a border is found by looking left and up. Drawn only when the
+// screen is redrawn, in the same draw calls as before: no measurable cost.
+static const uint16_t C_BORDER = RGB565(44, 80, 92);
+
+static int drawWorldMap(const char *litIso = nullptr, uint16_t litCol = 0, uint16_t litEdge = 0) {
   for (int lon = -180; lon <= 180; lon += 30) {
     float x, y; mapProject(0, lon, x, y);
     g->drawFastVLine((int16_t)x, MAP_Y, WORLDMAP_H, C_GRID);
@@ -675,18 +681,39 @@ static void drawWorldMap() {
     float x, y; mapProject(lat, 0, x, y);
     g->drawFastHLine(MAP_X, (int16_t)y, WORLDMAP_W, C_GRID);
   }
+  uint8_t lit = 0;
+  int litPixels = 0;
+  if (litIso && litIso[0])
+    for (int i = 0; i < WORLDMAP_NCOUNTRY; i++)
+      if (WORLDMAP_CISO[i][0] == litIso[0] && WORLDMAP_CISO[i][1] == litIso[1]) { lit = i + 1; break; }
+  uint8_t prev[WORLDMAP_W], cur[WORLDMAP_W];
+  memset(prev, 0, sizeof(prev));
+  size_t k = 0;
   for (int row = 0; row < WORLDMAP_H; row++) {
-    const uint8_t *bits = WORLDMAP_BITS + row * WORLDMAP_ROW_BYTES;
+    for (int col = 0; col < WORLDMAP_W && k + 1 < sizeof(WORLDMAP_CRLE); k += 2) {
+      int n = min((int)WORLDMAP_CRLE[k], WORLDMAP_W - col);
+      memset(cur + col, WORLDMAP_CRLE[k + 1], n);
+      col += n;
+    }
     int runStart = -1;
+    uint16_t runCol = 0;
     for (int col = 0; col <= WORLDMAP_W; col++) {
-      bool land = col < WORLDMAP_W && (bits[col >> 3] & (0x80 >> (col & 7)));
-      if (land && runStart < 0) runStart = col;
-      if (!land && runStart >= 0) {
-        g->drawFastHLine(MAP_X + runStart, MAP_Y + row, col - runStart, C_LAND);
+      uint16_t c = 0;
+      if (col < WORLDMAP_W && cur[col]) {
+        uint8_t id = cur[col];
+        bool edge = (col > 0 && cur[col - 1] && cur[col - 1] != id) || (prev[col] && prev[col] != id);
+        if (lit && id == lit) litPixels++;
+        c = (lit && id == lit) ? (edge ? litEdge : litCol) : (edge && id != 255 ? C_BORDER : C_LAND);
+      }
+      if (runStart >= 0 && c != runCol) {
+        g->drawFastHLine(MAP_X + runStart, MAP_Y + row, col - runStart, runCol);
         runStart = -1;
       }
+      if (c && runStart < 0) { runStart = col; runCol = c; }
     }
+    memcpy(prev, cur, sizeof(prev));
   }
+  return litPixels;
 }
 
 // Country name (from the DMR user database, same as the web flags) -> label point.
@@ -787,12 +814,17 @@ static void drawCallView(const CallView &v, int pulse) {
   int16_t batteryLeft = drawBattery(g->width() - 6, 7);
   drawStatusIcons(batteryLeft - 6, 3);
 
-  // Map, own position (green), caller country (orange; pulsing only when live), arc
-  drawWorldMap();
+  // Map with the caller's country lit up (call colour while live, dimmer for the last heard), own
+  // position (green), caller country (orange; pulsing only when live), arc
   float oLat, oLon, cLat, cLon, ox, oy, cx, cy;
   bool haveOwn = ownPosition(oLat, oLon) && mapInside(oLat);
   const char *callerIso = nullptr;
   bool haveCaller = !v.empty && findCountry(v.country, cLat, cLon, &callerIso) && mapInside(cLat);
+  int litPixels = 0;
+  if (!haveCaller) drawWorldMap();
+  else if (!v.live) litPixels = drawWorldMap(callerIso, RGB565(112, 98, 62), RGB565(84, 74, 48));
+  else if (v.fromRf) litPixels = drawWorldMap(callerIso, RGB565(52, 150, 88), RGB565(36, 108, 64));
+  else litPixels = drawWorldMap(callerIso, RGB565(196, 120, 42), RGB565(150, 90, 30));
   uint16_t accent = v.live ? C_ORANGE : RGB565(180, 140, 60);
   if (haveOwn && haveCaller) drawGreatCircle(oLat, oLon, cLat, cLon, accent);
   if (haveOwn) {
@@ -802,7 +834,8 @@ static void drawCallView(const CallView &v, int pulse) {
   if (haveCaller) {
     mapProject(cLat, cLon, cx, cy);
     if (v.live) g->drawCircle((int16_t)cx, (int16_t)cy, 4 + pulse, RGB565(120, 90, 30));
-    g->fillCircle((int16_t)cx, (int16_t)cy, 3, accent);
+    if (litPixels >= 3) g->fillCircle((int16_t)cx, (int16_t)cy, 1, RGB565_WHITE);   // the lit country shows
+    else g->fillCircle((int16_t)cx, (int16_t)cy, 3, accent);                          // too small to see lit
   }
 
   // Under the map: network + mode, talkgroup + slot (or connection state when empty)
