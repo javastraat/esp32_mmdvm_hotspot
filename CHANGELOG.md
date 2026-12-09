@@ -61,9 +61,6 @@ for what's actually running, and the Firmware page for an update check.
   production ETH-Elite unit (settings writes failing silently, incl. the Power Profile change above).
   Needs a full erase + reflash per device (same as the app/spiffs partition change earlier today) -
   settings are wiped, reconfigure WiFi/DMR ID/callsign etc. afterwards.
-- Web menu: **Modes** now lists the working modes first (DMR, YSF, POCSAG), then a separator and
-  D-Star / P25 / NXDN grayed out with "(soon)". Their pages stay reachable.
-
 - **New flash layout - one full USB install needed**: the 16 MB boards (ETH-Elite, S3 OLED,
   T-Display-S3, commercial 1.9" TFT) now share one layout:
   app0/app1 6 MB each, LittleFS ~3.9 MB. The 3 MB slots were getting tight (firmware ~2.7 MB);
@@ -78,18 +75,38 @@ for what's actually running, and the Firmware page for an update check.
   with relink, the public reflector list (search, favourites, country grouping), late-entry
   callsigns, a radioid.net name lookup. DMR parks itself (RPTCL, standby) while YSF is active and
   reconnects at once when switched back. D-Star, P25 and NXDN stay as placeholders.
+- **XLX reflectors as a DMR network** (idea from fernandofatech's Community Edition fork, credited in
+  the source headers): `xlx_logic.h` (pure protocol logic, module<->TG mapping, reflector
+  number/host-line parsing) and `system_xlxdir.cpp/h` (reflector list from pistar.uk's XLXHosts.txt,
+  cached in LittleFS); a web "XLX Reflector" card with a real "Browse..." search modal instead of an
+  invisible HTML5 datalist. A real protocol bug found along the way: xlxd's post-login RPTACK is a
+  bare 6-byte "RPTACK", not the 10-byte (4-byte ID) ack every other RPTACK handler assumed - relaxed
+  to >=6 bytes (>=10 only for the login ack that actually carries the salt), safe for
+  BrandMeister/TGIF too. Reflector list caching (both YSF and XLX) now does a cheap HTTP HEAD before
+  a 7-day-stale re-download and skips the full GET when the source file's size hasn't changed.
+- **Web: full-screen TFT/OLED live view**: a small expand button (⛶) on the home page's TFT/OLED
+  live canvas reparents it into a full-viewport overlay (same element and draw loop, no duplicate
+  polling); closes via ×, background click, or Escape. OLED: added a runtime-switchable controller
+  setting (SSD1306 / SH1106) for generic/clone modules that ACK the same I2C address but use an
+  incompatible chip (symptom: web preview works, physical screen stays blank).
+- **Web pages now sent in pieces instead of one big String** (PR #15, fernandofatech): large pages
+  used to build one 40-60 KB `String` before sending, which can fail to grow on a fragmented or
+  non-PSRAM heap; now streamed to the client in ~4 KB chunks as they're built.
+- **Web: escape saved values in input fields and Wi-Fi/log JSON** (PR #16, fernandofatech) - a
+  saved value containing `"` or `<` could otherwise break page HTML or JSON structure.
+- **Stability** (PR #17, fernandofatech): fixed a firmware upload that could cut off midway, an SD
+  card search that could hang, a race in the caller-info cache, and other restart-causing issues.
+  Status JSON no longer emits a trailing comma when the SD card is disabled.
 - **Wi-Fi scan fix** (PR #11, fernandofatech): scanning for networks while not connected no longer
   gets aborted by the hotspot's own reconnect attempts.
-- **Disconnect talkgroups (4000), one at a time** (PR #10, fernandofatech): a button that sends the
-  4000 key-up itself, for radios with no 4000 contact (one-channel/simplex setups). Optional "one
-  talkgroup at a time" mode drops the old TG automatically when the radio calls a new one.
-- **DMR Net->RF flow control** (PR #5, fernandofatech): paced against the modem's own queue space
-  instead of a fixed timer, so a long network call stays clean instead of running the modem's
-  buffer dry.
-- **Modem reset by its RESET pin at every start** (PR #9, fernandofatech): a more reliable modem
-  init than relying on the STM32's own power-up state.
-- Web Modes card and the TFT Mode screen: D-Star/P25/NXDN now show a dim "not implemented yet"
-  badge instead of reading like any other disabled-but-real mode.
+- **Wi-Fi: join a saved network at boot** (PR #14, fernandofatech) when `WiFi.begin()` is refused
+  at once instead of giving up.
+- **OTA: download right after a restart** (PR #13, fernandofatech) when HTTPS has no memory to do
+  it beforehand (HTTP -5); bootlogo download/extract also fixed while the modem is busy.
+- Web menu: **Modes** now lists the working modes first (DMR, YSF, POCSAG), then a separator and
+  D-Star / P25 / NXDN grayed out with "(soon)"/"(not implemented yet)" instead of reading like any
+  other disabled-but-real mode - same fix on the TFT Mode screen, which also now scrolls instead of
+  cramming all 6 rows in.
 - Web login: replaced the browser's native HTTP Basic Auth popup with our own styled login page and
   a session cookie - also adds a proper "log out", which Basic Auth never had.
 - OLED/TFT boards: the Services card now shows "TFT" instead of a meaningless "OLED: disabled" on
@@ -100,37 +117,154 @@ for what's actually running, and the Firmware page for an update check.
   "fully supported", not an early test.
 - The manufacturer note moved out of the main README into its own `MANUFACTURER-NOTE.md`, linked at
   the top - full story stays one click away without greeting every new reader with it first.
+- `build-firmware.sh` now runs PlatformIO with `--disable-auto-clean` (it otherwise wipes all of
+  `.pio/build` on checksum changes, which include every file under `src_dir` - the whole repo here).
 
 ## 2026-12-07
 
 - **TFT menu**: grew from a 3-item placeholder (System / Send CW ID / About) into a real menu -
-  Radio setup, Wi-Fi networks (search, on-screen keyboard, join, save to a slot), Web page (QR
-  code), Power profiles (performance/balanced/saver), Firmware update (check/install/reboot from
-  the knob), Brightness and Rotate 180 moved in, Disconnect talkgroups, a Today page (calls,
-  airtime, busiest talkgroups) and a Recent Calls screen. Long-press toggles the menu from
-  anywhere; a scrollbar appeared once it grew past 5 rows.
+  Radio setup, Wi-Fi networks, Web page (QR code), Power profiles, Firmware update (check/install/
+  reboot from the knob), Brightness and Rotate 180 moved in, Disconnect talkgroups, a Today page
+  and a Recent Calls screen. Long-press toggles the menu from anywhere; a scrollbar appeared once
+  it grew past 5 rows. Several of these are from **fernandofatech's Community Edition fork**
+  (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), credited in the source headers:
+  - The **idea and layout** of the Radio setup, Wi-Fi networks and Web page (QR code) screens.
+  - **Wi-Fi networks** (search, on-screen keyboard, join, save to a slot) is Fernando's own code
+    from that fork, taken over with his work credited (adapted here: no translations/privacy mode,
+    our slot-switch request, a status line instead of his pop-up).
+  - **Power profiles** (performance/balanced/saver): idea and all three profiles from his fork,
+    reimplemented here.
+  - The **Today page** (calls, airtime, longest call, busiest talkgroups) is also his code from
+    that fork, taken over with credit (his fork has it in the menu; here it's a page in the
+    rotation after Recent Calls).
+  - **Brightness** and **Rotate 180** as cycle-in-place menu items: idea from his knob menu
+    (own implementation).
+  - **Firmware update** from the TFT menu (check/install/reboot with the knob): idea from his
+    on-device updater, built on this project's own OTA code.
 - **ESP32-S3 DevKit + MMDVM board** support added (OLED, no Ethernet/SD) - a bare devkit wired to a
   separate MMDVM modem board, for builders without an ETH-Elite. 16 MB and 8 MB flash variants, each
   with their own OTA file (confirmed the two flash sizes are not byte-compatible over OTA).
 - **TFT colour boot logo pack**, auto-discovering gallery, ZIP install from the web page. Fixed a
   pre-existing bug where the bootlogo ZIP download silently truncated anything over 512 KB.
-- Setup wizard: everything a brand-new hotspot needs on one page. Web flasher: Improv Wi-Fi
-  provisioning over USB serial (no more default Wi-Fi credentials baked into the firmware).
-- Time settings actually used (time zone dropdown had no effect before). Fixed a connection-lost
-  false alarm during long transmissions. TGIF added to the known server list.
+- **DMR Net->RF flow control** (PR #5, fernandofatech): paced against the modem's own queue space
+  (`GET_STATUS`, `DMR_TX_FLOW_CONTROL`) instead of a fixed timer, so a long network call stays clean
+  instead of running the modem's buffer dry; backs off while RF is active and never drops modem
+  input.
+- **Disconnect talkgroups (4000), one at a time** (PR #10, fernandofatech): a button that sends the
+  4000 key-up itself, for radios with no 4000 contact (one-channel/simplex setups). Optional "one
+  talkgroup at a time" mode drops the old TG automatically when the radio calls a new one - also in
+  the TFT menu now.
+- **Modem reset by its RESET pin at every start** (PR #9, fernandofatech): a more reliable modem
+  init than relying on the STM32's own power-up state.
+- Commercial TFT board split into its own board profile (ahead of its 2026-12-08 dedicated build).
+- Build: firmware version moved into its own header (changing it recompiles one file + link, not
+  the ~60 files that include `config.h`); the unused ETH-Elite PlatformIO compile skipped.
+- Docs: TFT screen and knob, Talkgroups card, new API endpoints.
 
-## 2026-12-06 and earlier
+## 2026-12-06
 
-- DMR Net->RF flow control via the modem's `GET_STATUS` queue space (`DMR_TX_FLOW_CONTROL`).
-- TX level fixed to the saved setting (default 128) instead of a hardcoded 0xFF - radios had been
-  decoding the hotspot's audio badly.
-- TFT knob support (commercial board: encoder A=GPIO2, B=GPIO1), one input event channel shared by
+- **Web flasher went live**: pick ETH-Elite or a TFT board, install straight from the browser
+  (Chrome/Edge, ESP Web Tools) - logo, favicon and link preview; ETH-Elite and TFT set as the
+  default device per board family; Improv Wi-Fi provisioning over USB serial (no more default
+  Wi-Fi credentials baked into the firmware). USB flashing guide for the commercial 1.9" TFT
+  hotspot.
+- **Setup wizard**: everything a brand-new hotspot needs on one page.
+- Docs: install via the web flasher, supported boards/firmware files, factory restore steps, DMR
+  Database link, corrected first-time setup steps.
+- TFT: Recent Calls screen added to the on-device page cycle, bigger rows with the caller's first
+  name.
+- TFT knob: pins wired into the board profile, so turning it actually works end to end (encoder
+  support itself landed 2026-12-05).
+- Modem: fixed a stale "NO MODEM" badge, added a safe periodic retry.
+- Time settings: saved values actually used (the time zone dropdown had no effect before).
+- DMR: TGIF added to the known server list and the TFT network label; TX level fixed to the saved
+  setting (default 128) instead of a hardcoded 0xFF - radios had been decoding the hotspot's audio
+  badly.
+- Fixed a call-list JSON bug with control characters in it; board choices now shown per firmware
+  file; personal example data removed from the setup wizard and comments.
+
+## 2026-12-05
+
+- **DMR RF->Net**: calls from the user's own radio are now sent on to BrandMeister (Homebrew DMRD)
+  - the other direction of what the hotspot already did. Direction shown in call history, bit error
+    rate per call (from bits with a known value), late entry from the embedded LC, and RF calls now
+    also flow through the ESP-NOW relay. A "DMR test transmission" web button sends the hotspot's
+    own ID to TG 9 / TS2 for about 2 seconds of silence, to check the RF path without a radio.
+- **Board profile system introduced**: ETH-Elite, then the bare LilyGO T-Display-S3, as the first
+  two board profiles sharing one codebase (continuing from 2026-12-04's `board_profile.h`).
+- **TFT rotary encoder** (commercial board) + web control, one input event channel shared by
   buttons, the encoder and the web "Control" buttons.
-- Web flasher went live: pick ETH-Elite or a TFT board, install straight from the browser (Chrome/
-  Edge, ESP Web Tools). USB flashing guide for the commercial 1.9" TFT hotspot.
-- Board profile system introduced: ETH-Elite, then LilyGO T-Display-S3, as the first two profiles
-  sharing one codebase.
+- TFT web controls: display power + Dim/Mid/Full brightness on the home page; screen timeout.
+- TFT status icons bigger, a radio-mast modem icon, red/green data arrows lit by DMRD traffic;
+  System Status shows "No modem". Modem init now warns when the modem doesn't answer at all
+  (previously logged as "modem is responding").
+- TFT battery: LiPo discharge curve, 16-sample ADC average, USB hysteresis and a fixed-width slot
+  so the icon stops flipping/jumping; battery shown on System Info and published over MQTT
+  (`battery_low` at 10%, once a minute).
+- TFT boot screen shows a custom boot logo (`/bootlogo.bin`); TFT colour boot logos added
+  (`tools/make_tft_logo.py`, 320x170 RLE RGB565) with a monitor icon in the LittleFS browser to
+  pick a colour logo. TFT boards given the same partition layout as the commercial TFT board.
+- NVS: settings writes are now checked, with a red bar on save failure and NVS usage shown on
+  System Info - the first version of the "NVS might be full" visibility that found the real bug on
+  2026-12-08.
+- Hardware/Network pages on TFT boards: board pins shown read-only, no OLED/SD/Ethernet cards that
+  don't apply to that hardware.
+- Country guessed from the callsign prefix when the DMR lookup has none (feeds the world map dot,
+  flags and history). Online update availability checked per board.
+- Fixed a slow "Last 15 Calls" load on the TFT home page; DMR now detects a dead BrandMeister
+  connection and reconnects, and no longer raises a false "connection lost" while packets are
+  still arriving. ESP-NOW receiver code moved into `receivers/`. Home page now explains why the
+  call list couldn't load instead of failing silently.
+
+## 2026-12-04
+
+- **DMR Talker Alias and POCSAG encoding rewritten from the ETSI/ITU standards themselves**,
+  replacing the MMDVMHost-derived implementation - clears the GPLv2 lineage for those two pieces
+  so the project's own non-commercial terms can apply to them without conflict.
+- **Project restructured for PlatformIO**: all source code moved into `src/` with root-relative
+  includes (no functional change), and PlatformIO build added (pioarduino 3.3.8, pinned libraries,
+  `eth-elite` environment) alongside the existing arduino-cli setup. Board profiles introduced the
+  same day, ETH-Elite first (no functional change) - the base the whole board-profile system and
+  every board added since was built on.
+- **The TFT call screen's first version**: a sample call screen with a Natural Earth world map
+  landed in a T-Display-S3 test sketch, then the same day became real - the LilyGO T-Display-S3
+  board profile and TFT display task (status + system screens, buttons, backlight), the call
+  screen itself (world map, last-heard main screen, TX/IDLE/OFFLINE badge, manual screen-mode
+  cycling), a live TFT view on the web home page, the caller's country flag next to talkgroup/slot
+  (flag-icons, MIT), and a DMR group-call flag bug fixed along the way. The direct ancestor of the
+  web Live View page built on 2026-12-09.
+- DMR call and POCSAG activity data moved out of the OLED module into `system_activity` (thread
+  -safe, one copy shared by whichever display and the web server need it; adds talkgroup/slot/
+  state) - the module the 2026-12-09 Live View's JSON is built on.
+- `HARDWARE.md` added (reference hardware, 1.9" TFT pinouts, verified against LilyGO's official
+  T-Display-S3 repo); a standalone T-Display-S3 screen test sketch added alongside it.
+- Fixed low heap: the Firmware page's GitHub check moved onto the web loop, the log buffer moved to
+  PSRAM, smaller task stacks, an optional `HEAP_DEBUG` build flag.
+- Fixed bootlogo install failing with HTTP -1: download moved onto the web loop, extraction into a
+  small task, decompressor state in PSRAM - the same PSRAM-for-mbedTLS-buffers fix also resolved
+  OTA update and the firmware-check HTTP -1 while DMR was running.
+- DMR RF: Hamming(15,11)/(13,9) correction of the BPTC matrix before the RS(12,9) check; the RF
+  power field on the DMR page now accepts the full 0-255 range (100-254 were wrongly rejected
+  before).
+- Added "CW ID at startup" (off by default, only with a real callsign) and "Modem debug log" (raw
+  modem control commands and NAKs, off by default) settings. Added RX/TX frequency correction (Hz)
+  in Modem Settings, applied to every modem frequency command including POCSAG.
+- README: commercial-use and licensing clarified across several passes (why hardware vendors are
+  listed, that none are licensed to sell devices, a note to device manufacturers). Old `todo.txt`
+  removed, the private `todo.md` planning file gitignored instead.
+
+## 2026-12-03
+
+- **The existing non-commercial, amateur-radio-only terms made explicit and visible everywhere**
+  (not a change in terms): formal `LICENSE` added (Copyright (c) 2025-2026 PD2EMC and PD8JO)
+  stating plainly what had always been the policy - free for licensed radio amateurs, no
+  commercial use/sale/hardware without the authors' written consent. `THIRD_PARTY_NOTICES.md`
+  added (MMDVM_HS firmware GPLv2, WireGuard BSD-3, UniversalMesh Apache-2.0, crypto/build
+  libraries); copyright header added to every source file so none of it reads as unowned/public
+  domain.
 
 ---
 
-*This file starts from 2026-12-06. Earlier history is in `git log`.*
+*This file starts from 2026-12-03, when the project was restructured and its existing
+non-commercial terms made explicit project-wide. Earlier history (back to the first commit,
+2025-11-24) is in `git log`.*
