@@ -4,6 +4,29 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-09
+
+- **New "Live View" web page** (nav link next to Home): the TFT caller screen - world map,
+  dashed great-circle arc to the caller's country, caller info panel - redrawn in the browser
+  from the same data `/api/dmr-activity` already carries, instead of mirroring the TFT/OLED
+  framebuffer. Sharper than a bitmap mirror at any screen size, and it brings the map to
+  OLED-only boards for the first time (they have no map on-device today).
+  - World map is now a generated SVG outline (`tools/make_worldmap.py` + Natural Earth data),
+    not the TFT's small fixed-resolution 1-bit bitmap - crisp at any zoom level. Country borders
+    added too, web-only (the TFT's screen is too small for the extra detail to read).
+  - Auto-zoom: when the hotspot and caller are close together (<14 degrees apart, roughly
+    1500 km), the view zooms to fit both instead of showing two dots side by side on a
+    whole-world map; farther-apart calls still show the full arc.
+  - Approximate great-circle distance shown next to the talkgroup/mode line (country-centroid
+    based, not the caller's actual city - no city database or geocoding lookup involved).
+  - Recent Callers sidebar (last 6), a full-width current/last-heard caller strip, and a
+    fullscreen button (hides the nav bar, keeps the footer, fits without scrolling).
+  - `getDmrActivityJson()` extended with `slot`/`state`/caller `lat`/`lon` and top-level
+    `ownLat`/`ownLon` - additive fields, the existing Recent Activity widget is unaffected.
+  - The country name -> lat/lon lookup used by the TFT's call screen moved out of its
+    `BOARD_HAS_TFT`-gated code into `src/system/system_worldmap.cpp`, so it's usable from the
+    (always-compiled) web handler too.
+
 ## 2026-12-08
 
 - **DMR Net->RF audio drops ("no voice every few seconds") - diagnosed and fixed**: several things found
