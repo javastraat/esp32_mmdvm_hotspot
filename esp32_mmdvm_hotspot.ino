@@ -1048,6 +1048,24 @@ void saveSettings()
 }
 
 /*
+ * The Wi-Fi driver stores its own copy of the last network (SSID, password, AP info) in the
+ * nvs.net80211 namespace, about 64 NVS entries, while the firmware already keeps its own list.
+ * With WiFi.persistent(false) it is no longer written; erase what older versions left there.
+ */
+static void nvsDropWifiDriverCopy()
+{
+  nvs_iterator_t it = nullptr;
+  bool any = nvs_entry_find(NVS_DEFAULT_PART_NAME, "nvs.net80211", NVS_TYPE_ANY, &it) == ESP_OK;
+  nvs_release_iterator(it);
+  if (!any) return;
+  nvs_handle_t h;
+  if (nvs_open("nvs.net80211", NVS_READWRITE, &h) != ESP_OK) return;
+  if (nvs_erase_all(h) == ESP_OK && nvs_commit(h) == ESP_OK)
+    addLogMessage("[Settings] Freed the Wi-Fi driver's copy of the network (NVS)");
+  nvs_close(h);
+}
+
+/*
  * Arduino Setup - Initialize all system modules
  */
 void setup()
@@ -1082,6 +1100,10 @@ void setup()
 
   // "Clean start" requested from the Admin page: erase the complete NVS before anything uses it
   nvsCleanStartIfRequested();
+
+  // The firmware keeps its own Wi-Fi list: the driver must not store a second copy in NVS
+  WiFi.persistent(false);
+  nvsDropWifiDriverCopy();
 
   // Load settings from NVS (or defaults on first boot)
   loadSettings();

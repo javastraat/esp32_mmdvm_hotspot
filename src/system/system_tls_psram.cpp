@@ -38,4 +38,11 @@ void initTlsPsram() {
   }
   mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);
   addLogMessage("[TLS] HTTPS buffers in PSRAM");
+  // Every malloc up to 4 KB (the core's CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL) went to internal RAM, so
+  // web pages, JSON and Strings slowly ate it: after some hours the minimum reached 0 KB, the web
+  // server stopped answering and HTTPS failed in esp-aes (its DMA bounce buffer must be internal).
+  // From here on only allocations up to 128 bytes prefer internal RAM; the rest goes to PSRAM first.
+  // Code that needs internal or DMA memory (Wi-Fi, lwIP, display, AES, FreeRTOS) asks for it explicitly.
+  heap_caps_malloc_extmem_enable(128);
+  addLogMessage("[MEM] Allocations above 128 bytes in PSRAM");
 }
