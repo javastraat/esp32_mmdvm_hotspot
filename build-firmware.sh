@@ -31,6 +31,12 @@ PIO="${PIO:-$HOME/.platformio/penv/bin/pio}"
 # the VS Code extension can wipe a build that is in progress (".sconsign311.dblite: No such file or
 # directory"). SCons still recompiles what changed (flags, partition CSV, sources).
 PIO_RUN_OPTS="--disable-auto-clean"
+# That flag only protects our own runs: a PlatformIO run started by anything else (the VS Code
+# extension refreshing its IntelliSense data writes .pio/build/<env>/idedata.json) still wipes
+# .pio/build when the checksum changed - which happened again on 2026-12-09 mid-build. So release
+# builds use their own build folder that nothing else touches. Override with PIO_BUILD_DIR=...
+PIO_BUILD_DIR="${PIO_BUILD_DIR:-.pio/release}"
+export PLATFORMIO_BUILD_DIR="$(cd "$(dirname "$0")" && pwd)/$PIO_BUILD_DIR"
 TFT_ENV="tdisplay-s3"
 TFT_COMMERCIAL_ENV="tft-commercial"
 S3OLED_ENV="s3-oled-16mb"
@@ -155,11 +161,11 @@ build_tft() {
     print_info "Compiling TFT firmware (PlatformIO env $TFT_ENV)..."
     "$PIO" run $PIO_RUN_OPTS -e "$TFT_ENV"
     mkdir -p firmware
-    cp ".pio/build/${TFT_ENV}/firmware.bin" "$output_file"
+    cp "${PIO_BUILD_DIR}/${TFT_ENV}/firmware.bin" "$output_file"
     print_success "TFT binary copied to $output_file"
     # One image for USB flashing (bootloader + partition table + app, flash at 0x0), see FLASH-TFT.md
     local factory_file="${output_file/update_tft/factory_tft}"
-    cp ".pio/build/${TFT_ENV}/firmware.factory.bin" "$factory_file"
+    cp "${PIO_BUILD_DIR}/${TFT_ENV}/firmware.factory.bin" "$factory_file"
     print_success "TFT USB flash image copied to $factory_file"
 }
 
@@ -179,10 +185,10 @@ build_tft_commercial() {
     print_info "Compiling TFT-commercial firmware (PlatformIO env $TFT_COMMERCIAL_ENV)..."
     "$PIO" run $PIO_RUN_OPTS -e "$TFT_COMMERCIAL_ENV"
     mkdir -p firmware
-    cp ".pio/build/${TFT_COMMERCIAL_ENV}/firmware.bin" "$output_file"
+    cp "${PIO_BUILD_DIR}/${TFT_COMMERCIAL_ENV}/firmware.bin" "$output_file"
     print_success "TFT-commercial binary copied to $output_file"
     local factory_file="${output_file/update_tft_commercial/factory_tft_commercial}"
-    cp ".pio/build/${TFT_COMMERCIAL_ENV}/firmware.factory.bin" "$factory_file"
+    cp "${PIO_BUILD_DIR}/${TFT_COMMERCIAL_ENV}/firmware.factory.bin" "$factory_file"
     print_success "TFT-commercial USB flash image copied to $factory_file"
 }
 
@@ -201,11 +207,11 @@ build_s3_oled() {
     print_info "Compiling S3-OLED firmware (PlatformIO env $S3OLED_ENV)..."
     "$PIO" run $PIO_RUN_OPTS -e "$S3OLED_ENV"
     mkdir -p firmware
-    cp ".pio/build/${S3OLED_ENV}/firmware.bin" "$output_file"
+    cp "${PIO_BUILD_DIR}/${S3OLED_ENV}/firmware.bin" "$output_file"
     print_success "S3-OLED binary copied to $output_file"
     # One image for USB flashing (bootloader + partition table + app, flash at 0x0)
     local factory_file="${output_file/update_s3_oled/factory_s3_oled}"
-    cp ".pio/build/${S3OLED_ENV}/firmware.factory.bin" "$factory_file"
+    cp "${PIO_BUILD_DIR}/${S3OLED_ENV}/firmware.factory.bin" "$factory_file"
     print_success "S3-OLED USB flash image copied to $factory_file"
 }
 
@@ -225,10 +231,10 @@ build_s3_oled_8mb() {
     print_info "Compiling S3-OLED 8MB firmware (PlatformIO env $S3OLED_8MB_ENV)..."
     "$PIO" run $PIO_RUN_OPTS -e "$S3OLED_8MB_ENV"
     mkdir -p firmware
-    cp ".pio/build/${S3OLED_8MB_ENV}/firmware.bin" "$output_file"
+    cp "${PIO_BUILD_DIR}/${S3OLED_8MB_ENV}/firmware.bin" "$output_file"
     print_success "S3-OLED 8MB binary copied to $output_file"
     local factory_file="${output_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
-    cp ".pio/build/${S3OLED_8MB_ENV}/firmware.factory.bin" "$factory_file"
+    cp "${PIO_BUILD_DIR}/${S3OLED_8MB_ENV}/firmware.factory.bin" "$factory_file"
     print_success "S3-OLED 8MB USB flash image copied to $factory_file"
 }
 
@@ -241,14 +247,14 @@ build_eth_factory() {
     local pio_py="$HOME/.platformio/penv/bin/python"
     local esptool="$HOME/.platformio/packages/tool-esptoolpy/esptool.py"
     local boot_app0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
-    local pio_dir=".pio/build/eth-elite"
+    local pio_dir="${PIO_BUILD_DIR}/eth-elite"
     if [ "$NO_TFT" = true ]; then
         print_warning "Skipping ETH-Elite USB image (--no-tft): $factory_file is NOT updated"
         return
     fi
     # Only the bootloader + partition table are used from this env (the app comes from arduino-cli), and
     # they don't depend on the firmware version: skip the full compile while they're newer than
-    # everything they're built from. Delete .pio/build/eth-elite to force a rebuild.
+    # everything they're built from. Delete ${PIO_BUILD_DIR}/eth-elite to force a rebuild.
     local need_pio=false
     for f in "$pio_dir/bootloader.bin" "$pio_dir/partitions.bin"; do
         if [ ! -f "$f" ]; then need_pio=true; fi
