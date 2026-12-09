@@ -14,6 +14,12 @@
 #     while a call is in progress. Web-only: the TFT's screen is too small for border/highlight
 #     detail to read. Technique from fernandofatech's Community Edition fork
 #     (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), credited here and in live.h.
+#   - images/worldmap_hd.json.gz: the same per-country paths from the sharper 50m dataset (coastlines
+#     and borders are quite blocky at the 110m resolution once auto-zoom focuses on one country) -
+#     ~10x bigger, so not embedded in the firmware. live.h fetches it directly from GitHub in the
+#     browser (optional, best-effort, nothing to configure) and swaps it in if that succeeds;
+#     otherwise the embedded 110m data already rendered stays as-is. Nothing is ever stored on the
+#     device for this - only the viewer's browser needs it, not the ESP32.
 #
 # Data: Natural Earth (https://www.naturalearthdata.com), public domain.
 # Download the three GeoJSON files once:
@@ -27,7 +33,9 @@
 # Country names come from src/web/include/country_codes.h (name -> ISO code, used for the web flags),
 # so the TFT finds the same country as the flag on the web page.
 
+import gzip
 import json
+import os
 import re
 import sys
 
@@ -35,6 +43,7 @@ MAP_W, MAP_H = 188, 76            # pixels
 LAT_TOP, LAT_BOTTOM = 85.0, -60.0  # latitude range shown (no Antarctica)
 OUT = "src/display/worldmap_data.h"
 SVG_OUT = "src/web/include/worldmap_svg.h"
+HD_OUT = "images/worldmap_hd.json.gz"
 FLAGS = "src/web/include/country_codes.h"
 # x = lon (degrees), y = -lat (so north is up in SVG's y-down space). min-y = -LAT_TOP.
 SVG_VIEWBOX = f"-180 {-LAT_TOP:.0f} 360 {LAT_TOP - LAT_BOTTOM:.0f}"
@@ -183,12 +192,21 @@ def main():
     svg_out.append(f'static const char WORLDMAP_SVG_COUNTRIES[] = "{{{esc(body)}}}";\n\n#endif // WORLDMAP_SVG_H\n')
     open(SVG_OUT, "w", encoding="utf-8").write("".join(svg_out))
 
+    # Optional hi-res extra: same per-country paths, from the 50m dataset (already downloaded for
+    # country_positions() above) instead of 110m - sharper once auto-zoom focuses on one country,
+    # but ~10x bigger, so not embedded in the firmware; see the module docstring.
+    hd_paths = svg_country_paths(sys.argv[2])
+    hd_json = json.dumps(hd_paths, separators=(",", ":"))
+    open(HD_OUT, "wb").write(gzip.compress(hd_json.encode(), 9))
+
     land = sum(map(sum, grid))
     print(f"map {MAP_W}x{MAP_H}: {land} land pixels ({100 * land / (MAP_W * MAP_H):.0f}%), "
           f"{row_bytes * MAP_H} bytes")
     print(f"countries: {len(entries)} names, ISO codes without position: {missing or 'none'}")
     print(f"written: {OUT}")
     print(f"svg countries: {len(country_paths)} paths, {len(body)} bytes -> written: {SVG_OUT}")
+    print(f"hi-res extra: {len(hd_paths)} paths, {len(hd_json)} bytes raw, "
+          f"{os.path.getsize(HD_OUT)} bytes gzip -> written: {HD_OUT}")
 
 
 if __name__ == "__main__":

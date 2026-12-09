@@ -138,7 +138,22 @@ String getLivePageHTML()
   // line) - and any one country's own path can be redrawn on top, highlighted. Technique from
   // fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
   html += "var countryPaths=" + String(WORLDMAP_SVG_COUNTRIES) + ";";
-  html += "(function(){ var all=''; for(var k in countryPaths) all+=countryPaths[k]; document.getElementById('live-land').setAttribute('d',all); })();";
+  html += "function rebuildLand(){ var all=''; for(var k in countryPaths) all+=countryPaths[k]; document.getElementById('live-land').setAttribute('d',all); }";
+  html += "rebuildLand();";
+  // Optional hi-res upgrade: the same per-country paths from a sharper (50m instead of 110m)
+  // dataset - coastlines/borders are quite blocky once auto-zoom focuses on one country at the
+  // embedded 110m resolution, but the 50m version is ~10x bigger, so it isn't shipped in the
+  // firmware at all. Only the viewer's *browser* ever needs it, so it fetches it directly from
+  // GitHub - best-effort, nothing to configure, nothing stored or served by the device: silently
+  // keeps the embedded low-res data already drawn above if this fails (offline viewer, blocked,
+  // no DecompressionStream support, whatever).
+  html += "if(window.DecompressionStream){";
+  html += "  fetch('https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/main/images/worldmap_hd.json.gz')";
+  html += "    .then(function(r){ if(!r.ok) throw 0; return r.blob(); })";
+  html += "    .then(function(blob){ return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).json(); })";
+  html += "    .then(function(hd){ countryPaths=hd; rebuildLand(); })";
+  html += "    .catch(function(){});";
+  html += "}";
   html += "function lightCountry(country,isRf){";
   html += "  var hl=document.getElementById('live-hl');";
   html += "  var iso=window.countryISO && countryISO[country];";

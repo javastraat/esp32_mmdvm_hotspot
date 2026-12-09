@@ -35,6 +35,20 @@ for what's actually running, and the Firmware page for an update check.
   - The country name -> lat/lon lookup used by the TFT's call screen moved out of its
     `BOARD_HAS_TFT`-gated code into `src/system/system_worldmap.cpp`, so it's usable from the
     (always-compiled) web handler too.
+  - A traveling "packet" dot animates along the arc (SVG `animateMotion`/`mpath`, no per-frame JS
+    cost), direction-aware: caller -> you for a network/RX call, you -> caller when it's your own
+    radio transmitting - another fernandofatech CE fork technique. First landed with a bug:
+    restarting the animation on every ~1 s poll reset it before its 1.8 s lap ever finished, so it
+    never got past roughly the halfway point; now only restarts when the arc itself changes.
+  - **Optional sharper world map**, fetched directly by the *browser* (not the device): coastlines
+    and borders are quite blocky at the embedded 110m resolution once auto-zoom focuses on one
+    country, but the sharper 50m version is ~10x bigger (~132 KB -> ~1.26 MB raw), so it isn't
+    shipped in the firmware. `tools/make_worldmap.py` now also writes a pre-gzipped
+    `images/worldmap_hd.json.gz` (~410 KB) from the same 50m data already downloaded for country
+    label positions; `live.h` renders the embedded low-res map immediately, then - if the browser
+    supports `DecompressionStream` - fetches and swaps in the hi-res version in the background,
+    silently keeping the low-res one on any failure (offline viewer, blocked, old browser). Nothing
+    is stored or served by the device itself, only the viewer's browser ever needs it.
 - **TFT: one top bar, on every screen.** Previously the main call screen had its own custom top
   bar (callsign, state badge, battery + status icons, no clock) while the other 18 screens used a
   shared `drawHeader()` with a different layout (page title, badge only on some screens, a clock
@@ -52,6 +66,9 @@ for what's actually running, and the Firmware page for an update check.
   Calls, Today, Status) - confirmed by grepping every existing "Push="/"Hold="/"turn:" hint in the
   file first. The menu itself never said how to use it; the three rotation pages never mentioned
   that holding opens the menu at all.
+- **TFT: `drawFooter()` (firmware version + battery) removed entirely**, on every screen it was
+  on - battery is already always shown in the unified top bar now, and the version number wasn't
+  worth a dedicated row on its own.
 
 ## 2026-12-08
 
