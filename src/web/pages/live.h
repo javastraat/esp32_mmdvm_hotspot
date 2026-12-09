@@ -13,6 +13,14 @@
  * redrawn in the browser from the same data (/api/dmr-activity) instead of mirroring pixels —
  * so it looks sharp at any size and also works on OLED-only boards, which have no map today.
  * Layout mirrors drawCallView() in src/display/tft_display.cpp.
+ *
+ * The world map is one SVG path per country (WORLDMAP_SVG_COUNTRIES, ISO alpha-2 -> path):
+ * drawing them all together is both the land fill and the borders (a shared edge between two
+ * countries reads as a line), and the caller's own country can be redrawn on top, highlighted,
+ * while a call is in progress. The country-bounding-box zoom extension (so a large/split country
+ * like Alaska or Russia isn't cut off when zoomed) is the same idea too. Technique from
+ * fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce),
+ * independently built for his own /live page - credited here with thanks.
  */
 
 #ifndef WEB_LIVE_H
@@ -43,7 +51,6 @@ String getLivePageHTML()
   html += ".live-body{display:flex;gap:12px;flex-wrap:wrap;min-height:64vh}";
   html += ".live-map-card{display:flex;flex-direction:column;flex:3 1 480px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:10px;min-width:280px}";
   html += "#live-map{flex:1;min-height:0;width:100%;display:block;background:#0b1620;border-radius:4px}";
-  html += "#live-map path{fill:#2d4b5a}";
   html += "#live-route{margin-top:8px;font-size:0.95em;color:var(--text-secondary)}";
   html += ".live-fs-btn{background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-primary);border-radius:6px;padding:4px 10px;cursor:pointer}";
   // Right sidebar: recent-callers feed (narrow column, so a stacked list reads better than a table)
@@ -87,9 +94,17 @@ String getLivePageHTML()
   html += "<div class='live-body'>";
   html += "<div class='live-map-card'>";
   html += "<svg id='live-map' viewBox='" + String(WORLDMAP_SVG_VIEWBOX) + "' preserveAspectRatio='xMidYMid meet'>";
-  html += "<path d='" + String(WORLDMAP_SVG_PATH) + "' fill-rule='evenodd'/>";
-  html += "<path id='live-borders' d='" + String(WORLDMAP_SVG_BORDERS) + "' fill='none' stroke='rgba(255,255,255,0.22)' stroke-width='0.15'/>";
-  html += "<g id='live-arc'></g>";
+  html += "<path id='live-land' fill='#2d4b5a' fill-rule='evenodd' stroke='rgba(255,255,255,0.22)' stroke-width='0.15' vector-effect='non-scaling-stroke'/>";
+  html += "<path id='live-hl' fill-rule='evenodd' stroke-width='1.4' vector-effect='non-scaling-stroke' style='opacity:0;transition:opacity 0.8s'/>";
+  // Up to 3 persistent segments (a dateline-crossing arc needs more than one) - kept as the same
+  // elements across polls (only their 'd' is updated, never recreated), so the traveling "packet"
+  // dot's <mpath> below can keep following segment 0 without losing its reference each poll tick.
+  html += "<g id='live-arc'>";
+  html += "<path id='live-arc-0'/><path id='live-arc-1'/><path id='live-arc-2'/>";
+  html += "</g>";
+  html += "<circle id='live-pkt' r='0' fill='#fff'>";
+  html += "<animateMotion id='live-pkt-motion' dur='1.8s' repeatCount='indefinite' rotate='auto'><mpath href='#live-arc-0'/></animateMotion>";
+  html += "</circle>";
   html += "<circle id='live-own-dot' r='1.8' fill='#2ecc71' visibility='hidden'></circle>";
   html += "<circle id='live-caller-pulse' r='3' fill='none' stroke='#e67e22' stroke-width='0.6' visibility='hidden'></circle>";
   html += "<circle id='live-caller-dot' r='1.8' fill='#e67e22' visibility='hidden'></circle>";
@@ -118,6 +133,56 @@ String getLivePageHTML()
   html += "<script>";
   html += getCountryFlagJS();
 
+  // World map: one path per country (ISO alpha-2 -> path). Concatenated together once at load,
+  // it's both the land fill and the borders (a shared edge between two countries reads as a
+  // line) - and any one country's own path can be redrawn on top, highlighted. Technique from
+  // fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
+  html += "var countryPaths=" + String(WORLDMAP_SVG_COUNTRIES) + ";";
+  html += "(function(){ var all=''; for(var k in countryPaths) all+=countryPaths[k]; document.getElementById('live-land').setAttribute('d',all); })();";
+  html += "function lightCountry(country,isRf){";
+  html += "  var hl=document.getElementById('live-hl');";
+  html += "  var iso=window.countryISO && countryISO[country];";
+  html += "  var d=iso && countryPaths[iso];";
+  html += "  if(d){";
+  html += "    hl.setAttribute('d',d);";
+  html += "    var col=isRf?'#28a745':'#e67e22';";
+  html += "    hl.setAttribute('fill',col); hl.setAttribute('fill-opacity','0.24');";
+  html += "    hl.setAttribute('stroke',col); hl.setAttribute('stroke-opacity','0.85');";
+  html += "    hl.style.opacity='1';";
+  html += "  } else hl.style.opacity='0';";
+  html += "}";
+  // Bounding box of a country's significant pieces (>=20% of its largest piece's area), shifted by
+  // whole-world-width steps to sit next to lonRef - so a split/wrapping country (Alaska, Russia)
+  // isn't cut off when the camera zooms to it. Same idea as Fernando's countryBox().
+  html += "function countryBox(country,lonRef){";
+  html += "  var iso=window.countryISO && countryISO[country];";
+  html += "  var d=iso && countryPaths[iso];";
+  html += "  if(!d) return null;";
+  html += "  var re=/M([^M]*)Z/g, m, polys=[], big=0;";
+  html += "  while((m=re.exec(d))){";
+  html += "    var n=m[1].match(/-?\\d+\\.?\\d*/g);";
+  html += "    if(!n||n.length<4) continue;";
+  html += "    var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,area=0,px=null,py=null,fx=0,fy=0;";
+  html += "    for(var i=0;i+1<n.length;i+=2){";
+  html += "      var x=+n[i], y=+n[i+1];";
+  html += "      if(px===null){ fx=x; fy=y; } else area += px*y - x*py;";
+  html += "      px=x; py=y;";
+  html += "      if(x<minX)minX=x; if(y<minY)minY=y; if(x>maxX)maxX=x; if(y>maxY)maxY=y;";
+  html += "    }";
+  html += "    area += px*fy - fx*py; area = Math.abs(area)/2;";
+  html += "    if(area>big) big=area;";
+  html += "    polys.push([area,[minX,minY,maxX,maxY]]);";
+  html += "  }";
+  html += "  var box=null;";
+  html += "  polys.forEach(function(p){";
+  html += "    if(p[0] < big*0.2) return;";
+  html += "    var b=p[1], k=Math.round((lonRef-(b[0]+b[2])/2)/360)*360;";
+  html += "    box = box ? [Math.min(box[0],b[0]+k), Math.min(box[1],b[1]), Math.max(box[2],b[2]+k), Math.max(box[3],b[3])]";
+  html += "              : [b[0]+k, b[1], b[2]+k, b[3]];";
+  html += "  });";
+  html += "  return box;";
+  html += "}";
+
   // Great-circle arc: same vector-slerp sampling as drawGreatCircle() in tft_display.cpp,
   // split into separate segments across the +/-180 longitude seam
   html += "function greatCircleSegments(lat1,lon1,lat2,lon2){";
@@ -145,20 +210,40 @@ String getLivePageHTML()
   // apparent pixel size is proportional to how many degrees the current viewBox spans — scale them
   // down by (currentSpan / fullWorldSpan) so a zoomed-in view doesn't blow a 1.8deg dot up to 75px.
   html += "function zoomScale(){ return curViewBox[2]/dvb[2]; }";
-  html += "function updateArc(ownLat,ownLon,callerLat,callerLon,live){";
-  html += "  var g=document.getElementById('live-arc'); g.innerHTML='';";
-  html += "  if(ownLat===null||ownLon===null||callerLat===null||callerLon===null) return;";
+  html += "var ARC_SEGS=3;";
+  // rf=true: our own radio is the source, so the packet travels outward (own -> caller, TX).
+  // rf=false: the network/caller is the source, so it travels inward (caller -> own, RX) - just
+  // segment 0's point order reversed; the visual dashed line looks the same either way.
+  html += "var lastArcSig=null;";
+  html += "function updateArc(ownLat,ownLon,callerLat,callerLon,live,rf){";
+  html += "  var pkt=document.getElementById('live-pkt');";
+  html += "  if(ownLat===null||ownLon===null||callerLat===null||callerLon===null){";
+  html += "    for(var i=0;i<ARC_SEGS;i++) document.getElementById('live-arc-'+i).removeAttribute('d');";
+  html += "    pkt.setAttribute('r',0); lastArcSig=null;";
+  html += "    return;";
+  html += "  }";
   html += "  var segs=greatCircleSegments(ownLat,ownLon,callerLat,callerLon);";
-  html += "  var sc=zoomScale(), sw=0.6*sc, d1=2*sc, d2=1.5*sc;";
-  html += "  for(var i=0;i<segs.length;i++){";
-  html += "    if(segs[i].length<2) continue;";
-  html += "    var pl=document.createElementNS(SVGNS,'polyline');";
-  html += "    pl.setAttribute('points',segs[i].join(' '));";
-  html += "    pl.setAttribute('fill','none');";
-  html += "    pl.setAttribute('stroke', live?'#e67e22':'#8a6a3a');";
-  html += "    pl.setAttribute('stroke-width',sw);";
-  html += "    pl.setAttribute('stroke-dasharray',d1+','+d2);";
-  html += "    g.appendChild(pl);";
+  html += "  var sc=zoomScale(), sw=0.6*sc, d1=2*sc, d2=1.5*sc, seg0d=null;";
+  html += "  for(var i=0;i<ARC_SEGS;i++){";
+  html += "    var seg=segs[i], el=document.getElementById('live-arc-'+i);";
+  html += "    if(!seg || seg.length<2){ el.removeAttribute('d'); continue; }";
+  html += "    var pts=seg.slice(); if(i===0 && !rf) pts.reverse();";
+  html += "    var dAttr='M'+pts.join('L'); el.setAttribute('d',dAttr);";
+  html += "    if(i===0) seg0d=dAttr;";
+  html += "    el.setAttribute('fill','none');";
+  html += "    el.setAttribute('stroke', live?'#e67e22':'#8a6a3a');";
+  html += "    el.setAttribute('stroke-width',sw);";
+  html += "    el.setAttribute('stroke-dasharray',d1+','+d2);";
+  html += "  }";
+  html += "  pkt.setAttribute('r', (segs[0]&&segs[0].length>=2) ? 1.1*sc : 0);";
+  html += "  pkt.setAttribute('fill', live?'#fff':'#c9b89a');";
+  // Only restart the packet's trip when the arc genuinely changes (a new call, or own/caller moved) -
+  // not on every ~1s poll of the same ongoing call, which would reset it before the 1.8s lap ever
+  // finishes (always stuck around the 1000/1800 ~= 55% mark)
+  html += "  if(seg0d && seg0d!==lastArcSig){";
+  html += "    lastArcSig=seg0d;";
+  html += "    var motion=document.getElementById('live-pkt-motion');";
+  html += "    if(motion.beginElement) try{ motion.beginElement(); }catch(e){}";
   html += "  }";
   html += "}";
 
@@ -177,10 +262,14 @@ String getLivePageHTML()
   html += "  var va=toVec(lat1,lon1), vb=toVec(lat2,lon2);";
   html += "  return Math.acos(Math.max(-1,Math.min(1, va[0]*vb[0]+va[1]*vb[1]+va[2]*vb[2])))*180/Math.PI;";
   html += "}";
-  html += "function computeZoomBox(ownLat,ownLon,callerLat,callerLon){";
+  html += "function computeZoomBox(ownLat,ownLon,callerLat,callerLon,country){";
   html += "  var lon2=callerLon; if(Math.abs(lon2-ownLon)>180) lon2 += (lon2<ownLon?360:-360);";
   html += "  var minX=Math.min(ownLon,lon2), maxX=Math.max(ownLon,lon2);";
   html += "  var minY=Math.min(-ownLat,-callerLat), maxY=Math.max(-ownLat,-callerLat);";
+  // Include the caller's whole country (its significant pieces), not just the two points - a large
+  // or date-line-split country (Alaska, Russia) would otherwise get its top cut off when zoomed in
+  html += "  var cb=countryBox(country,lon2);";
+  html += "  if(cb){ minX=Math.min(minX,cb[0]); minY=Math.min(minY,cb[1]); maxX=Math.max(maxX,cb[2]); maxY=Math.max(maxY,cb[3]); }";
   html += "  var cx=(minX+maxX)/2, cy=(minY+maxY)/2;";
   // Both the longitude gap and the latitude gap must fit inside the box — deriving spanY from
   // spanX alone (ignoring the actual lat delta) can leave a point outside the box vertically when
@@ -202,17 +291,17 @@ String getLivePageHTML()
   html += "    var sc=zoomScale();";
   html += "    var od=document.getElementById('live-own-dot'); if(od) od.setAttribute('r',1.8*sc);";
   html += "    var cd=document.getElementById('live-caller-dot'); if(cd) cd.setAttribute('r',1.8*sc);";
-  html += "    var bd=document.getElementById('live-borders'); if(bd) bd.setAttribute('stroke-width',0.15*sc);";
+  html += "    var pk=document.getElementById('live-pkt'); if(pk && +pk.getAttribute('r')>0) pk.setAttribute('r',1.1*sc);";
   html += "    if(t<1){ zoomAnim=requestAnimationFrame(step); } else { zoomAnim=null; }";
   html += "  }";
   html += "  zoomAnim=requestAnimationFrame(step);";
   html += "}";
-  html += "function updateZoom(ownLat,ownLon,callerLat,callerLon,key){";
+  html += "function updateZoom(ownLat,ownLon,callerLat,callerLon,key,country){";
   html += "  if(key===zoomKey) return;";
   html += "  zoomKey=key;";
   html += "  if(ownLat===null||ownLon===null||callerLat===null||callerLon===null||callerLat===undefined){ setViewBoxTarget(dvb.slice()); return; }";
   html += "  var sep=angularSepDeg(ownLat,ownLon,callerLat,callerLon);";
-  html += "  setViewBoxTarget(sep<=ZOOM_THRESHOLD_DEG ? computeZoomBox(ownLat,ownLon,callerLat,callerLon) : dvb.slice());";
+  html += "  setViewBoxTarget(sep<=ZOOM_THRESHOLD_DEG ? computeZoomBox(ownLat,ownLon,callerLat,callerLon,country) : dvb.slice());";
   html += "}";
 
   html += "function fmtSec(s) { return Math.floor(s/60)+':'+(s%60<10?'0':'')+(s%60); }";
@@ -308,9 +397,10 @@ String getLivePageHTML()
   html += "      var distKm=Math.round(angularSepDeg(ownLat,ownLon,callerLat,callerLon)*Math.PI/180*6371);";
   html += "      routeEl.textContent += ' · ≈'+distKm.toLocaleString()+' km';";
   html += "    }";
-  html += "    updateArc(ownLat,ownLon,callerLat,callerLon,live);";
+  html += "    updateArc(ownLat,ownLon,callerLat,callerLon,live,!empty && !!cur.rf);";
+  html += "    lightCountry(empty ? '' : (cur.country||''), !empty && !!cur.rf);";
   html += "    var zkey = empty ? 'empty' : (live ? ('L:'+(cur.callsign||'')+':'+(cur.tg||'')+':'+(cur.dest||'')) : ('H:'+(cur.time||'')));";
-  html += "    updateZoom(ownLat,ownLon,callerLat,callerLon,zkey);";
+  html += "    updateZoom(ownLat,ownLon,callerLat,callerLon,zkey,empty?'':(cur.country||''));";
   html += "    renderLiveHistory(d.history);";
   html += "  }).catch(function(){}).then(function(){ clearTimeout(to); setTimeout(pollLive,1000); });";
   html += "}";

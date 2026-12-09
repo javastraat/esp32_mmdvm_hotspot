@@ -504,36 +504,21 @@ static void currentAirState(bool &live, bool &fromRf) {
   fromRf = call.active && !call.fromNetwork;
 }
 
-// Top bar of the normal screens. withBadge = also show TX / IDLE / OFFLINE (status and system
-// screens), so a call is visible while browsing.
-static void drawHeader(const String &title, bool withBadge = false) {
+// Top bar, the same on every screen except the left text (a page title here; the call screen
+// prints the station callsign instead via the same layout) - state badge (TX / IDLE / OFFLINE),
+// battery and status icons always shown, so they're visible no matter which screen you're on.
+static void drawHeader(const String &title) {
   g->drawFastHLine(0, 20, g->width(), RGB565(30, 55, 70));   // page colour + divider, like the call screen
-  int maxChars = 18;
-  if (withBadge) {
-    bool live, fromRf;
-    currentAirState(live, fromRf);
-    maxChars = max(1, (drawStateBadge(live, fromRf, true) - 12) / 12);
-  }
+  bool live, fromRf;
+  currentAirState(live, fromRf);
+  int16_t badgeX = drawStateBadge(live, fromRf, true);
+  int maxChars = max(1, (badgeX - 12) / 12);
   g->setTextColor(RGB565_WHITE);
   g->setTextSize(2);
   g->setCursor(6, 3);
   g->print(title.length() > (unsigned)maxChars ? title.substring(0, maxChars) : title);
-  // Time (from NTP) right
-  struct tm t;
-  if (getLocalTime(&t, 0)) {
-    char buf[6];
-    snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
-    g->setCursor(g->width() - 5 * 12 - 6, 3);
-    g->print(buf);
-  }
-}
-
-static void drawFooter() {
-  g->setTextSize(1);
-  g->setTextColor(C_DIM);
-  g->setCursor(6, g->height() - 11);
-  g->print(firmwareVersion);
-  drawBattery(g->width() - 6, g->height() - 11);
+  int16_t batteryLeft = drawBattery(g->width() - 6, 7);
+  drawStatusIcons(batteryLeft - 6, 3);
 }
 
 static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {
@@ -550,7 +535,7 @@ static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {
 static void drawStatusPage() {
   g->fillScreen(C_BG);
   String title = userCallsign.length() ? userCallsign : String("NOCALL");
-  drawHeader(title, true);
+  drawHeader(title);
 
   // DMR network
   g->setTextSize(1);
@@ -611,14 +596,14 @@ static void drawStatusPage() {
     g->setCursor(6, 138);
     g->print(hotspotLocation.substring(0, 50));
   }
-  drawFooter();
+  centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
   flush();
 }
 
 // Page 3: system
 static void drawSystemPage() {
   g->fillScreen(C_BG);
-  drawHeader("SYSTEM", true);
+  drawHeader("SYSTEM");
   unsigned long up = millis() / 1000;
   char upBuf[24];
   snprintf(upBuf, sizeof(upBuf), "%lud %02lu:%02lu:%02lu", up / 86400, (up / 3600) % 24, (up / 60) % 60, up % 60);
@@ -645,7 +630,6 @@ static void drawSystemPage() {
     y += 16;
   }
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -775,17 +759,18 @@ struct CallView {
   String   dest;
 };
 
+static void drawPageDots();   // defined with the page-rotation state below; called from drawCallView()
+                                // too, so the dots still show when a live call takes over the screen
+                                // directly (drawVoiceActivityScreen()), bypassing drawPage()
+
 static void drawCallView(const CallView &v, int pulse) {
   g->fillScreen(C_BG);
 
-  // Top bar (page colour + divider): own callsign, state badge (TX / IDLE / OFFLINE, Pi-Star style), battery
-  g->drawFastHLine(0, 20, g->width(), C_GRID);
+  // Top bar: same as every other screen (drawHeader()), just with the station callsign as the
+  // left text instead of a page title.
   String station = (userCallsign.length() ? userCallsign : String("NOCALL"));
   station.toUpperCase();
-  int16_t badgeX = drawStateBadge(v.live, v.fromRf, true);
-  printFit(station, 6, 3, 2, RGB565_WHITE, max(1, (badgeX - 12) / 12));   // never under the badge
-  int16_t batteryLeft = drawBattery(g->width() - 6, 7);
-  drawStatusIcons(batteryLeft - 6, 3);
+  drawHeader(station);
 
   // Map, own position (green), caller country (orange; pulsing only when live), arc
   drawWorldMap();
@@ -856,6 +841,8 @@ static void drawCallView(const CallView &v, int pulse) {
   g->setTextColor(C_DIM);
   g->setCursor(42, g->height() - 11);
   g->print("ESP32 MMDVM Hotspot - PD2EMC & PD8JO");
+  drawPageDots();   // drawn here (not just in drawPage()) so it still shows when a live call takes
+                     // over the screen directly via drawVoiceActivityScreen(), bypassing drawPage()
   flush();
 }
 
@@ -901,7 +888,7 @@ static String agoText(uint32_t secs) {
 // Page 1: recent calls (history list, on-device version of the web "Last 15 Calls")
 static void drawRecentCallsPage() {
   g->fillScreen(C_BG);
-  drawHeader("RECENT", true);   // "RECENT CALLS" gets cut off by the TX/RX badge
+  drawHeader("RECENT");   // "RECENT CALLS" gets cut off by the TX/RX badge
 
   // 5 rows in text size 2 (fewer but readable from a distance):
   //   callsign | first name | TG (right-aligned) | age (right-aligned)
@@ -949,7 +936,7 @@ static void drawRecentCallsPage() {
       y += 26;
     }
   }
-  drawFooter();
+  centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
   flush();
 }
 
@@ -965,7 +952,6 @@ static void drawPocsagScreen(const PocsagTxInfo &pg) {
     if (from >= (int)pg.message.length()) break;
     printFit(pg.message.substring(from, from + 26), 6, 56 + line * 18, 2, RGB565_WHITE, 26);
   }
-  drawFooter();
   flush();
 }
 
@@ -977,7 +963,6 @@ static void drawProgressScreen(const char *title, int percent, const char *note)
   g->drawRoundRect(20, 100, g->width() - 40, 18, 4, C_MUTED);
   g->fillRoundRect(22, 102, (g->width() - 44) * percent / 100, 14, 3, C_GREEN);
   centerText(note, 130, 1, C_MUTED);
-  drawFooter();
   flush();
 }
 
@@ -986,7 +971,6 @@ static void drawMessageScreen(const char *title, const char *l1, const char *l2)
   drawHeader(title);
   centerText(l1, 60, 2, RGB565_WHITE);
   centerText(l2, 96, 1, C_MUTED);
-  drawFooter();
   flush();
 }
 
@@ -1091,7 +1075,7 @@ static String menuLabel(int i) {
 
 static void drawMenuPage() {
   g->fillScreen(C_BG);
-  drawHeader("MENU", true);
+  drawHeader("MENU");
   if (menuIndex < menuTop) menuTop = menuIndex;           // keep the selection in view
   if (menuIndex >= menuTop + MENU_ROWS) menuTop = menuIndex - MENU_ROWS + 1;
   const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
@@ -1110,13 +1094,13 @@ static void drawMenuPage() {
     g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
     g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
   }
-  drawFooter();
+  centerText("Push=select  Hold=close", g->height() - 11, 1, C_DIM);
   flush();
 }
 
 static void drawAboutPage() {
   g->fillScreen(C_BG);
-  drawHeader("ABOUT", true);
+  drawHeader("ABOUT");
   int16_t y = 30;
   centerText("ESP32 MMDVM Hotspot", y, 2, RGB565_WHITE);     y += 20;
   centerText("PD2EMC & PD8JO", y, 1, C_ORANGE);               y += 14;
@@ -1127,7 +1111,6 @@ static void drawAboutPage() {
   centerText("esp32_mmdvm_hotspot", y, 1, C_DIM);             y += 18;
   centerText("73!", y, 1, C_GREEN);
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -1143,7 +1126,7 @@ static String fmtDur(uint32_t s) {
 static void drawTodayPage() {
   DmrTodayStats d = getDmrToday();
   g->fillScreen(C_BG);
-  drawHeader("TODAY", true);
+  drawHeader("TODAY");
   g->setTextSize(1);
   auto row = [&](int y, const char *k, const String &v, uint16_t c) {
     g->setTextColor(C_DIM); g->setCursor(8, y); g->print(k);
@@ -1162,7 +1145,7 @@ static void drawTodayPage() {
     g->fillRoundRect(80, y, max(w, 3), 8, 2, C_GREEN);
     printFit(String(d.tgCalls[i]), 236, y, 1, C_MUTED, 6);
   }
-  drawFooter();
+  centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
   flush();
 }
 
@@ -1171,7 +1154,7 @@ static void drawRadioPage() {
   extern uint32_t dmrRxFreq, dmrTxFreq, userDmrId;
   extern uint8_t dmrColorCode;
   g->fillScreen(C_BG);
-  drawHeader("RADIO SETUP", false);
+  drawHeader("RADIO SETUP");
   auto mhz = [](uint32_t hz) { char b[16]; snprintf(b, sizeof(b), "%lu.%04lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 100)); return String(b); };
   bool simplex = dmrRxFreq == dmrTxFreq;
   auto row = [&](int y, const char *k, const String &v, uint8_t size, uint16_t c) {
@@ -1188,7 +1171,6 @@ static void drawRadioPage() {
   row(y + 22, "Time slot",  simplex ? String("2") : String("1 or 2"), 2, RGB565_WHITE);
   row(y + 44, "Your ID",    String(userDmrId) + "  " + (userCallsign.length() ? userCallsign : String("NOCALL")), 1, C_MUTED);
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -1323,7 +1305,7 @@ static void drawWifiSaved() {
   int slots[WIFI_SLOT_COUNT];
   int n = wifiSaved(slots);
   g->fillScreen(C_BG);
-  drawHeader("WI-FI", true);
+  drawHeader("WI-FI");
   bool sta = WiFi.status() == WL_CONNECTED;
   int rows = n + 1, top = listTop(wifiSel, rows);
   for (int i = top; i < rows && i < top + LIST_ROWS; i++) {
@@ -1349,13 +1331,12 @@ static void drawWifiSaved() {
   if (wifiSwitchFailed && wifiConnecting < 0) { hint = "did not connect: back to the usual order"; hc = C_ORANGE; }
   if (wifiNote.length() && millis() < wifiNoteUntil) { hint = wifiNote; hc = C_GREEN; }
   centerText(hint, g->height() - 24, 1, hc);
-  drawFooter();
   flush();
 }
 
 static void drawWifiScan() {
   g->fillScreen(C_BG);
-  drawHeader("NETWORKS", true);
+  drawHeader("NETWORKS");
   if (wifiScanning || scanCount < 0) {
     centerText("Searching...", 70, 2, C_ORANGE);
     centerText("a few seconds", 96, 1, C_DIM);
@@ -1387,7 +1368,6 @@ static void drawWifiScan() {
     }
   }
   centerText("push: join   hold: back", g->height() - 24, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -1455,7 +1435,7 @@ static void wifiJoin(const char *ssid, const char *pass) {   // connect only; sa
 static void drawWifiKeys() {
   bool name = kbTarget == 1;
   g->fillScreen(C_BG);
-  drawHeader(name ? "NAME" : "PASSWORD", false);
+  drawHeader(name ? "NAME" : "PASSWORD");
   if (name) printFit("Name for slot " + String(slotSel) + " (" + kbSsid + ")", 6, 24, 1, C_MUTED, 52);
   else if (tryFailed) printFit("Did not connect: check the password", 6, 24, 1, C_ORANGE, 52);
   else if (kbTooShort) printFit("A Wi-Fi password has at least 8 characters", 6, 24, 1, C_ORANGE, 52);
@@ -1496,7 +1476,7 @@ static void drawWifiKeys() {
 // "Save to": the 6 slots with their name and the network in them now
 static void drawWifiSlots() {
   g->fillScreen(C_BG);
-  drawHeader("SAVE TO", false);
+  drawHeader("SAVE TO");
   printFit("Connected to " + String(kbSsid) + " - save in slot:", 6, 24, 1, C_GREEN, 52);
   bool sta = WiFi.status() == WL_CONNECTED;
   for (int i = 0; i < WIFI_SLOT_COUNT; i++) {
@@ -1513,20 +1493,18 @@ static void drawWifiSlots() {
   bool replaces = wifiSlotUsed(wifiSlotSsid[slotSel]) && wifiSlotSsid[slotSel] != kbSsid;
   centerText(replaces ? String("replaces " + wifiSlotSsid[slotSel] + "   hold: don't save") : String("push: choose   hold: don't save"),
              g->height() - 24, 1, replaces ? C_ORANGE : C_DIM);
-  drawFooter();
   flush();
 }
 
 static void drawWifiTrying() {
   g->fillScreen(C_BG);
-  drawHeader("WI-FI", true);
+  drawHeader("WI-FI");
   centerText("Connecting to", 46, 1, C_MUTED);
   String name = kbSsid;
   centerText(name.length() > 25 ? name.substring(0, 25) : name, 62, 2, RGB565_WHITE);
   int dots = (millis() / 400) % 4;
   for (int i = 0; i < 3; i++) g->fillCircle(g->width() / 2 - 12 + i * 12, 96, 3, i < dots ? C_GREEN : C_ICON_OFF);
   centerText("then you choose the slot and name", 116, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -1562,7 +1540,7 @@ static void drawQrPage() {
   qrSize = 0;
   esp_qrcode_generate(&cfg, url.c_str());
   g->fillScreen(C_BG);
-  drawHeader("WEB PAGE", false);
+  drawHeader("WEB PAGE");
   if (qrSize > 0) {
     int scale = min(4, 130 / (qrSize + 4));
     int side = (qrSize + 4) * scale, x0 = 8, y0 = 26;
@@ -1582,7 +1560,6 @@ static void drawQrPage() {
     if (ap) { g->setTextColor(C_ORANGE); g->setCursor(tx, 112); g->print("Join its Wi-Fi first"); }
   }
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -1621,7 +1598,7 @@ static void drawFirmwarePage() {
   DeviceFwState st = deviceFwState();
   bool beta = firmwareVersion.indexOf("_BETA") != -1;
   g->fillScreen(C_BG);
-  drawHeader("FIRMWARE UPDATE", true);
+  drawHeader("FIRMWARE UPDATE");
   auto row = [&](int y, const char *k, const String &v, uint16_t c) {
     g->setTextSize(1); g->setTextColor(C_MUTED); g->setCursor(8, y); g->print(k);
     printFit(v, 90, y, 1, c, 37);
@@ -1669,7 +1646,6 @@ static void drawFirmwarePage() {
     centerText("Keep the power on during the update", 100, 1, C_DIM);
     if (hint.length()) centerText(hint, g->height() - 24, 1, C_DIM);
   }
-  drawFooter();
   flush();
 }
 
@@ -1712,7 +1688,7 @@ static bool modeActiveConnected() {
 static void drawModePage() {
   modeBuild();
   g->fillScreen(C_BG);
-  drawHeader("MODE", true);
+  drawHeader("MODE");
   if (modeSel < modeTop) modeTop = modeSel;                 // keep the selection in view
   if (modeSel >= modeTop + MODE_ROWS) modeTop = modeSel - MODE_ROWS + 1;
   const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
@@ -1743,7 +1719,6 @@ static void drawModePage() {
   if (mmdvmModeSwitching()) printFit("switching...", 12, g->height() - 24, 1, C_ORANGE, 50);
   else if (mmdvmCoreStats.lastSwitchError[0]) printFit(mmdvmCoreStats.lastSwitchError, 12, g->height() - 24, 1, C_ORANGE, 50);
   else centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
-  drawFooter();
   flush();
 }
 
@@ -1806,7 +1781,7 @@ static void drawYsfPage() {
   const YsfDirData *d = ysfDirData();
   switch (ysfView) {
     case YV_GROUPS: {
-      drawHeader("COUNTRY", true);
+      drawHeader("COUNTRY");
       if (!d) { centerText(ysfDirStateText(), 70, 1, C_MUTED); break; }
       int n = d->groupCount;
       int first = max(0, min(ysfGroupSel - 3, n - 6));
@@ -1818,7 +1793,7 @@ static void drawYsfPage() {
       break;
     }
     case YV_LIST: {
-      drawHeader(ysfListKind == 1 ? String("YSF FAVS") : ysfListKind == 2 ? String("YSF ") + ysfListCc : String("YSF ALL"), true);
+      drawHeader(ysfListKind == 1 ? String("YSF FAVS") : ysfListKind == 2 ? String("YSF ") + ysfListCc : String("YSF ALL"));
       if (!d) { centerText(ysfDirStateText(), 70, 1, C_MUTED); break; }
       if (d != ysfListFor) ysfBuildList();
       if (!ysfListCount) { centerText(ysfListKind == 1 ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
@@ -1837,7 +1812,7 @@ static void drawYsfPage() {
       break;
     }
     default: {
-      drawHeader("YSF", true);
+      drawHeader("YSF");
       String state = ysfSettings.reflName[0] ? String(ysfSettings.reflName) + "  -  " + ysfLinkStateName(ysfLinkState())
                                              : String("No reflector linked");
       if (mmdvmActiveMode != MMDVM_MODE_YSF) state += "  (YSF not active)";
@@ -1856,8 +1831,22 @@ static void drawYsfPage() {
       break;
     }
   }
-  drawFooter();
   flush();
+}
+
+// Small dot row at the very bottom of the screen, showing which of the PAGE_COUNT rotation pages
+// (call/last-heard, Recent Calls, Today, Status) is currently shown - a carousel-style indicator.
+static void drawPageDots() {
+  const int16_t r = 2, gap = 9;
+  int16_t x = (g->width() - (PAGE_COUNT - 1) * gap) / 2;
+  int16_t y = g->height() - 20;   // its own clear row, above the footer text (height-11) - at
+                                    // height-4 they sat right inside the footer's text row, same
+                                    // horizontal centre as the hint text, effectively camouflaged
+  for (int i = 0; i < PAGE_COUNT; i++) {
+    if (i == page) g->fillCircle(x, y, r, RGB565_WHITE);
+    else g->drawCircle(x, y, r - 1, C_DIM);
+    x += gap;
+  }
 }
 
 static void drawPage() {
@@ -1877,15 +1866,19 @@ static void drawPage() {
   }
   switch (page) {
     case 0: {                                             // main: live call, or last heard
+      // drawCallScreen()/drawLastHeardPage() already draw the dots themselves (see drawCallView()),
+      // since this same page is also reached directly from drawVoiceActivityScreen()
       DmrCallInfo call = getDmrCallInfo();
       if (call.active) drawCallScreen(call, pulsePhase);
       else drawLastHeardPage();
-      break;
+      return;
     }
     case 1:  drawRecentCallsPage(); break;
     case 2:  drawTodayPage(); break;
     default: drawStatusPage(); break;
   }
+  drawPageDots();
+  flush();   // each page above already flushed; harmless to flush again with the dots included
 }
 
 // ---- Battery reporting (web + MQTT) ------------------------------------------------------------

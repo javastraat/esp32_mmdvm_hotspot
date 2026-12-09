@@ -11,9 +11,18 @@ for what's actually running, and the Firmware page for an update check.
   from the same data `/api/dmr-activity` already carries, instead of mirroring the TFT/OLED
   framebuffer. Sharper than a bitmap mirror at any screen size, and it brings the map to
   OLED-only boards for the first time (they have no map on-device today).
-  - World map is now a generated SVG outline (`tools/make_worldmap.py` + Natural Earth data),
-    not the TFT's small fixed-resolution 1-bit bitmap - crisp at any zoom level. Country borders
-    added too, web-only (the TFT's screen is too small for the extra detail to read).
+  - World map is now generated (`tools/make_worldmap.py` + Natural Earth data) as one SVG path
+    per country (ISO alpha-2 -> path), not the TFT's small fixed-resolution 1-bit bitmap - crisp
+    at any zoom level, web-only (the TFT's screen is too small for the extra detail to read).
+    Drawing every country's path together is both the land fill and the borders (a shared edge
+    between two countries reads as a line).
+  - **The caller's own country lights up (filled + outlined) while a call is in progress**, and
+    the auto-zoom's bounding box now includes the caller's whole country (its significant pieces,
+    shifted across the date line as needed) instead of just the two arc endpoints, so a large or
+    split country (Alaska, Russia) doesn't get its top cut off when zoomed in. Technique from
+    **fernandofatech's Community Edition fork** (github.com/fernandofatech/esp32-mmdvm-hotspot-ce)
+    - he built the same idea independently for his own `/live` page; credited in
+      `tools/make_worldmap.py` and `live.h`.
   - Auto-zoom: when the hotspot and caller are close together (<14 degrees apart, roughly
     1500 km), the view zooms to fit both instead of showing two dots side by side on a
     whole-world map; farther-apart calls still show the full arc.
@@ -26,6 +35,23 @@ for what's actually running, and the Firmware page for an update check.
   - The country name -> lat/lon lookup used by the TFT's call screen moved out of its
     `BOARD_HAS_TFT`-gated code into `src/system/system_worldmap.cpp`, so it's usable from the
     (always-compiled) web handler too.
+- **TFT: one top bar, on every screen.** Previously the main call screen had its own custom top
+  bar (callsign, state badge, battery + status icons, no clock) while the other 18 screens used a
+  shared `drawHeader()` with a different layout (page title, badge only on some screens, a clock
+  instead of battery/icons). Unified into one `drawHeader()`: state badge, battery and status
+  icons always shown, and the only thing that varies is the left text - the station callsign on
+  the main screen, a short page title everywhere else.
+- **TFT: page-indicator dots**, one per rotation page (call/last-heard, Recent Calls, Today,
+  Status), the current one lit - idea seen on fernandofatech's CE fork screen. Two bugs found
+  getting them to actually show: they only fired from `drawPage()`, which a live call bypasses
+  entirely via `drawVoiceActivityScreen()`'s direct call into `drawCallView()` - moved into
+  `drawCallView()` itself so both paths draw them; and they first landed inside the footer's own
+  text row (same height, same horizontal centre as the hint text below), effectively camouflaged -
+  moved to their own clear row above the footer.
+- **TFT: discoverability hints added to the only four screens that had none** (Menu, Recent
+  Calls, Today, Status) - confirmed by grepping every existing "Push="/"Hold="/"turn:" hint in the
+  file first. The menu itself never said how to use it; the three rotation pages never mentioned
+  that holding opens the menu at all.
 
 ## 2026-12-08
 
