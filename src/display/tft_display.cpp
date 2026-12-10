@@ -1887,8 +1887,8 @@ static void drawBatteryPage() {
   switch (st) {
     case TFT_BATCAL_RUNNING: status = String(tftBatteryCalAuto() ? "Learning full charge... " : "Calibrating... ") +
                                       String(left) + " s (keep USB out)"; sc = C_ORANGE; break;
-    case TFT_BATCAL_DONE:    status = "Calibrated: full now reads 100 %"; sc = C_GREEN; break;
-    case TFT_BATCAL_REFUSED: status = "Refused: read " + String(lastRaw, 2) + " V - not full?"; sc = RGB565_RED; break;
+    case TFT_BATCAL_DONE:    status = "Calibrated"; sc = C_GREEN; break;
+    case TFT_BATCAL_REFUSED: status = "Refused: read " + String(lastRaw, 2) + " V - not full / too far off"; sc = RGB565_RED; break;
     case TFT_BATCAL_USB:     status = "Unplug USB first, then try again"; sc = RGB565_RED; break;
     default:                 status = "Learns 100 % by itself after a 3 h charge."; break;
   }
@@ -1958,16 +1958,22 @@ static void drawPage() {
 //    possible here: on USB the battery pin reads the charger, ~4.4 V, not the cell.)
 //  - By hand: "Battery is full" on the TFT menu's Battery page or the web System Info page (as
 //    LocalMesh's BATCAL FULL): taken as it is, not averaged - the user says it is full now.
-// Only a factor of 0.97..1.06 is accepted (else: not full, or USB was still in). Kept in its own NVS
-// namespace "hwcal" (bat_cal = factor, bat_src = 0 none / 1 by hand / 2 learned), so a factory reset
-// (which clears "mmdvm") keeps it - it belongs to the hardware.
+//  - Measured (web only, for DIY boards where the cell can be reached): the voltage a multimeter
+//    reads on the cell right now, on battery = factor meter / reading, at any charge level. The most
+//    exact one, so the automatic learning leaves it alone (until "Battery is full" or a reset).
+// From a full charge only a factor of 0.97..1.06 is accepted (else: not full, or USB was still in);
+// a multimeter value 0.90..1.10 (as LocalMesh). Kept in its own NVS namespace "hwcal" (bat_cal =
+// factor, bat_src = 0 none / 1 by hand / 2 learned / 3 measured), so a factory reset (which clears
+// "mmdvm") keeps it - it belongs to the hardware.
 static const float BAT_FULL_V = 4.15f;                    // = the 100 % point of batteryPercent()
-static const float BAT_CAL_MIN = 0.97f, BAT_CAL_MAX = 1.06f;
+static const float BAT_CAL_MIN = 0.97f, BAT_CAL_MAX = 1.06f;     // from a full charge
+static const float BAT_METER_MIN = 0.90f, BAT_METER_MAX = 1.10f; // from a multimeter (and any stored factor)
 static const unsigned long BAT_CAL_SETTLE_MS = 120000, BAT_CAL_SAMPLE_MS = 60000;   // 2 min settle, as the CE fork
 static const unsigned long BAT_LEARN_USB_MS = 3UL * 3600000UL;                       // 3 h on USB = charged
-static volatile uint8_t batCalRequest = 0;                // set by the web task: 1 = start, 2 = reset
+static volatile uint8_t batCalRequest = 0;                // set by the web task: 1 = start, 2 = reset, 3 = meter
+static volatile float   batCalMeterV = 0;                 // request 3: the multimeter reading (V)
 static volatile uint8_t batCalState = 0;                  // TFT_BATCAL_* (tft_display.h)
-static volatile uint8_t batCalSource = 0;                 // 0 none, 1 by hand, 2 learned
+static volatile uint8_t batCalSource = 0;                 // 0 none, 1 by hand, 2 learned, 3 measured
 static volatile float   batCalLastAvg = 0;                // raw average of the last attempt
 static bool batCalAuto = false;                           // the running measurement is the automatic one
 static unsigned long batCalSince = 0;
@@ -1999,7 +2005,7 @@ static void batteryCalibrationStep() {
       float f = p.getFloat("bat_cal", 1.0f);
       uint8_t src = p.getUChar("bat_src", 0);
       p.end();
-      if (f >= BAT_CAL_MIN && f <= BAT_CAL_MAX) { batteryCalFactor = f; batCalSource = src; }
+      if (f >= BAT_METER_MIN && f <= BAT_METER_MAX) { batteryCalFactor = f; batCalSource = src; }
     }
     lastUsb = onUsb;
     if (onUsb) usbSince = millis();                       // booted on USB: counts from boot
@@ -2013,7 +2019,7 @@ static void batteryCalibrationStep() {
     } else {
       bool longCharge = usbSince && millis() - usbSince >= BAT_LEARN_USB_MS;
       usbSince = 0;
-      if (longCharge && batCalState != TFT_BATCAL_RUNNING) {
+      if (longCharge && batCalState != TFT_BATCAL_RUNNING && batCalSource != 3) {   // measured: keep it
         batCalBegin(true);
         addLogMessage("[Battery] Unplugged after a full charge: learning this unit's 100 % (3 min)");
       }
@@ -2029,6 +2035,23 @@ static void batteryCalibrationStep() {
       addLogMessage("[Battery] Calibration reset to default (1.000)");
     } else if (onUsb) {
       batCalState = TFT_BATCAL_USB;
+    } else if (req == 3) {                                // multimeter: compare with a reading right now
+      float meter = batCalMeterV, sum = 0;
+      for (int i = 0; i < 8; i++) sum += batteryVoltsRaw();   // 8 x 16 ADC samples
+      float raw = sum / 8;
+      batCalLastAvg = raw;
+      float f = raw > 0 ? meter / raw : 0;
+      if (f >= BAT_METER_MIN && f <= BAT_METER_MAX) {
+        batCalSave(f, 3);
+        batCalState = TFT_BATCAL_DONE;
+        addLogMessage("[Battery] Calibrated from a multimeter: " + String(meter, 3) + " V, read " +
+                      String(raw, 3) + " V, factor " + String(f, 4));
+      } else {
+        batCalState = TFT_BATCAL_REFUSED;
+        addLogMessage("[Battery] Multimeter calibration refused: " + String(meter, 3) + " V vs " +
+                      String(raw, 3) + " V read, factor " + String(f, 4) + " outside " +
+                      String(BAT_METER_MIN, 2) + ".." + String(BAT_METER_MAX, 2));
+      }
     } else {
       batCalBegin(false);                                 // by hand: replaces an automatic one in progress
       addLogMessage("[Battery] Calibration started (battery full, on battery power)");
@@ -2063,6 +2086,7 @@ static void batteryCalibrationStep() {
 
 void tftBatteryCalStart() { batCalRequest = 1; }
 void tftBatteryCalReset() { batCalRequest = 2; }
+void tftBatteryCalMeter(float volts) { batCalMeterV = volts; batCalRequest = 3; }
 int  tftBatteryCalState(float &factor, float &lastRaw, int &secondsLeft) {
   factor = batteryCalFactor;
   lastRaw = batCalLastAvg;
@@ -2075,7 +2099,7 @@ int  tftBatteryCalState(float &factor, float &lastRaw, int &secondsLeft) {
 }
 bool tftBatteryCalAuto() { return batCalState == TFT_BATCAL_RUNNING && batCalAuto; }
 const char *tftBatteryCalSource() {
-  return batCalSource == 1 ? "by hand" : batCalSource == 2 ? "learned" : "none";
+  return batCalSource == 1 ? "by hand" : batCalSource == 2 ? "learned" : batCalSource == 3 ? "measured" : "none";
 }
 
 // ---- Battery reporting (web + MQTT) ------------------------------------------------------------

@@ -230,14 +230,21 @@ void registerAdminRoutes()
 
 #if BOARD_HAS_TFT
   // Battery calibration (System Info page, same as the TFT menu's Battery page): GET = status,
-  // POST action=full (the battery is full now, USB unplugged) or action=reset (back to 1.0)
+  // POST action=full (the battery is full now, USB unplugged), action=reset (back to 1.0) or
+  // action=measured&volts=4.07 (a multimeter reading of the cell, on battery - DIY boards)
   server.on("/api/battery-cal", HTTP_ANY, []()
             {
     if (server.method() == HTTP_POST) {
       String a = server.arg("action");
       if (a == "full") tftBatteryCalStart();
       else if (a == "reset") tftBatteryCalReset();
-      else { server.send(400, "application/json", "{\"error\":\"action must be full or reset\"}"); return; }
+      else if (a == "measured") {                        // multimeter reading of the cell, volts=4.07
+        float mv = server.arg("volts").toFloat();
+        if (mv < 3.0f || mv > 4.3f) { server.send(400, "application/json", "{\"error\":\"volts must be 3.00-4.30\"}"); return; }
+        tftBatteryCalMeter(mv);
+        a += " " + String(mv, 3) + " V";
+      }
+      else { server.send(400, "application/json", "{\"error\":\"action must be full, reset or measured\"}"); return; }
       addLogMessage("[Battery] Calibration " + a + " requested via web interface");
     }
     float v = 0, factor = 1, lastRaw = 0; int pct = 0, left = 0; bool usb = false;

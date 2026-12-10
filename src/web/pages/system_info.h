@@ -78,18 +78,28 @@ String getSystemInfoPageHTML()
       html += "<div style='font-size:0.85em;color:var(--text-secondary);margin-bottom:6px;'>The hotspot learns its own 100 % by itself when you unplug it after 3 hours or more on USB. To do it now: charge it full, unplug USB, then press <b>Battery is full</b> (takes ~3 min, keep USB out).</div>";
       html += "<button class='btn btn-success' onclick=\"batCal('full')\">Battery is full</button> ";
       html += "<button class='btn btn-danger' onclick=\"batCal('reset')\">Reset to default</button>";
+      // Advanced, for DIY boards where the cell can be reached (not the commercial case): the most exact
+      // calibration, at any charge level; the automatic learning leaves it alone afterwards
+      html += "<details style='margin-top:8px;font-size:0.9em;'><summary style='cursor:pointer;color:var(--text-secondary);'>Advanced: I measured the cell with a multimeter</summary>";
+      html += "<div style='margin-top:6px;color:var(--text-secondary);'>USB unplugged, hotspot running: measure the battery voltage at the cell or its connector and enter it. Only if you can reach the cell without opening a closed case.</div>";
+      html += "<div style='margin-top:6px;'><input type='number' id='batcal-meter' step='0.01' min='3.00' max='4.30' placeholder='4.07' style='width:90px;'> V ";
+      html += "<button class='btn btn-success' onclick=\"batCalMeter()\">Apply</button></div></details>";
       html += "<div id='batcal-status' style='margin-top:6px;font-size:0.9em;'></div>";
       html += "</div>";
       html += "<script>";
       html += "function batCalShow(d){var s=document.getElementById('batcal-status'),f=document.getElementById('batcal-factor');";
       html += " f.textContent=Math.abs(d.factor-1)<0.0005?'none (default)':'x'+d.factor.toFixed(4)+' ('+d.source+')';";
-      html += " var m={running:[(d.auto?'Learning full charge... ':'Calibrating... ')+d.secondsLeft+' s left (keep USB out)','#fd7e14'],done:['Calibrated: a full battery now reads 100 %','#28a745'],";
-      html += "  refused:['Refused: read '+d.lastRaw.toFixed(2)+' V - was the battery really full?','#dc3545'],usb:['Unplug USB first, then try again','#dc3545'],idle:['','']}[d.state]||['',''];";
+      html += " var m={running:[(d.auto?'Learning full charge... ':'Calibrating... ')+d.secondsLeft+' s left (keep USB out)','#fd7e14'],done:[d.source==='measured'?'Calibrated from your multimeter reading':'Calibrated: a full battery now reads 100 %','#28a745'],";
+      html += "  refused:['Refused: read '+d.lastRaw.toFixed(2)+' V - battery not full, or the value is too far off','#dc3545'],usb:['Unplug USB first, then try again','#dc3545'],idle:['','']}[d.state]||['',''];";
       html += " s.textContent=m[0]; s.style.color=m[1]; if(d.state==='running') setTimeout(batCalPoll,2000);}";
       html += "function batCalPoll(){fetch('/api/battery-cal').then(function(r){return r.json();}).then(batCalShow).catch(function(){});}";
       html += "function batCal(a){if(a==='reset'&&!confirm('Reset the battery calibration to default?'))return;";
       html += " fetch('/api/battery-cal',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action='+a})";
       html += " .then(function(){setTimeout(batCalPoll,2500);}).catch(function(){});}";
+      html += "function batCalMeter(){var v=parseFloat(document.getElementById('batcal-meter').value);";
+      html += " if(!(v>=3&&v<=4.3)){alert('Enter the cell voltage, 3.00 - 4.30 V');return;}";
+      html += " fetch('/api/battery-cal',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=measured&volts='+v.toFixed(3)})";
+      html += " .then(function(){setTimeout(batCalPoll,1500);}).catch(function(){});}";
       html += "batCalPoll();";
       html += "</script>";
     }

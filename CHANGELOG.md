@@ -25,6 +25,12 @@ for what's actually running, and the Firmware page for an update check.
     stretching the curve's top, and keep the by-hand button + TFT page. Settle time raised from
     30 s to 2 min, as his (the voltage keeps dropping for minutes after unplugging) - ~3 min total.
     Calibration shows its source: "by hand" or "learned".
+  - **Multimeter value (web only, for DIY boards):** System Info > "Advanced: I measured the cell
+    with a multimeter" - USB unplugged, enter the cell voltage; factor = meter / reading, at any
+    charge level, accepted 0.90..1.10. The most exact calibration, so the automatic learning leaves
+    it alone afterwards (until "Battery is full" or "Reset to default"); shown as "measured". Not on
+    the TFT (a number picker with the knob for the few who can reach the cell) and not for the
+    commercial unit (that would mean opening the case). API: `action=measured&volts=4.07`.
 
 ## 2026-12-09
 

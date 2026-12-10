@@ -43,9 +43,10 @@ bool tftBatteryStatus(float &volts, int &percent, bool &usb);
 enum { TFT_BATCAL_IDLE = 0, TFT_BATCAL_RUNNING, TFT_BATCAL_DONE, TFT_BATCAL_REFUSED, TFT_BATCAL_USB };
 void tftBatteryCalStart();
 void tftBatteryCalReset();
+void tftBatteryCalMeter(float volts);       // multimeter reading of the cell, on battery (web, DIY boards)
 int  tftBatteryCalState(float &factor, float &lastRaw, int &secondsLeft);
 bool tftBatteryCalAuto();                    // the running measurement is the automatic one (after a 3 h charge)
-const char *tftBatteryCalSource();          // "none", "by hand", "learned"
+const char *tftBatteryCalSource();          // "none", "by hand", "learned", "measured"
 // Input from the web interface, same as the encoder / buttons: "left", "right", "push"
 void tftInputEvent(const char *key);
 #endif
