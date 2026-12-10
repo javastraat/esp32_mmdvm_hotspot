@@ -247,7 +247,8 @@ void registerAdminRoutes()
     String json = "{\"battery\":" + String(have ? "true" : "false");
     json += ",\"volts\":" + String(v, 3) + ",\"percent\":" + String(pct) + ",\"usb\":" + String(usb ? "true" : "false");
     json += ",\"factor\":" + String(factor, 4) + ",\"lastRaw\":" + String(lastRaw, 3);
-    json += ",\"state\":\"" + String(NAMES[st < 5 ? st : 0]) + "\",\"secondsLeft\":" + String(left) + "}";
+    json += ",\"state\":\"" + String(NAMES[st < 5 ? st : 0]) + "\",\"secondsLeft\":" + String(left);
+    json += ",\"source\":\"" + String(tftBatteryCalSource()) + "\",\"auto\":" + String(tftBatteryCalAuto() ? "true" : "false") + "}";
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", json); });
 #endif

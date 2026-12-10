@@ -73,17 +73,17 @@ String getSystemInfoPageHTML()
       tftBatteryCalState(cf, craw, cleft);
       bool calNone = fabsf(cf - 1.0f) < 0.0005f;
       html += "<div class='metric'><span class='metric-label'>Calibration:</span><span class='metric-value' id='batcal-factor'>" +
-              String(calNone ? "none (default)" : "x" + String(cf, 4)) + "</span></div>";
+              String(calNone ? "none (default)" : "x" + String(cf, 4) + " (" + tftBatteryCalSource() + ")") + "</span></div>";
       html += "<div style='margin:6px 0 10px 0;'>";
-      html += "<div style='font-size:0.85em;color:var(--text-secondary);margin-bottom:6px;'>Full battery not showing 100 %? Charge it full, unplug USB, then press <b>Battery is full</b> (takes ~90 s, keep USB out).</div>";
+      html += "<div style='font-size:0.85em;color:var(--text-secondary);margin-bottom:6px;'>The hotspot learns its own 100 % by itself when you unplug it after 3 hours or more on USB. To do it now: charge it full, unplug USB, then press <b>Battery is full</b> (takes ~3 min, keep USB out).</div>";
       html += "<button class='btn btn-success' onclick=\"batCal('full')\">Battery is full</button> ";
       html += "<button class='btn btn-danger' onclick=\"batCal('reset')\">Reset to default</button>";
       html += "<div id='batcal-status' style='margin-top:6px;font-size:0.9em;'></div>";
       html += "</div>";
       html += "<script>";
       html += "function batCalShow(d){var s=document.getElementById('batcal-status'),f=document.getElementById('batcal-factor');";
-      html += " f.textContent=Math.abs(d.factor-1)<0.0005?'none (default)':'x'+d.factor.toFixed(4);";
-      html += " var m={running:['Calibrating... '+d.secondsLeft+' s left (keep USB out)','#fd7e14'],done:['Calibrated: a full battery now reads 100 %','#28a745'],";
+      html += " f.textContent=Math.abs(d.factor-1)<0.0005?'none (default)':'x'+d.factor.toFixed(4)+' ('+d.source+')';";
+      html += " var m={running:[(d.auto?'Learning full charge... ':'Calibrating... ')+d.secondsLeft+' s left (keep USB out)','#fd7e14'],done:['Calibrated: a full battery now reads 100 %','#28a745'],";
       html += "  refused:['Refused: read '+d.lastRaw.toFixed(2)+' V - was the battery really full?','#dc3545'],usb:['Unplug USB first, then try again','#dc3545'],idle:['','']}[d.state]||['',''];";
       html += " s.textContent=m[0]; s.style.color=m[1]; if(d.state==='running') setTimeout(batCalPoll,2000);}";
       html += "function batCalPoll(){fetch('/api/battery-cal').then(function(r){return r.json();}).then(batCalShow).catch(function(){});}";

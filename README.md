@@ -366,6 +366,8 @@ and layout credited to his fork, see the relevant source file headers):
   traveling packet dot along the arc, and the light-on-the-hotspot approach (map and script cached
   by the browser, `/api/dmr-activity` built at most every 0.7 s) — `src/web/pages/live.h`,
   `src/web/include/live_js.h`, `tools/make_worldmap.py`
+- **Battery learns its own 100 %** after a long charge (his commit 2801ac4), combined with our
+  by-hand "Battery is full" calibration — `src/display/tft_display.cpp`
 
 His own PRs, merged with full authorship credit:
 - **Disconnect talkgroups (4000)**, one TG at a time — `src/mmdvm/mmdvm_dmr.cpp`

@@ -16,6 +16,15 @@ for what's actually running, and the Firmware page for an update check.
   full?"), and plugging USB in during it cancels. Stored in its own NVS namespace (`hwcal`), so a
   factory reset keeps it - it belongs to the hardware. Same approach as LocalMesh's BATCAL FULL.
   API: `GET/POST /api/battery-cal` (`action=full|reset`).
+  - **Also learns by itself** (from **fernandofatech's CE fork**, commit 2801ac4 "each unit learns
+    its own 100 %", which fixed the same report): unplugged after 3 h or more on USB = the charger
+    has finished, so the same measurement runs automatically. Averaged with the factor already in
+    use (one not-quite-full charge only moves it half-way; follows the cell as it ages); outside
+    the 0.97..1.06 window it's skipped quietly. Differences from his version: we keep one gain
+    factor (corrects the whole range, the 10 % warning too, and the voltage shown) instead of
+    stretching the curve's top, and keep the by-hand button + TFT page. Settle time raised from
+    30 s to 2 min, as his (the voltage keeps dropping for minutes after unplugging) - ~3 min total.
+    Calibration shows its source: "by hand" or "learned".
 
 ## 2026-12-09
 
