@@ -11,7 +11,7 @@
   <img src="images/esp32-mmdvm-logo-trans.png" alt="ESP32 MMDVM Hotspot Logo" width="200"/>
 </p>
 
-A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR (BrandMeister, TGIF, XLX reflectors), YSF (System Fusion), POCSAG and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board, on boards with a 1.9" colour TFT (LilyGO T-Display-S3 pinout) and on a generic ESP32-S3 devkit with an OLED.
+A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR (BrandMeister, TGIF, XLX reflectors), YSF (System Fusion), POCSAG and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board, on the commercially sold 1.9" TFT pocket hotspot (AliExpress / eBay, with knob and battery), on the LilyGO T-Display-S3 with an MMDVM_HS modem, and on a generic ESP32-S3 devkit with an OLED.
 
 **Install it from your browser:** [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (Chrome or Edge, no tools needed).
 
