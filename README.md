@@ -80,7 +80,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 ### Display & Indicators
 
 - 128×64 OLED (ETH-Elite) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
-- TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status; knob menu with power profile, brightness (remembered), rotate, radio setup, disconnect talkgroups, Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID. See usermanual-full.md section 13
+- TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status; knob menu with battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), rotate, radio setup, disconnect talkgroups, Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
 ### Monitoring & Logging

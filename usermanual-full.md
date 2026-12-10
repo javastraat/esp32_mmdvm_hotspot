@@ -1264,6 +1264,7 @@ Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the ri
 | Item | What it does |
 |---|---|
 | **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
+| **Battery: …** | Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
@@ -1293,6 +1294,14 @@ Joining new networks from the screen is Fernando's (PU2TQF, Community Edition) c
 2. The status line says **Up to date** when the installed firmware has the same size as the update file on GitHub, otherwise **Update available**. Several builds can share one date, so the size is what counts, just like on the web Firmware page.
 3. Push, then push again to confirm. The download shows a progress bar. Keep the power on.
 4. **Firmware ready: Push = reboot now, Hold = later.** "Later" still installs it at the next restart. This also works after an update started from the web page.
+
+### Battery calibration (full battery not showing 100 %)
+Every unit reads its battery a little differently (the chip's ADC and the voltage divider have tolerances), so a full battery could show e.g. 85 %. The hotspot corrects this with a calibration factor, stored per unit and kept by a factory reset.
+
+- **By itself:** when you unplug USB after 3 hours or more of charging, the hotspot waits 2 minutes, measures for 1 minute and adjusts its calibration (averaged with the previous one, so it follows the battery as it ages). The log shows *[Battery] Full charge learned*.
+- **Now, by hand:** charge the battery full, unplug USB, keep the hotspot running and choose **Battery is full**: on the device (menu → **Battery** → **Battery is full**) or on the web (**Information → System Info**, next to the battery). It takes about 3 minutes; keep USB unplugged. After that it keeps learning by itself as above.
+- **With a multimeter (DIY boards only, web):** System Info → *Advanced: I measured the cell with a multimeter*. USB unplugged, measure the battery voltage at the cell or its connector and enter it. The most exact calibration; the automatic learning leaves it alone afterwards. Not for a closed commercial unit.
+- **Reset to default** removes the calibration. The calibration line shows the factor and where it came from: *by hand*, *learned* or *measured*.
 
 ---
 

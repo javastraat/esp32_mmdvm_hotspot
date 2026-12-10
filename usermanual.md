@@ -195,7 +195,7 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 - **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status.
 - **Push:** brightness on the pages; open or change an item in the menu.
 - **Hold:** open the menu / go back.
-- **Menu:** System, Power, Brightness (remembered), Rotate 180, Radio setup, Disconnect talkgroups, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, About.
+- **Menu:** System, Battery (charge, and "Battery is full" calibration when a full battery doesn't show 100 %; it also learns this by itself after a 3 h charge), Power, Brightness (remembered), Rotate 180, Radio setup, Disconnect talkgroups, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, About.
 
 ---
 

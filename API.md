@@ -95,6 +95,18 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 - **Description:** Set and save the power profile (CPU clock and Wi-Fi power save when idle).
 - **Response:** JSON: `{"mode":"saver"}`; 400 for an unknown mode.
 
+### GET `/api/battery-cal` (TFT boards)
+- **Description:** Battery calibration status. The factor corrects the battery reading (ADC + divider tolerance) so a full battery reads 100 %.
+- **Response:** JSON: `{"battery":true,"volts":4.150,"percent":100,"usb":false,"factor":1.0312,"lastRaw":4.025,"state":"idle|running|done|refused|usb","secondsLeft":0,"source":"none|by hand|learned|measured","auto":false}`. `auto` = the running measurement is the automatic one (after 3 h or more on USB).
+
+### POST `/api/battery-cal` (TFT boards)
+- **Description:** Calibrate the battery reading. Stored per unit in NVS namespace `hwcal`, kept by a factory reset.
+- **Request:** Form param `action`:
+  - `full` - the battery is full now and USB is unplugged: after 2 min settle + 1 min average, factor = 4.15 V / reading (accepted 0.97..1.06). State `usb` if USB is still in.
+  - `measured` + `volts` (3.00..4.30) - a multimeter reading of the cell, on battery (DIY boards): factor = volts / reading (accepted 0.90..1.10). The automatic learning leaves it alone afterwards.
+  - `reset` - back to 1.0 (no calibration).
+- **Response:** Same JSON as GET; 400 for an unknown action or out-of-range volts.
+
 ### POST `/api/firmware-check`
 - **Description:** Check GitHub now for the latest version and the size of this board's update file (runs in the background, a few seconds). The Firmware page and the TFT Firmware update screen show the result.
 - **Response:** Plain text: `Firmware check started`
