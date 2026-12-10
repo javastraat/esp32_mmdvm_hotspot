@@ -361,21 +361,6 @@ by Fernando (PU2TQF) is our community edition: built on this project and followi
 the community, mainly for the commercial pocket hotspot with the 1.9" TFT. Unofficially, we've crowned
 it *the* official Community Edition 🙂
 
-What it brings:
-- **More voice modes**: DMR, YSF, D-Star (DCS, XLX, XRF), P25 (phase 1) and NXDN, one at a time, plus
-  YSF→DMR (network side tested; calls from a YSF, D-Star, P25 or NXDN radio not yet tested on air)
-- **Every Homebrew DMR network**: BrandMeister, TGIF, FreeDMR, ADN Systems, DMR+, SystemX, XLX
-- **BrandMeister LIVE**, static talkgroups, talkgroup favourites and profiles, all from the knob
-- APRS, a community map, deep diagnostics and a serial console
-- Web interface and documentation in **six languages** (English, Español, Português, Italiano,
-  Français, 日本語), with videos
-- Its own hardware builds: **CE Lite**, **CE Max** (4" touch) and **CE Pocket**
-
-**[⚡ Install from the browser](https://fernandofatech.github.io/esp32-mmdvm-hotspot-ce/web-installer/)** ·
-**[📖 Docs](https://fernandofatech.github.io/esp32-mmdvm-hotspot-ce/)** ·
-**[▶️ Videos](https://fernandofatech.github.io/esp32-mmdvm-hotspot-ce/videos/)** ·
-**[📦 Download](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce/releases/latest)**
-
 Questions or problems with the Community Edition go to
 [its own issues and discussions](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce/issues).
 Fernando also contributes to this project directly; his work here is credited in
