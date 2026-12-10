@@ -29,9 +29,9 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
 | **YSF (System Fusion)** | ✅ Implemented | Reflector protocol (YSFP/YSFD/YSFU) with relink, public reflector list with search/favourites, late-entry callsigns. Runs on the new multi-mode core: DMR or YSF active at a time, switched without a reboot (see `src/mmdvm/MODES.md`) |
-| D-Star | ❌ Not in firmware | Framework stub only (in the [Community Edition](#community-edition), not yet tested on air there) |
-| P25 | ❌ Not in firmware | Framework stub only (in the [Community Edition](#community-edition), not yet tested on air there) |
-| NXDN | ❌ Not in firmware | Framework stub only (in the [Community Edition](#community-edition), not yet tested on air there) |
+| D-Star | ❌ Not in firmware | Framework stub only |
+| P25 | ❌ Not in firmware | Framework stub only |
+| NXDN | ❌ Not in firmware | Framework stub only |
 
 
 ## Features
