@@ -1,6 +1,6 @@
 {
   "name": "ESP32 MMDVM Hotspot - S3-OLED (16MB flash)",
-  "version": "20261209_ESP32",
+  "version": "20261210_ESP32",
   "new_install_prompt_erase": true,
   "new_install_improv_wait_time": 15,
   "builds": [
