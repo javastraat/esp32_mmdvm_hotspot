@@ -11,7 +11,7 @@
   <img src="images/esp32-mmdvm-logo-trans.png" alt="ESP32 MMDVM Hotspot Logo" width="200"/>
 </p>
 
-A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR on BrandMeister (network→RF and RF→network), POCSAG, and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board and on boards with a 1.9" colour TFT (LilyGO T-Display-S3 pinout).
+A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR (BrandMeister, TGIF, XLX reflectors), YSF (System Fusion), POCSAG and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board, on boards with a 1.9" colour TFT (LilyGO T-Display-S3 pinout) and on a generic ESP32-S3 devkit with an OLED.
 
 **Install it from your browser:** [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (Chrome or Edge, no tools needed).
 
@@ -25,23 +25,25 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 | Mode | Status | Notes |
 |------|--------|-------|
-| **DMR** | ✅ Implemented | BrandMeister, network→RF and RF→network, call history with BER, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
+| **DMR** | ✅ Implemented | BrandMeister, TGIF or an XLX reflector (number + module), network→RF and RF→network, call history with BER, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
 | **YSF (System Fusion)** | ✅ Implemented | Reflector protocol (YSFP/YSFD/YSFU) with relink, public reflector list with search/favourites, late-entry callsigns. Runs on the new multi-mode core: DMR or YSF active at a time, switched without a reboot (see `src/mmdvm/MODES.md`) |
-| D-Star | ❌ Not in firmware | Framework stub only |
-| P25 | ❌ Not in firmware | Framework stub only |
-| NXDN | ❌ Not in firmware | Framework stub only |
+| D-Star | ❌ Not in firmware | Framework stub only (in the [Community Edition](#community-edition), not yet tested on air there) |
+| P25 | ❌ Not in firmware | Framework stub only (in the [Community Edition](#community-edition), not yet tested on air there) |
+| NXDN | ❌ Not in firmware | Framework stub only (in the [Community Edition](#community-edition), not yet tested on air there) |
 
 
 ## Features
 
 ### Radio & Protocols
 
-- DMR on BrandMeister: network→RF and RF→network, group/private call flag, call history with BER, CW ID, DMR test transmission
+- One voice mode at a time, DMR or YSF, switched without a reboot (web or TFT menu)
+- DMR on BrandMeister, TGIF or an XLX reflector (pick it by number and module, with a searchable reflector list): network→RF and RF→network, group/private call flag, call history with BER, CW ID, DMR test transmission
 - Disconnect talkgroups (the hotspot sends the 4000 call itself, from the DMR page or the TFT menu) and an optional "one talkgroup at a time" mode
 - Network audio paced by the modem's own queue, so long calls stay clean (`DMR_TX_FLOW_CONTROL` in `include/config.h`, 0 = the old fixed timer)
 - The modem is reset by its RESET pin at every start, so it never stays silent after an OTA restart
+- YSF (System Fusion) reflectors: public list with search, by country and favourites (web and TFT menu), relink after a network problem
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
 - MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface
@@ -59,7 +61,9 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 ### Web Interface
 
 - Dashboard with live "On Air" status, last 15 calls, modes and services at a glance
-- Live view of the display on the home page: the OLED (ETH-Elite) and the TFT screen (TFT boards), with power and brightness controls. TFT boards also have screen timeout and rotation
+- Live view of the display on the home page: the OLED (ETH-Elite) and the TFT screen (TFT boards), with power and brightness controls and full-screen. TFT boards also have screen timeout and rotation
+- **Live View** page (every board): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, full-screen for a TV or tablet; map and script cached by the browser
+- Battery calibration on TFT boards (System Info, or the knob menu): learns a full battery by itself after a long charge, or "Battery is full", or a multimeter value
 - Login with basic authentication, file browsers for flash and SD card, serial monitor, system information
 
 ### MQTT Integration
@@ -344,41 +348,38 @@ For commercial licensing, contact the authors.
 - **RadioID.net Database:** https://radioid.net/
 - **BrandMeister Dashboard:** https://brandmeister.network/
 
-### Community forks
+### Community Edition
 
-[fernandofatech/esp32-mmdvm-hotspot-ce](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce) is an
-independently maintained "Community Edition" fork with a lot of its own work: full i18n (6 languages),
-a documentation/install site, a serial console, CPU/Wi-Fi power profiles, talkgroup favourites with
-link/unlink/disconnect from the TFT, a "Today" stats screen, an on-device firmware updater, and more.
-Full credit to Fernando for all of it. He has also sent us several pull requests directly, merged with
-full authorship credit. Unofficially, we've crowned it *the* official Community Edition 🙂
+<p align="center">
+  <img src="https://raw.githubusercontent.com/fernandofatech/esp32-mmdvm-hotspot-ce/main/website/docs/assets/screens/tft-call.png" width="32%" alt="Community Edition: call on the TFT screen">
+  <img src="https://raw.githubusercontent.com/fernandofatech/esp32-mmdvm-hotspot-ce/main/website/docs/assets/screens/tft-menu.png" width="32%" alt="Community Edition: knob menu">
+  <img src="https://raw.githubusercontent.com/fernandofatech/esp32-mmdvm-hotspot-ce/main/website/docs/assets/screens/tft-today.png" width="32%" alt="Community Edition: Today page">
+</p>
 
-Adapted into this repo so far, reimplemented against our own menu/event architecture and backends (idea
-and layout credited to his fork, see the relevant source file headers):
-- **Radio setup**, **Wi-Fi networks** and **Web page (QR code)** TFT menu screens
-- **Power profiles** (performance/balanced/saver) — `src/system/system_power.cpp`
-- **Brightness** and **Rotate 180** as TFT menu items — idea from his knob menu
-- **Firmware update** from the TFT menu — idea from his on-device updater, built on our own OTA code
-- **Wi-Fi search + on-screen keyboard** (find networks in range, type the password with the knob)
-  and a **Today** page (calls, airtime, longest call, busiest talkgroups) — our own implementation
-  of ideas we saw on his fork, not his code
-- **Live View** (`/live`) map techniques: caller's country highlighted, country-aware auto-zoom,
-  traveling packet dot along the arc, and the light-on-the-hotspot approach (map and script cached
-  by the browser, `/api/dmr-activity` built at most every 0.7 s) — `src/web/pages/live.h`,
-  `src/web/include/live_js.h`, `tools/make_worldmap.py`
-- **Battery learns its own 100 %** after a long charge (his commit 2801ac4), combined with our
-  by-hand "Battery is full" calibration — `src/display/tft_display.cpp`
+**[ESP32 MMDVM Hotspot · Community Edition](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce)**
+by Fernando (PU2TQF) is our community edition: built on this project and following it, maintained by
+the community, mainly for the commercial pocket hotspot with the 1.9" TFT. Unofficially, we've crowned
+it *the* official Community Edition 🙂
 
-His own PRs, merged with full authorship credit:
-- **Disconnect talkgroups (4000)**, one TG at a time — `src/mmdvm/mmdvm_dmr.cpp`
-- **Multi-mode core and YSF (System Fusion)**: one voice mode (DMR or YSF) active at a time,
-  switched without a reboot; full YSF reflector protocol with relink, favourites and search. See
-  `src/mmdvm/MODES.md`
+What it brings:
+- **More voice modes**: DMR, YSF, D-Star (DCS, XLX, XRF), P25 (phase 1) and NXDN, one at a time, plus
+  YSF→DMR (network side tested; calls from a YSF, D-Star, P25 or NXDN radio not yet tested on air)
+- **Every Homebrew DMR network**: BrandMeister, TGIF, FreeDMR, ADN Systems, DMR+, SystemX, XLX
+- **BrandMeister LIVE**, static talkgroups, talkgroup favourites and profiles, all from the knob
+- APRS, a community map, deep diagnostics and a serial console
+- Web interface and documentation in **six languages** (English, Español, Português, Italiano,
+  Français, 日本語), with videos
+- Its own hardware builds: **CE Lite**, **CE Max** (4" touch) and **CE Pocket**
 
-Not ported yet (open, see `todo.md` for engineering notes — bigger lifts, since we don't have the
-underlying data model/backend he built for these): talkgroup favourites (a saved list to actively
-link to — disconnect/unlink above is done, picking a favourite isn't), serial console, i18n.
-D-Star, P25 and NXDN are untouched in his fork too — same mode code as upstream.
+**[⚡ Install from the browser](https://fernandofatech.github.io/esp32-mmdvm-hotspot-ce/web-installer/)** ·
+**[📖 Docs](https://fernandofatech.github.io/esp32-mmdvm-hotspot-ce/)** ·
+**[▶️ Videos](https://fernandofatech.github.io/esp32-mmdvm-hotspot-ce/videos/)** ·
+**[📦 Download](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce/releases/latest)**
+
+Questions or problems with the Community Edition go to
+[its own issues and discussions](https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce/issues).
+Fernando also contributes to this project directly; his work here is credited in
+[CHANGELOG.md](CHANGELOG.md).
 
 ---
 

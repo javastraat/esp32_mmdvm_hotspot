@@ -93,7 +93,14 @@ All pins are configurable via the web interface.
 
 #### DMR Page Cards
 - **DMR Activity:** Current call, last 15 calls, talker alias, and call history.
+- **XLX Reflector:** use an XLX reflector (number + module, with a **Browse…** search) as the DMR network.
 - **Talkgroups:** last talkgroup called from your radio, **Disconnect talkgroups (4000)** (the hotspot sends the 4000 call itself, no contact needed on the radio) and **One talkgroup at a time** (off by default).
+
+#### YSF Page Cards
+- **YSF:** make YSF the active voice mode (one mode at a time, DMR or YSF, no reboot), pick a reflector (list, search, country, favourites, or a host by hand), link state and last callers.
+
+#### Live View Page
+- **Live View** (navigation bar, next to Home): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, fullscreen for a TV or tablet. Works on every board. Map and script are cached by the browser.
 
 #### POCSAG/DAPNET Page Cards
 - **POCSAG Queue:** Messages queued for RF transmission, with RIC and type.
@@ -195,7 +202,7 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 - **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status.
 - **Push:** brightness on the pages; open or change an item in the menu.
 - **Hold:** open the menu / go back.
-- **Menu:** System, Battery (charge, and "Battery is full" calibration when a full battery doesn't show 100 %; it also learns this by itself after a 3 h charge), Power, Brightness (remembered), Rotate 180, Radio setup, Disconnect talkgroups, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, About.
+- **Menu:** System, Battery (charge, and "Battery is full" calibration when a full battery doesn't show 100 %; it also learns this by itself after a 3 h charge), Mode (DMR / YSF / Off, switched without a reboot), YSF reflectors (favourites, by country, all, unlink), Power, Brightness (remembered), Rotate 180, Radio setup, Disconnect talkgroups, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, About.
 
 ---
 

@@ -281,6 +281,20 @@ Use this card to troubleshoot service connectivity and automate system events.
 
 ---
 
+### Live View page
+**Where:** navigation bar → **Live View** (next to Home), or `http://<hotspot>/live`.
+**What it shows:** the call screen of the TFT, redrawn sharp in the browser at any size, on every board (also OLED boards, which have no map on the device):
+- World map with your location (green dot, from Hotspot Config latitude/longitude) and the caller's country (orange dot). The caller's country lights up while the call is on, a dashed great-circle arc joins the two, and a small dot travels along it: from the caller to you for a network call, from you outwards when your own radio transmits.
+- When the two are close (under ~1500 km) the map zooms in to fit both and the caller's whole country.
+- Approximate distance (country centre, not the caller's city), talkgroup or mode, time slot.
+- Recent Callers (last 6), the current / last heard caller below the map, and a **Fullscreen** button (for a TV or tablet).
+**Good to know:**
+- The map and script are kept by your browser, so after the first visit the page loads quickly and costs the hotspot very little; the page also stops asking for data while its tab is hidden.
+- If your browser can reach GitHub, a sharper map is loaded in the background (nothing is stored on the hotspot).
+- Thanks to Fernando (Community Edition) for the country highlight, zoom, traveling dot and caching ideas.
+
+---
+
 ## 6. System Info Page (Detailed)
 
 ### System Info Page Overview
@@ -1021,6 +1035,28 @@ You change DMR frequency; update the field and click Save to apply.
 
 ---
 
+#### DMR Page: XLX Reflector Card
+**Header:** `<h3>XLX Reflector</h3>`
+**Purpose:** Use an XLX reflector as the DMR network, by number and module, instead of typing a custom server.
+**Step-by-Step Usage:**
+1. Type the reflector number (e.g. 950), or click **Browse…** to search the reflector list.
+2. Choose the module (A-Z) and click **Link**. The status line shows the reflector and whether it is connected.
+**Good to know:** the reflector list (from pistar.uk) is downloaded once and kept on the hotspot, refreshed when it is a week old. Idea from Fernando's Community Edition fork.
+
+---
+
+#### One voice mode at a time (DMR or YSF)
+The hotspot runs **one voice mode at a time**: DMR (default) or YSF (System Fusion). Switch on the Home page mode selector, the YSF page, or on TFT boards the knob menu (**Mode**). Switching needs no reboot: the old mode leaves its network and the new one connects; DMR reconnects as soon as you switch back. D-Star, P25 and NXDN are not implemented yet. (Multi-mode core and YSF: pull request #12 from Fernando.)
+
+#### YSF Page
+**Purpose:** make YSF the active mode, pick a reflector, YSF settings, link state and last callers.
+**Step-by-Step Usage:**
+1. Choose a reflector: from the list, by search, by country, from your favourites, or type a host by hand.
+2. Link. The status shows the reflector and the link state; the hotspot relinks by itself after a network problem.
+3. Mark reflectors you use often as favourites (also used by the TFT menu **YSF reflectors**).
+
+---
+
 ## 12. Service Pages (WiFi, Firmware, Admin, MQTT, WireGuard, SD Card) (Detailed)
 
 ### Service Pages Overview
@@ -1245,7 +1281,7 @@ This section is for the boards with a colour screen: the commercial 1.9" TFT poc
 | **Push** (knob or button 1) | brightness: full → mid → dim → off | open the item / change it |
 | **Hold** (long push) | open the menu | back (or straight to the main screen from a sub-screen) |
 
-The web home page has the same left / right / push buttons and a live view of the screen.
+The web home page has the same left / right / push buttons and a live view of the screen; the small ⛶ button shows it full-screen (close with ×, a click outside it, or Escape). OLED boards have the same live view and full-screen button for their OLED.
 
 During the boot screen, **press 3 times** for recovery: a confirmation screen follows, press 3 times again to clear all settings and restart.
 
@@ -1258,6 +1294,8 @@ Turning the knob cycles through these pages:
 
 After 15 seconds without input the screen goes back to the main page by itself. Incoming calls and pages, updates and other system messages always take over the screen.
 
+Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge (TX / RX / IDLE / OFFLINE), battery and status icons (Wi-Fi, network, modem). The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
+
 ### Menu
 Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the right shows where you are.
 
@@ -1265,6 +1303,8 @@ Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the ri
 |---|---|
 | **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
 | **Battery: …** | Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
+| **Mode: …** | The active voice mode: **DMR**, **YSF** or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). D-Star, P25 and NXDN are shown greyed out: coming later. |
+| **YSF reflectors** | Pick a YSF reflector: **Favourites**, **By country**, **All reflectors (by name)**, add/remove the linked one as a favourite, or **Unlink**. In a list: turn to choose, push = link, hold = back. The label shows the linked reflector. |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
