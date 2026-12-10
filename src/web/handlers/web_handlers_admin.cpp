@@ -43,6 +43,7 @@
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
+#include "src/display/tft_display.h"     // battery calibration (TFT boards)
 
 // Forward declaration only — the page headers define functions in the header body,
 // so including them in multiple .cpp files causes duplicate symbol errors at link time.
@@ -226,6 +227,30 @@ void registerAdminRoutes()
     if (!cache.length() || millis() - builtMs >= 700) { cache = getDmrActivityJson(); builtMs = millis(); }
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", cache); });
+
+#if BOARD_HAS_TFT
+  // Battery calibration (System Info page, same as the TFT menu's Battery page): GET = status,
+  // POST action=full (the battery is full now, USB unplugged) or action=reset (back to 1.0)
+  server.on("/api/battery-cal", HTTP_ANY, []()
+            {
+    if (server.method() == HTTP_POST) {
+      String a = server.arg("action");
+      if (a == "full") tftBatteryCalStart();
+      else if (a == "reset") tftBatteryCalReset();
+      else { server.send(400, "application/json", "{\"error\":\"action must be full or reset\"}"); return; }
+      addLogMessage("[Battery] Calibration " + a + " requested via web interface");
+    }
+    float v = 0, factor = 1, lastRaw = 0; int pct = 0, left = 0; bool usb = false;
+    bool have = tftBatteryStatus(v, pct, usb);
+    int st = tftBatteryCalState(factor, lastRaw, left);
+    static const char *const NAMES[] = {"idle", "running", "done", "refused", "usb"};
+    String json = "{\"battery\":" + String(have ? "true" : "false");
+    json += ",\"volts\":" + String(v, 3) + ",\"percent\":" + String(pct) + ",\"usb\":" + String(usb ? "true" : "false");
+    json += ",\"factor\":" + String(factor, 4) + ",\"lastRaw\":" + String(lastRaw, 3);
+    json += ",\"state\":\"" + String(NAMES[st < 5 ? st : 0]) + "\",\"secondsLeft\":" + String(left) + "}";
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", json); });
+#endif
 
   // Service status: system services enabled + runtime state
   server.on("/api/service-status", HTTP_GET, []()

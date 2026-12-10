@@ -183,13 +183,16 @@ static int batteryPercent(float volts) {
   return 100;
 }
 
-// Battery voltage: 16 ADC readings averaged (removes ADC noise), 1:2 divider on the board
-static float batteryVolts() {
+// Battery voltage: 16 ADC readings averaged (removes ADC noise), 1:2 divider on the board.
+// Raw = as the ADC sees it; batteryVolts() = with this unit's calibration factor applied.
+static float batteryCalFactor = 1.0f;    // NVS "hwcal"/"bat_cal", see the calibration section below
+static float batteryVoltsRaw() {
   if (BOARD.batteryPin < 0) return 0;
   uint32_t sum = 0;
   for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(BOARD.batteryPin);
   return sum / 16.0f * 2 / 1000.0f;
 }
+static float batteryVolts() { return batteryVoltsRaw() * batteryCalFactor; }
 
 // Battery or USB indicator, right-aligned at (rightX, y), text size 1
 // Returns the left x of what was drawn (rightX when nothing)
@@ -1034,13 +1037,13 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery };
 static ScreenMode mode = ScreenMode::Normal;
 // Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
 // MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
-enum MenuItem { MI_SYSTEM, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_ROTATE, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE,
+enum MenuItem { MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_ROTATE, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE,
                 MI_CWID, MI_ABOUT, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Mode", "YSF reflectors", "Power", "Brightness", "Rotate 180", "Radio setup", "Disconnect talkgroups",
+static const char *MENU_ITEMS[] = { "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Rotate 180", "Radio setup", "Disconnect talkgroups",
                                      "Wi-Fi networks", "Web page (QR code)", "Firmware update", "Send CW ID", "About" };
 static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
 static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1059,6 +1062,11 @@ static int menuTop = 0;                                   // first item shown
 static unsigned long unlinkSentMs = 0;
 static String menuLabel(int i) {
   if (i == MI_POWER) return String("Power: ") + powerModeName(powerMode);
+  if (i == MI_BATTERY) {
+    float v; int pct; bool usb;
+    if (!tftBatteryStatus(v, pct, usb)) return BOARD.hasBattery ? "Battery" : "Battery: none";
+    return String("Battery: ") + (usb ? String("USB") : String(pct) + "%");
+  }
   if (i == MI_MODE) return String("Mode: ") + (mmdvmActiveMode == MMDVM_MODE_NONE ? "off" : mmdvmModeName(mmdvmActiveMode));
   if (i == MI_YSF && ysfSettings.reflName[0]) return String("YSF: ") + ysfSettings.reflName;
   if (i == MI_BRIGHT) {                                   // steps 0..2 (off is not offered in the menu)
@@ -1849,6 +1857,58 @@ static void drawPageDots() {
   }
 }
 
+// ---- Battery page (menu): status + calibration ("the battery is full now" / back to default) ----
+// Same calibration as the button on the web System Info page - see batteryCalibrationStep().
+static int batSel = 0;                                    // 0 = "Battery is full", 1 = "Reset to default"
+static void drawBatteryPage() {
+  g->fillScreen(C_BG);
+  drawHeader("BATTERY");
+  auto row = [&](int y, const char *k, const String &v, uint16_t c) {
+    g->setTextSize(1); g->setTextColor(C_MUTED); g->setCursor(8, y); g->print(k);
+    printFit(v, 90, y, 1, c, 37);
+  };
+  float v = 0, factor = 1, lastRaw = 0; int pct = 0, left = 0; bool usb = false;
+  bool have = tftBatteryStatus(v, pct, usb);
+  int st = tftBatteryCalState(factor, lastRaw, left);
+  if (!BOARD.hasBattery) {
+    centerText("This board has no battery", 70, 1, C_MUTED);
+    centerText("Hold=back", g->height() - 24, 1, C_DIM);
+    flush();
+    return;
+  }
+  uint16_t pc = usb || pct > 30 ? C_GREEN : (pct > 10 ? C_ORANGE : RGB565_RED);
+  row(28, "Charge", !have ? String("measuring...") : usb ? String("on USB / charging") : String(pct) + " %", pc);
+  row(40, "Voltage", have ? String(v, 2) + " V" : String("-"), RGB565_WHITE);
+  row(52, "Calibration", fabsf(factor - 1.0f) < 0.0005f ? String("none (default)") : "x" + String(factor, 4),
+      fabsf(factor - 1.0f) < 0.0005f ? C_DIM : C_GREEN);
+
+  String status; uint16_t sc = C_MUTED;
+  switch (st) {
+    case TFT_BATCAL_RUNNING: status = "Calibrating... " + String(left) + " s (keep USB out)"; sc = C_ORANGE; break;
+    case TFT_BATCAL_DONE:    status = "Calibrated: full now reads 100 %"; sc = C_GREEN; break;
+    case TFT_BATCAL_REFUSED: status = "Refused: read " + String(lastRaw, 2) + " V - not full?"; sc = RGB565_RED; break;
+    case TFT_BATCAL_USB:     status = "Unplug USB first, then try again"; sc = RGB565_RED; break;
+    default:                 status = "Full battery not 100 %? Charge it full,"; break;
+  }
+  printFit(status, 8, 66, 1, sc, 52);
+  if (st == TFT_BATCAL_IDLE) printFit("unplug USB, choose \"Battery is full\".", 8, 78, 1, C_MUTED, 52);
+
+  if (st != TFT_BATCAL_RUNNING) {                         // the two choices
+    static const char *const OPT[] = {"Battery is full", "Reset to default"};
+    for (int i = 0; i < 2; i++) {
+      int16_t y = 96 + i * 22;
+      bool sel = i == batSel;
+      if (sel) g->fillRoundRect(6, y - 4, g->width() - 12, 20, 4, C_BAR);
+      g->setTextSize(1);
+      g->setTextColor(sel ? RGB565_WHITE : C_MUTED);
+      g->setCursor(16, y + 2);
+      g->print(OPT[i]);
+    }
+    centerText("Turn=choose  Push=do it  Hold=back", g->height() - 12, 1, C_DIM);
+  }
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -1862,6 +1922,7 @@ static void drawPage() {
     case ScreenMode::About:       drawAboutPage();  return;
     case ScreenMode::Mode:        drawModePage();   return;
     case ScreenMode::Ysf:         drawYsfPage();    return;
+    case ScreenMode::Battery:     drawBatteryPage(); return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -1881,6 +1942,95 @@ static void drawPage() {
   flush();   // each page above already flushed; harmless to flush again with the dots included
 }
 
+// ---- Battery calibration ("the battery is full now") ------------------------------------------
+// The ESP32-S3 ADC and the 1:2 divider's resistors read a few % off per unit, mostly low: a full
+// battery under the hotspot's ~150 mA load (~4.12-4.15 V) can read ~4.02 V = 85 %. Without opening
+// the case there is no multimeter, so use the known voltage of a full cell instead (as LocalMesh's
+// BATCAL FULL): charge it full, unplug USB, press the button on the System Info page. After a short
+// settle we average a minute of raw readings and store factor = BAT_FULL_V / average. Only a factor
+// of 0.97..1.06 is accepted (anything else: the battery wasn't full, or USB was still in). Kept in
+// its own NVS namespace "hwcal", so a factory reset (which clears "mmdvm") keeps it - it belongs to
+// the hardware. Same idea as LocalMesh's battery calibration (src/Battery.h there).
+static const float BAT_FULL_V = 4.15f;                    // = the 100 % point of batteryPercent()
+static const float BAT_CAL_MIN = 0.97f, BAT_CAL_MAX = 1.06f;
+static const unsigned long BAT_CAL_SETTLE_MS = 30000, BAT_CAL_SAMPLE_MS = 60000;
+static volatile uint8_t batCalRequest = 0;                // set by the web task: 1 = start, 2 = reset
+static volatile uint8_t batCalState = 0;                  // TftBatCal (tft_display.h)
+static volatile float   batCalLastAvg = 0;                // raw average of the last attempt
+static unsigned long batCalSince = 0;
+static float batCalSum = 0;
+static int   batCalN = 0;
+
+static void batCalSave(float f) {
+  Preferences p;
+  if (p.begin("hwcal", false)) { p.putFloat("bat_cal", f); p.end(); }
+  batteryCalFactor = f;
+  batteryAvg = 0;                                         // restart the smoothing at the new scale
+}
+
+static void batteryCalibrationStep() {
+  static bool loaded = false;
+  if (!loaded) {
+    loaded = true;
+    Preferences p;
+    if (p.begin("hwcal", true)) {
+      float f = p.getFloat("bat_cal", 1.0f);
+      p.end();
+      if (f >= BAT_CAL_MIN && f <= BAT_CAL_MAX) batteryCalFactor = f;
+    }
+  }
+  uint8_t req = batCalRequest;
+  if (req) {
+    batCalRequest = 0;
+    if (req == 2) {
+      batCalSave(1.0f);
+      batCalState = TFT_BATCAL_IDLE;
+      addLogMessage("[Battery] Calibration reset to 1.000");
+    } else if (onUsb) {
+      batCalState = TFT_BATCAL_USB;
+    } else {
+      batCalState = TFT_BATCAL_RUNNING;
+      batCalSince = millis(); batCalSum = 0; batCalN = 0;
+      addLogMessage("[Battery] Calibration started (battery full, on battery power)");
+    }
+  }
+  if (batCalState != TFT_BATCAL_RUNNING) return;
+  if (onUsb) {                                            // plugged in again: the reading is no good
+    batCalState = TFT_BATCAL_USB;
+    addLogMessage("[Battery] Calibration stopped: USB power detected");
+    return;
+  }
+  unsigned long t = millis() - batCalSince;
+  if (t < BAT_CAL_SETTLE_MS) return;
+  if (t < BAT_CAL_SETTLE_MS + BAT_CAL_SAMPLE_MS) { batCalSum += batteryVoltsRaw(); batCalN++; return; }
+  float avg = batCalN ? batCalSum / batCalN : 0;
+  batCalLastAvg = avg;
+  float f = avg > 0 ? BAT_FULL_V / avg : 0;
+  if (f >= BAT_CAL_MIN && f <= BAT_CAL_MAX) {
+    batCalSave(f);
+    batCalState = TFT_BATCAL_DONE;
+    addLogMessage("[Battery] Calibrated: read " + String(avg, 3) + " V as full (" + String(BAT_FULL_V, 2) +
+                  " V), factor " + String(f, 4));
+  } else {
+    batCalState = TFT_BATCAL_REFUSED;
+    addLogMessage("[Battery] Calibration refused: read " + String(avg, 3) + " V, factor " + String(f, 4) +
+                  " outside " + String(BAT_CAL_MIN, 2) + ".." + String(BAT_CAL_MAX, 2) + " - battery not full?");
+  }
+}
+
+void tftBatteryCalStart() { batCalRequest = 1; }
+void tftBatteryCalReset() { batCalRequest = 2; }
+int  tftBatteryCalState(float &factor, float &lastRaw, int &secondsLeft) {
+  factor = batteryCalFactor;
+  lastRaw = batCalLastAvg;
+  secondsLeft = 0;
+  if (batCalState == TFT_BATCAL_RUNNING) {
+    long left = (long)(BAT_CAL_SETTLE_MS + BAT_CAL_SAMPLE_MS) - (long)(millis() - batCalSince);
+    secondsLeft = left > 0 ? (int)(left / 1000) + 2 : 2;  // +2: the next 2 s report finishes it
+  }
+  return batCalRequest == 1 ? TFT_BATCAL_RUNNING : batCalState;
+}
+
 // ---- Battery reporting (web + MQTT) ------------------------------------------------------------
 extern String mqttSensorTaskTopic;
 static void batteryReport() {
@@ -1889,6 +2039,7 @@ static void batteryReport() {
   if (!BOARD.hasBattery || millis() - lastSample < 2000) return;
   lastSample = millis();
   float v = batterySmoothed();
+  batteryCalibrationStep();
   int pct = batteryPercent(v);
   if (!onUsb && pct <= 10 && !lowWarned) {             // once, until it is charged again
     lowWarned = true;
@@ -2322,6 +2473,7 @@ static void tftTask(void *) {
           case EV_PUSH:
             switch ((MenuItem)menuIndex) {
               case MI_SYSTEM: mode = ScreenMode::System; break;
+              case MI_BATTERY: mode = ScreenMode::Battery; batSel = 0; break;
               case MI_MODE:                              // active voice mode, switched without a reboot
                 mode = ScreenMode::Mode;
                 modeBuild();
@@ -2391,6 +2543,18 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Mode || mode == ScreenMode::Ysf) {   // Mode / YSF reflectors: hold goes back
         if (mode == ScreenMode::Mode ? modeInput(ev) : ysfInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Battery) {               // Battery: choose full / reset, hold = back
+        float f, raw; int left;
+        bool running = tftBatteryCalState(f, raw, left) == TFT_BATCAL_RUNNING;
+        if (ev == EV_PUSH_LONG) mode = ScreenMode::Menu;
+        else if (!running && (ev == EV_RIGHT || ev == EV_LEFT)) batSel = 1 - batSel;
+        else if (!running && ev == EV_PUSH && BOARD.hasBattery) {
+          if (batSel == 0) tftBatteryCalStart(); else tftBatteryCalReset();
+        }
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -2472,6 +2636,12 @@ static void tftTask(void *) {
     if (mode == ScreenMode::Wifi) {
       if (wifiTick()) lastDraw = 0;
       if (wifiView >= WV_KEYS && millis() - wifiLastInputMs < 180000UL) lastButtonMs = millis();
+    }
+    if (mode == ScreenMode::Battery) {
+      static unsigned long batRedraw = 0;
+      float f, raw; int left;
+      if (tftBatteryCalState(f, raw, left) == TFT_BATCAL_RUNNING) lastButtonMs = millis();
+      if (millis() - batRedraw >= 1000) { batRedraw = millis(); lastDraw = 0; }
     }
     bool manual = lastButtonMs != 0 && millis() - lastButtonMs < MANUAL_HOLD_MS;
     if (wasManual && !manual) {

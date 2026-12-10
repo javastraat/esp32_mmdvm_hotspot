@@ -36,6 +36,14 @@ void tftSetPower(bool on);
 // Battery (boards with a battery ADC): smoothed voltage, LiPo percentage, USB guess. false = no battery
 // or not measured yet. Also published over MQTT (sensor topic) every minute + "battery_low" at 10 %.
 bool tftBatteryStatus(float &volts, int &percent, bool &usb);
+// Battery calibration (no multimeter needed): with a full battery and USB unplugged, start it; after
+// ~90 s the factor full-cell-voltage / reading is stored per unit (NVS "hwcal", survives a factory
+// reset). State: one of TFT_BATCAL_*; factor = current one (1.0 = none); lastRaw = last attempt's
+// average reading; secondsLeft while running.
+enum { TFT_BATCAL_IDLE = 0, TFT_BATCAL_RUNNING, TFT_BATCAL_DONE, TFT_BATCAL_REFUSED, TFT_BATCAL_USB };
+void tftBatteryCalStart();
+void tftBatteryCalReset();
+int  tftBatteryCalState(float &factor, float &lastRaw, int &secondsLeft);
 // Input from the web interface, same as the encoder / buttons: "left", "right", "push"
 void tftInputEvent(const char *key);
 #endif

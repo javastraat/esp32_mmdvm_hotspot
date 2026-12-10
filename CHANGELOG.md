@@ -4,6 +4,19 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-10
+
+- **Battery calibration without opening the case** (TFT boards; a commercial-unit user's full
+  battery showed 85 %). The ESP32-S3 ADC and the 1:2 divider read a few % low per unit, so a full
+  cell under the hotspot's ~150 mA load (~4.12 V) read ~4.02 V. New: charge it full, unplug USB,
+  choose **Battery is full** - on the TFT menu's new **Battery** page (charge, voltage, calibration,
+  "Battery is full" / "Reset to default") or on the web System Info page next to the battery
+  reading. After 30 s settling the device averages a minute of readings and stores
+  factor = 4.15 V (the curve's 100 % point) / reading; only 0.97..1.06 is accepted (else "not
+  full?"), and plugging USB in during it cancels. Stored in its own NVS namespace (`hwcal`), so a
+  factory reset keeps it - it belongs to the hardware. Same approach as LocalMesh's BATCAL FULL.
+  API: `GET/POST /api/battery-cal` (`action=full|reset`).
+
 ## 2026-12-09
 
 - **New "Live View" web page** (nav link next to Home): the TFT caller screen - world map,
