@@ -203,7 +203,21 @@ static const float USB_ON_V = 4.35f, USB_OFF_V = 4.25f;
 static float batteryAvg = 0;
 static bool  onUsb = false;
 
+// RF transmit draws extra current and the cell sags for the duration (and a moment after), so the %
+// would dip on every call and a calibration running during calls would average the sag in. Readings
+// are skipped while the modem is on the air (dmrTxActive: every voice mode, set by the mode core;
+// pocsagTxInProgress: POCSAG pages and CW ID) and for BAT_TX_RECOVER_MS after. Idea from
+// fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), 2026-12-10.
+extern volatile bool pocsagTxInProgress;
+static const unsigned long BAT_TX_RECOVER_MS = 3000;
+static bool batteryTxBusy() {
+  static unsigned long lastTxMs = 0;
+  if (dmrTxActive || pocsagTxInProgress) { lastTxMs = millis(); return true; }
+  return lastTxMs && millis() - lastTxMs < BAT_TX_RECOVER_MS;
+}
+
 static float batterySmoothed() {
+  if (batteryAvg > 0 && batteryTxBusy()) return batteryAvg;   // transmitting: keep the last value
   float v = batteryVolts();
   batteryAvg = (batteryAvg <= 0) ? v : batteryAvg + (v - batteryAvg) * 0.1f;   // ~10 readings
   if (!onUsb && batteryAvg > USB_ON_V) onUsb = true;
@@ -1969,6 +1983,7 @@ static const float BAT_FULL_V = 4.15f;                    // = the 100 % point o
 static const float BAT_CAL_MIN = 0.97f, BAT_CAL_MAX = 1.06f;     // from a full charge
 static const float BAT_METER_MIN = 0.90f, BAT_METER_MAX = 1.10f; // from a multimeter (and any stored factor)
 static const unsigned long BAT_CAL_SETTLE_MS = 120000, BAT_CAL_SAMPLE_MS = 60000;   // 2 min settle, as the CE fork
+static const int BAT_CAL_SAMPLES = BAT_CAL_SAMPLE_MS / 2000;   // one per 2 s report; not counted while transmitting
 static const unsigned long BAT_LEARN_USB_MS = 3UL * 3600000UL;                       // 3 h on USB = charged
 static volatile uint8_t batCalRequest = 0;                // set by the web task: 1 = start, 2 = reset, 3 = meter
 static volatile float   batCalMeterV = 0;                 // request 3: the multimeter reading (V)
@@ -2065,7 +2080,10 @@ static void batteryCalibrationStep() {
   }
   unsigned long t = millis() - batCalSince;
   if (t < BAT_CAL_SETTLE_MS) return;
-  if (t < BAT_CAL_SETTLE_MS + BAT_CAL_SAMPLE_MS) { batCalSum += batteryVoltsRaw(); batCalN++; return; }
+  if (batCalN < BAT_CAL_SAMPLES) {                       // a minute of readings, calls on the air skipped
+    if (!batteryTxBusy()) { batCalSum += batteryVoltsRaw(); batCalN++; }
+    return;
+  }
   float avg = batCalN ? batCalSum / batCalN : 0;
   batCalLastAvg = avg;
   float f = avg > 0 ? BAT_FULL_V / avg : 0;
@@ -2091,9 +2109,9 @@ int  tftBatteryCalState(float &factor, float &lastRaw, int &secondsLeft) {
   factor = batteryCalFactor;
   lastRaw = batCalLastAvg;
   secondsLeft = 0;
-  if (batCalState == TFT_BATCAL_RUNNING) {
-    long left = (long)(BAT_CAL_SETTLE_MS + BAT_CAL_SAMPLE_MS) - (long)(millis() - batCalSince);
-    secondsLeft = left > 0 ? (int)(left / 1000) + 2 : 2;  // +2: the next 2 s report finishes it
+  if (batCalState == TFT_BATCAL_RUNNING) {               // settle left + samples still to take (2 s each)
+    long settle = (long)BAT_CAL_SETTLE_MS - (long)(millis() - batCalSince);
+    secondsLeft = (settle > 0 ? (int)(settle / 1000) : 0) + (BAT_CAL_SAMPLES - batCalN) * 2 + 2;
   }
   return batCalRequest == 1 ? TFT_BATCAL_RUNNING : batCalState;
 }

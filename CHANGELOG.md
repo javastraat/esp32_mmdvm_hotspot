@@ -31,6 +31,12 @@ for what's actually running, and the Firmware page for an update check.
     it alone afterwards (until "Battery is full" or "Reset to default"); shown as "measured". Not on
     the TFT (a number picker with the knob for the few who can reach the cell) and not for the
     commercial unit (that would mean opening the case). API: `action=measured&volts=4.07`.
+  - **Readings during RF transmit are skipped** (idea from **fernandofatech**, Community Edition): TX current sags the
+    cell, so the % dipped on every call and a calibration running during calls averaged the sag in.
+    While the modem is on the air (any voice mode, POCSAG, CW ID) and 3 s after, the battery value
+    is held; a calibration collects its minute of readings outside TX (busy traffic just makes it
+    take longer). The modem stays on during calibration on purpose: the 4.15 V reference and the %
+    curve are the voltage under the hotspot's normal load.
 
 ## 2026-12-09
 
