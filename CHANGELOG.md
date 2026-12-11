@@ -6,6 +6,9 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **BrandMeister shows the hotspot as "ESP32_Hotspot (MMDVM)"**: the login (RPTC) Software field is
+  now `MMDVM_ESP32_Hotspot` instead of `MMDVM_MMDVM_HS`, so the device list on BrandMeister tells this
+  firmware apart from a Pi-star / WPSD MMDVM_HS hotspot.
 - **DMR: modem no longer drops out of DMR mid-call** (reported by BI7JTA: DMR LED unstable, broken
   audio, "pi-star stays in DMR, the ESP32 stops DMR at once"). MMDVM_HS falls back from DMR to IDLE
   when it gets no `GET_STATUS` for 2 seconds. The firmware only asked while network audio was queued,

@@ -826,7 +826,8 @@ void sendDMRConfig()
            '4',                        // Slots ('4' = simplex)
            hotspotUrl.c_str(),         // URL (124 chars)
            firmwareVersion.c_str(),    // Version (40 chars)
-           "MMDVM_MMDVM_HS");          // Software (40 chars)
+           "MMDVM_ESP32_Hotspot");     // Software (40 chars). BrandMeister strips "MMDVM_" and
+                                       // shows "ESP32_Hotspot (MMDVM)" in the Hardware column
 
   // RPTC packet: "RPTC" (4) + ID (4 big-endian) + config (294) = 302 bytes
   uint8_t configPacket[302];
