@@ -964,6 +964,62 @@ static void talkerAliasRewrite(uint8_t flags, bool isNewTx, uint32_t src, uint32
   for (int b = 108; b < 156; b++) putBurstBit(burst, b, (built[b >> 3] >> (7 - (b & 7))) & 1);
 }
 
+// ===== Net->RF jitter handling, as MMDVMHost DMRSlot ([DMR Network] Jitter=360) =====
+// MMDVM_HS switches its transmitter off the moment its TX buffer runs empty (IO.cpp: setRX when
+// m_txBuffer is empty) - it does NOT send idle frames. Network packets come at the rate they are
+// spoken, so without a cushion one late WiFi/BrandMeister packet empties the modem and the carrier
+// drops: the radio loses the call and only picks it up again at the next sync (audio, gap, audio...).
+// MMDVMHost keeps the transmitter up the same way as here:
+//   1. a new network call starts with 360 ms (6 bursts) in front of it - MMDVMHost queues idle
+//      bursts, here voice LC headers of the call (also a header for radios that missed BM's own);
+//   2. lost packets (voice position jumps) are filled with silent voice bursts (insertSilence);
+//   3. no packet for 360 ms in the middle of a call: 6 silent bursts (MMDVMHost's packet timer),
+//      at most 4 times in a row (1.4 s), so a call that ended without terminator does not hang on.
+static const uint8_t      NET_JITTER_BURSTS = 6;        // 360 ms
+static const unsigned long NET_JITTER_MS = 360;
+static bool     netVoiceOn = false;                     // voice bursts of a network call are going out
+static uint8_t  netLastN = 0;                           // voice position of the last burst (0 = A .. 5 = F)
+static uint32_t netVoiceSrc = 0, netVoiceDst = 0;
+static bool     netVoiceGroup = true;
+static uint8_t  netVoiceSlot = 2;
+static unsigned long netLastFillMs = 0;
+static uint8_t  netStallFills = 0;
+uint32_t dmrNetFilledBursts = 0;                        // silent bursts put in since boot (lost / late)
+
+static void netEnqueueSilence(uint8_t count) {
+  uint8_t cmd = netVoiceSlot == 1 ? CMD_DMR_DATA1 : CMD_DMR_DATA2;
+  bool emb[128];
+  dmrBuildEmbeddedLc(netVoiceSrc, netVoiceDst, netVoiceGroup, emb);
+  uint8_t burst[33];
+  for (uint8_t i = 0; i < count; i++) {
+    uint8_t n = (uint8_t)((netLastN + 1) % 6);
+    dmrBuildVoiceBurst(n, dmrColorCode, emb, burst);
+    if (!enqueueTxFrame(cmd, 0x00, burst)) return;
+    netLastN = n;
+    dmrNetFilledBursts++;
+  }
+}
+
+static void netJitterPrefill(uint8_t slot, uint32_t src, uint32_t dst, bool group) {
+  uint8_t cmd = slot == 1 ? CMD_DMR_DATA1 : CMD_DMR_DATA2;
+  uint8_t lc[12], burst[33];
+  dmrBuildFullLc(DMR_DT_VOICE_LC_HEADER, src, dst, group, lc);
+  dmrBuildDataBurst(DMR_DT_VOICE_LC_HEADER, dmrColorCode, lc, burst);
+  for (uint8_t i = 0; i < NET_JITTER_BURSTS; i++) enqueueTxFrame(cmd, 0x00, burst);
+}
+
+// Called by the DMR task every pass: a network call went quiet without its terminator
+static void netStallCheck() {
+  if (!netVoiceOn || !netRxActive || netStallFills >= 4) return;
+  unsigned long now = millis();
+  unsigned long since = netLastFillMs > netRxLastPktTime ? netLastFillMs : netRxLastPktTime;
+  if (now - since < NET_JITTER_MS) return;
+  netEnqueueSilence(NET_JITTER_BURSTS);                  // a whole superframe: netLastN stays the same
+  netLastFillMs = now;
+  netStallFills++;
+  if (mmdvmDebug) addLogMessage("[DMR] Net→RF: no packet for " + String(now - netRxLastPktTime) + " ms, filling in");
+}
+
 // ===== DMR Network: Process a validated DMRD packet =====
 // Called from both the UDP receive path and the ESP-NOW receiver inject path.
 // Does NOT forward over ESP-NOW (only the UDP path does that, to avoid loops).
@@ -1139,9 +1195,32 @@ static void processDMRDPacket(const uint8_t* packet, int len)
     // The sync pattern is rewritten like MMDVMHost does (CSync::addDMR*Sync): network bursts keep
     // whatever sync their source sent, often BS (repeater) sync. A simplex hotspot must send MS sync -
     // strict radios (TYT MD380) ignore BS sync on a simplex channel, the AT-878 accepts both (#22).
+    uint8_t frameType = (slotBits >> 4) & 0x03;   // 1 = voice sync (frame A), 2 = data sync
+    // Jitter handling (see netJitterPrefill): cushion in front of a new call, lost bursts filled in
+    if (isNewTx) {
+      netVoiceOn = false;
+      netJitterPrefill(slotNo, srcId, dstId, isGroup);
+    }
+    netStallFills = 0;
+    if (frameType == 0 || frameType == 1) {
+      uint8_t n = frameType == 1 ? 0 : (slotBits & 0x0F);   // voice position A..F
+      if (n > 5) return;
+      if (netVoiceOn) {
+        if (n == netLastN) return;                           // duplicate (MMDVMHost drops it too)
+        uint8_t missing = (uint8_t)((n - (netLastN + 1) + 12) % 6);
+        if (missing) netEnqueueSilence(missing);
+      }
+      netVoiceOn = true;
+      netLastN = n;
+      netVoiceSrc = srcId;
+      netVoiceDst = dstId;
+      netVoiceGroup = isGroup;
+      netVoiceSlot = slotNo;
+    } else if (frameType == 2 && (slotBits & 0x0F) == DMR_DT_TERMINATOR_WITH_LC) {
+      netVoiceOn = false;
+    }
     uint8_t rfBurst[33];
     memcpy(rfBurst, burstOut, 33);
-    uint8_t frameType = (slotBits >> 4) & 0x03;   // 1 = voice sync (frame A), 2 = data sync
     if (frameType == 1 || frameType == 2) dmrSetMsSync(rfBurst, frameType == 1);
     talkerAliasRewrite(slotBits, isNewTx, srcId, dstId, isGroup, callsign, name, rfBurst);
     enqueue(rfBurst);
@@ -1589,13 +1668,16 @@ void dmrTask(void *parameter)
       rfCallSrc[1] = rfCallSrc[2] = 0;
       rfEmbeddedLcReset();                            // late entry: start fresh next time
     }
+    // Network call quiet without terminator: keep the transmitter up for a while (netStallCheck)
+    netStallCheck();
     // Network layer: end session after 3s silence — stop modem TX here (once per call),
-    // NOT on a per-frame timer. The modem fills mid-call gaps with idle frames
-    // automatically via its own DMRTX state machine; calling writeDMRStart(false/true)
-    // mid-call resets m_frameCount and causes a 1.2s startup silence every time.
+    // NOT on a per-frame timer. Calling writeDMRStart(false/true) mid-call resets the modem's
+    // m_frameCount and causes a 1.2s startup silence every time. MMDVM_HS does NOT fill gaps by
+    // itself: an empty TX buffer switches its transmitter off, hence the jitter handling above.
     if (netRxActive && (millis() - netRxLastPktTime > NET_RX_IDLE_MS))
     {
       netRxActive = false;
+      netVoiceOn = false;
       if (dmrTxActive) {
         writeDMRStart(false);
         dmrTxActive = false;

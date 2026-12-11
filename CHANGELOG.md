@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **DMR network audio: no more gaps when a packet is late or lost** (dropouts reported by users: the
+  call stays up but the audio stops and comes back). MMDVM_HS switches its transmitter off as soon as
+  its TX buffer is empty; it does not send idle frames. Network calls started without any cushion, so
+  one late WiFi/BrandMeister packet dropped the carrier and the radio only picked the call up again at
+  the next sync. Now as MMDVMHost (`[DMR Network] Jitter=360`): 360 ms (6 voice LC headers) in front of
+  every network call, lost bursts filled with silence, and 360 ms of silence when packets stop in the
+  middle of a call (up to 1.4 s).
 - **TX time limit** (MMDVMHost `[General] Timeout`, ported from fernandofatech's Community Edition
   fork): a transmission from the radio longer than the limit stops going to the network until PTT is
   released, in DMR, YSF and M17, so a stuck PTT doesn't block a talkgroup or reflector. Modem page,
