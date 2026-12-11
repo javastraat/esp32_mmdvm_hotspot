@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **Talker Alias now sent the way MMDVMHost does it** (users heard the voice drop out while the call
+  stayed on the radio). Only every second superframe carries a piece of the alias; the others now go
+  out exactly as they came from the network (before, the hotspot replaced their embedded signalling
+  with its own rebuilt call info). When the caller sends a Talker Alias of their own, ours stops for
+  the rest of the call instead of overwriting it. As MMDVMHost 7a33bc4. **Now off by default**, like
+  MMDVMHost (`TalkerAlias=0`): new NVS key `dmr_ta_on`, so a hotspot that had it on from the first
+  beta starts with it off too. Switch it on on the DMR page.
 - **DMR network audio: no more gaps when a packet is late or lost** (dropouts reported by users: the
   call stays up but the audio stops and comes back). MMDVM_HS switches its transmitter off as soon as
   its TX buffer is empty; it does not send idle frames. Network calls started without any cushion, so
@@ -42,7 +49,7 @@ for what's actually running, and the Firmware page for an update check.
   normal LC and the alias pieces, so late-entry radios still get the call), and the caller's own
   Talker Alias is not passed on, so pieces from two sources can't mix on the radio. Without a lookup
   result the stream passes through untouched. Up to 27 characters (ISO-8859-1). Switch: DMR page,
-  "Send name as Talker Alias" (NVS `dmr_ta`, default on; `POST /api/dmr-ta?on=0|1`). Needs a radio
+  "Send name as Talker Alias" (`POST /api/dmr-ta?on=0|1`; off by default, see above). Needs a radio
   that shows Talker Alias (e.g. AnyTone).
 - **M17 placeholder mode** (like D-Star/P25/NXDN): mode 7 / enable bit 0x40 in the mode core, NVS
   `mode_m17`, "M17 Mode (soon)" menu entry and `/mode-m17` page. Not functional yet.

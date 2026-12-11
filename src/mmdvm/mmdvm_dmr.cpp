@@ -254,7 +254,7 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
 // group call to TG 4000. Web button (/api/dmr-unlink) or dmrRequestUnlink(); done by the DMR task.
 static volatile bool dmrUnlinkRequested = false;
 bool dmrSingleTg = false;                     // NVS "dmr_single": one talkgroup at a time (default off)
-bool dmrTalkerAlias = true;                   // NVS "dmr_ta": send the looked-up callsign + name as Talker Alias
+bool dmrTalkerAlias = false;                  // NVS "dmr_ta_on": send the looked-up callsign + name as Talker Alias (off, as MMDVMHost)
 uint32_t dmrLinkedTg[3] = {0, 0, 0};          // last group called from the radio per slot (0 = none)
 static uint32_t rfRelinkTg[3] = {0, 0, 0};    // one TG at a time: link this TG again when the call ends
 
@@ -904,11 +904,7 @@ static void xlxRewriteBurst(uint8_t flags, uint32_t src, const uint8_t *in, uint
 
 // ===== Talker Alias towards the radio =====
 // A radio without the caller in its contacts only shows the DMR ID. When the lookup has the caller,
-// the hotspot sends "CALLSIGN Name" as Talker Alias. Per call one side owns the alias: with a lookup
-// result the hotspot rebuilds the embedded LC of voice frames B-E for the whole call (the caller's own
-// Talker Alias pieces never reach the radio, so a header and blocks from two sources can't mix);
-// without one the stream passes untouched. Superframes alternate: normal LC, TA piece, normal LC, ...
-// so late-entry radios still get the call. Frame F (null/RC fragment) is left as it came.
+// the hotspot sends "CALLSIGN Name" as Talker Alias, the same way MMDVMHost does (see below).
 
 // UTF-8 (database text) -> ISO-8859-1 for the alias; characters outside Latin-1 become '?'.
 static String utf8ToLatin1(const String &in) {
@@ -926,39 +922,50 @@ static String utf8ToLatin1(const String &in) {
   return out;
 }
 
-// Rewrites EMB + LC fragment of frames B-E in burst (in place) while the hotspot owns the alias.
+// The caller sends a Talker Alias of their own in this call (set by tryExtractTA from the frames as
+// they came from the network, before talkerAliasRewrite touches them)
+static bool netCallerTaSeen = false;
+
+// As MMDVMHost DMRSlot::nextNetTalkerAlias (7a33bc4): every second superframe carries one piece of our
+// alias in frames B-E (header, block 1, ... in turn); the other superframes go out as they came. Once
+// the caller's own Talker Alias shows up, ours stops for the rest of the call, so the radio never puts
+// together a mix of the two. Frame F (null/RC fragment) is never touched.
 static void talkerAliasRewrite(uint8_t flags, bool isNewTx, uint32_t src, uint32_t dst, bool group,
                                const String &callsign, const String &name, uint8_t burst[33]) {
-  static bool own = false;
-  static uint8_t pieces = 0, superframe = 0, ownSince = 0;
+  static uint8_t pieces = 0, next = 0;
+  static bool turn = true, aliasNow = false;
   static uint8_t taLc[4][9];
   static bool emb[128];
-  if (isNewTx) { own = false; superframe = 0; }
+  (void)src; (void)dst; (void)group;
+  if (isNewTx) {
+    pieces = 0;
+    next = 0;
+    turn = true;
+    aliasNow = false;
+  }
   uint8_t frameType = (flags >> 4) & 0x03, low = flags & 0x0F;
 
   if (frameType == 1) {                        // voice sync = frame A: a new superframe starts
-    superframe++;
-    if (!own && dmrTalkerAlias && callsign.length()) {   // ownership only starts on a superframe edge
+    aliasNow = false;
+    if (!dmrTalkerAlias || netCallerTaSeen) return;
+    if (!pieces && callsign.length()) {        // the lookup result can come a little after the start
       String text = callsign;
       if (name.length()) text += " " + name;
       String latin1 = utf8ToLatin1(text);
       latin1.trim();
       if (latin1.length() > 27) latin1 = latin1.substring(0, 27);
       pieces = (uint8_t)dmrBuildTalkerAlias(latin1.c_str(), taLc);
-      if (pieces) {
-        own = true;
-        ownSince = superframe;
-        if (mmdvmDebug) addLogMessage("[DMR-TA] Sending Talker Alias: " + latin1);
-      }
+      if (pieces && mmdvmDebug) addLogMessage("[DMR-TA] Sending Talker Alias: " + latin1);
     }
-    if (own) {
-      uint8_t idx = (uint8_t)(superframe - ownSince);
-      if (idx & 1) dmrBuildEmbeddedLcRaw(taLc[(idx / 2) % pieces], emb);   // header, block 1, ...
-      else dmrBuildEmbeddedLc(src, dst, group, emb);                       // normal LC
-    }
+    if (!pieces) return;
+    turn = !turn;
+    if (!turn) return;                         // this superframe goes out as it came
+    dmrBuildEmbeddedLcRaw(taLc[next], emb);
+    next = (uint8_t)((next + 1) % pieces);
+    aliasNow = true;
     return;
   }
-  if (!own || frameType != 0 || low < 1 || low > 4) return;
+  if (!aliasNow || frameType != 0 || low < 1 || low > 4) return;
   uint8_t built[33];
   dmrBuildVoiceBurst(low, dmrColorCode, emb, built);
   for (int b = 108; b < 156; b++) putBurstBit(burst, b, (built[b >> 3] >> (7 - (b & 7))) & 1);
@@ -2449,7 +2456,7 @@ static String taDecodeText() {
 // isNewTx: true for the first frame of a new transmission (resets state).
 // Returns TA text when newly decoded, empty string while accumulating or on error.
 static String tryExtractTA(const uint8_t* frame33, bool isNewTx) {
-    if (isNewTx) taReset();
+    if (isNewTx) { taReset(); netCallerTaSeen = false; }
 
     uint8_t lcss = taGetLCSS(frame33);
     uint8_t lcBytes[9] = {};
@@ -2458,6 +2465,7 @@ static String tryExtractTA(const uint8_t* frame33, bool isNewTx) {
 
     // FLCO 4 = TA header, 5/6/7 = TA blocks 1..3
     if (flco < 4 || flco > 7) return "";
+    netCallerTaSeen = true;                    // the caller has their own: ours stops (talkerAliasRewrite)
 
     uint32_t block = flco - 4;
     if (!taHaveBlock[block]) {

@@ -71,7 +71,7 @@ extern volatile bool dmrTestTxRequested;
 // BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Safe to call from any task (web, menu).
 void dmrRequestUnlink();
 extern bool dmrSingleTg;                     // NVS "dmr_single": one talkgroup at a time (default off)
-extern bool dmrTalkerAlias;                  // NVS "dmr_ta": looked-up callsign + name as Talker Alias (default on)
+extern bool dmrTalkerAlias;                  // NVS "dmr_ta_on": looked-up callsign + name as Talker Alias (default off)
 extern uint32_t dmrLinkedTg[3];              // last group called from the radio per slot (0 = none)
 
 // XLX reflector as the DMR network (see xlx_logic.h, system_xlxdir.h): idea from fernandofatech's
