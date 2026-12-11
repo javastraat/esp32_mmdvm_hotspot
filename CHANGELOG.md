@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **DMR: modem no longer drops out of DMR mid-call** (reported by BI7JTA: DMR LED unstable, broken
+  audio, "pi-star stays in DMR, the ESP32 stops DMR at once"). MMDVM_HS falls back from DMR to IDLE
+  when it gets no `GET_STATUS` for 2 seconds. The firmware only asked while network audio was queued,
+  so a radio call longer than 2 s (and idle time) hit that watchdog: the modem left DMR mid-call and
+  lost frames until the next sync. The DMR task now sends `GET_STATUS` every 250 ms like MMDVMHost
+  (fire and forget, the reply is dropped by the receive parser).
 - **Talker Alias to the radio**: network calls now carry the caller's callsign and name from the
   lookup as DMR Talker Alias (e.g. "M6LWE Adrian"), so a handheld without the caller in its contacts
   shows who is talking instead of only the DMR ID. Per call one side owns the alias: with a lookup

@@ -1342,6 +1342,10 @@ void writeDMRStart(bool tx)
   addLogMessage(tx ? "[DMR] Modem TX START" : "[DMR] Modem TX STOP");
 }
 
+// When the last GET_STATUS went to the modem: the TX pacing poll and the keepalive in dmrTask both
+// set it, so the keepalive only sends when nothing else asked in the last 250 ms.
+static unsigned long dmrLastStatusSentMs = 0;
+
 #if DMR_TX_FLOW_CONTROL
 // Modem-paced Net->RF: ask GET_STATUS (E0 03 01) and return the free space of the DMR slot 2 TX queue
 // (byte 8 of the MMDVM_HS protocol 1 status reply; in simplex this is dmrDMOTX.getSpace()), or -1 when
@@ -1356,6 +1360,7 @@ static int dmrModemTxSpace()
   const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
   MMDVM_SERIAL.write(req, 3);
   MMDVM_SERIAL.flush();
+  dmrLastStatusSentMs = millis();
   uint8_t r[40];  // big enough for a full DMR data frame (3 header + 34 payload), not just a status reply
   int n = 0;
   unsigned long t0 = millis();
@@ -1702,6 +1707,20 @@ void dmrTask(void *parameter)
         dmrTxActive = false;
       }
       addLogMessage("[DMR] Test transmission done");
+    }
+
+    // ===== 5b. Modem watchdog keepalive =====
+    // MMDVM_HS drops from DMR to IDLE when it gets no GET_STATUS for 2 s (IO.cpp: m_watchdog, reset
+    // only by getStatus). The pacing poll above runs only while network audio is queued, so during a
+    // radio call longer than 2 s, and when idle, the modem fell out of DMR mid-call: DMR LED
+    // flickering, frames lost until the next sync. MMDVMHost asks every 250 ms all the time; do the
+    // same. Fire and forget: writing does not disturb bytes coming in, and the parser below drops the
+    // status reply (it only handles DMR data). Not while POCSAG or the mode core owns the UART.
+    if (!pocsagTxInProgress && millis() - dmrLastStatusSentMs >= 250)
+    {
+      const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
+      MMDVM_SERIAL.write(req, 3);
+      dmrLastStatusSentMs = millis();
     }
 
     // ===== 6. Process incoming modem serial frames =====
