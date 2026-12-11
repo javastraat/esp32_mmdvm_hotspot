@@ -68,6 +68,7 @@ struct DmrCallEntry {
   int16_t berX10 = -1;       // bit error rate in 0.1 % units (RF and network calls), -1 = not measured
   uint8_t mode = MMDVM_MODE_DMR;
   String dest;               // non-DMR modes: destination / room / reflector
+  int16_t lossX10 = -1;      // network calls: packet loss in 0.1 % units, -1 = not measured
 };
 static DmrCallEntry dmrCallHistory[DMR_CALL_HISTORY_SIZE];
 static int dmrCallHistoryCount = 0;
@@ -342,6 +343,17 @@ void setDmrLastCallBer(const String& id, float berPercent) {
   }
 }
 
+void setDmrLastCallLoss(const String& id, float lossPercent) {
+  ActivityLock lock;
+  for (int i = 0; i < dmrCallHistoryCount; i++) {          // newest first
+    int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
+    if (dmrCallHistory[idx].id == id) {
+      dmrCallHistory[idx].lossX10 = (int16_t)(lossPercent * 10.0f + 0.5f);
+      return;
+    }
+  }
+}
+
 // Returns JSON with current call state + last 15 call history
 String getDmrActivityJson() {
   ActivityLock lock;
@@ -400,6 +412,7 @@ String getDmrActivityJson() {
     json += ",\"mode\":\"" + String(mmdvmModeKey(dmrCallHistory[idx].mode)) + "\"";
     json += ",\"dest\":\"" + dmrJsonEscape(dmrCallHistory[idx].dest) + "\"";
     json += ",\"ber\":" + (dmrCallHistory[idx].berX10 >= 0 ? String(dmrCallHistory[idx].berX10 / 10.0f, 1) : String("null"));
+    json += ",\"loss\":" + (dmrCallHistory[idx].lossX10 >= 0 ? String(dmrCallHistory[idx].lossX10 / 10.0f, 1) : String("null"));
     json += ",\"duration\":" + String(dmrCallHistory[idx].durationSec) + "}";
   }
   json += "]}";

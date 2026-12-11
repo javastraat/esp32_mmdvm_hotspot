@@ -148,14 +148,15 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<thead><tr style='border-bottom:1px solid var(--border-color);'>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Time</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Dur.</th>";
-    html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);' title='Bit error rate of calls from your own radio'>BER</th>";
+    html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);' title='Bit error rate (AMBE errors, as MMDVMHost)'>BER</th>";
+    html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);' title='Network calls: voice packets that did not arrive'>Loss</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Callsign</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>TG</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Name</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>City</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Country</th>";
     html += "</tr></thead>";
-    html += "<tbody id='call-history-body'><tr><td colspan='8' style='padding:8px 6px;color:var(--text-secondary);'>Loading...</td></tr></tbody>";
+    html += "<tbody id='call-history-body'><tr><td colspan='9' style='padding:8px 6px;color:var(--text-secondary);'>Loading...</td></tr></tbody>";
     html += "</table></div></div>";
   } else if (!dapnetEnabled && !modePocsagEnabled) {
     // No voice mode, no DAPNET, no POCSAG — nothing else will render below, show the notice
@@ -506,7 +507,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    return isActiveLive || h.duration >= minDur;";
   html += "  });";
   html += "  if (filtered.length === 0) {";
-  html += "    tbody.innerHTML = '<tr><td colspan=\"8\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(!dmrLoaded?'Loading... (no answer from the hotspot yet, retrying' + (dmrErr ? ': ' + dmrErr : '') + ')':dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
+  html += "    tbody.innerHTML = '<tr><td colspan=\"9\" style=\"padding:8px 6px;color:var(--text-secondary);\">'+(!dmrLoaded?'Loading... (no answer from the hotspot yet, retrying' + (dmrErr ? ': ' + dmrErr : '') + ')':dmrHistory.length===0?'No calls yet':'No calls match filter')+'</td></tr>';";
   html += "    return;";
   html += "  }";
   html += "  var rows = '';";
@@ -527,10 +528,14 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    rows += '<tr style=\"' + bg + '\">';";
   html += "    rows += '<td style=\"padding:4px 6px;color:var(--text-secondary);white-space:nowrap;\">' + (h.time||'') + (isLive ? ' <span style=\"color:#dc3545;font-size:0.7em;\">&#9679;</span>' : '') + '</td>';";
   html += "    rows += '<td style=\"'+durStyle+'\">' + durHtml + '</td>';";
-  // BER (RF calls only): green < 1 %, orange < 3 %, red above
+  // BER: green < 1 %, orange < 3 %, red above
   html += "    var berHtml = '';";
   html += "    if (h.ber !== null && h.ber !== undefined) { var bc = h.ber < 1 ? '#28a745' : h.ber < 3 ? '#fd7e14' : '#dc3545'; berHtml = '<span style=\"color:'+bc+';\">' + h.ber.toFixed(1) + '%</span>'; }";
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + berHtml + '</td>';";
+  // Loss (network calls): green < 1 %, orange < 5 %, red above
+  html += "    var lossHtml = '';";
+  html += "    if (h.loss !== null && h.loss !== undefined) { var lcl = h.loss < 1 ? '#28a745' : h.loss < 5 ? '#fd7e14' : '#dc3545'; lossHtml = '<span style=\"color:'+lcl+';\">' + h.loss.toFixed(1) + '%</span>'; }";
+  html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + lossHtml + '</td>';";
   html += "    var flag = countryFlag(h.country||'');";
   html += "    var flagHtml = flag ? '<span title=\"'+(h.country||'')+'\" style=\"cursor:default;\">'+flag+'</span> ' : '';";
   html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + (h.callsign||'') + '</td>';";

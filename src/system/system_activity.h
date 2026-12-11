@@ -60,7 +60,7 @@ struct DmrLastHeard {
   uint8_t       slot;
   bool          groupCall;
   bool          fromNetwork;   // false = from the user's radio (RF → network)
-  int16_t       berX10;        // RF calls: bit error rate in 0.1 % units, -1 = not measured
+  int16_t       berX10;        // bit error rate in 0.1 % units (RF and network calls), -1 = not measured
   uint32_t      secondsAgo;    // filled in by getDmrCallHistoryList() only
   uint8_t       mode;          // MMDVM_MODE_* (2 = DMR)
   String        dest;          // non-DMR modes: destination / room / reflector
@@ -104,6 +104,7 @@ String        getDmrTodayJson();     // /api/today
 int          getDmrCallHistoryList(DmrLastHeard *out, int maxCount);  // up to maxCount, newest first, secondsAgo filled in (TFT Recent Calls page)
 // RF call quality: store the measured bit error rate in the newest history entry of this DMR ID
 void        setDmrLastCallBer(const String& id, float berPercent);
+void        setDmrLastCallLoss(const String& id, float lossPercent);   // network calls: packet loss
 
 // --- POCSAG ---
 void         setPocsagTxInfo(const String& ric, const String& message);

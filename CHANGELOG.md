@@ -19,6 +19,14 @@ for what's actually running, and the Firmware page for an update check.
   calls, as Pi-Star does. It's counted the MMDVMHost way: the AMBE bit errors of every voice burst
   that arrives (lost packets are not counted). It updates during the call, and the
   "Net→RF ended" log line shows it.
+  Expect 0.0% for most callers: MMDVMHost repairs the voice before it sends it, so a bad radio signal
+  on the other side only shows on their own dashboard.
+- **Loss column in the call list**: for network calls, the share of voice packets that never arrived
+  (as MMDVMHost's "x% packet loss"). This is the number that shows a caller with a bad connection.
+  The "Net→RF ended" log line shows it too.
+- **BER of your own radio now measured as MMDVMHost**: from the AMBE bit errors of the voice (141
+  bits per burst), the same count that goes to the network and is used for network calls. Before, it
+  came from the sync, EMB and header bits. Values can differ a little from older firmware.
 - **DMR SMS and GPS through the hotspot** (ported from fernandofatech's Community Edition fork, all
   credit to him): data calls now pass both ways, as in MMDVMHost DMRSlot. From the radio: CSBKs (not
   BS activation) and data headers with a good CRC start a data call with a new stream ID; the header's
