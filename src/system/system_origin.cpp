@@ -16,6 +16,7 @@
 #include "src/system/fw_board_check.h"
 #include "src/system/system_logger.h"
 #include "src/boards/board.h"
+#include "src/system/build_info.h"
 
 extern String firmwareVersion;
 
@@ -47,7 +48,9 @@ String getOriginJson() {
   json += "\"board\":\"" + String(BOARD.id) + "\",";
   json += "\"board_name\":\"" + String(BOARD.name) + "\",";
   json += "\"board_marker\":\"" + String(fwBoardMarker()) + "\",";   // also keeps the marker in the binary (update check)
-  json += "\"build\":\"" __DATE__ " " __TIME__ "\",";
+  json += "\"build\":\"";
+  json += firmwareBuildDate();
+  json += "\",";
   json += "\"fingerprint\":\"" ORIGIN_FINGERPRINT "\",";
   json += "\"watermark\":\"" + String(getOriginWatermark()) + "\"";
   json += "}";
@@ -73,7 +76,7 @@ void originSerialByte(char c) {
         Serial.println("No commercial use without written consent of the authors.");
         Serial.println(ORIGIN_URL);
         Serial.println("Firmware:    " + firmwareVersion);
-        Serial.println("Build:       " __DATE__ " " __TIME__);
+        Serial.println(String("Build:       ") + firmwareBuildDate());
         Serial.println("Fingerprint: " ORIGIN_FINGERPRINT);
         Serial.println("==========================================");
       }

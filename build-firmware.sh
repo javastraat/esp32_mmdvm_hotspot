@@ -128,6 +128,7 @@ clean_build() {
 # Function to compile firmware
 compile_firmware() {
     print_info "Compiling firmware..."
+    touch src/system/build_info.cpp   # build date = this build, not the last time the file changed
     arduino-cli compile --fqbn "$FQBN" . --export-binaries --verbose
     print_success "Compilation completed"
 }

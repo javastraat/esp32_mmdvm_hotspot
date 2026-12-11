@@ -49,3 +49,7 @@ todo.md
 # Generator scripts are part of the project (exception to *.py above)
 !tools/*.py
 .DS_Store
+
+# arduino-cli build output (build-firmware.sh: --export-binaries) and its version.h backup
+/build/
+include/version.h.bak

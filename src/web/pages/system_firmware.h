@@ -27,6 +27,7 @@
 #include "src/web/include/utils.h"
 #include "include/config.h"
 #include "src/system/system_fwcheck.h"
+#include "src/system/build_info.h"
 
 // External references
 extern String firmwareVersion;
@@ -76,7 +77,7 @@ String getSystemFirmwarePageHTML()
   html += "<div class='metric'><span class='metric-label'>Chip Model:</span><span class='metric-value'>" + String(ESP.getChipModel()) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Partition Size:</span><span class='metric-value'>" + String(running_size) + " bytes</span></div>";
   html += "<div class='metric'><span class='metric-label'>Version:</span><span class='metric-value'>" + firmwareVersion + "</span></div>";
-  html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(__DATE__) + " " + String(__TIME__) + "</span></div>";
+  html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(firmwareBuildDate()) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Firmware Size:</span><span class='metric-value'>" + String(sketch_size) + " bytes</span></div>";
   html += "<div class='metric'><span class='metric-label'>Remote Firmware Info:</span><span class='metric-value'>" + remoteStatus +
           " <a href='#' onclick=\"fetch('/api/firmware-check',{method:'POST'}).then(function(){setTimeout(function(){location.reload();},6000);});this.textContent='checking...';return false;\">Check now</a></span></div>";
@@ -148,7 +149,7 @@ String getSystemFirmwarePageHTML()
   // html += "<div class='card'>";
   // html += "<h3>ESP32 Firmware</h3>";
   // html += "<div><strong>Current Version:</strong> " + firmwareVersion + "</div>";
-  // html += "<div><strong>Build Date:</strong> " + String(__DATE__) + " " + String(__TIME__) + "</div>";
+  // html += "<div><strong>Build Date:</strong> " + String(firmwareBuildDate()) + "</div>";
   // html += "<br>";
   // html += "<div><strong>Stable Version:</strong> <span id='latest-version'>Checking...</span></div>";
   // html += "<div><strong>Beta Version:</strong> <span id='latest-beta-version'>Checking...</span></div>";

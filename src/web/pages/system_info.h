@@ -27,6 +27,7 @@
 #include "src/web/include/utils.h"
 #include "include/config.h"
 #include "src/display/tft_display.h"   // tftBatteryStatus (TFT boards)
+#include "src/system/build_info.h"
 
 // External variables (if you have modem firmware version tracking)
 // extern String modemFirmwareVersion;
@@ -319,7 +320,7 @@ String getSystemInfoPageHTML()
   // FIRMWARE_VERSION is only in include/version.h (included by system_firmware.cpp); use firmwareVersion:
   // html += "<div class='metric'><span class='metric-label'>Firmware Version:</span><span class='metric-value'>" + String(FIRMWARE_VERSION) + "</span></div>";
 
-  html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(__DATE__) + " " + String(__TIME__) + "</span></div>";
+  html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(firmwareBuildDate()) + "</span></div>";
   html += "</div>";
 
   // ==================== Modem Information Card ====================

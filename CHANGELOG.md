@@ -6,6 +6,9 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **Build Date shows the real build time**: it came from `__DATE__`/`__TIME__` in files the build
+  reused unchanged, so a fresh firmware could show a time hours old. Now one small file
+  (`src/system/build_info.cpp`) that `build-firmware.sh` and every PlatformIO build compile again.
 - **Talker Alias now sent the way MMDVMHost does it** (users heard the voice drop out while the call
   stayed on the radio). Only every second superframe carries a piece of the alias; the others now go
   out exactly as they came from the network (before, the hotspot replaced their embedded signalling

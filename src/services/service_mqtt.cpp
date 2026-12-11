@@ -18,6 +18,7 @@
 #include "include/config.h"
 #include <WiFi.h>
 #include <WiFiClient.h>
+#include "src/system/build_info.h"
 
 extern String mqttMqttClientTaskTopic;
 extern String mqttHardwareTopic;
@@ -404,7 +405,7 @@ void publishHardwareInfo()
   json += "\"arduino_core\":\"" + String(ESP_ARDUINO_VERSION_STR) + "\",";
 #endif
 
-  json += "\"build_date\":\"" + String(__DATE__) + " " + String(__TIME__) + "\",";
+  json += "\"build_date\":\"" + String(firmwareBuildDate()) + "\",";
 
   // Network info
   json += "\"wifi_ssid\":\"" + WiFi.SSID() + "\",";
