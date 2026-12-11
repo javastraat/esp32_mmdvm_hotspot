@@ -216,7 +216,10 @@ static uint8_t       rfNetSeq = 0;
 static uint8_t       rfNetVoiceN = 0;
 static uint32_t      rfNetFrames = 0;
 
+static RfTot rfTot;                        // TX time limit (rf_tot.h)
+
 static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
+  if (!rfTotPass(rfTot, "DMR")) return;
   uint8_t slot = rfNetSlot;
   uint32_t src = rfCallSrc[slot], dst = rfCallDst[slot], rpt = getDmrIdToSend();
   uint8_t p[55];
@@ -473,6 +476,7 @@ static void startRfToNet(uint8_t slot) {
 }
 
 static void endRfToNet(const char *reason) {
+  rfTotStop(rfTot);
   if (!rfNetActive) return;
   rfNetActive = false;
   addLogMessage("[DMR] RF→Net ended: " + String(rfCallSrc[rfNetSlot]) + "→" + String(rfCallDst[rfNetSlot]) +

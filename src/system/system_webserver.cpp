@@ -78,6 +78,8 @@
 #include "src/web/handlers/web_handlers_dmr_settings.h"
 #include "src/web/handlers/web_handlers_modes.h"
 #include "src/system/system_ysfdir.h"
+#include "src/web/handlers/web_handlers_m17.h"
+#include "src/system/system_m17dir.h"
 #include "src/system/system_xlxdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
@@ -561,6 +563,7 @@ void webServerTask(void *parameter) {
   registerSnapshotRoutes();
   registerBootlogosRoutes();
   registerModeRoutes();            // multi-mode core + YSF (src/mmdvm/MODES.md)
+  registerM17Routes();             // M17 (from fernandofatech's CE fork)
 
   // Captive portal detection endpoints (iOS, Android, Windows, Firefox).
   // When in AP mode these redirect the device's portal-check to the main page,
@@ -588,6 +591,8 @@ void webServerTask(void *parameter) {
     processDeviceFirmwareUpdate();
     // YSF reflector list / caller names (YSF mode), same reason
     processYsfDirectory();
+    // M17 reflector list (M17 mode), same reason
+    processM17Directory();
     // XLX reflector list (DMR network XLX), same reason
     processXlxDirectory();
 

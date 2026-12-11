@@ -32,6 +32,7 @@ extern uint8_t cwidIntervalMin;
 extern bool cwidAtBoot;
 extern int32_t mmdvmRxOffset;
 extern int32_t mmdvmTxOffset;
+extern uint16_t rfTotSeconds;
 extern String userCallsign;
 extern volatile bool cwidTestRequested;
 extern void saveSettings();
@@ -73,6 +74,14 @@ void registerRadioRoutes()
       return;
     }
 
+    // TX time limit for calls from the radio (optional, s, 0 = off) - from fernandofatech's CE fork
+    long tot = server.hasArg("tot") ? server.arg("tot").toInt() : rfTotSeconds;
+    if (tot < 0 || tot > 3600) {
+      server.send(400, "text/plain", "ERROR: TX time limit must be 0-3600 s");
+      return;
+    }
+    rfTotSeconds = tot;
+
     dmrRxFreq = rxFreq;
     dmrTxFreq = txFreq;
     dmrColorCode = colorCode;
@@ -82,7 +91,7 @@ void registerRadioRoutes()
     saveSettings();
 
     addLogMessage("[Settings] RF settings updated: RX=" + String(dmrRxFreq) + " TX=" + String(dmrTxFreq) + " CC=" + String(dmrColorCode) + " Power=" + String(dmrRfPower) +
-                  " RXcorr=" + String(mmdvmRxOffset) + " TXcorr=" + String(mmdvmTxOffset));
+                  " RXcorr=" + String(mmdvmRxOffset) + " TXcorr=" + String(mmdvmTxOffset) + " TOT=" + String(rfTotSeconds));
     server.send(200, "text/plain", "RF settings saved: RX=" + String(rxFreq) + " Hz, TX=" + String(txFreq) + " Hz, CC=" + String(colorCode) + ", Power=" + String(rfPower)); });
 
   server.on("/api/reset-rf-settings", HTTP_POST, []()
@@ -93,6 +102,7 @@ void registerRadioRoutes()
     dmrRfPower = DMR_RF_POWER;
     mmdvmRxOffset = MMDVM_RX_FREQ_OFFSET;
     mmdvmTxOffset = MMDVM_TX_FREQ_OFFSET;
+    rfTotSeconds = 180;
     saveSettings();
 
     addLogMessage("[Settings] RF settings reset to defaults");

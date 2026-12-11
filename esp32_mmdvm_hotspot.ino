@@ -596,6 +596,7 @@ void loadSettings()
     mmdvmDebug = preferences.getBool("modem_debug", MMDVM_DEBUG);
     mmdvmRxOffset = preferences.getInt("rx_offset", MMDVM_RX_FREQ_OFFSET);
     mmdvmTxOffset = preferences.getInt("tx_offset", MMDVM_TX_FREQ_OFFSET);
+    rfTotSeconds = preferences.getUShort("rf_tot", 180);              // TX time limit, every mode (0 = off)
 
     // MMDVM RF Calibration Settings
     mmdvmTxDelay = preferences.getInt("mmdvm_txdly", MMDVM_TX_DELAY);
@@ -1031,6 +1032,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("modem_debug", mmdvmDebug), "modem_debug");
   nvsCheck(preferences.putInt("rx_offset", mmdvmRxOffset), "rx_offset");
   nvsCheck(preferences.putInt("tx_offset", mmdvmTxOffset), "tx_offset");
+  nvsCheck(preferences.putUShort("rf_tot", rfTotSeconds), "rf_tot");
 
   // MMDVM RF Calibration Settings
   nvsCheck(preferences.putInt("mmdvm_txdly", mmdvmTxDelay), "mmdvm_txdly");

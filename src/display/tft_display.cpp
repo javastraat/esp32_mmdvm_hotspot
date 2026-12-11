@@ -1012,6 +1012,18 @@ static void drawMessageScreen(const char *title, const char *l1, const char *l2)
   flush();
 }
 
+// Notices from other tasks (tftNotify), e.g. the TX time limit. From fernandofatech's CE fork.
+static char notifyTitle[24], notifyL1[40], notifyL2[40];
+static volatile unsigned long notifyUntil = 0;
+
+void tftNotify(const char *title, const char *line1, const char *line2, uint32_t ms) {
+  notifyUntil = 0;                             // not drawn while the texts change
+  strlcpy(notifyTitle, title ? title : "", sizeof(notifyTitle));
+  strlcpy(notifyL1, line1 ? line1 : "", sizeof(notifyL1));
+  strlcpy(notifyL2, line2 ? line2 : "", sizeof(notifyL2));
+  notifyUntil = millis() + ms;
+}
+
 // System messages (updates, downloads, reboot) always come first: the device is busy.
 static bool drawSystemMessageScreen() {
   if (arduinoOtaUpdateActive) {
@@ -1035,6 +1047,11 @@ static bool drawSystemMessageScreen() {
   }
   if (firmwareReadyMessageActive) {   // input: push = reboot now, hold = later (see tftTask)
     drawMessageScreen("FIRMWARE", "Firmware ready", "Push=reboot now   Hold=later");
+    return true;
+  }
+  unsigned long until = notifyUntil;
+  if (until && (long)(until - millis()) > 0) {
+    drawMessageScreen(notifyTitle, notifyL1, notifyL2);
     return true;
   }
   return false;

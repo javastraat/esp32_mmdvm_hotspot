@@ -25,6 +25,10 @@
 #if BOARD_HAS_TFT
 #include <stdint.h>
 void initTftTask();
+// Short notice on the screen for ms milliseconds (title, a big line, a small line), from any task.
+// It shows instead of the normal screen; system messages (updates, reboot) still come first.
+// From fernandofatech's CE fork.
+void tftNotify(const char *title, const char *line1, const char *line2, uint32_t ms);
 // Current screen image for the web interface (RGB565, little-endian, row by row), or nullptr if
 // the display is not ready. Read-only; may change while it is being read (small tearing is fine).
 const uint16_t *tftFramebuffer(int &width, int &height);

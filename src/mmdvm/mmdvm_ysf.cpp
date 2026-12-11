@@ -267,6 +267,7 @@ static void showCall(const char *src, bool fromNet, bool fresh) {
 static bool rfActive = false;
 static char rfSrc[11], rfDst[11];
 static uint32_t rfFrames = 0;
+static RfTot rfTot;                                // TX time limit (rf_tot.h)
 static unsigned long rfLastMs = 0, rfStartMs = 0;
 static YsfFich rfLastFich;
 static bool rfHaveFich = false;
@@ -283,7 +284,7 @@ bool ysfRfActive() { return rfActive; }
 bool ysfNetActive() { return netActive; }
 
 static void sendFrameToNet(const uint8_t *frame, bool end) {
-  if (linkState != YSF_LINK_LINKED) return;
+  if (linkState != YSF_LINK_LINKED || !rfTotPass(rfTot, "YSF")) return;
   uint8_t pkt[YSF_DATA_PACKET_LEN];
   ysfBuildData(pkt, gatewayCall, rfSrc, rfDst, frame, (uint8_t)(rfFrames & 0x7F), end);
   sendPacket(pkt, sizeof(pkt));
@@ -298,6 +299,7 @@ static void rfStart(const char *src, const char *dst) {
   rfActive = true;
   rfFrames = 0;
   rfStartMs = millis();
+  rfTotStart(rfTot, rfStartMs);
   rfWaitFrames = 0;
   ysfStats.rfCalls++;
   dmrRfRxActive = true;

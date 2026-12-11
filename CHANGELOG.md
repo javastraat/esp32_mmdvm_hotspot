@@ -6,6 +6,19 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **TX time limit** (MMDVMHost `[General] Timeout`, ported from fernandofatech's Community Edition
+  fork): a transmission from the radio longer than the limit stops going to the network until PTT is
+  released, in DMR, YSF and M17, so a stuck PTT doesn't block a talkgroup or reflector. Modem page,
+  "TX time limit (s)": default 180, 0 = off (NVS `rf_tot`). When it cuts in: a log line and, on TFT
+  boards, a 4 s notice on the screen (new `tftNotify()`, also from CE).
+- **M17 mode** (ported from fernandofatech's Community Edition fork, all credit to him): links to M17
+  reflectors (mrefd), radio and network voice, a parrot test, and the reflector list from pistar.uk.
+  From the radio: destination `M17-XXX M` links that reflector and module, `UNLINK` unlinks, `ECHO`
+  plays back. Web page *Modes > M17 Mode*: reflector picker, host typed by hand, parrot test, suffix,
+  TX level, auto link. Needs MMDVM_HS firmware with M17 (1.6+). Tested in CE with a reflector and the
+  parrot round trip on the air; a call keyed up from a real M17 radio is not tested yet. Core: frames
+  with their own modem command (`txCmd` 0) and the M17 status bit `0x80`. MMDVMHost dropped M17 in July
+  2025; the flow follows its last version with M17.
 - **BrandMeister shows the hotspot as "ESP32_Hotspot (MMDVM)"**: the login (RPTC) Software field is
   now `MMDVM_ESP32_Hotspot` instead of `MMDVM_MMDVM_HS`, so the device list on BrandMeister tells this
   firmware apart from a Pi-star / WPSD MMDVM_HS hotspot.

@@ -13,13 +13,17 @@ Files:
 | `mmdvm_ysf.h/.cpp` | YSF: RF side, YSF reflector protocol, activity, statistics |
 | `ysf_codec.h/.cpp` | Pure YSF codec (no Arduino): FICH, Golay, CRC, CSD/VD2 callsigns, network packets, host list |
 | `../system/system_ysfdir.*` | YSF reflector list (HTTPS into PSRAM) and the radioid.net name lookup by callsign |
+| `mmdvm_m17.h/.cpp` | M17: RF side, mrefd reflector protocol, parrot test, activity, statistics (from the CE fork) |
+| `m17_codec.h/.cpp` | Pure M17 codec (no Arduino): CRC, base-40 callsigns, LSF / stream / EOT frames, Viterbi, LICH, mrefd packets |
+| `../system/system_m17dir.*` | M17 reflector list (pistar.uk `M17_Hosts.txt` into PSRAM, LittleFS cache) |
 
 ## Mode ids
 
 `MMDVM_MODE_NONE 0, DSTAR 1, DMR 2, YSF 3, P25 4, NXDN 5` are the MMDVM `SET_MODE` values.
 `mmdvmModeBit(m)` is the enable bit in `SET_CONFIG` byte 1. `mmdvmModeKey()` gives the lower case key used
-in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`). Only DMR and YSF are implemented in this
-firmware; the flags of the other modes are left as the user set them.
+in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`). `MMDVM_MODE_M17 7` is MMDVM_HS
+`STATE_M17`: enable bit `0x40` in `SET_CONFIG`, but `0x80` in byte 3 of the `GET_STATUS` reply
+(`mmdvmStatusModeBit()`). DMR, YSF and M17 are implemented in this firmware; the flags of the other modes are left as the user set them.
 
 ## Who owns what
 
@@ -61,7 +65,8 @@ Table fields:
 | `prebuffer` | frames to collect before the first one goes out (jitter) | `3` |
 | `frameMs` | air time of one frame (fallback pacing without status replies) | `100` |
 
-Status reply indexes (protocol 1, MMDVM_HS): D-Star 6, DMR slot 1 7, DMR slot 2 8, YSF 9, P25 10, NXDN 11.
+Status reply indexes (protocol 1, MMDVM_HS): D-Star 6, DMR slot 1 7, DMR slot 2 8, YSF 9, P25 10, NXDN 11,
+M17 13. `txCmd` 0 means the first byte of each queued frame is the modem command (M17 sends three).
 
 ## Frame routing
 
@@ -126,3 +131,29 @@ CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up
   the screen or the web page.
 * Reflector list: pistar.uk `YSF_Hosts.txt`, parsed while it streams in, sorted by name in PSRAM and cached
   in LittleFS (`/ysf_hosts.bin`, 7 days) when there is room (`system_ysfdir`).
+
+## M17 notes
+
+* Ported from fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce):
+  codec, mode, reflector list and web page are his work. The TX time limit (`rf_tot.h`,
+  `rfTotPass()` in the core) came along too. Not taken over: the console command and the TFT M17 chip /
+  knob reflector picker (CE features we don't have).
+* MMDVMHost dropped M17 in July 2025 (9720c7a); the flow follows its last version with M17. The MMDVM_HS
+  modem firmware still has M17.
+* Modem: `STATE_M17 7`, frames `0x45` LSF, `0x46` stream, `0x48` lost, `0x49` EOT. The host sends
+  `[cmd, 0x00, 48 bytes]` (txCmd `0`): MMDVM_HS skips the first data byte. 40 ms per frame, TX level in
+  `SET_CONFIG` byte 21.
+* Frames: 2 sync bytes + 46 bytes; K=5 convolutional code with P1 (LSF) / P2 (stream) puncturing, QPP
+  interleaver, randomizer; the stream LICH is a sixth of the LSF in four Golay(24,12) words, so a
+  receiver that misses the LSF rebuilds it from six frames (late entry).
+* Network (mrefd): `CONN` every second until `ACKN`, `PONG` for each `PING`, 30 s silence = lost and
+  relink, `NACK` = refused, a 10 byte `DISC` from the reflector = dropped. Stream packets are 54 bytes
+  (`M17 `, stream id, LSD 28, FN, payload 16, CRC). The hotspot name is the callsign padded to 8 + the
+  suffix (`PU2TQF  H`).
+* RF to network: destination `M17-XXX M` (another reflector) links, `UNLINK` unlinks, `ECHO` / `*PARROT*`
+  goes to `#PARROT`; anything else is sent with the linked reflector as destination. Network to RF: the
+  LSD is played as received (the radio shows the real talker), FN as received, EOT on the last bit or
+  after 1.5 s without packets.
+* Parrot test: 75 frames of silence (3 s) to `#PARROT`; a network stream within 20 s counts as returned.
+* Codec helpers are pure C++ in `m17_codec.cpp`, tested on the host against MMDVMHost vectors
+  (`test/test_m17.cpp` in the CE repository; it passes against this tree too).

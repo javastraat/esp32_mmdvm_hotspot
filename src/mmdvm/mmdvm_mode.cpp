@@ -22,10 +22,15 @@
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/mmdvm_pocsag.h"
 #include "src/mmdvm/mmdvm_ysf.h"
+#include "src/mmdvm/mmdvm_m17.h"
 #include "src/system/system_modem.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_power.h"
 #include "include/config.h"
+#include "src/boards/board.h"
+#if BOARD_HAS_TFT
+#include "src/display/tft_display.h"
+#endif
 #include <Preferences.h>
 #include <esp_heap_caps.h>
 
@@ -33,6 +38,23 @@ extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled, modeP25Enabled, mo
 extern uint8_t dmrColorCode;
 
 volatile uint8_t mmdvmActiveMode = MMDVM_MODE_DMR;
+
+// TX time limit (rf_tot.h), from fernandofatech's CE fork
+uint16_t rfTotSeconds = 180;
+uint32_t rfTotHits = 0;
+
+bool rfTotPass(RfTot &t, const char *mode) {
+  uint8_t r = rfTotCheck(t, millis(), rfTotSeconds);
+  if (r == RF_TOT_EXPIRED) {
+    rfTotHits++;
+    addLogMessage(String("[") + mode + "] TX time limit (" + String(rfTotSeconds) +
+                  " s): the rest of this transmission is not sent to the network");
+#if BOARD_HAS_TFT
+    tftNotify("TX time limit", mode, "Not sent to the network", 4000);
+#endif
+  }
+  return r == RF_TOT_OK;
+}
 MmdvmCoreStats mmdvmCoreStats;
 
 static const MmdvmModeOps *modeTable[MMDVM_MODE_COUNT] = {nullptr};
@@ -72,6 +94,7 @@ static void registerBuiltinModes() {
   if (done) return;
   done = true;
   ysfRegisterMode();
+  m17RegisterMode();                // ported from fernandofatech's CE fork
   // Next modes plug in here (see MODES.md)
 }
 
@@ -236,7 +259,9 @@ static void paceTx(const MmdvmModeOps *ops, unsigned long now) {
       budget = 1;                                  // no status: one frame per frame time
     }
     for (int i = 0; i < budget; i++) {
-      sendMMDVMCommand(ops->txCmd, txq + txqTail * TXQ_FRAME, txqLen[txqTail]);
+      uint8_t *frame = txq + txqTail * TXQ_FRAME;
+      if (ops->txCmd) sendMMDVMCommand(ops->txCmd, frame, txqLen[txqTail]);
+      else if (txqLen[txqTail]) sendMMDVMCommand(frame[0], frame + 1, txqLen[txqTail] - 1);   // txCmd 0: command first
       txqTail = (txqTail + 1) % TXQ_SLOTS;
       lastFrameSentMs = now;
       mmdvmCoreStats.txFrames++;
@@ -310,7 +335,7 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
   bool ok = true;
   if (verify && modemPresent && mode != MMDVM_MODE_NONE) {
     int modes = readStatusModes(500);
-    if (modes >= 0 && !(modes & mmdvmModeBit(mode))) {
+    if (modes >= 0 && !(modes & mmdvmStatusModeBit(mode))) {
       snprintf(mmdvmCoreStats.lastSwitchError, sizeof(mmdvmCoreStats.lastSwitchError), "the modem firmware has no %s", mmdvmModeName(mode));
       ok = false;
     }

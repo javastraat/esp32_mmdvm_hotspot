@@ -39,6 +39,12 @@ inline uint8_t mmdvmModeBit(uint8_t mode) {
 }
 static const uint8_t MMDVM_POCSAG_BIT = 0x20;
 
+// Bit of a mode in the "enabled modes" byte (3) of the GET_STATUS reply. Same as SET_CONFIG except
+// M17, which MMDVM_HS reports as 0x80 (SerialPort.cpp getStatus). From fernandofatech's CE fork.
+inline uint8_t mmdvmStatusModeBit(uint8_t mode) {
+  return mode == MMDVM_MODE_M17 ? 0x80 : mmdvmModeBit(mode);
+}
+
 inline const char *mmdvmModeName(uint8_t mode) {    // shown to the user
   static const char *const N[] = {"OFF", "D-STAR", "DMR", "YSF", "P25", "NXDN", "?", "M17"};
   return mode < MMDVM_MODE_COUNT ? N[mode] : "?";

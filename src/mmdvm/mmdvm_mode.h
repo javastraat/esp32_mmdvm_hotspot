@@ -22,6 +22,7 @@
 #pragma once
 #include <Arduino.h>
 #include "src/mmdvm/mmdvm_mode_logic.h"
+#include "src/mmdvm/rf_tot.h"
 
 // Which mode owns the modem and the network right now (MMDVM_MODE_*). Written by the core only.
 extern volatile uint8_t mmdvmActiveMode;
@@ -29,11 +30,18 @@ extern volatile uint8_t mmdvmActiveMode;
 extern volatile bool dmrParked;
 const char *mmdvmActiveModeKey();                 // "dmr", "ysf", "off" (status JSON)
 
+// TX time limit for calls from the radio, every mode (MMDVMHost [General] Timeout, rf_tot.h).
+// From fernandofatech's CE fork.
+extern uint16_t rfTotSeconds;                     // NVS "rf_tot", default 180, 0 = off
+extern uint32_t rfTotHits;                        // transmissions cut since boot
+// Before each RF frame goes to the network: false = over the limit, drop it (logged once per call)
+bool rfTotPass(RfTot &t, const char *mode);
+
 // Hooks of one mode. All of them run in the core task, so a mode needs no locking for its own
 // state; values other tasks read (web, TFT) should be plain copies or volatile.
 struct MmdvmModeOps {
   uint8_t mode;              // MMDVM_MODE_*
-  uint8_t txCmd;             // modem command for frames to transmit (YSF: 0x20)
+  uint8_t txCmd;             // modem command for frames to transmit (YSF: 0x20); 0 = first byte of each frame (M17)
   uint8_t spaceIndex;        // byte of the GET_STATUS reply with this mode's free TX space (YSF: 9)
   uint8_t minSpace;          // keep at least this many frames free in the modem buffer
   uint8_t prebuffer;         // frames to collect before the first one goes to the modem
@@ -64,7 +72,8 @@ bool mmdvmRequestMode(uint8_t mode, const char *from);
 bool mmdvmModeSwitching();                        // a switch is queued or running
 void mmdvmReapplyConfig();                        // send SET_CONFIG again (a mode's level / hang changed)
 
-// TX queue (core task only): one frame = the payload of ops.txCmd, e.g. YSF [0x00 + 120 bytes]
+// TX queue (core task only): one frame = the payload of ops.txCmd, e.g. YSF [0x00 + 120 bytes];
+// with txCmd 0 the first byte is the modem command, e.g. M17 [0x46, 0x00 + 48 bytes]
 bool mmdvmTxEnqueue(const uint8_t *payload, uint8_t len);
 void mmdvmTxClear();
 int  mmdvmTxQueued();

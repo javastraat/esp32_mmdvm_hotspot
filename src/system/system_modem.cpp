@@ -529,6 +529,11 @@ void setupMMDVM()
     modemState = 0x05; // NXDN
     modeStr = "NXDN";
   }
+  else if (modeM17Enabled)
+  {
+    modemState = 0x07; // M17 (STATE_M17 = 7)
+    modeStr = "M17";
+  }
   else if (modePocsagEnabled)
   {
     modemState = 0x06; // POCSAG (STATE_POCSAG = 6)

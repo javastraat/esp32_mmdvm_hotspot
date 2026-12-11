@@ -66,12 +66,12 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   //nav += "<a href='/mode-select'>Mode Selection</a>";
   nav += "<a href='/mode-dmr'>DMR Mode</a>";
   nav += "<a href='/mode-ysf'>YSF Mode</a>";
+  nav += "<a href='/mode-m17'>M17 Mode</a>";
   nav += "<a href='/mode-pocsag'>POCSAG Mode</a>";
   // Not implemented yet: grayed out below a separator, pages stay reachable
   nav += "<a href='/mode-dstar' class='menu-soon menu-sep'>D-Star Mode (soon)</a>";
   nav += "<a href='/mode-p25' class='menu-soon'>P25 Mode (soon)</a>";
   nav += "<a href='/mode-nxdn' class='menu-soon'>NXDN Mode (soon)</a>";
-  nav += "<a href='/mode-m17' class='menu-soon'>M17 Mode (soon)</a>";
   nav += "</div>";
   nav += "</div>";
   
