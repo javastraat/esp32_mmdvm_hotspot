@@ -13,7 +13,7 @@ for what's actually running, and the Firmware page for an update check.
   lost frames until the next sync. The DMR task now sends `GET_STATUS` every 250 ms like MMDVMHost
   (fire and forget, the reply is dropped by the receive parser).
 - **Talker Alias to the radio**: network calls now carry the caller's callsign and name from the
-  lookup as DMR Talker Alias (e.g. "M6LWE Adrian"), so a handheld without the caller in its contacts
+  lookup as DMR Talker Alias, so a handheld without the caller in its contacts
   shows who is talking instead of only the DMR ID. Per call one side owns the alias: with a lookup
   result the hotspot rebuilds the embedded LC of voice frames B-E for the whole call (alternating
   normal LC and the alias pieces, so late-entry radios still get the call), and the caller's own

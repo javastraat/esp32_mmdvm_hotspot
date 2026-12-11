@@ -140,8 +140,8 @@ String getModeDmrPageHTML()
   html += "<label class='switch'><input type='checkbox' id='dmr-ta'" + String(dmrTalkerAlias ? " checked" : "") +
           " onchange='dmrTa(this.checked)'><span class='slider'></span></label></div>";
   html += "<p style='font-size:0.85em;opacity:0.8;'>Network calls carry the caller's callsign and name from the "
-          "lookup as Talker Alias (e.g. \"M6LWE Adrian\"), so a radio without the caller in its contacts shows "
-          "who is talking. Needs a radio that shows Talker Alias (e.g. AnyTone).</p>";
+          "lookup as Talker Alias, so a radio without the caller in its contacts shows who is talking. Needs a "
+          "radio that shows Talker Alias (e.g. AnyTone).</p>";
   html += "</div>";
 
   // Card: XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
