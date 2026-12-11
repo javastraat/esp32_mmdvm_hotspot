@@ -28,13 +28,13 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
-| **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns |
+| **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns. From fernandofatech (PR #12) |
 | **M17** | 🧪 New | M17 reflectors, from fernandofatech's Community Edition fork |
 | **NXDN** | 🧪 New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
 | **P25** | 🧪 New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
 | D-Star | ❌ Not in firmware | Framework stub only |
 
-One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list are ported from [fernandofatech](https://github.com/fernandofatech)'s Community Edition fork, all credit to him.
+One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
 
 ## Features
