@@ -46,6 +46,7 @@ void handleModeDstar();
 void handleModeYsf();
 void handleModeP25();
 void handleModeNxdn();
+void handleModeM17();
 void handleModePocsag();
 void handleSystemHotspot();
 void handleServiceDapnet();

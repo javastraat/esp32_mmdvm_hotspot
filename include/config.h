@@ -438,6 +438,7 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 #define DEFAULT_MODE_YSF false    // YSF/Fusion mode (not yet implemented)
 #define DEFAULT_MODE_P25 false    // P25 mode (not yet implemented)
 #define DEFAULT_MODE_NXDN false   // NXDN mode (not yet implemented)
+#define DEFAULT_MODE_M17 false    // M17 mode (not yet implemented, needs MMDVM_HS 1.6+)
 #define DEFAULT_MODE_POCSAG false // POCSAG paging mode (not yet implemented)
 
 // ========================================

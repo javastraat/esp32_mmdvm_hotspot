@@ -20,7 +20,9 @@
 // Mode numbers = the MMDVM modem's own mode numbers (SET_MODE, status byte "state")
 enum : uint8_t {
   MMDVM_MODE_NONE = 0, MMDVM_MODE_DSTAR = 1, MMDVM_MODE_DMR = 2, MMDVM_MODE_YSF = 3,
-  MMDVM_MODE_P25 = 4, MMDVM_MODE_NXDN = 5, MMDVM_MODE_COUNT = 6
+  MMDVM_MODE_P25 = 4, MMDVM_MODE_NXDN = 5,
+  // 6 is POCSAG in the modem (not a voice mode, it runs next to one), so M17 is 7 like STATE_M17
+  MMDVM_MODE_M17 = 7, MMDVM_MODE_COUNT = 8
 };
 
 // Enable bit of a mode in SET_CONFIG byte 1 (and in the "modes" byte of the status reply)
@@ -31,18 +33,19 @@ inline uint8_t mmdvmModeBit(uint8_t mode) {
     case MMDVM_MODE_YSF:   return 0x04;
     case MMDVM_MODE_P25:   return 0x08;
     case MMDVM_MODE_NXDN:  return 0x10;
+    case MMDVM_MODE_M17:   return 0x40;   // MMDVM_HS 1.6+ (SerialPort.cpp: data[1] & 0x40)
     default:               return 0x00;
   }
 }
 static const uint8_t MMDVM_POCSAG_BIT = 0x20;
 
 inline const char *mmdvmModeName(uint8_t mode) {    // shown to the user
-  static const char *const N[] = {"OFF", "D-STAR", "DMR", "YSF", "P25", "NXDN"};
+  static const char *const N[] = {"OFF", "D-STAR", "DMR", "YSF", "P25", "NXDN", "?", "M17"};
   return mode < MMDVM_MODE_COUNT ? N[mode] : "?";
 }
 
 inline const char *mmdvmModeKey(uint8_t mode) {     // web and JSON
-  static const char *const K[] = {"off", "dstar", "dmr", "ysf", "p25", "nxdn"};
+  static const char *const K[] = {"off", "dstar", "dmr", "ysf", "p25", "nxdn", "?", "m17"};
   return mode < MMDVM_MODE_COUNT ? K[mode] : "?";
 }
 
@@ -58,6 +61,7 @@ inline uint8_t mmdvmModeFromName(const char *s) {
   if (!strcmp(k, "dstar")) return MMDVM_MODE_DSTAR;
   if (!strcmp(k, "p25")) return MMDVM_MODE_P25;
   if (!strcmp(k, "nxdn")) return MMDVM_MODE_NXDN;
+  if (!strcmp(k, "m17")) return MMDVM_MODE_M17;
   return MMDVM_MODE_NONE;
 }
 
@@ -76,7 +80,7 @@ struct MmdvmConfigInput {
   uint8_t txDelay = 10;
   uint8_t colorCode = 1;
   uint8_t globalLevel = 128;
-  uint8_t dstarLevel = 0, dmrLevel = 0, ysfLevel = 0, p25Level = 0, nxdnLevel = 0, pocsagLevel = 0;
+  uint8_t dstarLevel = 0, dmrLevel = 0, ysfLevel = 0, p25Level = 0, nxdnLevel = 0, pocsagLevel = 0, m17Level = 0;
   uint8_t ysfHang = 4, p25Hang = 5, nxdnHang = 5;
   bool ysfLowDev = false;
   uint8_t state = 0xFF;            // modem state to request; 0xFF = the active mode
@@ -104,7 +108,7 @@ inline int mmdvmBuildConfig(const MmdvmConfigInput &in, uint8_t c[23]) {
   c[17] = in.pocsagLevel ? in.pocsagLevel : g;
   c[19] = in.p25Hang;
   c[20] = in.nxdnHang;
-  c[21] = g;                                       // M17 (not used)
+  c[21] = in.m17Level ? in.m17Level : g;           // M17
   return 23;
 }
 

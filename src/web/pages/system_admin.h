@@ -28,13 +28,14 @@ extern bool modeDstarEnabled;
 extern bool modeYsfEnabled;
 extern bool modeP25Enabled;
 extern bool modeNxdnEnabled;
+extern bool modeM17Enabled;
 extern bool modePocsagEnabled;
 extern bool mqttEnabled;
 extern String mdnsHostname;
 
 static inline bool anyModeEnabled()
 {
-  return modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled || modePocsagEnabled;
+  return modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled || modeM17Enabled || modePocsagEnabled;
 }
 
 String getSystemAdminPageHTML()

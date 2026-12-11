@@ -55,6 +55,7 @@ extern bool modeDstarEnabled;
 extern bool modeYsfEnabled;
 extern bool modeP25Enabled;
 extern bool modeNxdnEnabled;
+extern bool modeM17Enabled;
 extern bool modePocsagEnabled;
 extern bool dapnetEnabled;
 extern bool mqttEnabled;
@@ -193,6 +194,7 @@ void registerAdminRoutes()
     if (mode == "dstar") modeDstarEnabled = enable;
     else if (mode == "p25") modeP25Enabled = enable;
     else if (mode == "nxdn") modeNxdnEnabled = enable;
+    else if (mode == "m17") modeM17Enabled = enable;
     else if (mode == "pocsag") modePocsagEnabled = enable;
     else if (mode == "dapnet") dapnetEnabled = enable;
     else {
@@ -298,6 +300,8 @@ void registerAdminRoutes()
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
     json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_NXDN) ? "true" : "false") + "},";
+    json += "{\"id\":\"m17\",\"label\":\"M17\",\"enabled\":" + String(modeM17Enabled ? "true" : "false") +
+            ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_M17) ? "true" : "false") + "},";
     json += "{\"id\":\"pocsag\",\"label\":\"POCSAG\",\"enabled\":" + String(modePocsagEnabled ? "true" : "false") + (modePocsagEnabled ? noModem : "") + "}";
     json += "]";
     server.send(200, "application/json", json); });

@@ -114,6 +114,7 @@ bool modeDstarEnabled = DEFAULT_MODE_DSTAR;
 bool modeYsfEnabled = DEFAULT_MODE_YSF;
 bool modeP25Enabled = DEFAULT_MODE_P25;
 bool modeNxdnEnabled = DEFAULT_MODE_NXDN;
+bool modeM17Enabled = DEFAULT_MODE_M17;
 bool modePocsagEnabled = DEFAULT_MODE_POCSAG;
 bool dapnetEnabled     = DAPNET_ENABLED;
 
@@ -374,6 +375,7 @@ void loadSettings()
     modeYsfEnabled = preferences.getBool("mode_ysf", DEFAULT_MODE_YSF);
     modeP25Enabled = preferences.getBool("mode_p25", DEFAULT_MODE_P25);
     modeNxdnEnabled = preferences.getBool("mode_nxdn", DEFAULT_MODE_NXDN);
+    modeM17Enabled = preferences.getBool("mode_m17", DEFAULT_MODE_M17);
     modePocsagEnabled = preferences.getBool("mode_pocsag", DEFAULT_MODE_POCSAG);
     dapnetEnabled     = preferences.getBool("dapnet_en",   DAPNET_ENABLED);
     cwidEnabled     = preferences.getBool("cwid_en",     CWID_ENABLED);
@@ -620,6 +622,7 @@ void loadSettings()
     preferences.putBool("mode_ysf", DEFAULT_MODE_YSF);
     preferences.putBool("mode_p25", DEFAULT_MODE_P25);
     preferences.putBool("mode_nxdn", DEFAULT_MODE_NXDN);
+    preferences.putBool("mode_m17", DEFAULT_MODE_M17);
     preferences.putBool("mode_pocsag", DEFAULT_MODE_POCSAG);
     preferences.putBool("dapnet_en",   DAPNET_ENABLED);
     preferences.putBool("cwid_en",     CWID_ENABLED);
@@ -814,6 +817,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("mode_ysf", modeYsfEnabled), "mode_ysf");
   nvsCheck(preferences.putBool("mode_p25", modeP25Enabled), "mode_p25");
   nvsCheck(preferences.putBool("mode_nxdn", modeNxdnEnabled), "mode_nxdn");
+  nvsCheck(preferences.putBool("mode_m17", modeM17Enabled), "mode_m17");
   nvsCheck(preferences.putBool("mode_pocsag", modePocsagEnabled), "mode_pocsag");
   nvsCheck(preferences.putBool("dapnet_en", dapnetEnabled), "dapnet_en");
   nvsCheck(preferences.putBool("cwid_en", cwidEnabled), "cwid_en");

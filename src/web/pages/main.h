@@ -31,8 +31,8 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   extern bool modePocsagEnabled;
   extern bool dapnetEnabled;
   extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled;
-  extern bool modeP25Enabled, modeNxdnEnabled;
-  bool anyVoiceModeEnabled = modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled;
+  extern bool modeP25Enabled, modeNxdnEnabled, modeM17Enabled;
+  bool anyVoiceModeEnabled = modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled || modeM17Enabled;
   HtmlOut html;
   html.reserve(59000);
   html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>" + userCallsign + " - " + mdnsHostname + "</title>";
@@ -712,7 +712,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "  fetch('/api/mode-status').then(function(r){return r.json();}).then(function(d){";
   html += "    var pocsag = d.filter(function(m){ return m.id === 'pocsag'; });";
   html += "    var voice = d.filter(function(m){ return m.id !== 'pocsag'; });";
-  html += "    renderStatusList('mode-status-list', voice, ['dmr','ysf','dstar','nxdn','p25']);";
+  html += "    renderStatusList('mode-status-list', voice, ['dmr','ysf','dstar','nxdn','p25','m17']);";
   html += "    renderStatusList('mode-status-pocsag', pocsag);";
   html += "  }).catch(function(){});";
   html += "}";

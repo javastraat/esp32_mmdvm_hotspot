@@ -71,6 +71,7 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<a href='/mode-dstar' class='menu-soon menu-sep'>D-Star Mode (soon)</a>";
   nav += "<a href='/mode-p25' class='menu-soon'>P25 Mode (soon)</a>";
   nav += "<a href='/mode-nxdn' class='menu-soon'>NXDN Mode (soon)</a>";
+  nav += "<a href='/mode-m17' class='menu-soon'>M17 Mode (soon)</a>";
   nav += "</div>";
   nav += "</div>";
   

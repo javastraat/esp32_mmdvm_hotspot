@@ -29,7 +29,7 @@
 #include <Preferences.h>
 #include <esp_heap_caps.h>
 
-extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled, modeP25Enabled, modeNxdnEnabled, modePocsagEnabled;
+extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled, modeP25Enabled, modeNxdnEnabled, modePocsagEnabled, modeM17Enabled;
 extern uint8_t dmrColorCode;
 
 volatile uint8_t mmdvmActiveMode = MMDVM_MODE_DMR;
@@ -84,6 +84,7 @@ static void syncLegacyFlags(uint8_t mode) {
   if (mmdvmModeImplemented(MMDVM_MODE_DSTAR)) modeDstarEnabled = mode == MMDVM_MODE_DSTAR;
   if (mmdvmModeImplemented(MMDVM_MODE_P25)) modeP25Enabled = mode == MMDVM_MODE_P25;
   if (mmdvmModeImplemented(MMDVM_MODE_NXDN)) modeNxdnEnabled = mode == MMDVM_MODE_NXDN;
+  if (mmdvmModeImplemented(MMDVM_MODE_M17)) modeM17Enabled = mode == MMDVM_MODE_M17;
 }
 
 void mmdvmModeBoot() {
@@ -436,7 +437,7 @@ String mmdvmModeStatusJson() {
   j += ",\"error\":\"";
   j += mmdvmCoreStats.lastSwitchError;
   j += "\",\"modes\":[";
-  static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR};
+  static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR, MMDVM_MODE_M17};
   for (size_t i = 0; i < sizeof(ORDER); i++) {
     if (i) j += ',';
     j += "{\"key\":\"";

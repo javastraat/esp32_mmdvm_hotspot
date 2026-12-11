@@ -49,6 +49,7 @@ extern bool modeDstarEnabled;
 extern bool modeYsfEnabled;
 extern bool modeP25Enabled;
 extern bool modeNxdnEnabled;
+extern bool modeM17Enabled;
 extern bool modePocsagEnabled;
 
 // MQTT
@@ -312,6 +313,7 @@ String getSystemStatusPageHTML()
   if (modeYsfEnabled) { modesBadges += "<span class='mode-badge'>YSF</span>"; hasMode = true; }
   if (modeP25Enabled) { modesBadges += "<span class='mode-badge'>P25</span>"; hasMode = true; }
   if (modeNxdnEnabled) { modesBadges += "<span class='mode-badge'>NXDN</span>"; hasMode = true; }
+  if (modeM17Enabled) { modesBadges += "<span class='mode-badge'>M17</span>"; hasMode = true; }
   if (modePocsagEnabled) { modesBadges += "<span class='mode-badge'>POCSAG</span>"; hasMode = true; }
   if (!hasMode) modesBadges += "None";
   modesBadges += "</div>";
@@ -585,6 +587,7 @@ String getSystemStatusAPIJSON()
   if (modeYsfEnabled) { if (!firstMode) json += ","; json += "\"YSF\""; firstMode = false; }
   if (modeP25Enabled) { if (!firstMode) json += ","; json += "\"P25\""; firstMode = false; }
   if (modeNxdnEnabled) { if (!firstMode) json += ","; json += "\"NXDN\""; firstMode = false; }
+  if (modeM17Enabled) { if (!firstMode) json += ","; json += "\"M17\""; firstMode = false; }
   if (modePocsagEnabled) { if (!firstMode) json += ","; json += "\"POCSAG\""; firstMode = false; }
   json += "]";
   json += "},";

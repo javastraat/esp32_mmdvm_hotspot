@@ -32,6 +32,7 @@
 #include "src/web/pages/mode_ysf.h"
 #include "src/web/pages/mode_p25.h"
 #include "src/web/pages/mode_nxdn.h"
+#include "src/web/pages/mode_m17.h"
 #include "src/web/pages/mode_pocsag.h"
 #include "src/web/pages/system_hotspot.h"
 #include "src/web/pages/service_dapnet.h"
@@ -403,6 +404,7 @@ void webServerTask(void *parameter) {
   server.on("/mode-ysf", handleModeYsf);
   server.on("/mode-p25", handleModeP25);
   server.on("/mode-nxdn", handleModeNxdn);
+  server.on("/mode-m17", handleModeM17);
   server.on("/mode-pocsag", handleModePocsag);
   server.on("/system-hotspot", handleSystemHotspot);
   server.on("/service-dapnet", handleServiceDapnet);
@@ -673,6 +675,12 @@ void handleModeDstar()
 {
   requestCount++;
   sendPage(getModeDstarPageHTML);
+}
+
+void handleModeM17()
+{
+  requestCount++;
+  sendPage(getModeM17PageHTML);
 }
 
 void handleModeYsf()

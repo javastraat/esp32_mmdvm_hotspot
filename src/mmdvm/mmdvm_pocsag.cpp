@@ -44,7 +44,7 @@ extern uint32_t dmrTxFreq;
 extern uint8_t dmrRfPower;
 extern uint8_t dmrColorCode;
 extern bool modeDstarEnabled, modeDmrEnabled, modeYsfEnabled;
-extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled;
+extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled, modeM17Enabled;
 
 // POCSAG protocol constants (ITU-R M.584-2)
 #define POCSAG_SYNC_WORD        0x7CD215D8U
@@ -246,6 +246,7 @@ void setModemPocsagMode()
   if (modeYsfEnabled)   modeEnables |= 0x04;
   if (modeP25Enabled)   modeEnables |= 0x08;
   if (modeNxdnEnabled)  modeEnables |= 0x10;
+  if (modeM17Enabled)   modeEnables |= 0x40;
   cfg[1]  = modeEnables;
   cfg[2]  = MMDVM_TX_DELAY;
   cfg[3]  = MODE_IDLE;       // modemState = IDLE (won't call io.ifConf, won't reset ADF7021)
@@ -360,6 +361,7 @@ static void restoreModemAfterPocsag()
   if (modeYsfEnabled)   modeEnables |= 0x04;
   if (modeP25Enabled)   modeEnables |= 0x08;
   if (modeNxdnEnabled)  modeEnables |= 0x10;
+  if (modeM17Enabled)   modeEnables |= 0x40;
   if (modePocsagEnabled) modeEnables |= 0x20;
   config[1] = modeEnables;
   config[2] = MMDVM_TX_DELAY;

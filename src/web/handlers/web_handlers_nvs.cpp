@@ -192,6 +192,7 @@ void registerNvsRoutes()
       { "mode_ysf", DEFAULT_MODE_YSF },
       { "mode_p25", DEFAULT_MODE_P25 },
       { "mode_nxdn", DEFAULT_MODE_NXDN },
+      { "mode_m17", DEFAULT_MODE_M17 },
       { "mode_pocsag", DEFAULT_MODE_POCSAG },
       { "dapnet_en",   DAPNET_ENABLED },
       { "cwid_en",     CWID_ENABLED },
