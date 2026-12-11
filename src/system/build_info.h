@@ -14,9 +14,9 @@
  * __DATE__ / __TIME__ are fixed when a file is compiled. Used in headers, they kept the time of the
  * last full compile of whatever included them: Arduino IDE, arduino-cli and PlatformIO reuse object
  * files that did not change, so a fresh firmware could show a build time hours old. They live in this
- * one small file now, and every build makes it compile again: build-firmware.sh touches
- * build_info.cpp before compiling, and so does tools/pio_build_date.py for every PlatformIO build.
- * (A plain Arduino IDE build still reuses it while the file is unchanged.)
+ * one small file now, and every build makes it compile again: build-firmware.sh writes
+ * src/system/build_stamp.h (the time, not in git) before compiling, and so does
+ * tools/pio_build_date.py for every PlatformIO build. (A plain Arduino IDE build still reuses it.)
  */
 #pragma once
 

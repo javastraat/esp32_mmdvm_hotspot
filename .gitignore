@@ -53,3 +53,5 @@ todo.md
 # arduino-cli build output (build-firmware.sh: --export-binaries) and its version.h backup
 /build/
 include/version.h.bak
+# Build time stamp, written before each build (src/system/build_info.h)
+src/system/build_stamp.h

@@ -128,7 +128,9 @@ clean_build() {
 # Function to compile firmware
 compile_firmware() {
     print_info "Compiling firmware..."
-    touch src/system/build_info.cpp   # build date = this build, not the last time the file changed
+    # Build date = this build: arduino-cli compiles build_info.cpp again only when its content or an
+    # include changed (touch is not enough), so write the stamp it includes (src/system/build_info.h)
+    echo "// $(date '+%Y-%m-%d %H:%M:%S') - written by build-firmware.sh, not in git" > src/system/build_stamp.h
     arduino-cli compile --fqbn "$FQBN" . --export-binaries --verbose
     print_success "Compilation completed"
 }
