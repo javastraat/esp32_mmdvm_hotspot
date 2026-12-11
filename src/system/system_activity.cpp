@@ -65,7 +65,7 @@ struct DmrCallEntry {
   uint8_t slot = 0;
   bool groupCall = true;
   bool fromNetwork = true;   // false = from the user's radio (RF → network)
-  int16_t berX10 = -1;       // RF calls: bit error rate in 0.1 % units, -1 = not measured
+  int16_t berX10 = -1;       // bit error rate in 0.1 % units (RF and network calls), -1 = not measured
   uint8_t mode = MMDVM_MODE_DMR;
   String dest;               // non-DMR modes: destination / room / reflector
 };

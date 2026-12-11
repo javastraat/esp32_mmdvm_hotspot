@@ -689,6 +689,9 @@ static bool netRxActive = false;
 static unsigned long netRxLastPktTime = 0;
 static const unsigned long NET_RX_IDLE_MS = 3000; // 3s gap = new transmission
 static String netRxCallsign = "";
+// Network call BER, as MMDVMHost DMRSlot (m_netErrs / m_netBits): AMBE bit errors of every voice
+// burst that arrived (141 bits each); filled-in bursts for lost packets are not counted.
+static uint32_t netQErrs = 0, netQBits = 0;
 
 // DMR TX frame buffer for pacing (circular buffer)
 #define DMR_TX_BUFFER_SIZE 64
@@ -1334,6 +1337,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
       netJitterPrefill(slotNo, srcId, dstId, isGroup);
     }
     netStallFills = 0;
+    if (isNewTx) netQErrs = netQBits = 0;
     if (frameType == 0 || frameType == 1) {
       uint8_t n = frameType == 1 ? 0 : (slotBits & 0x0F);   // voice position A..F
       if (n > 5) return;
@@ -1342,6 +1346,9 @@ static void processDMRDPacket(const uint8_t* packet, int len)
         uint8_t missing = (uint8_t)((n - (netLastN + 1) + 12) % 6);
         if (missing) netEnqueueSilence(missing);
       }
+      netQErrs += dmrVoiceBurstErrors(burstOut);
+      netQBits += 141;
+      if (n == 0) setDmrLastCallBer(String(srcId), 100.0f * netQErrs / netQBits);   // BER column, once a superframe
       netVoiceOn = true;
       netLastN = n;
       netVoiceSrc = srcId;
@@ -1823,7 +1830,9 @@ void dmrTask(void *parameter)
       dmrTxHead = 0;
       dmrTxTail = 0;
 #endif
-      addLogMessage("[DMR] Net→RF ended: " + String(netRxSrcId) + "→" + String(netRxDstId));
+      addLogMessage("[DMR] Net→RF ended: " + String(netRxSrcId) + "→" + String(netRxDstId) +
+                    (netQBits ? ", BER " + String(100.0f * netQErrs / netQBits, 1) + "%" : String("")));
+      if (netQBits) setDmrLastCallBer(String(netRxSrcId), 100.0f * netQErrs / netQBits);
       String json = "{\"event\":\"ended\""
                     ",\"src\":" + String(netRxSrcId) +
                     ",\"dst\":" + String(netRxDstId) +

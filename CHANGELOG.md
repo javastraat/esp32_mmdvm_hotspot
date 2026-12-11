@@ -15,6 +15,10 @@ for what's actually running, and the Firmware page for an update check.
   as MMDVMHost does (the bits Golay(24,12) and Golay(23,12) correct in the three AMBE frames, 0..141),
   so the master gets the real signal quality instead of 0. The AMBE
   frame layout and PRNG come from fernandofatech's Community Edition fork (`src/mmdvm/dmr_ambe.cpp`).
+- **BER for network calls too**: the call list on the web page now shows a BER for other people's
+  calls, as Pi-Star does. It's counted the MMDVMHost way: the AMBE bit errors of every voice burst
+  that arrives (lost packets are not counted). It updates during the call, and the
+  "Net→RF ended" log line shows it.
 - **DMR SMS and GPS through the hotspot** (ported from fernandofatech's Community Edition fork, all
   credit to him): data calls now pass both ways, as in MMDVMHost DMRSlot. From the radio: CSBKs (not
   BS activation) and data headers with a good CRC start a data call with a new stream ID; the header's
