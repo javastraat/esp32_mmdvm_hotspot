@@ -83,6 +83,7 @@
 #include "src/system/system_m17dir.h"
 #include "src/web/handlers/web_handlers_p25nxdn.h"
 #include "src/system/system_p25nxdndir.h"
+#include "src/system/system_dmrhostdir.h"
 #include "src/system/system_xlxdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
@@ -601,6 +602,8 @@ void webServerTask(void *parameter) {
     processM17Directory();
     // P25 / NXDN reflector lists, NXDN caller names, same reason
     processP25NxdnDirectories();
+    // DMR master list (DMR page server dropdown), same reason
+    processDmrHostDirectory();
     // XLX reflector list (DMR network XLX), same reason
     processXlxDirectory();
 

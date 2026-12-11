@@ -26,6 +26,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/bm_servers.h"
+#include "src/system/system_dmrhostdir.h"   // downloaded master list (built-in list as fallback)
 #include "src/web/include/board_presets.h"
 #include "src/web/include/timezones.h"
 #include "src/boards/board.h"
@@ -124,13 +125,20 @@ String getSetupPageHTML()
   html += "</div>";
 
   // 2. BrandMeister
+  // Only BrandMeister and TGIF here (port 62031, personal password); the DMR page has every network
+  dmrHostDirRequest();
+  int srvCount;
+  const BMServer *srvList = dmrServerList(srvCount);
+  auto setupNet = [](const BMServer &s) { return !strcmp(s.network, "BrandMeister") || !strcmp(s.network, "TGIF"); };
   bool known = false;
-  for (int i = 0; i < bmServerCount; i++) if (dmrServer == bmServers[i].address) known = true;
+  for (int i = 0; i < srvCount; i++) if (setupNet(srvList[i]) && dmrServer.equalsIgnoreCase(srvList[i].address)) known = true;
   html += "<div class='card setup-step'><h3>BrandMeister</h3>";
   html += "<div class='metric'><span class='metric-label'>Server:</span><select id='server' onchange='serverChanged()' style='max-width:60%'>";
-  for (int i = 0; i < bmServerCount; i++) {
-    html += "<option value='" + String(bmServers[i].address) + "'" + (dmrServer == bmServers[i].address ? " selected" : "") +
-            ">" + String(bmServers[i].name) + "</option>";
+  for (int i = 0; i < srvCount; i++) {
+    if (!setupNet(srvList[i])) continue;
+    bool tgif = !strcmp(srvList[i].network, "TGIF");
+    html += "<option value='" + setupAttr(srvList[i].address) + "'" + (dmrServer.equalsIgnoreCase(srvList[i].address) ? " selected" : "") +
+            ">" + (tgif ? String("TGIF") : setupAttr(srvList[i].name)) + "</option>";
   }
   html += "<option value='custom'" + String(known ? "" : " selected") + ">Other server...</option></select></div>";
   html += "<div class='metric' id='custom-row' style='display:" + String(known ? "none" : "flex") + "'>"

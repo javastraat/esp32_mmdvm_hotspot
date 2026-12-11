@@ -164,6 +164,10 @@ void registerDmrSettingsRoutes()
       }
       dmrServer   = srv;
       dmrPassword = server.arg("password");
+      if (server.hasArg("port")) {             // FreeDMR / DMR+ etc. use other ports than 62031
+        long port = server.arg("port").toInt();
+        if (port > 0 && port < 65536) dmrPort = (uint16_t)port;
+      }
       dmrRxFreq   = server.arg("rxfreq").toInt();
       dmrTxFreq   = server.arg("txfreq").toInt();
       dmrColorCode = colorCode;
@@ -182,6 +186,7 @@ void registerDmrSettingsRoutes()
 
     saveSettings();
     String src = espnow ? "ESP-NOW Relay" : dmrServer;
+    if (!espnow) src += ":" + String(dmrPort);
     addLogMessage("[Settings] DMR network updated: " + src + " CC=" + String(dmrColorCode));
     server.send(200, "text/plain", "DMR network saved (" + src + ")"); });
 
@@ -189,6 +194,7 @@ void registerDmrSettingsRoutes()
             {
     dmrServer = DMR_SERVER;
     dmrPassword = DMR_PASSWORD;
+    dmrPort = DMR_PORT;
     dmrRxFreq = DMR_RX_FREQ;
     dmrTxFreq = DMR_TX_FREQ;
     dmrColorCode = DMR_COLOR_CODE;
