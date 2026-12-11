@@ -78,6 +78,7 @@
 #include "src/web/handlers/web_handlers_dmr_settings.h"
 #include "src/web/handlers/web_handlers_modes.h"
 #include "src/system/system_ysfdir.h"
+#include "src/system/system_fcsdir.h"
 #include "src/web/handlers/web_handlers_m17.h"
 #include "src/system/system_m17dir.h"
 #include "src/system/system_xlxdir.h"
@@ -591,6 +592,8 @@ void webServerTask(void *parameter) {
     processDeviceFirmwareUpdate();
     // YSF reflector list / caller names (YSF mode), same reason
     processYsfDirectory();
+    // FCS room names (YSF mode, FCS rooms), same reason
+    processFcsDirectory();
     // M17 reflector list (M17 mode), same reason
     processM17Directory();
     // XLX reflector list (DMR network XLX), same reason

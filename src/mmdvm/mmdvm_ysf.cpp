@@ -20,14 +20,18 @@
  *   made up so the reflector and the other stations see a proper start.
  * Network -> RF: YSFD frames from the reflector are checked for duplicates, the FICH is marked as
  *   coming over the internet, and the frame is queued for the modem (the core paces it).
+ * FCS rooms (fcs_codec.h; ported from fernandofatech's Community Edition fork, all credit to him) use the same RF side; only the packets differ: PING every 800 ms, a 130 byte
+ *   data packet without callsigns (the source comes from the frame), CLOSE to leave.
  */
 #include "src/mmdvm/mmdvm_ysf.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/ysf_codec.h"
+#include "src/mmdvm/fcs_codec.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_activity.h"
 #include "src/system/system_ysfdir.h"
+#include "src/system/system_fcsdir.h"
 #include "src/system/system_eth.h"
 #include "src/services/service_mqtt.h"
 #include <WiFi.h>
@@ -37,34 +41,40 @@
 
 extern String userCallsign;
 extern String mqttYsfTaskTopic;
+extern uint32_t userDmrId, dmrRxFreq, dmrTxFreq;
+extern String hotspotLatitude, hotspotLongitude;
 
 static const uint8_t CMD_YSF_DATA = 0x20;
 static const uint8_t CMD_YSF_LOST = 0x21;
 
-YsfSettings ysfSettings = {0, "", "", 42000, "", 4, 0, false, true};
+YsfSettings ysfSettings = {0, "", "", 42000, "", 4, 0, false, true, YSF_NET_YSF};
 uint32_t ysfFavorites[YSF_MAX_FAVORITES];
 int ysfFavoriteCount = 0;
+uint32_t fcsFavorites[YSF_MAX_FAVORITES];
+int fcsFavoriteCount = 0;
 YsfStats ysfStats;
 TaskHandle_t ysfTaskHandle = NULL;                 // YSF has no task of its own (kept for the modem flasher)
 
 // ---------------------------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------------------------
-static void favsFromString(const String &s) {
-  ysfFavoriteCount = 0;
+static void favsFromString(const String &s, uint32_t *favs, int &count) {
+  count = 0;
   int start = 0;
-  while (start < (int)s.length() && ysfFavoriteCount < YSF_MAX_FAVORITES) {
+  while (start < (int)s.length() && count < YSF_MAX_FAVORITES) {
     int comma = s.indexOf(',', start);
     if (comma < 0) comma = s.length();
     long id = s.substring(start, comma).toInt();
-    if (id > 0 && id <= 99999 && !ysfIsFavorite(id)) ysfFavorites[ysfFavoriteCount++] = id;
+    bool dup = false;
+    for (int i = 0; i < count; i++) if (favs[i] == (uint32_t)id) dup = true;
+    if (id > 0 && id <= 99999 && !dup) favs[count++] = id;
     start = comma + 1;
   }
 }
 
-static String favsToString() {
+static String favsToString(const uint32_t *favs, int count) {
   String s;
-  for (int i = 0; i < ysfFavoriteCount; i++) { if (i) s += ','; s += String(ysfFavorites[i]); }
+  for (int i = 0; i < count; i++) { if (i) s += ','; s += String(favs[i]); }
   return s;
 }
 
@@ -80,7 +90,9 @@ void ysfLoadSettings() {
   ysfSettings.txLevel = p.getUChar("txl", 0);
   ysfSettings.lowDev = p.getBool("lodev", false);
   ysfSettings.autoLink = p.getBool("autolink", true);
-  favsFromString(p.getString("favs", ""));
+  ysfSettings.net = p.getUChar("net", YSF_NET_YSF) == YSF_NET_FCS ? YSF_NET_FCS : YSF_NET_YSF;
+  favsFromString(p.getString("favs", ""), ysfFavorites, ysfFavoriteCount);
+  favsFromString(p.getString("fcsfavs", ""), fcsFavorites, fcsFavoriteCount);
   p.end();
 }
 
@@ -96,7 +108,9 @@ void ysfSaveSettings() {
   p.putUChar("txl", ysfSettings.txLevel);
   p.putBool("lodev", ysfSettings.lowDev);
   p.putBool("autolink", ysfSettings.autoLink);
-  p.putString("favs", favsToString());
+  p.putUChar("net", ysfSettings.net);
+  p.putString("favs", favsToString(ysfFavorites, ysfFavoriteCount));
+  p.putString("fcsfavs", favsToString(fcsFavorites, fcsFavoriteCount));
   p.end();
 }
 
@@ -105,25 +119,37 @@ bool ysfIsFavorite(uint32_t id) {
   return false;
 }
 
-bool ysfToggleFavorite(uint32_t id) {
-  for (int i = 0; i < ysfFavoriteCount; i++)
-    if (ysfFavorites[i] == id) {
-      for (int j = i; j < ysfFavoriteCount - 1; j++) ysfFavorites[j] = ysfFavorites[j + 1];
-      ysfFavoriteCount--;
+static bool toggleFav(uint32_t *favs, int &count, uint32_t id, uint32_t minId) {
+  for (int i = 0; i < count; i++)
+    if (favs[i] == id) {
+      for (int j = i; j < count - 1; j++) favs[j] = favs[j + 1];
+      count--;
       ysfSaveSettings();
       return false;
     }
-  if (id == 0 || id > 99999 || ysfFavoriteCount >= YSF_MAX_FAVORITES) return false;
-  ysfFavorites[ysfFavoriteCount++] = id;
+  if (id < minId || id > 99999 || count >= YSF_MAX_FAVORITES) return false;
+  favs[count++] = id;
   ysfSaveSettings();
   return true;
 }
+
+bool ysfToggleFavorite(uint32_t id) { return toggleFav(ysfFavorites, ysfFavoriteCount, id, 1); }
+
+bool fcsIsFavorite(uint32_t room) {
+  for (int i = 0; i < fcsFavoriteCount; i++) if (fcsFavorites[i] == room) return true;
+  return false;
+}
+
+bool fcsToggleFavorite(uint32_t room) { return toggleFav(fcsFavorites, fcsFavoriteCount, room, FCS_ROOM_MIN); }
+
+bool ysfOnFcs() { return ysfSettings.net == YSF_NET_FCS && ysfSettings.reflName[0]; }
 
 // ---------------------------------------------------------------------------------------------
 // Requests from other tasks
 // ---------------------------------------------------------------------------------------------
 static portMUX_TYPE reqMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool reqLink = false, reqUnlink = false;
+static uint8_t reqNet = YSF_NET_YSF;
 static uint32_t reqId = 0;
 static char reqName[17], reqHost[48];
 static uint16_t reqPort = 0;
@@ -135,6 +161,20 @@ void ysfRequestLink(uint32_t id, const char *name, const char *host, uint16_t po
   strlcpy(reqHost, host ? host : "", sizeof(reqHost));
   reqPort = port ? port : 42000;
   if (!reqName[0]) strlcpy(reqName, reqHost, sizeof(reqName));
+  reqNet = YSF_NET_YSF;
+  reqUnlink = false;
+  reqLink = true;
+  portEXIT_CRITICAL(&reqMux);
+}
+
+void ysfRequestFcs(uint32_t room) {
+  if (room < FCS_ROOM_MIN || room > FCS_ROOM_MAX) return;
+  portENTER_CRITICAL(&reqMux);
+  reqId = room;
+  fcsRoomName(room, reqName);                      // "FCS002-90"
+  fcsServerHost(fcsServerOf(room), reqHost, sizeof(reqHost));
+  reqPort = FCS_PORT;
+  reqNet = YSF_NET_FCS;
   reqUnlink = false;
   reqLink = true;
   portEXIT_CRITICAL(&reqMux);
@@ -174,7 +214,8 @@ static void buildGatewayCall() {
   String g = userCallsign;
   g.trim();
   g.toUpperCase();
-  if (ysfSettings.suffix[0]) { g += '-'; g += ysfSettings.suffix; }
+  if (ysfSettings.suffix[0] && ysfSettings.net != YSF_NET_FCS) { g += '-'; g += ysfSettings.suffix; }
+  if (ysfSettings.net == YSF_NET_FCS && g.length() > 6) g = g.substring(0, 6);   // the PING has 6 bytes
   if (g.length() > 10) g = g.substring(0, 10);
   memset(gatewayCall, 0, sizeof(gatewayCall));
   strlcpy(gatewayCall, g.c_str(), sizeof(gatewayCall));
@@ -187,15 +228,43 @@ static void sendPacket(const uint8_t *data, int len) {
   if (udp.endPacket()) ysfStats.pktOut++;
 }
 
+static bool onFcs() { return ysfSettings.net == YSF_NET_FCS; }
+
 static void sendPoll() {
-  uint8_t p[YSF_POLL_LEN];
-  ysfBuildPoll(p, gatewayCall);
-  sendPacket(p, sizeof(p));
+  if (onFcs()) {
+    uint8_t p[FCS_PING_LEN];
+    fcsBuildPing(p, gatewayCall, ysfSettings.reflId);
+    sendPacket(p, sizeof(p));
+  } else {
+    uint8_t p[YSF_POLL_LEN];
+    ysfBuildPoll(p, gatewayCall);
+    sendPacket(p, sizeof(p));
+  }
   ysfStats.polls++;
   lastPollMs = millis();
 }
 
+// FCS: frequencies, locator and DMR ID, sent each time the room answers (FCSNetwork::writeInfo)
+static void sendFcsInfo() {
+  char loc[7] = "";
+  String la = hotspotLatitude, lo = hotspotLongitude;
+  la.trim();
+  lo.trim();
+  double lat = la.toDouble(), lon = lo.toDouble();
+  if (la.length() && lo.length() && (lat != 0.0 || lon != 0.0)) fcsLocator(lat, lon, loc);
+  uint8_t p[FCS_INFO_LEN];
+  fcsBuildInfo(p, dmrRxFreq, dmrTxFreq, loc, userDmrId <= 9999999 ? userDmrId : userDmrId / 100);
+  sendPacket(p, sizeof(p));
+}
+
 static void sendUnlink() {
+  if (onFcs()) {
+    if (linkState != YSF_LINK_LINKED) return;      // FCSNetwork::writeUnlink: only when linked
+    uint8_t p[FCS_UNLINK_LEN];
+    fcsBuildUnlink(p);
+    for (int i = 0; i < 3; i++) sendPacket(p, sizeof(p));
+    return;
+  }
   uint8_t p[YSF_POLL_LEN];
   ysfBuildUnlink(p, gatewayCall);
   for (int i = 0; i < 3; i++) sendPacket(p, sizeof(p));
@@ -246,6 +315,12 @@ static void callerEnd(unsigned long ms) {
   portEXIT_CRITICAL(&callerMux);
 }
 
+static void callerRenameLast(const char *call) {
+  portENTER_CRITICAL(&callerMux);
+  if (callerCount) strlcpy(callers[(callerHead - 1 + CALLER_SLOTS) % CALLER_SLOTS].call, call, sizeof(callers[0].call));
+  portEXIT_CRITICAL(&callerMux);
+}
+
 int ysfLastCallers(YsfCaller *out, int max) {
   portENTER_CRITICAL(&callerMux);
   int n = min(max, callerCount);
@@ -267,7 +342,6 @@ static void showCall(const char *src, bool fromNet, bool fresh) {
 static bool rfActive = false;
 static char rfSrc[11], rfDst[11];
 static uint32_t rfFrames = 0;
-static RfTot rfTot;                                // TX time limit (rf_tot.h)
 static unsigned long rfLastMs = 0, rfStartMs = 0;
 static YsfFich rfLastFich;
 static bool rfHaveFich = false;
@@ -279,15 +353,25 @@ static char netSrc[11];
 static unsigned long netLastMs = 0, netStartMs = 0;
 static uint32_t netFrames = 0;
 static int netLastCounter = -1;
+static bool netSrcKnown = true;                    // FCS: false until the frames gave the source
+static uint8_t netLastFrame[YSF_FRAME_BYTES];      // FCS: duplicate check (the packets have no counter we trust)
 
 bool ysfRfActive() { return rfActive; }
 bool ysfNetActive() { return netActive; }
 
+static RfTot rfTot;                                // TX time limit (rf_tot.h)
+
 static void sendFrameToNet(const uint8_t *frame, bool end) {
   if (linkState != YSF_LINK_LINKED || !rfTotPass(rfTot, "YSF")) return;
-  uint8_t pkt[YSF_DATA_PACKET_LEN];
-  ysfBuildData(pkt, gatewayCall, rfSrc, rfDst, frame, (uint8_t)(rfFrames & 0x7F), end);
-  sendPacket(pkt, sizeof(pkt));
+  if (onFcs()) {
+    uint8_t pkt[FCS_DATA_LEN];
+    fcsBuildData(pkt, frame, (uint8_t)(rfFrames & 0x7F), end, ysfSettings.reflId);
+    sendPacket(pkt, sizeof(pkt));
+  } else {
+    uint8_t pkt[YSF_DATA_PACKET_LEN];
+    ysfBuildData(pkt, gatewayCall, rfSrc, rfDst, frame, (uint8_t)(rfFrames & 0x7F), end);
+    sendPacket(pkt, sizeof(pkt));
+  }
   ysfStats.dataOut++;
   rfFrames++;
   dmrLastNetTxMs = millis();
@@ -408,6 +492,33 @@ static void onRfFrame(const uint8_t *data, uint8_t len) {
   if (fi == YSF_FI_TERMINATOR) rfEnd("terminator");
 }
 
+static void netStart(const char *src, const char *gateway, unsigned long now) {
+  netActive = true;
+  netSrcKnown = src && src[0];
+  strlcpy(netSrc, netSrcKnown ? src : "?", sizeof(netSrc));
+  netStartMs = now;
+  netFrames = 0;
+  ysfStats.netCalls++;
+  if (netSrcKnown) ysfNameRequest(netSrc);
+  callerAdd(netSrc, false);
+  showCall(netSrc, true, true);
+  addLogMessage(String("[YSF] Net→RF: ") + netSrc + " via " + ysfSettings.reflName +
+                (gateway && gateway[0] ? String(" (gateway ") + gateway + ")" : String("")));
+  publishMqtt(mqttYsfTaskTopic.c_str(), String("{\"event\":\"net2rf\",\"src\":\"") + netSrc + "\",\"reflector\":\"" +
+                                          ysfSettings.reflName + "\"}");
+}
+
+static void netForward(const uint8_t *frame, unsigned long now) {
+  netLastMs = now;
+  netFrames++;
+  uint8_t out[1 + YSF_FRAME_BYTES];
+  out[0] = 0x00;
+  memcpy(out + 1, frame, YSF_FRAME_BYTES);
+  ysfPrepareNetFrame(out + 1, ysfSettings.lowDev);
+  mmdvmTxEnqueue(out, sizeof(out));
+  if (netFrames % 5 == 0) showCall(netSrc, true, false);
+}
+
 static void onNetData(const uint8_t *pkt, int len) {
   YsfDataPacket p;
   if (!ysfParseData(pkt, len, p)) return;
@@ -420,29 +531,43 @@ static void onNetData(const uint8_t *pkt, int len) {
   if (newCall) {
     if (netActive) netEnd("new caller");
     if (p.end) return;                                // tail of a call we did not hear
-    netActive = true;
-    strlcpy(netSrc, p.source[0] ? p.source : "?", sizeof(netSrc));
-    netStartMs = now;
-    netFrames = 0;
-    ysfStats.netCalls++;
-    ysfNameRequest(netSrc);
-    callerAdd(netSrc, false);
-    showCall(netSrc, true, true);
-    addLogMessage(String("[YSF] Net→RF: ") + netSrc + " via " + ysfSettings.reflName +
-                  (p.gateway[0] ? String(" (gateway ") + p.gateway + ")" : String("")));
-    publishMqtt(mqttYsfTaskTopic.c_str(), String("{\"event\":\"net2rf\",\"src\":\"") + netSrc + "\",\"reflector\":\"" +
-                                            ysfSettings.reflName + "\"}");
+    netStart(p.source, p.gateway, now);
   }
   netLastCounter = p.counter;
-  netLastMs = now;
-  netFrames++;
-  uint8_t out[1 + YSF_FRAME_BYTES];
-  out[0] = 0x00;
-  memcpy(out + 1, p.frame, YSF_FRAME_BYTES);
-  ysfPrepareNetFrame(out + 1, ysfSettings.lowDev);
-  mmdvmTxEnqueue(out, sizeof(out));
-  if (netFrames % 5 == 0) showCall(netSrc, true, false);
+  netForward(p.frame, now);
   if (p.end) netEnd("end of transmission");
+}
+
+// FCS data: only the frame. A header starts a call, a terminator ends it; the source comes from
+// the header (CSD1) or, on late entry, from the V/D data channel when a frame carries it.
+static void onFcsData(const uint8_t *pkt, int len) {
+  FcsDataPacket p;
+  if (!fcsParseData(pkt, len, p)) return;
+  ysfStats.dataIn++;
+  unsigned long now = millis();
+  dmrLastNetRxMs = now;
+  if (rfActive) { ysfStats.rfDropsNet++; return; }
+  if (netActive && !memcmp(p.frame, netLastFrame, YSF_FRAME_BYTES)) { ysfStats.duplicates++; return; }
+  memcpy(netLastFrame, p.frame, YSF_FRAME_BYTES);
+  YsfFich f;
+  bool fichOk = ysfFichDecode(p.frame, f);
+  uint8_t fi = fichOk ? f.fi() : (uint8_t)YSF_FI_COMMS;
+  char src[11] = "";
+  if (fichOk) fcsFrameSource(p.frame, src);
+  if (fi == YSF_FI_HEADER && netActive) netEnd("new header");
+  if (!netActive) {
+    if (fi == YSF_FI_TERMINATOR) return;              // tail of a call we did not hear
+    netStart(src, "", now);
+  } else if (!netSrcKnown && src[0]) {
+    netSrcKnown = true;                               // late entry: the source arrived
+    strlcpy(netSrc, src, sizeof(netSrc));
+    callerRenameLast(netSrc);
+    ysfNameRequest(netSrc);
+    showCall(netSrc, true, true);
+    addLogMessage(String("[YSF] Net→RF: source ") + netSrc);
+  }
+  netForward(p.frame, now);
+  if (fi == YSF_FI_TERMINATOR) netEnd("end of transmission");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -478,6 +603,8 @@ static void handleRequests() {
     ysfSettings.reflId = 0;
     ysfSettings.reflName[0] = 0;
     ysfSettings.reflHost[0] = 0;
+    ysfSettings.net = YSF_NET_YSF;
+    ysfSettings.reflPort = 42000;
     ysfSaveSettings();
   }
   if (reqLink) {
@@ -488,8 +615,10 @@ static void handleRequests() {
     strlcpy(name, reqName, sizeof(name));
     strlcpy(host, reqHost, sizeof(host));
     uint16_t port = reqPort;
+    uint8_t net = reqNet;
     portEXIT_CRITICAL(&reqMux);
     dropLink(true);
+    ysfSettings.net = net;
     ysfSettings.reflId = id;
     strlcpy(ysfSettings.reflName, name, sizeof(ysfSettings.reflName));
     strlcpy(ysfSettings.reflHost, host, sizeof(ysfSettings.reflHost));
@@ -531,7 +660,8 @@ static void ysfLoop(unsigned long now) {
       sendPoll();
       break;
     case YSF_LINK_LINKING:
-      if (now - lastPollMs >= (linkPolls < 3 ? 1000UL : 5000UL)) { linkPolls++; sendPoll(); }
+      if (onFcs()) { if (now - lastPollMs >= (unsigned long)FCS_PING_MS) { linkPolls++; sendPoll(); } }
+      else if (now - lastPollMs >= (linkPolls < 3 ? 1000UL : 5000UL)) { linkPolls++; sendPoll(); }
       if (now - linkStartMs > 30000) {             // no answer: look the host up again and retry
         addLogMessage(String("[YSF] No answer from ") + ysfSettings.reflName + ", retrying");
         linkState = YSF_LINK_DNS_FAIL;
@@ -541,7 +671,7 @@ static void ysfLoop(unsigned long now) {
       }
       break;
     case YSF_LINK_LINKED:
-      if (now - lastPollMs >= 5000) sendPoll();
+      if (now - lastPollMs >= (onFcs() ? (unsigned long)FCS_PING_MS : 5000UL)) sendPoll();
       if (now - lastReflRxMs > 60000) {
         addLogMessage(String("[YSF] Reflector ") + ysfSettings.reflName + " silent for 60 s - reconnecting");
         publishMqtt(mqttYsfTaskTopic.c_str(), "{\"event\":\"connection_lost\"}");
@@ -568,6 +698,27 @@ static void ysfLoop(unsigned long now) {
     if (udp.remoteIP() != reflIp) continue;         // only the reflector we linked
     ysfStats.pktIn++;
     lastReflRxMs = now;
+    if (onFcs()) {
+      switch (fcsPacketType(len)) {
+        case FCS_PKT_KEEPALIVE:                      // FCSNetwork::clock(): 7 bytes = linked, info again
+        case FCS_PKT_LINKED:                         // 10 bytes = link accepted (while linking)
+          ysfStats.pollReplies++;
+          if (fcsPacketType(len) == FCS_PKT_LINKED && linkState != YSF_LINK_LINKING) break;
+          if (linkState == YSF_LINK_LINKING) {
+            linkState = YSF_LINK_LINKED;
+            addLogMessage(String("[YSF] Linked to FCS room ") + ysfSettings.reflName + " as " + gatewayCall);
+            publishMqtt(mqttYsfTaskTopic.c_str(), String("{\"event\":\"linked\",\"reflector\":\"") + ysfSettings.reflName + "\"}");
+          }
+          sendFcsInfo();
+          break;
+        case FCS_PKT_DATA:
+          onFcsData(buf, len);
+          break;
+        default:
+          break;
+      }
+      continue;
+    }
     switch (ysfPacketType(buf, len)) {
       case YSF_PKT_POLL:
         ysfStats.pollReplies++;
@@ -626,6 +777,7 @@ static String jsonEsc(const char *s) {
 
 String ysfStatusJson() {
   String j = "{\"reflector\":\"" + jsonEsc(ysfSettings.reflName) + "\",\"id\":" + String(ysfSettings.reflId) +
+             ",\"net\":\"" + (ysfSettings.net == YSF_NET_FCS ? "fcs" : "ysf") + "\"" +
              ",\"host\":\"" + jsonEsc(ysfSettings.reflHost) + "\",\"port\":" + String(ysfSettings.reflPort) +
              ",\"state\":\"" + ysfLinkStateName(linkState) + "\",\"linked\":" + (ysfLinked() ? "true" : "false") +
              ",\"gateway\":\"" + jsonEsc(gatewayCall) + "\",\"rf\":" + (rfActive ? "true" : "false") +

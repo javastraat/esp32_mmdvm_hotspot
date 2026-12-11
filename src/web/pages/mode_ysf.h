@@ -10,8 +10,9 @@
 
 /*
  * YSF/Fusion mode page: make YSF the active mode, pick a reflector (list, search, country,
- * favourites or a host typed by hand), YSF settings, live link state and last callers.
- * Uses /api/mode-core, /api/mode-select and /api/ysf-* (web_handlers_modes.cpp).
+ * favourites or a host typed by hand) or an FCS room (from fernandofatech's Community Edition fork),
+ * YSF settings, live link state and last callers.
+ * Uses /api/mode-core, /api/mode-select, /api/ysf-* and /api/fcs-* (web_handlers_modes.cpp).
  */
 
 #ifndef WEB_MODE_YSF_H
@@ -75,6 +76,17 @@ String getModeYsfPageHTML()
 <div class='metric'><span class='metric-label'>Port:</span><input id='y-port' type='text' maxlength='5' value='42000'></div>
 <div class='metric'><span class='metric-label'>Name:</span><input id='y-name' type='text' maxlength='16' placeholder='optional'></div>
 <button class='btn btn-success' type='button' onclick='ysfLinkHost()'>Link</button>
+</div>
+<div class='card'>
+<h3>FCS rooms</h3>
+<p style='font-size:0.85em;opacity:0.8;'>FCS is the other System Fusion reflector network. Link one room at a time, instead of a YSF reflector.</p>
+<div class='metric'><span class='metric-label'>Room number:</span><input id='f-room' type='text' maxlength='9' placeholder='00450 or FCS004-50'></div>
+<button class='btn btn-success' type='button' onclick='fcsLinkTyped()'>Link room</button>
+<div class='metric' style='margin-top:15px;'><input id='f-q' type='text' placeholder='Search room name or number' style='width:100%' oninput='fcsSearchSoon()'></div>
+<div class='metric'><span class='metric-label'>Server:</span><select id='f-srv' onchange='fcsSearch()'><option value=''>All</option></select></div>
+<div class='metric'><span class='metric-label'>Favourites only:</span><label class='switch'><input type='checkbox' id='f-favonly' onchange='fcsSearch()'><span class='slider'></span></label></div>
+<p id='f-liststate' style='font-size:0.85em;opacity:0.8;'>Loading the room list...</p>
+<div id='f-list' style='max-height:320px;overflow-y:auto;'></div>
 </div>
 )YSFLIST";
 
@@ -142,7 +154,7 @@ function ysfStatus(){
     document.getElementById('y-off').style.display=on?'':'none';
   }).catch(function(){});
   fetch('/api/ysf-status').then(function(r){return r.json();}).then(function(y){
-    document.getElementById('y-refl').textContent=y.reflector?(y.id?pad5(y.id)+' ':'')+y.reflector:'-';
+    document.getElementById('y-refl').textContent=y.reflector?(y.net==='fcs'?'':(y.id?pad5(y.id)+' ':''))+y.reflector:'-';
     document.getElementById('y-state').textContent=y.state;
     document.getElementById('y-gw').textContent=y.gateway||'-';
     document.getElementById('y-pkts').textContent=y.pkt_in+' / '+y.pkt_out;
@@ -157,7 +169,31 @@ function ysfSave(){
     '&txl='+encodeURIComponent(document.getElementById('y-txl').value)+'&lodev='+document.getElementById('y-lodev').checked+'&autolink='+document.getElementById('y-auto').checked;
   post('/api/ysf-settings',b).then(function(r){return r.text();}).then(function(){showAlert('YSF settings saved.');});
 }
-ysfLoadList(0);ysfStatus();setInterval(ysfStatus,3000);
+var fT=0,fSrvDone=false;
+function fcsLink(room){post('/api/fcs-link','room='+encodeURIComponent(room)).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(ysfStatus,1500);});}
+function fcsLinkTyped(){var v=document.getElementById('f-room').value.trim();if(!v){showAlert('Enter a room number, e.g. 00450');return;}fcsLink(v);}
+function fcsFav(room,el){post('/api/fcs-fav','room='+room).then(function(r){return r.json();}).then(function(j){el.textContent=j.fav?'★':'☆';});}
+function fcsSearchSoon(){clearTimeout(fT);fT=setTimeout(fcsSearch,400);}
+function fcsSearch(){
+  var q=document.getElementById('f-q').value.trim(),sv=document.getElementById('f-srv').value,fo=document.getElementById('f-favonly').checked;
+  fetch('/api/fcs-rooms?q='+encodeURIComponent(q)+(sv?'&server='+sv:'')+(fo?'&fav=1':'')).then(function(r){return r.json();}).then(function(j){
+    var st=document.getElementById('f-liststate');
+    if(!fSrvDone&&j.servers.length){fSrvDone=true;var s=document.getElementById('f-srv');
+      j.servers.forEach(function(x){var o=document.createElement('option');o.value=x.s;o.textContent='FCS'+('00'+x.s).slice(-3)+(x.n?' ('+x.n+')':'');s.appendChild(o);});}
+    if(j.state==='loading'){st.textContent='Loading the room list...';setTimeout(fcsSearch,3000);}
+    else if(j.state==='failed')st.textContent='The room list could not be downloaded: type the room number above.';
+    else st.textContent=j.matched>j.items.length?j.items.length+' / '+j.matched:'';
+    var out=[];
+    j.items.forEach(function(r){out.push('<div class="metric"><span class="metric-label"><a href="#" onclick="fcsFav('+r.room+',this);return false;" style="text-decoration:none">'+(r.fav?'★':'☆')+'</a> <b>'+esc(r.name)+'</b> <span style="opacity:0.7">'+esc(r.desc)+'</span></span><button class="btn btn-success" style="padding:2px 10px" onclick="fcsLink('+r.room+')">Link</button></div>');});
+    document.getElementById('f-list').innerHTML=out.join('');
+  }).catch(function(){setTimeout(fcsSearch,5000);});
+}
+function ysfSave(){
+  var b='suffix='+encodeURIComponent(document.getElementById('y-suffix').value)+'&hang='+encodeURIComponent(document.getElementById('y-hang').value)+
+    '&txl='+encodeURIComponent(document.getElementById('y-txl').value)+'&lodev='+document.getElementById('y-lodev').checked+'&autolink='+document.getElementById('y-auto').checked;
+  post('/api/ysf-settings',b).then(function(r){return r.text();}).then(function(){showAlert('YSF settings saved.');});
+}
+ysfLoadList(0);fcsSearch();ysfStatus();setInterval(ysfStatus,3000);
 </script>
 )YSFJS";
 

@@ -13,7 +13,8 @@
  *
  * Runs inside the multi-mode core (mmdvm_mode.h) while YSF is the active mode. Frames from the
  * radio go to the linked reflector as they are (V/D mode 1, V/D mode 2 and voice FR; no transcoding),
- * frames from the reflector go to the radio. Wires-X commands are not handled (see MODES.md).
+ * frames from the reflector go to the radio. The reflector is a YSF reflector or an FCS room
+ * (fcs_codec.h, from fernandofatech's Community Edition fork), one at a time. Wires-X commands are not handled (see MODES.md).
  * Settings live in their own NVS namespace "ysf".
  */
 #ifndef MMDVM_YSF_H
@@ -25,9 +26,11 @@ void ysfRegisterMode();            // called by the core at boot
 extern TaskHandle_t ysfTaskHandle; // always NULL: YSF runs in the mode core task (kept for the modem flasher)
 
 // ---- Settings (NVS "ysf"). Read anywhere; change them through the functions below ----
+enum : uint8_t { YSF_NET_YSF = 0, YSF_NET_FCS = 1 };
 struct YsfSettings {
-  uint32_t reflId;                 // number from the reflector list (0 = entered by hand)
-  char     reflName[17];           // "" = no reflector
+  uint32_t reflId;                 // number from the reflector list (0 = entered by hand); FCS: the room
+                                   // as sss * 100 + rr (FCS00290 = 290)
+  char     reflName[17];           // "" = no reflector; FCS: "FCS002-90"
   char     reflHost[48];
   uint16_t reflPort;
   char     suffix[5];              // optional, sent as CALL-SUFFIX in the gateway field ("" = none)
@@ -35,6 +38,7 @@ struct YsfSettings {
   uint8_t  txLevel;                // 0 = the global TX level of Modem Settings
   bool     lowDev;                 // low deviation (some radios need it)
   bool     autoLink;               // link the saved reflector when YSF becomes active
+  uint8_t  net;                    // YSF_NET_YSF or YSF_NET_FCS (what reflId/reflName/reflHost are)
 };
 extern YsfSettings ysfSettings;
 void ysfLoadSettings();
@@ -46,11 +50,18 @@ extern uint32_t ysfFavorites[YSF_MAX_FAVORITES];
 extern int ysfFavoriteCount;
 bool ysfIsFavorite(uint32_t id);
 bool ysfToggleFavorite(uint32_t id);  // returns true when it is a favourite now
+// Favourite FCS rooms (sss * 100 + rr), NVS "ysf/fcsfavs"
+extern uint32_t fcsFavorites[YSF_MAX_FAVORITES];
+extern int fcsFavoriteCount;
+bool fcsIsFavorite(uint32_t room);
+bool fcsToggleFavorite(uint32_t room);
 
 // ---- Requests (any task; the core task carries them out) ----
 // Link a reflector (and save it as the one to use). id may be 0 for a host typed by hand.
 void ysfRequestLink(uint32_t id, const char *name, const char *host, uint16_t port);
-void ysfRequestUnlink();             // sends YSFU and forgets the reflector
+void ysfRequestFcs(uint32_t room);   // link an FCS room (FCS00290 = 290) and save it
+void ysfRequestUnlink();             // sends YSFU (FCS: CLOSE) and forgets the reflector
+bool ysfOnFcs();                     // the saved reflector is an FCS room
 
 // ---- State ----
 enum YsfLinkState : uint8_t { YSF_LINK_NONE, YSF_LINK_WAIT_NET, YSF_LINK_DNS_FAIL, YSF_LINK_LINKING,

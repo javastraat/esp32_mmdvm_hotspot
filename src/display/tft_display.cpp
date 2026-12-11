@@ -44,6 +44,8 @@
 #include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch (Mode menu item)
 #include "src/mmdvm/mmdvm_ysf.h"       // YSF reflector, link state
 #include "src/system/system_ysfdir.h"   // YSF reflector list (YSF reflectors menu item)
+// The saved YSF reflector number for the YSF menu; 0 when an FCS room is linked (its number is a room)
+static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_mqtt.h"  // publishMqtt (battery)
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
@@ -1819,7 +1821,7 @@ static void ysfOpenList(int kind, const char *cc) {
   strlcpy(ysfListCc, cc ? cc : "", sizeof(ysfListCc));
   ysfBuildList();
   ysfListSel = 0;
-  for (int i = 0; i < ysfListCount; i++) if (ysfItem(i)->id == ysfSettings.reflId) ysfListSel = i;
+  for (int i = 0; i < ysfListCount; i++) if (ysfItem(i)->id == ysfListId()) ysfListSel = i;
   ysfView = YV_LIST;
 }
 
@@ -1865,7 +1867,7 @@ static void drawYsfPage() {
         char num[8];
         snprintf(num, sizeof(num), "%05lu", (unsigned long)r->id);
         rows[i] = String(ysfIsFavorite(r->id) ? "* " : "  ") + num + "  " + r->name + "  " + r->desc;
-        green[i] = r->id == ysfSettings.reflId && ysfLinked();
+        green[i] = r->id == ysfListId() && ysfLinked();
       }
       drawYsfRows(rows, min(6, ysfListCount - first), ysfListSel - first, green);
       centerText(String(ysfListSel + 1) + "/" + String(ysfListCount) + "   Push=link  Hold=back", g->height() - 24, 1, C_DIM);
@@ -1877,14 +1879,14 @@ static void drawYsfPage() {
                                              : String("No reflector linked");
       if (mmdvmActiveMode != MMDVM_MODE_YSF) state += "  (YSF not active)";
       printFit(state, 12, 26, 1, ysfLinked() ? C_GREEN : C_ORANGE, 50);
-      bool fav = ysfSettings.reflId && ysfIsFavorite(ysfSettings.reflId);
+      bool fav = ysfListId() && ysfIsFavorite(ysfListId());
       String items[YSF_CHOICES] = {String("Favourites (") + String(ysfFavoriteCount) + ")", "By country",
                                    "All reflectors (by name)", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
       for (int i = 0; i < YSF_CHOICES; i++) {
         int16_t y = 44 + i * 19;
         bool sel = i == ysfChooseSel;
         if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
-        bool off = (i == 3 && !ysfSettings.reflId) || (i == 4 && !ysfSettings.reflName[0]);
+        bool off = (i == 3 && !ysfListId()) || (i == 4 && !ysfSettings.reflName[0]);
         printFit(items[i], 12, y, 1, sel ? RGB565_WHITE : off ? C_DIM : (i == 4 ? C_ORANGE : C_MUTED), 50);
       }
       centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
@@ -2441,7 +2443,7 @@ static bool ysfInput(uint8_t ev) {
           case 0: ysfOpenList(1, ""); break;
           case 1: ysfView = YV_GROUPS; ysfGroupSel = 0; break;
           case 2: ysfOpenList(0, ""); break;
-          case 3: if (ysfSettings.reflId) ysfToggleFavorite(ysfSettings.reflId); break;
+          case 3: if (ysfListId()) ysfToggleFavorite(ysfListId()); break;
           default: if (ysfSettings.reflName[0]) ysfRequestUnlink(); break;
         }
       }

@@ -6,6 +6,14 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **FCS rooms in YSF mode** (ported from fernandofatech's Community Edition fork, all credit to him):
+  FCS is the other System Fusion reflector network. The YSF page has a new "FCS rooms" card: type a
+  room number (00450 or FCS004-50), or search the room list by name or server, with favourites. One
+  reflector at a time: linking an FCS room replaces the YSF reflector and the other way round. The
+  radio side is the same as YSF; only the packets differ (PING every 800 ms, 130-byte data packets,
+  CLOSE to leave), as G4KLX YSFGateway FCSNetwork. Room names come from pistar.uk FCS_Hosts.txt;
+  any room can be linked by number when the list can't be loaded. CE's host test (172 checks)
+  passes against this tree. Not on the TFT menu yet: link FCS rooms from the web page.
 - **DMR "Only my DMR ID" (self only)**: new switch on the DMR page (NVS `dmr_self`, off by default),
   as MMDVMHost `SelfOnly=1`. When it's on, only calls from your own DMR ID (or the 9-digit ID with the
   ESSID that the hotspot logs in with) go from the radio to the network. Other radios near the

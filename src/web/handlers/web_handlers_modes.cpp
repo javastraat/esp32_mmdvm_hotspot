@@ -20,11 +20,16 @@
  *   POST /api/ysf-unlink                unlink (YSFU) and forget the reflector
  *   POST /api/ysf-fav      id=12345     favourite on/off
  *   POST /api/ysf-settings suffix=&hang=&txl=&lodev=&autolink=
+ *   GET  /api/fcs-rooms?q=&server=&fav=1   FCS servers and named rooms (first 150 matches)
+ *   POST /api/fcs-link     room=00290 (or FCS00290, FCS002-90)   link and remember an FCS room
+ *   POST /api/fcs-fav      room=290     favourite on/off
+ * FCS: ported from fernandofatech's Community Edition fork, all credit to him.
  */
 #include "src/web/handlers/web_handlers_modes.h"
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_ysfdir.h"
+#include "src/system/system_fcsdir.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_ysf.h"
 
@@ -81,6 +86,56 @@ static void sendReflectors() {
   server.send(200, "application/json", j);
 }
 
+// FCS rooms: the server list and the rooms that match (number or name), 150 at most. Unnamed rooms
+// are not listed; any room can still be linked by number.
+static void sendFcsRooms() {
+  fcsDirRequest();
+  FcsDirState st = fcsDirState();
+  const FcsDirData *d = fcsDirData();
+  String q = server.arg("q");
+  q.trim();
+  q.toLowerCase();
+  long srv = server.hasArg("server") ? server.arg("server").toInt() : -1;
+  bool favOnly = server.arg("fav") == "1";
+  String j = "{\"state\":\"";
+  j += st == FSD_READY ? "ready" : st == FSD_LOADING ? "loading" : st == FSD_FAILED ? "failed" : "empty";
+  j += "\",\"total\":" + String(d ? d->count : 0) + ",\"servers\":[";
+  int sc = d ? d->serverCount : FCS_KNOWN_SERVER_COUNT;
+  for (int i = 0; i < sc; i++) {
+    if (i) j += ',';
+    j += "{\"s\":" + String(d ? d->servers[i] : FCS_KNOWN_SERVERS[i]) + ",\"n\":" + String(d ? d->serverRooms[i] : 0) + "}";
+  }
+  j += "],\"items\":[";
+  int n = 0, matched = 0;
+  auto add = [&](uint32_t room, const char *desc) {
+    char name[10], id[9];
+    fcsRoomName(room, name);
+    fcsRoomId(room, id);
+    if (srv >= 0 && fcsServerOf(room) != srv) return;
+    if (favOnly && !fcsIsFavorite(room)) return;
+    if (q.length()) {
+      String hay = String(name) + " " + id + " " + desc;
+      hay.toLowerCase();
+      if (hay.indexOf(q) < 0) return;
+    }
+    matched++;
+    if (n >= 150) return;
+    if (n++) j += ',';
+    j += "{\"room\":" + String(room) + ",\"name\":\"" + name + "\",\"desc\":\"" + esc(desc) +
+         "\",\"fav\":" + (fcsIsFavorite(room) ? "true" : "false") + "}";
+  };
+  if (favOnly) {
+    for (int i = 0; i < fcsFavoriteCount; i++) {
+      const FcsRoom *r = fcsDirFind(fcsFavorites[i]);
+      add(fcsFavorites[i], r ? r->name : "");
+    }
+  } else if (d) {
+    for (int i = 0; i < d->count; i++) add(d->rooms[i].id, d->rooms[i].name);
+  }
+  j += "],\"matched\":" + String(matched) + "}";
+  server.send(200, "application/json", j);
+}
+
 void registerModeRoutes() {
   server.on("/api/mode-core", HTTP_GET, []() { server.send(200, "application/json", mmdvmModeStatusJson()); });
 
@@ -125,6 +180,29 @@ void registerModeRoutes() {
     long id = server.arg("id").toInt();
     if (id <= 0 || id > 99999) { server.send(400, "text/plain", "ERROR: id"); return; }
     bool on = ysfToggleFavorite(id);
+    server.send(200, "application/json", String("{\"fav\":") + (on ? "true" : "false") + "}");
+  });
+
+  server.on("/api/fcs-rooms", HTTP_GET, sendFcsRooms);
+
+  server.on("/api/fcs-link", HTTP_POST, []() {
+    uint32_t room;
+    if (!fcsParseRoom(server.arg("room").c_str(), room)) {
+      server.send(400, "text/plain", "ERROR: room number (e.g. 00450 or FCS004-50)");
+      return;
+    }
+    char name[10];
+    fcsRoomName(room, name);
+    ysfRequestFcs(room);
+    server.send(200, "text/plain", String("Linking to ") + name);
+  });
+
+  server.on("/api/fcs-fav", HTTP_POST, []() {
+    uint32_t room;
+    long v = server.arg("room").toInt();
+    if (v >= (long)FCS_ROOM_MIN && v <= (long)FCS_ROOM_MAX) room = (uint32_t)v;
+    else if (!fcsParseRoom(server.arg("room").c_str(), room)) { server.send(400, "text/plain", "ERROR: room"); return; }
+    bool on = fcsToggleFavorite(room);
     server.send(200, "application/json", String("{\"fav\":") + (on ? "true" : "false") + "}");
   });
 

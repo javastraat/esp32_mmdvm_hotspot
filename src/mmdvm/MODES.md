@@ -13,6 +13,8 @@ Files:
 | `mmdvm_ysf.h/.cpp` | YSF: RF side, YSF reflector protocol, activity, statistics |
 | `ysf_codec.h/.cpp` | Pure YSF codec (no Arduino): FICH, Golay, CRC, CSD/VD2 callsigns, network packets, host list |
 | `../system/system_ysfdir.*` | YSF reflector list (HTTPS into PSRAM) and the radioid.net name lookup by callsign |
+| `fcs_codec.h/.cpp` | FCS rooms (the other Fusion network): PING / info / CLOSE / 130-byte data packets, room numbers (from fernandofatech's Community Edition fork) |
+| `../system/system_fcsdir.*` | FCS room names (pistar.uk FCS_Hosts.txt into PSRAM, LittleFS cache) |
 | `mmdvm_m17.h/.cpp` | M17: RF side, mrefd reflector protocol, parrot test, activity, statistics (from the CE fork) |
 | `m17_codec.h/.cpp` | Pure M17 codec (no Arduino): CRC, base-40 callsigns, LSF / stream / EOT frames, Viterbi, LICH, mrefd packets |
 | `../system/system_m17dir.*` | M17 reflector list (pistar.uk `M17_Hosts.txt` into PSRAM, LittleFS cache) |
