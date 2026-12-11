@@ -29,9 +29,9 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
 | **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns. From fernandofatech (PR #12) |
-| **M17** | 🧪 New | M17 reflectors, from fernandofatech's Community Edition fork |
-| **NXDN** | 🧪 New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
-| **P25** | 🧪 New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
+| **M17** | ✅ New | M17 reflectors, from fernandofatech's Community Edition fork |
+| **NXDN** | ✅ New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
+| **P25** | ✅ New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
 | D-Star | ❌ Not in firmware | Framework stub only |
 
 One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
