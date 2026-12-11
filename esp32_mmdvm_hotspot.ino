@@ -421,6 +421,7 @@ void loadSettings()
     dmrLocalPort = preferences.getUShort("dmr_lport", DMR_LOCAL_PORT);
     dmrPassword = getStringNonEmpty("dmr_pass", DMR_PASSWORD);
     dmrSingleTg = preferences.getBool("dmr_single", false);
+    dmrTalkerAlias = preferences.getBool("dmr_ta", true);
     dmrXlxNum = getStringNonEmpty("dmr_xlx_num", "");
     dmrXlxHost = getStringNonEmpty("dmr_xlx_host", "");
     dmrXlxModuleWanted = preferences.getUChar("dmr_xlx_mod", 'A');
@@ -857,6 +858,7 @@ void saveSettings()
   nvsCheck(preferences.putUShort("dmr_lport", dmrLocalPort), "dmr_lport");
   nvsPutString("dmr_pass", dmrPassword);
   nvsCheck(preferences.putBool("dmr_single", dmrSingleTg), "dmr_single");
+  nvsCheck(preferences.putBool("dmr_ta", dmrTalkerAlias), "dmr_ta");
   nvsPutString("dmr_xlx_num", dmrXlxNum);
   nvsPutString("dmr_xlx_host", dmrXlxHost);
   nvsCheck(preferences.putUChar("dmr_xlx_mod", dmrXlxModuleWanted), "dmr_xlx_mod");

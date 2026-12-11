@@ -56,6 +56,7 @@ extern String dmrApiUrl;
 extern bool   modeDmrEnabled;
 extern volatile bool dmrTestTxRequested;
 extern bool dmrSingleTg;
+extern bool dmrTalkerAlias;
 extern void dmrRequestUnlink();
 extern String qrzLookupUrl;
 extern void saveSettings();
@@ -212,6 +213,14 @@ void registerDmrSettingsRoutes()
     saveSettings();
     addLogMessage(String("[Settings] One talkgroup at a time: ") + (dmrSingleTg ? "on" : "off"));
     server.send(200, "application/json", String("{\"on\":") + (dmrSingleTg ? "true" : "false") + "}"); });
+
+  // Talker Alias: send the looked-up callsign + name to the radio
+  server.on("/api/dmr-ta", HTTP_POST, []()
+            {
+    dmrTalkerAlias = server.arg("on") == "1";
+    saveSettings();
+    addLogMessage(String("[Settings] Talker Alias to radio: ") + (dmrTalkerAlias ? "on" : "off"));
+    server.send(200, "application/json", String("{\"on\":") + (dmrTalkerAlias ? "true" : "false") + "}"); });
 
   // XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
   server.on("/api/xlx-status", HTTP_GET, []()

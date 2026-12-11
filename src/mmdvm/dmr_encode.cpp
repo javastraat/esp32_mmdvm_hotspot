@@ -86,6 +86,30 @@ void dmrBuildEmbeddedLc(uint32_t src, uint32_t dst, bool group, bool raw[128]) {
   uint8_t lc[9] = {(uint8_t)(group ? 0x00 : 0x03), 0x00, 0x00,
                    (uint8_t)(dst >> 16), (uint8_t)(dst >> 8), (uint8_t)dst,
                    (uint8_t)(src >> 16), (uint8_t)(src >> 8), (uint8_t)src};
+  dmrBuildEmbeddedLcRaw(lc, raw);
+}
+
+// Talker Alias (ETSI TS 102 361-2 7.1.1 / 7.2.18): header = FLCO 4, blocks 1..3 = FLCO 5..7, FID 0.
+// The 7 data bytes of the header start with format (bits 7-6, 1 = ISO-8859-1) and length in
+// characters (bits 5-1), then 6 characters; each block carries 7 more. Unused bytes stay 0.
+int dmrBuildTalkerAlias(const char *latin1, uint8_t lc[4][9]) {
+  int len = 0;
+  while (latin1[len] && len < 27) len++;
+  if (len == 0) return 0;
+  uint8_t data[28];
+  memset(data, 0, sizeof(data));
+  data[0] = (uint8_t)((1 << 6) | (len << 1));
+  memcpy(data + 1, latin1, len);
+  int pieces = len <= 6 ? 1 : 1 + (len - 6 + 6) / 7;
+  for (int p = 0; p < pieces; p++) {
+    lc[p][0] = (uint8_t)(4 + p);              // FLCO, PF = 0
+    lc[p][1] = 0x00;                          // FID: standard
+    memcpy(&lc[p][2], data + 7 * p, 7);
+  }
+  return pieces;
+}
+
+void dmrBuildEmbeddedLcRaw(const uint8_t lc[9], bool raw[128]) {
   uint32_t sum = 0;
   for (int i = 0; i < 9; i++) sum += lc[i];
   uint8_t checksum = (uint8_t)(sum % 31);

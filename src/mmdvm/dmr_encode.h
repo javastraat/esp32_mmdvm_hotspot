@@ -35,6 +35,13 @@ void dmrBuildDataBurst(uint8_t dataType, uint8_t colorCode, const uint8_t lc12[1
 // The 128 transmitted embedded-LC bits (4 fragments of 32, for voice frames B..E).
 void dmrBuildEmbeddedLc(uint32_t src, uint32_t dst, bool group, bool raw128[128]);
 
+// The same for any 9 LC bytes (e.g. a Talker Alias block); the 5-bit checksum is added here.
+void dmrBuildEmbeddedLcRaw(const uint8_t lc9[9], bool raw128[128]);
+
+// Talker Alias LCs for up to 27 ISO-8859-1 characters: lc[0] = header (FLCO 4), lc[1..3] = blocks
+// (FLCO 5..7). Returns how many are needed (0 for an empty text, else 1..4).
+int dmrBuildTalkerAlias(const char *latin1, uint8_t lc[4][9]);
+
 // Silent voice burst n of a superframe (0 = A with MS voice sync, 1..5 = B..F with EMB;
 // B..E carry fragment n-1 of the embedded LC, F a null fragment).
 void dmrBuildVoiceBurst(uint8_t n, uint8_t colorCode, const bool embRaw128[128], uint8_t burst[33]);

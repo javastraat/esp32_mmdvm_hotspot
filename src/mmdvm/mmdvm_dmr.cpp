@@ -251,6 +251,7 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
 // group call to TG 4000. Web button (/api/dmr-unlink) or dmrRequestUnlink(); done by the DMR task.
 static volatile bool dmrUnlinkRequested = false;
 bool dmrSingleTg = false;                     // NVS "dmr_single": one talkgroup at a time (default off)
+bool dmrTalkerAlias = true;                   // NVS "dmr_ta": send the looked-up callsign + name as Talker Alias
 uint32_t dmrLinkedTg[3] = {0, 0, 0};          // last group called from the radio per slot (0 = none)
 static uint32_t rfRelinkTg[3] = {0, 0, 0};    // one TG at a time: link this TG again when the call ends
 
@@ -896,6 +897,68 @@ static void xlxRewriteBurst(uint8_t flags, uint32_t src, const uint8_t *in, uint
   }
 }
 
+// ===== Talker Alias towards the radio =====
+// A radio without the caller in its contacts only shows the DMR ID. When the lookup has the caller,
+// the hotspot sends "CALLSIGN Name" as Talker Alias. Per call one side owns the alias: with a lookup
+// result the hotspot rebuilds the embedded LC of voice frames B-E for the whole call (the caller's own
+// Talker Alias pieces never reach the radio, so a header and blocks from two sources can't mix);
+// without one the stream passes untouched. Superframes alternate: normal LC, TA piece, normal LC, ...
+// so late-entry radios still get the call. Frame F (null/RC fragment) is left as it came.
+
+// UTF-8 (database text) -> ISO-8859-1 for the alias; characters outside Latin-1 become '?'.
+static String utf8ToLatin1(const String &in) {
+  String out;
+  for (unsigned i = 0; i < in.length(); i++) {
+    uint8_t c = (uint8_t)in[i];
+    if (c < 0x80) { if (c >= 0x20) out += (char)c; continue; }
+    if ((c == 0xC2 || c == 0xC3) && i + 1 < in.length()) {
+      out += (char)(((c & 0x03) << 6) | ((uint8_t)in[++i] & 0x3F));
+      continue;
+    }
+    while (i + 1 < in.length() && ((uint8_t)in[i + 1] & 0xC0) == 0x80) i++;   // skip the rest
+    out += '?';
+  }
+  return out;
+}
+
+// Rewrites EMB + LC fragment of frames B-E in burst (in place) while the hotspot owns the alias.
+static void talkerAliasRewrite(uint8_t flags, bool isNewTx, uint32_t src, uint32_t dst, bool group,
+                               const String &callsign, const String &name, uint8_t burst[33]) {
+  static bool own = false;
+  static uint8_t pieces = 0, superframe = 0, ownSince = 0;
+  static uint8_t taLc[4][9];
+  static bool emb[128];
+  if (isNewTx) { own = false; superframe = 0; }
+  uint8_t frameType = (flags >> 4) & 0x03, low = flags & 0x0F;
+
+  if (frameType == 1) {                        // voice sync = frame A: a new superframe starts
+    superframe++;
+    if (!own && dmrTalkerAlias && callsign.length()) {   // ownership only starts on a superframe edge
+      String text = callsign;
+      if (name.length()) text += " " + name;
+      String latin1 = utf8ToLatin1(text);
+      latin1.trim();
+      if (latin1.length() > 27) latin1 = latin1.substring(0, 27);
+      pieces = (uint8_t)dmrBuildTalkerAlias(latin1.c_str(), taLc);
+      if (pieces) {
+        own = true;
+        ownSince = superframe;
+        if (mmdvmDebug) addLogMessage("[DMR-TA] Sending Talker Alias: " + latin1);
+      }
+    }
+    if (own) {
+      uint8_t idx = (uint8_t)(superframe - ownSince);
+      if (idx & 1) dmrBuildEmbeddedLcRaw(taLc[(idx / 2) % pieces], emb);   // header, block 1, ...
+      else dmrBuildEmbeddedLc(src, dst, group, emb);                       // normal LC
+    }
+    return;
+  }
+  if (!own || frameType != 0 || low < 1 || low > 4) return;
+  uint8_t built[33];
+  dmrBuildVoiceBurst(low, dmrColorCode, emb, built);
+  for (int b = 108; b < 156; b++) putBurstBit(burst, b, (built[b >> 3] >> (7 - (b & 7))) & 1);
+}
+
 // ===== DMR Network: Process a validated DMRD packet =====
 // Called from both the UDP receive path and the ESP-NOW receiver inject path.
 // Does NOT forward over ESP-NOW (only the UDP path does that, to avoid loops).
@@ -1075,6 +1138,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
     memcpy(rfBurst, burstOut, 33);
     uint8_t frameType = (slotBits >> 4) & 0x03;   // 1 = voice sync (frame A), 2 = data sync
     if (frameType == 1 || frameType == 2) dmrSetMsSync(rfBurst, frameType == 1);
+    talkerAliasRewrite(slotBits, isNewTx, srcId, dstId, isGroup, callsign, name, rfBurst);
     enqueue(rfBurst);
   }
 }

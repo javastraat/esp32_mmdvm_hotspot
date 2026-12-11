@@ -6,6 +6,18 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **Talker Alias to the radio**: network calls now carry the caller's callsign and name from the
+  lookup as DMR Talker Alias (e.g. "M6LWE Adrian"), so a handheld without the caller in its contacts
+  shows who is talking instead of only the DMR ID. Per call one side owns the alias: with a lookup
+  result the hotspot rebuilds the embedded LC of voice frames B-E for the whole call (alternating
+  normal LC and the alias pieces, so late-entry radios still get the call), and the caller's own
+  Talker Alias is not passed on, so pieces from two sources can't mix on the radio. Without a lookup
+  result the stream passes through untouched. Up to 27 characters (ISO-8859-1). Switch: DMR page,
+  "Send name as Talker Alias" (NVS `dmr_ta`, default on; `POST /api/dmr-ta?on=0|1`). Needs a radio
+  that shows Talker Alias (e.g. AnyTone).
+- **M17 placeholder mode** (like D-Star/P25/NXDN): mode 7 / enable bit 0x40 in the mode core, NVS
+  `mode_m17`, "M17 Mode (soon)" menu entry and `/mode-m17` page. Not functional yet.
+
 - **Network audio: MS sync on air - TYT MD380 now decodes in a simplex channel** (issue #22, reported
   by BI7JTA). Network bursts went to the radio with whatever sync pattern their source sent, often BS
   (repeater) sync. Strict radios like the MD380 ignore BS sync on a simplex channel, so they only
