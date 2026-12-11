@@ -39,6 +39,9 @@ void dmrBuildEmbeddedLc(uint32_t src, uint32_t dst, bool group, bool raw128[128]
 // B..E carry fragment n-1 of the embedded LC, F a null fragment).
 void dmrBuildVoiceBurst(uint8_t n, uint8_t colorCode, const bool embRaw128[128], uint8_t burst[33]);
 
+// Overwrites the 48 sync bits (108..155) with the MS sourced voice or data sync pattern.
+void dmrSetMsSync(uint8_t burst[33], bool voice);
+
 // --- exposed for tests ---
 uint16_t dmrGolay2008Parity(uint8_t data8);   // 12 parity bits of the slot type
 

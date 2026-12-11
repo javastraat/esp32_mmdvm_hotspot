@@ -958,11 +958,13 @@ static void processDMRDPacket(const uint8_t* packet, int len)
     // a new stream within the same srcId/dstId/slot (e.g. a brief re-key), not real loss that size -
     // genuine UDP loss on a working link only ever drops a handful of frames at a time.
     uint8_t gap = (uint8_t)(seqNo - expectedSeqNo);
-    if (!isNewTx && seqNo != expectedSeqNo && gap <= 20) {
+    // Debug only: a missing packet now and then is normal (WiFi/BrandMeister) and the modem's buffer
+    // covers it without an audible drop, so the line only worried users (#22).
+    if (mmdvmDebug && !isNewTx && seqNo != expectedSeqNo && gap <= 20) {
       unsigned long nowSeq = millis();
       if (nowSeq - seqGapLogMs > 500) {
         addLogMessage("[DMR] Net RX sequence gap: expected " + String(expectedSeqNo) + ", got " +
-                      String(seqNo) + " - packet(s) lost/reordered on the network before reaching this hotspot");
+                      String(seqNo) + " - packet(s) lost or reordered (network/WiFi, or dropped in this hotspot)");
         seqGapLogMs = nowSeq;
       }
     }
@@ -1066,7 +1068,14 @@ static void processDMRDPacket(const uint8_t* packet, int len)
     // The modem firmware's DMRTX state machine handles the protocol timing
     // and LC embedding on-air. Extra host-side injections add non-voice
     // frames that the radio hears as data bursts / audio glitches.
-    enqueue(burstOut);
+    // The sync pattern is rewritten like MMDVMHost does (CSync::addDMR*Sync): network bursts keep
+    // whatever sync their source sent, often BS (repeater) sync. A simplex hotspot must send MS sync -
+    // strict radios (TYT MD380) ignore BS sync on a simplex channel, the AT-878 accepts both (#22).
+    uint8_t rfBurst[33];
+    memcpy(rfBurst, burstOut, 33);
+    uint8_t frameType = (slotBits >> 4) & 0x03;   // 1 = voice sync (frame A), 2 = data sync
+    if (frameType == 1 || frameType == 2) dmrSetMsSync(rfBurst, frameType == 1);
+    enqueue(rfBurst);
   }
 }
 
@@ -1104,6 +1113,8 @@ static void forwardRelayUplink() {
 }
 #endif
 
+static void handleDMRUdpPacket(uint8_t *packet, int len);
+
 void handleDMRNetwork()
 {
 #if ESPNOW_SENDER
@@ -1125,14 +1136,22 @@ void handleDMRNetwork()
   }
 #endif
 
-  int packetSize = dmrUdp.parsePacket();
-  if (!packetSize)
-    return;
-
+  // Drain every datagram that is waiting, not just one per DMR task pass. Reading one packet per
+  // pass (pass = 10 ms delay + modem work, longer when the task stalls) let lwIP's small UDP receive
+  // queue overflow during a stall, and the overflow showed up as single-packet "sequence gaps" in
+  // network audio (issue #22). The cap keeps a flood from starving the rest of the task.
   uint8_t packet[512];
-  int len = dmrUdp.read(packet, sizeof(packet));
-  if (len <= 0)
-    return;
+  for (int n = 0; n < 32; n++) {
+    if (!dmrUdp.parsePacket()) break;
+    int len = dmrUdp.read(packet, sizeof(packet));
+    if (len <= 0) continue;
+    handleDMRUdpPacket(packet, len);
+  }
+}
+
+// One datagram from the master (login/auth answers, pings, DMRD audio)
+static void handleDMRUdpPacket(uint8_t *packet, int len)
+{
   lastMasterRxMs = millis();
 
   // --- MSTNAK: Negative acknowledgment ---

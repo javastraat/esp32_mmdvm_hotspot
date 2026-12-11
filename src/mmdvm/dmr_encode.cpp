@@ -29,6 +29,10 @@ static void putBits(uint8_t *buf, int startBit, uint64_t value, int count) {   /
 static const uint64_t SYNC_MS_VOICE = 0x7F7D5DD57DFDULL;
 static const uint64_t SYNC_MS_DATA  = 0xD5D7F77FD757ULL;
 
+void dmrSetMsSync(uint8_t burst[33], bool voice) {
+  putBits(burst, 108, voice ? SYNC_MS_VOICE : SYNC_MS_DATA, 48);
+}
+
 // ---- Full LC ----------------------------------------------------------------------------------
 void dmrBuildFullLc(uint8_t dataType, uint32_t src, uint32_t dst, bool group, uint8_t lc[12]) {
   memset(lc, 0, 12);

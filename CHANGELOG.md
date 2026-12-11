@@ -4,6 +4,22 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-11
+
+- **Network audio: MS sync on air - TYT MD380 now decodes in a simplex channel** (issue #22, reported
+  by BI7JTA). Network bursts went to the radio with whatever sync pattern their source sent, often BS
+  (repeater) sync. Strict radios like the MD380 ignore BS sync on a simplex channel, so they only
+  decoded the hotspot on a duplex channel; the AT-878 accepts both and hid the bug. Every voice-sync
+  (frame A) and data-sync burst now gets the MS sourced sync before it goes to the modem, as
+  MMDVMHost does (`CSync::addDMRAudioSync/addDMRDataSync`). New helper `dmrSetMsSync()` in
+  `dmr_encode`.
+- **Network audio drops ("Net RX sequence gap")** (issue #22). The DMR task read only one UDP
+  datagram per pass (10 ms delay + modem work, longer during stalls), so lwIP's small UDP receive
+  queue could overflow and drop single packets, which showed up as one-packet sequence gaps. All
+  waiting datagrams are now read each pass (up to 32). The gap log no longer blames only the
+  network: it can also be the hotspot dropping them. It is now shown only with modem debug on: an
+  occasional missing packet is normal and causes no audible drop, so it only worried users.
+
 ## 2026-12-10
 
 - **Battery calibration without opening the case** (TFT boards; a commercial-unit user's full
