@@ -72,6 +72,7 @@ extern volatile bool dmrTestTxRequested;
 void dmrRequestUnlink();
 extern bool dmrSingleTg;                     // NVS "dmr_single": one talkgroup at a time (default off)
 extern bool dmrTalkerAlias;                  // NVS "dmr_ta_on": looked-up callsign + name as Talker Alias (default off)
+extern bool dmrSelfOnly;                     // NVS "dmr_self": only the own DMR ID goes from RF to the network (default off)
 extern uint32_t dmrLinkedTg[3];              // last group called from the radio per slot (0 = none)
 
 // XLX reflector as the DMR network (see xlx_logic.h, system_xlxdir.h): idea from fernandofatech's

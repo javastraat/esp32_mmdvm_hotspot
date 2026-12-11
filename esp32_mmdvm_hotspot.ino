@@ -425,6 +425,7 @@ void loadSettings()
     // "dmr_ta_on", not the old "dmr_ta" (default on in the first beta): everybody starts with it off,
     // as MMDVMHost (TalkerAlias=0)
     dmrTalkerAlias = preferences.getBool("dmr_ta_on", false);
+    dmrSelfOnly = preferences.getBool("dmr_self", false);   // MMDVMHost SelfOnly=0
     dmrXlxNum = getStringNonEmpty("dmr_xlx_num", "");
     dmrXlxHost = getStringNonEmpty("dmr_xlx_host", "");
     dmrXlxModuleWanted = preferences.getUChar("dmr_xlx_mod", 'A');
@@ -868,6 +869,7 @@ void saveSettings()
   nvsPutString("dmr_pass", dmrPassword);
   nvsCheck(preferences.putBool("dmr_single", dmrSingleTg), "dmr_single");
   nvsCheck(preferences.putBool("dmr_ta_on", dmrTalkerAlias), "dmr_ta_on");
+  nvsCheck(preferences.putBool("dmr_self", dmrSelfOnly), "dmr_self");
   nvsPutString("dmr_xlx_num", dmrXlxNum);
   nvsPutString("dmr_xlx_host", dmrXlxHost);
   nvsCheck(preferences.putUChar("dmr_xlx_mod", dmrXlxModuleWanted), "dmr_xlx_mod");

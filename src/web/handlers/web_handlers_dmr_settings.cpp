@@ -57,6 +57,7 @@ extern bool   modeDmrEnabled;
 extern volatile bool dmrTestTxRequested;
 extern bool dmrSingleTg;
 extern bool dmrTalkerAlias;
+extern bool dmrSelfOnly;
 extern void dmrRequestUnlink();
 extern String qrzLookupUrl;
 extern void saveSettings();
@@ -221,6 +222,14 @@ void registerDmrSettingsRoutes()
     saveSettings();
     addLogMessage(String("[Settings] Talker Alias to radio: ") + (dmrTalkerAlias ? "on" : "off"));
     server.send(200, "application/json", String("{\"on\":") + (dmrTalkerAlias ? "true" : "false") + "}"); });
+
+  // SelfOnly: only the own DMR ID goes from RF to the network
+  server.on("/api/dmr-self", HTTP_POST, []()
+            {
+    dmrSelfOnly = server.arg("on") == "1";
+    saveSettings();
+    addLogMessage(String("[Settings] DMR self only: ") + (dmrSelfOnly ? "on" : "off"));
+    server.send(200, "application/json", String("{\"on\":") + (dmrSelfOnly ? "true" : "false") + "}"); });
 
   // XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
   server.on("/api/xlx-status", HTTP_GET, []()

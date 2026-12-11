@@ -38,6 +38,7 @@ extern String dmrXlxNum;
 extern uint8_t dmrXlxModuleWanted;
 extern bool dmrSingleTg;
 extern bool dmrTalkerAlias;
+extern bool dmrSelfOnly;
 extern uint32_t dmrLinkedTg[3];
 
 String getModeDmrPageHTML()
@@ -142,6 +143,11 @@ String getModeDmrPageHTML()
   html += "<p style='font-size:0.85em;opacity:0.8;'>Network calls carry the caller's callsign and name from the "
           "lookup as Talker Alias, so a radio without the caller in its contacts shows who is talking. Needs a "
           "radio that shows Talker Alias (e.g. AnyTone).</p>";
+  html += "<div class='metric' style='margin-top:12px;'><span class='metric-label'>Only my DMR ID (self only):</span>";
+  html += "<label class='switch'><input type='checkbox' id='dmr-self'" + String(dmrSelfOnly ? " checked" : "") +
+          " onchange='dmrSelf(this.checked)'><span class='slider'></span></label></div>";
+  html += "<p style='font-size:0.85em;opacity:0.8;'>Only calls from your own DMR ID (" + String(userDmrId) +
+          ") go from the radio to the network; other radios near the hotspot are not sent on (as SelfOnly in MMDVMHost).</p>";
   html += "</div>";
 
   // Card: XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
@@ -304,6 +310,7 @@ String getModeDmrPageHTML()
 
   html += "function dmrUnlink() { fetch('/api/dmr-unlink', {method:'POST'}).then(function(r){return r.text();}).then(showAlert); }\n";
   html += "function dmrTa(on) { fetch('/api/dmr-ta?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
+  html += "function dmrSelf(on) { fetch('/api/dmr-self?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
   html += "function dmrSingle(on) { fetch('/api/dmr-single?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
   html += "function dmrTestTx() {\n";
   html += "  showConfirm('Transmit a DMR test now?<br><br>From " + userCallsign + " (" + String(userDmrId) + ") to TG 9, TS2, about 2 seconds.<br><br>Set your radio to TS2 / TG 9 and listen.', function() {\n";

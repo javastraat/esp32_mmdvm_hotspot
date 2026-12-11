@@ -42,6 +42,7 @@
 #include "src/system/system_heapdebug.h"
 #include "src/mmdvm/dmr_lc.h"
 #include "src/mmdvm/dmr_encode.h"
+#include "src/mmdvm/dmr_ambe.h"            // BER of the RF voice for the network (DMRD byte 53)
 #include "src/mmdvm/xlx_logic.h"
 #include "src/system/system_xlxdir.h"
 #include "src/boards/board.h"
@@ -223,7 +224,7 @@ static uint32_t      rfNetFrames = 0;
 
 static RfTot rfTot;                        // TX time limit (rf_tot.h)
 
-static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
+static void sendRfToNet(uint8_t flags, const uint8_t *burst, uint8_t ber = 0) {
   if (!rfTotPass(rfTot, "DMR")) return;
   uint8_t slot = rfNetSlot;
   uint32_t src = rfCallSrc[slot], dst = rfCallDst[slot], rpt = getDmrIdToSend();
@@ -237,7 +238,7 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
   p[16] = rfNetStream >> 24; p[17] = rfNetStream >> 16; p[18] = rfNetStream >> 8; p[19] = rfNetStream;
   memcpy(&p[20], burst, 33);
   dmrLastNetTxMs = millis();               // TFT data arrow (also via the ESP-NOW relay)
-  p[53] = 0;     // BER (codec-level BER, as MMDVMHost sends it, is not computed)
+  p[53] = ber;   // BER: AMBE bit errors of a voice burst (0..141, as MMDVMHost), 0 for headers / data
   p[54] = 0;     // RSSI (MMDVM_HS sends no usable value)
 #if ESPNOW_SENDER
   if (dmrServerEspNow) {                     // relay node: back to the sender over ESP-NOW
@@ -260,6 +261,7 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst) {
 static volatile bool dmrUnlinkRequested = false;
 bool dmrSingleTg = false;                     // NVS "dmr_single": one talkgroup at a time (default off)
 bool dmrTalkerAlias = false;                  // NVS "dmr_ta_on": send the looked-up callsign + name as Talker Alias (off, as MMDVMHost)
+bool dmrSelfOnly = false;                     // NVS "dmr_self": only the own DMR ID goes from RF to the network
 uint32_t dmrLinkedTg[3] = {0, 0, 0};          // last group called from the radio per slot (0 = none)
 static uint32_t rfRelinkTg[3] = {0, 0, 0};    // one TG at a time: link this TG again when the call ends
 
@@ -505,6 +507,12 @@ static void endRfToNet(const char *reason) {
   }
 }
 
+// SelfOnly, as MMDVMHost DMRAccessControl::validateSrcId: the own ID (7 digits, or the 9-digit
+// ID with the ESSID that the hotspot logs in with) may use the hotspot, other radios stay local.
+static bool rfSrcAllowed(uint32_t src) {
+  return !dmrSelfOnly || src == userDmrId || src == getDmrIdToSend();
+}
+
 static bool rfNetCanSend() {
 #if ESPNOW_SENDER
   if (dmrServerEspNow) return espnowUplinkReady();    // relay node: via the sender
@@ -556,7 +564,8 @@ static void handleRfData(uint8_t slot, uint8_t dt, const uint8_t *burst) {
     rfCallSrc[slot] = d.src;
     rfCallDst[slot] = d.dst;
     rfCallGroup[slot] = d.group;
-    if (!rfNetActive && rfNetCanSend()) {
+    bool allowed = rfSrcAllowed(d.src);
+    if (!rfNetActive && rfNetCanSend() && allowed) {
       rfNetActive = rfNetData = true;
       rfNetSlot = slot;
       rfNetSeq = 0;
@@ -566,7 +575,7 @@ static void handleRfData(uint8_t slot, uint8_t dt, const uint8_t *burst) {
     if (fresh) {
       if (getCachedDmrUserInfo(d.src).isEmpty() && dmrLookupQueue != nullptr) xQueueSend(dmrLookupQueue, &d.src, 0);
       showRfCall(slot);
-      showDataCall(d.src, d.dst, d.group, sending ? "to the DMR network" : "Not sent to the network");
+      showDataCall(d.src, d.dst, d.group, sending ? "to the DMR network" : allowed ? "Not sent to the network" : "Rejected (self only)");
     }
     if (sending) rfNetStream = esp_random();             // MMDVMHost: a new stream per CSBK / data header
     if (dt == DMR_DT_DATA_HEADER) {
@@ -623,7 +632,10 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
         if (newCall && getCachedDmrUserInfo(lc.src).isEmpty() && dmrLookupQueue != nullptr)
           xQueueSend(dmrLookupQueue, &lc.src, 0);    // async lookup, like the network path
         showRfCall(slot);
-        if (!rfNetActive && rfNetCanSend()) startRfToNet(slot);
+        bool allowed = rfSrcAllowed(lc.src);
+        if (newCall && !allowed)
+          addLogMessage("[DMR] RF user " + String(lc.src) + " rejected (self only), not sent to the network");
+        if (!rfNetActive && rfNetCanSend() && allowed) startRfToNet(slot);
       }
       // Forward headers and the terminator of a running stream (a later header copy may have bit
       // errors: the network side checks it again; the data type itself is protected by the slot type)
@@ -662,7 +674,7 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       uint8_t flags;
       if (ctrl & 0x20) { rfNetVoiceN = 0; flags = 0x10; }                 // voice sync = frame A
       else             { rfNetVoiceN = (rfNetVoiceN + 1) % 6; flags = rfNetVoiceN; }   // B-F
-      sendRfToNet(flags, burst);
+      sendRfToNet(flags, burst, dmrVoiceBurstErrors(burst));
     }
   }
 }

@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **DMR "Only my DMR ID" (self only)**: new switch on the DMR page (NVS `dmr_self`, off by default),
+  as MMDVMHost `SelfOnly=1`. When it's on, only calls from your own DMR ID (or the 9-digit ID with the
+  ESSID that the hotspot logs in with) go from the radio to the network. Other radios near the
+  hotspot stay local, and the log says "RF user ... rejected (self only)". Data calls (SMS, GPS)
+  follow the same rule.
+- **DMR BER sent to the network**: RF voice bursts now carry their bit error count in DMRD byte 53,
+  as MMDVMHost does (the bits Golay(24,12) and Golay(23,12) correct in the three AMBE frames, 0..141),
+  so the master gets the real signal quality instead of 0. The AMBE
+  frame layout and PRNG come from fernandofatech's Community Edition fork (`src/mmdvm/dmr_ambe.cpp`).
 - **DMR SMS and GPS through the hotspot** (ported from fernandofatech's Community Edition fork, all
   credit to him): data calls now pass both ways, as in MMDVMHost DMRSlot. From the radio: CSBKs (not
   BS activation) and data headers with a good CRC start a data call with a new stream ID; the header's
