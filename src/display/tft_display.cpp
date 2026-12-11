@@ -50,6 +50,9 @@
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
 #include "src/system/system_fwcheck.h"  // latest version on GitHub (Firmware update screen)
 #include "src/system/system_fwupdate.h" // requestDeviceFirmwareUpdate() (Firmware update screen)
+#include <esp_sleep.h>                  // empty battery: deep sleep, a button wakes it
+#include <driver/gpio.h>
+#include <driver/rtc_io.h>
 
 extern String userCallsign;
 extern String firmwareVersion;
@@ -203,6 +206,22 @@ static const float USB_ON_V = 4.35f, USB_OFF_V = 4.25f;
 static float batteryAvg = 0;
 static bool  onUsb = false;
 
+// No cell fitted (bare board on USB): the divider reads well under any real cell voltage. Shown as
+// USB, no warnings, no shutdown.
+static const float BAT_ABSENT_V = 2.60f;
+static bool  batteryPresent = true;
+
+// On the S3 the USB port itself says when a computer is on it (USB-Serial-JTAG start-of-frame
+// timer, as Meshtastic does for boards without a VBUS pin), so a full cell on a computer port is
+// never taken for battery. A wall charger sends no frames: there the voltage still decides.
+#include <soc/soc_caps.h>
+#if SOC_USB_SERIAL_JTAG_SUPPORTED
+#include <driver/usb_serial_jtag.h>
+static bool usbHostPlugged() { return usb_serial_jtag_is_connected(); }
+#else
+static bool usbHostPlugged() { return false; }
+#endif
+
 // RF transmit draws extra current and the cell sags for the duration (and a moment after), so the %
 // would dip on every call and a calibration running during calls would average the sag in. Readings
 // are skipped while the modem is on the air (dmrTxActive: every voice mode, set by the mode core;
@@ -220,7 +239,9 @@ static float batterySmoothed() {
   if (batteryAvg > 0 && batteryTxBusy()) return batteryAvg;   // transmitting: keep the last value
   float v = batteryVolts();
   batteryAvg = (batteryAvg <= 0) ? v : batteryAvg + (v - batteryAvg) * 0.1f;   // ~10 readings
-  if (!onUsb && batteryAvg > USB_ON_V) onUsb = true;
+  batteryPresent = batteryAvg >= BAT_ABSENT_V;
+  if (!batteryPresent || usbHostPlugged()) onUsb = true;   // no cell: it can only be running on USB
+  else if (!onUsb && batteryAvg > USB_ON_V) onUsb = true;
   else if (onUsb && batteryAvg < USB_OFF_V) onUsb = false;
   return batteryAvg;
 }
@@ -2122,6 +2143,44 @@ const char *tftBatteryCalSource() {
 
 // ---- Battery reporting (web + MQTT) ------------------------------------------------------------
 extern String mqttSensorTaskTopic;
+
+// Empty cell: after BAT_LOW_READINGS readings in a row (2 s apart, held during TX) under
+// BAT_CUTOFF_V on battery, shut down cleanly instead of running the cell flat into a brownout reboot
+// loop. Consecutive only, as Meshtastic's Power.cpp: one good reading, USB or no cell resets the count.
+// Screen off, modem held in reset (so it doesn't keep draining the cell), then deep sleep; either
+// button wakes it (the ESP32 starts from the beginning).
+static const float BAT_CUTOFF_V = 3.30f;                // the curve's 0 % point
+static const unsigned BAT_LOW_READINGS = 10;
+static void batteryShutdown(float v) {
+  setBacklight(BRIGHTNESS_STEPS[lastOnStep]);
+  drawMessageScreen("BATTERY", "Empty, shutting down", "Connect USB, press a button");
+  addLogMessage("[Battery] EMPTY (" + String(v, 2) + " V) - shutting down, a button wakes it");
+  publishMqtt(mqttSensorTaskTopic.c_str(), ("{\"event\":\"battery_shutdown\",\"volts\":" + String(v, 2) + "}").c_str());
+  vTaskDelay(pdMS_TO_TICKS(5000));                      // the message stays readable, MQTT goes out
+  setBacklight(0);
+  if (BOARD.mmdvmResetPin >= 0) {
+    pinMode(BOARD.mmdvmResetPin, OUTPUT); digitalWrite(BOARD.mmdvmResetPin, LOW);
+    gpio_hold_en((gpio_num_t)BOARD.mmdvmResetPin);
+  }
+  if (BOARD.tftPowerPin >= 0) {
+    pinMode(BOARD.tftPowerPin, OUTPUT); digitalWrite(BOARD.tftPowerPin, LOW);
+    gpio_hold_en((gpio_num_t)BOARD.tftPowerPin);
+  }
+  gpio_deep_sleep_hold_en();
+  uint64_t mask = 0;
+  for (int pin : {BOARD.buttonPin, BOARD.button2Pin}) {
+    if (pin < 0 || !rtc_gpio_is_valid_gpio((gpio_num_t)pin)) continue;
+    rtc_gpio_pullup_en((gpio_num_t)pin);                 // an unwired button pin must not float low
+    rtc_gpio_pulldown_dis((gpio_num_t)pin);
+    mask |= 1ULL << pin;
+  }
+  if (mask) {
+    esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // keeps the pull-ups on
+    esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW);
+  }
+  esp_deep_sleep_start();
+}
+
 static void batteryReport() {
   static unsigned long lastSample = 0, lastMqtt = 0;
   static bool lowWarned = false;
@@ -2130,6 +2189,9 @@ static void batteryReport() {
   float v = batterySmoothed();
   batteryCalibrationStep();
   int pct = batteryPercent(v);
+  static unsigned lowCount = 0;
+  if (!batteryPresent || onUsb || v >= BAT_CUTOFF_V) lowCount = 0;
+  else if (++lowCount >= BAT_LOW_READINGS) batteryShutdown(v);
   if (!onUsb && pct <= 10 && !lowWarned) {             // once, until it is charged again
     lowWarned = true;
     addLogMessage("[Battery] LOW: " + String(pct) + " % (" + String(v, 2) + " V) - connect USB");
