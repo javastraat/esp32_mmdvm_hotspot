@@ -65,6 +65,8 @@ extern void saveSettings();
 // XLX reflector as the DMR network (src/mmdvm/mmdvm_dmr.h, src/system/system_xlxdir.h)
 #include "src/mmdvm/xlx_logic.h"
 #include "src/system/system_xlxdir.h"
+#include "src/system/system_tgdir.h"        // BrandMeister talkgroup list (/api/bm-talkgroups)
+String jsonEscape(const String &s);          // sdcard_handlers.cpp
 extern bool   dmrXlxActive();
 extern String dmrXlxLabel();
 extern bool   dmrXlxLink(const char *num, char module, const char *from);
@@ -230,6 +232,44 @@ void registerDmrSettingsRoutes()
     server.send(200, "application/json", String("{\"on\":") + (dmrTalkerAlias ? "true" : "false") + "}"); });
 
   // SelfOnly: only the own DMR ID goes from RF to the network
+  // BrandMeister talkgroup list: regions and the talkgroups that match (number or name), 200 at most
+  server.on("/api/bm-talkgroups", HTTP_GET, []()
+            {
+    tgDirRequest();
+    TgDirState st = tgDirState();
+    const TgDirData *d = tgDirData();
+    String q = server.arg("q");
+    q.trim();
+    q.toLowerCase();
+    long g = server.hasArg("g") ? server.arg("g").toInt() : -1;
+    String j = "{\"state\":\"";
+    j += (d && d->count) ? "ready" : st == TGD_LOADING ? "loading" : st == TGD_FAILED ? "failed" : "empty";
+    j += "\",\"total\":" + String(d ? d->count : 0) + ",\"groups\":[";
+    for (int i = 0; d && i < d->groupCount; i++) {
+      uint16_t k = d->groups[i].key;
+      const char *cn = k == TGDIR_WORLDWIDE ? "Worldwide" : k == TGDIR_OTHER ? "Other" : tgDirCountryName(k);
+      String name = cn ? String(cn) : "MCC " + String(k);
+      if (i) j += ',';
+      j += "{\"k\":" + String(k) + ",\"n\":\"" + jsonEscape(name) + "\",\"c\":" + String(d->groups[i].count) + "}";
+    }
+    j += "],\"items\":[";
+    int n = 0, matched = 0;
+    for (int i = 0; d && i < d->count; i++) {
+      const TgEntry &e = d->entries[i];
+      if (g >= 0 && !tgDirInGroup(e.tg, (uint16_t)g)) continue;
+      if (q.length()) {
+        String hay = String(e.tg) + " " + e.name;
+        hay.toLowerCase();
+        if (hay.indexOf(q) < 0) continue;
+      }
+      matched++;
+      if (n >= 200) continue;
+      if (n++) j += ',';
+      j += "{\"tg\":" + String(e.tg) + ",\"n\":\"" + jsonEscape(String(e.name)) + "\"}";
+    }
+    j += "],\"matched\":" + String(matched) + "}";
+    server.send(200, "application/json", j); });
+
   server.on("/api/dmr-self", HTTP_POST, []()
             {
     dmrSelfOnly = server.arg("on") == "1";

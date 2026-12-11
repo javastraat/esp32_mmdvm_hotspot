@@ -24,6 +24,7 @@
 #include "src/web/include/utils.h"
 #include "src/web/include/bm_servers.h"
 #include "src/system/system_dmrhostdir.h"   // downloaded master list (built-in list as fallback)
+#include "src/system/system_tgdir.h"        // BrandMeister talkgroup names
 
 extern String dmrServer;
 extern String dmrPassword;
@@ -139,8 +140,12 @@ String getModeDmrPageHTML()
   // Card: talkgroups (drop the dynamic talkgroups without a 4000 contact on the radio)
   html += "<div class='card'>";
   html += "<h3>Talkgroups</h3>";
+  bool tgNames = dmrNetworkIsBrandMeister();
+  if (tgNames) tgDirRequest();               // cache or download (refreshed weekly)
+  String lastTgName = (tgNames && dmrLinkedTg[2]) ? String(tgDirName(dmrLinkedTg[2])) : String("");
   html += "<p>Last talkgroup called from your radio: <b>" +
-          String(dmrLinkedTg[2] ? "TG " + String(dmrLinkedTg[2]) : String("none")) + "</b></p>";
+          String(dmrLinkedTg[2] ? "TG " + String(dmrLinkedTg[2]) : String("none")) + "</b>" +
+          (lastTgName.length() ? " " + htmlEscape(lastTgName) : String("")) + "</p>";
   html += "<p>Disconnect drops the dynamic talkgroups on the network, the same as calling 4000 from the radio "
           "(useful when the radio has no 4000 contact).</p>";
   html += "<div class='action-buttons-vertical'>";
@@ -162,6 +167,19 @@ String getModeDmrPageHTML()
           " onchange='dmrSelf(this.checked)'><span class='slider'></span></label></div>";
   html += "<p style='font-size:0.85em;opacity:0.8;'>Only calls from your own DMR ID (" + String(userDmrId) +
           ") go from the radio to the network; other radios near the hotspot are not sent on (as SelfOnly in MMDVMHost).</p>";
+  html += "</div>";
+
+  // Card: BrandMeister talkgroup list (system_tgdir.cpp, from fernandofatech's Community Edition fork)
+  html += "<div class='card'>";
+  html += "<h3>BrandMeister Talkgroups</h3>";
+  html += "<p style='font-size:0.85em;opacity:0.8;'>Every BrandMeister talkgroup with its name, by region. "
+          "Program the number into your radio as a group call contact.";
+  if (!tgNames) html += " Your DMR network is not BrandMeister: its talkgroups can have other numbers.";
+  html += "</p>";
+  html += "<div class='metric'><input id='tg-q' type='text' placeholder='Search name or number' style='width:100%' oninput='tgSearchSoon()'></div>";
+  html += "<div class='metric'><span class='metric-label'>Region:</span><select id='tg-g' onchange='tgSearch()'><option value=''>All</option></select></div>";
+  html += "<p id='tg-state' style='font-size:0.85em;opacity:0.8;'>Loading the talkgroup list...</p>";
+  html += "<div id='tg-list' style='max-height:320px;overflow-y:auto;'></div>";
   html += "</div>";
 
   // Card: XLX reflector as the DMR network - idea from fernandofatech's Community Edition fork
@@ -333,6 +351,23 @@ String getModeDmrPageHTML()
 
   html += "function dmrUnlink() { fetch('/api/dmr-unlink', {method:'POST'}).then(function(r){return r.text();}).then(showAlert); }\n";
   html += "function dmrTa(on) { fetch('/api/dmr-ta?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
+  html += "var tgT = 0, tgGroupsDone = false;\n";
+  html += "function tgEsc(s) { return String(s).replace(/[&<>\"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c];}); }\n";
+  html += "function tgSearchSoon() { clearTimeout(tgT); tgT = setTimeout(tgSearch, 400); }\n";
+  html += "function tgSearch() {\n";
+  html += "  var q = document.getElementById('tg-q').value.trim(), g = document.getElementById('tg-g').value;\n";
+  html += "  fetch('/api/bm-talkgroups?q=' + encodeURIComponent(q) + (g !== '' ? '&g=' + g : '')).then(function(r){return r.json();}).then(function(j){\n";
+  html += "    var st = document.getElementById('tg-state');\n";
+  html += "    if (!tgGroupsDone && j.groups.length) { tgGroupsDone = true; var s = document.getElementById('tg-g');\n";
+  html += "      j.groups.forEach(function(x){ var o = document.createElement('option'); o.value = x.k; o.textContent = x.n + ' (' + x.c + ')'; s.appendChild(o); }); }\n";
+  html += "    if (j.state === 'loading') { st.textContent = 'Loading the talkgroup list...'; setTimeout(tgSearch, 3000); }\n";
+  html += "    else if (j.state === 'failed') st.textContent = 'The talkgroup list could not be downloaded from BrandMeister, trying again later.';\n";
+  html += "    else st.textContent = j.matched > j.items.length ? j.items.length + ' of ' + j.matched + ' shown, search to narrow down' : j.matched + ' talkgroups';\n";
+  html += "    var out = [];\n";
+  html += "    j.items.forEach(function(t){ out.push('<div class=\"metric\"><span class=\"metric-label\"><b>TG ' + t.tg + '</b></span><span>' + tgEsc(t.n) + '</span></div>'); });\n";
+  html += "    document.getElementById('tg-list').innerHTML = out.join('');\n";
+  html += "  }).catch(function(){ setTimeout(tgSearch, 5000); });\n";
+  html += "}\n";
   html += "function dmrSelf(on) { fetch('/api/dmr-self?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
   html += "function dmrSingle(on) { fetch('/api/dmr-single?on=' + (on ? 1 : 0), {method:'POST'}); }\n";
   html += "function dmrTestTx() {\n";
@@ -402,6 +437,7 @@ String getModeDmrPageHTML()
   html += "  });\n";
   html += "}\n";
   html += "xlxStatus(); setInterval(xlxStatus, 5000);\n";
+  html += "tgSearch();\n";
 
   // Save All & Reboot
   html += "function saveAllSettings() {\n";

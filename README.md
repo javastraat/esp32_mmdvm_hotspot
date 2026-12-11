@@ -25,25 +25,35 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 | Mode | Status | Notes |
 |------|--------|-------|
-| **DMR** | ✅ Implemented | BrandMeister, TGIF or an XLX reflector (number + module), network→RF and RF→network, call history with BER, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
+| **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
-| **YSF (System Fusion)** | ✅ Implemented | Reflector protocol (YSFP/YSFD/YSFU) with relink, public reflector list with search/favourites, late-entry callsigns. Runs on the new multi-mode core: DMR or YSF active at a time, switched without a reboot (see `src/mmdvm/MODES.md`) |
+| **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns |
+| **M17** | 🧪 New | M17 reflectors, from fernandofatech's Community Edition fork |
+| **NXDN** | 🧪 New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
+| **P25** | 🧪 New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
 | D-Star | ❌ Not in firmware | Framework stub only |
-| P25 | ❌ Not in firmware | Framework stub only |
-| NXDN | ❌ Not in firmware | Framework stub only |
+
+One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list are ported from [fernandofatech](https://github.com/fernandofatech)'s Community Edition fork, all credit to him.
 
 
 ## Features
 
 ### Radio & Protocols
 
-- One voice mode at a time, DMR or YSF, switched without a reboot (web or TFT menu)
-- DMR on BrandMeister, TGIF or an XLX reflector (pick it by number and module, with a searchable reflector list): network→RF and RF→network, group/private call flag, call history with BER, CW ID, DMR test transmission
+- One voice mode at a time, DMR, YSF, M17, NXDN or P25, switched without a reboot (web or TFT menu)
+- DMR on BrandMeister, TGIF, FreeDMR, ADN Systems, SystemX, DMR+ or an XLX reflector (pick it by number and module, with a searchable reflector list): network→RF and RF→network, group/private call flag, CW ID, DMR test transmission
+- DMR server list downloaded from pistar.uk (cached in LittleFS, refreshed weekly) with a built-in list as fallback; picking a server fills in its port and public password
+- DMR call history with BER (AMBE bit errors, as MMDVMHost) and packet loss for network calls; the BER of your own radio also goes to the network
+- BrandMeister talkgroup names in the call list, and a searchable talkgroup list by region on the DMR page
+- DMR SMS and GPS (data calls) both ways, optional Talker Alias to the radio (off by default), "only my DMR ID" (self only), TX time limit
+- Network audio with a jitter buffer as MMDVMHost (360 ms, lost packets filled in), so a late packet no longer drops the carrier
 - Disconnect talkgroups (the hotspot sends the 4000 call itself, from the DMR page or the TFT menu) and an optional "one talkgroup at a time" mode
 - Network audio paced by the modem's own queue, so long calls stay clean (`DMR_TX_FLOW_CONTROL` in `include/config.h`, 0 = the old fixed timer)
 - The modem is reset by its RESET pin at every start, so it never stays silent after an OTA restart
 - YSF (System Fusion) reflectors: public list with search, by country and favourites (web and TFT menu), relink after a network problem
+- FCS rooms in YSF mode (the other Fusion network): room list with search and favourites on the web page
+- M17, NXDN and P25 reflectors, each with a public list, search and favourites on its web page
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
 - MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface

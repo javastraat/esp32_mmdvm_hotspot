@@ -80,6 +80,18 @@ const BMServer *dmrServerFind(const String &host) {
   return findKnownServer(host);                    // a built-in one that is not in the file
 }
 
+bool dmrNetworkIsBrandMeister() {
+  extern String dmrServer;
+  extern bool dmrServerEspNow;
+  extern bool dmrXlxActive();
+  if (dmrServerEspNow || dmrXlxActive()) return false;
+  const BMServer *s = dmrServerFind(dmrServer);
+  if (s) return !strcmp(s->network, "BrandMeister");
+  String h = dmrServer;
+  h.toLowerCase();
+  return h.indexOf("brandmeister") >= 0;
+}
+
 // ---- building the list ---------------------------------------------------------------------------
 static void freeData(DmrHostDirData *d) {
   if (!d) return;

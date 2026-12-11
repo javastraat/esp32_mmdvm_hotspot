@@ -542,6 +542,8 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // TG column: destination + direction (RF = from the user's radio, NET = from BrandMeister)
   html += "    var dir = h.rf ? '<span style=\"background:#28a745;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">RF</span>' : '<span style=\"background:#6c757d;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">NET</span>';";
   html += "    var tg = (h.mode && h.mode !== 'dmr') ? '<span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-right:4px;\">' + h.mode.toUpperCase() + '</span>' + (h.dest||'') : h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";
+  // BrandMeister talkgroup name (system_tgdir.cpp), cut to keep the column narrow; full name on hover
+  html += "    if (h.tgn) { var te = function(x){return String(x).replace(/[&<>\"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c];});}; tg += ' <span title=\"' + te(h.tgn) + '\" style=\"opacity:0.7;\">' + (h.tgn.length > 18 ? te(h.tgn.substring(0, 17)) + '&hellip;' : te(h.tgn)) + '</span>'; }";
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + tg + dir + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.name||'') + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.city||'') + '</td>';";

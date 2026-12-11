@@ -84,6 +84,7 @@
 #include "src/web/handlers/web_handlers_p25nxdn.h"
 #include "src/system/system_p25nxdndir.h"
 #include "src/system/system_dmrhostdir.h"
+#include "src/system/system_tgdir.h"
 #include "src/system/system_xlxdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
@@ -604,6 +605,8 @@ void webServerTask(void *parameter) {
     processP25NxdnDirectories();
     // DMR master list (DMR page server dropdown), same reason
     processDmrHostDirectory();
+    // BrandMeister talkgroup names (call list, DMR page), same reason
+    processTgDirectory();
     // XLX reflector list (DMR network XLX), same reason
     processXlxDirectory();
 

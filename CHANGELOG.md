@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **BrandMeister talkgroup names** (the talkgroup list from fernandofatech's Community Edition fork,
+  all credit to him): the list of every BrandMeister talkgroup is downloaded from
+  api.brandmeister.network, cached in LittleFS (`/bm_tg.bin`, when there is room) and refreshed every
+  7 days. The call list shows the name next to the number ("TG 91 Worldwide"), the DMR page shows the
+  name of the last talkgroup you called, and a new "BrandMeister Talkgroups" card lists them all by
+  region with a search. Names are only shown when the DMR network is a BrandMeister master (other
+  networks number their talkgroups differently). CE's RadioID private-call lookup is not part of this.
 - **DMR server list downloaded, like the other modes**: the DMR page's server dropdown now uses
   pistar.uk DMR_Hosts.txt (about 345 Homebrew masters), cached in LittleFS (`/dmr_hosts.bin`) and
   refreshed every 7 days. XLX reflectors are left out (they have their own list). Until it's loaded,
