@@ -15,6 +15,10 @@ Files:
 | `../system/system_ysfdir.*` | YSF reflector list (HTTPS into PSRAM) and the radioid.net name lookup by callsign |
 | `fcs_codec.h/.cpp` | FCS rooms (the other Fusion network): PING / info / CLOSE / 130-byte data packets, room numbers (from fernandofatech's Community Edition fork) |
 | `../system/system_fcsdir.*` | FCS room names (pistar.uk FCS_Hosts.txt into PSRAM, LittleFS cache) |
+| `mmdvm_nxdn.h/.cpp`, `nxdn_codec.h/.cpp` | NXDN: RF side (LICH, SACCH, FACCH1, RAN), NXDN reflector packets (from fernandofatech's Community Edition fork) |
+| `mmdvm_p25.h/.cpp`, `p25_codec.h/.cpp` | P25 phase 1: RF side (NID, NAC, LDU1/LDU2, TDU), P25 reflector records (from fernandofatech's Community Edition fork) |
+| `tgrefl_link.h/.cpp`, `tgrefl_logic.h` | What P25 and NXDN share: settings, favourites, the link to one reflector (= talkgroup), last callers |
+| `../system/system_p25nxdndir.*` | P25 / NXDN reflector lists and the NXDN id -> callsign lookup |
 | `mmdvm_m17.h/.cpp` | M17: RF side, mrefd reflector protocol, parrot test, activity, statistics (from the CE fork) |
 | `m17_codec.h/.cpp` | Pure M17 codec (no Arduino): CRC, base-40 callsigns, LSF / stream / EOT frames, Viterbi, LICH, mrefd packets |
 | `../system/system_m17dir.*` | M17 reflector list (pistar.uk `M17_Hosts.txt` into PSRAM, LittleFS cache) |
@@ -25,7 +29,7 @@ Files:
 `mmdvmModeBit(m)` is the enable bit in `SET_CONFIG` byte 1. `mmdvmModeKey()` gives the lower case key used
 in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`). `MMDVM_MODE_M17 7` is MMDVM_HS
 `STATE_M17`: enable bit `0x40` in `SET_CONFIG`, but `0x80` in byte 3 of the `GET_STATUS` reply
-(`mmdvmStatusModeBit()`). DMR, YSF and M17 are implemented in this firmware; the flags of the other modes are left as the user set them.
+(`mmdvmStatusModeBit()`). DMR, YSF, M17, NXDN and P25 are implemented in this firmware; the flags of the other modes are left as the user set them.
 
 ## Who owns what
 

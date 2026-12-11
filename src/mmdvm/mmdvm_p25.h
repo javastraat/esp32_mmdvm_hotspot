@@ -9,23 +9,30 @@
  */
 
 /*
- * MMDVM P25 Protocol Module
- * Handles P25 (Project 25) protocol processing
+ * mmdvm_p25.h - APCO P25 phase 1 mode: radio <-> P25 reflector (talkgroup)
+ * Ported from fernandofatech's Community Edition fork (9a98529), all credit to him.
+ *
+ * Runs inside the multi-mode core (mmdvm_mode.h) while P25 is the active mode. The voice (IMBE) is
+ * never transcoded: LDUs from the radio go to the reflector as P25Network records, records from the
+ * reflector are rebuilt into header / LDU1 / LDU2 / terminator frames for the radio (MMDVMHost
+ * P25Control logic). The reflector number is the talkgroup. Settings: NVS namespace "p25".
  */
-
 #ifndef MMDVM_P25_H
 #define MMDVM_P25_H
 
 #include <Arduino.h>
-#include "include/config.h"
+#include "src/mmdvm/tgrefl_link.h"
 
-// Task handle
-extern TaskHandle_t p25TaskHandle;
+void p25RegisterMode();               // called by the core at boot
+extern TgReflLink p25Link;            // settings (p25Link.s, code = NAC), favourites, link, counters
 
-// Function to create and start P25 task
-void initP25Task();
+// Kept for the old task code paths (admin page, modem flasher): P25 has no task of its own
+extern TaskHandle_t p25TaskHandle;    // always NULL
+void initP25Task();                   // nothing to do: the mode core runs P25
 
-// P25 task function
-void p25Task(void *parameter);
+bool   p25RfActive();
+bool   p25NetActive();
+String p25CallName(uint32_t id);      // callsign from the DMR id lookup, "" while unknown
+String p25StatusJson();               // {"tg":...,"state":...,"nac":"293",...}
 
 #endif // MMDVM_P25_H

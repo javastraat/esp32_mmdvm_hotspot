@@ -9,85 +9,34 @@
  */
 
 /*
- * P25 Mode Configuration Page
- * Configure P25 protocol settings
+ * P25 mode page: make P25 the active mode, pick a talkgroup (reflector), NAC and settings, link state
+ * and last callers. The page itself is shared with NXDN (mode_tgrefl.h).
+ * Ported from fernandofatech's Community Edition fork (9a98529), all credit to him.
  */
-
 #ifndef WEB_MODE_P25_H
 #define WEB_MODE_P25_H
 
-#include <Arduino.h>
-#include "src/web/include/html_out.h"
-#include "src/web/include/styles.h"
-#include "src/web/include/navigation.h"
-#include "src/web/include/utils.h"
+#include "src/web/pages/mode_tgrefl.h"
+#include "src/mmdvm/mmdvm_p25.h"
 
 String getModeP25PageHTML()
 {
-  HtmlOut html;
-  html.reserve(28000);
-  html = "<!DOCTYPE html><html lang='en'><head>";
-  html += "<meta charset='UTF-8'>";
-  html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'>";
-  html += "<title>P25 Configuration</title>";
-  html += getSharedStyles();
-  html += "</head><body>";
-  html += getNavigation("mode-p25");
-
-  html += "<div class='container'>";
-  html += "<h1>P25 Configuration</h1>";
-  html += "<p>Configure Project 25 (APCO-25) mode settings</p>";
-
-  html += "<div class='admin-grid'>";
-
-  html += "<div class='card'>";
-  html += "<h3>Mode Status</h3>";
-  html += "<div class='metric'><span class='metric-label'>Status:</span><span class='metric-value'>Disabled</span></div>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>Enable P25 Mode:</span>";
-  html += "<label class='switch'><input type='checkbox' disabled><span class='slider'></span></label>";
-  html += "</div>";
-  html += "</div>";
-
-  html += "<div class='card'>";
-  html += "<h3>NAC Settings</h3>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>NAC:</span>";
-  html += "<input type='text' placeholder='293' maxlength='3' style='width: 120px; padding-right: 8px;' disabled>";
-  html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>3-digit hexadecimal NAC code (default: 293)</p>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>Radio ID:</span>";
-  html += "<input type='text' placeholder='123456' style='width: 120px; padding-right: 8px;' disabled>";
-  html += "</div>";
-  html += "</div>";
-
-  html += "<div class='card'>";
-  html += "<h3>Talkgroup Settings</h3>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>Default Talkgroup:</span>";
-  html += "<input type='text' placeholder='10100' style='width: 120px; padding-right: 8px;' disabled>";
-  html += "</div>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>Gateway Address:</span>";
-  html += "<input type='text' placeholder='p25.example.com' style='width: 120px; padding-right: 8px;' disabled>";
-  html += "</div>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>Gateway Port:</span>";
-  html += "<input type='text' value='41000' style='width: 120px; padding-right: 8px;' disabled>";
-  html += "</div>";
-  html += "</div>";
-
-  html += "</div>";
-
-  html += "<div class='info' style='margin-top:20px'>";
-  html += "<strong>Note:</strong> P25 mode configuration is a placeholder and will be implemented in a future update.";
-  html += "</div>";
-
-  html += "</div>";
-  html += getFooter();
-  html += "</body></html>";
-  return html;
+  char nac[8];
+  snprintf(nac, sizeof(nac), "%03X", p25Link.s.code & 0xFFF);
+  TgReflPage p;
+  p.key = "p25";
+  p.mode = MMDVM_MODE_P25;
+  p.title = "<title>P25 Configuration</title>";
+  p.heading = "<h1>P25 Configuration</h1><p>APCO P25 phase 1 through a P25 reflector: the number of the reflector is the talkgroup. One mode is active at a time: switching needs no reboot.</p>";
+  p.statusTitle = "<h3>P25 Status</h3>";
+  p.makeActive = "<span>Make P25 the active mode</span>";
+  p.codeRow = "<span class='metric-label'>NAC (hex):</span>";
+  p.codeHelp = "<p style='font-size:0.85em;opacity:0.8;'>Network Access Code of your radio, 3 hex digits (default 293). F7E receives any NAC.</p>";
+  p.settingsTitle = "<h3>P25 Settings</h3>";
+  p.codeValue = nac;
+  p.codeMaxLen = 3;
+  p.defaultPort = 41000;
+  return getTgReflPageHTML(p, p25Link);
 }
 
 #endif // WEB_MODE_P25_H

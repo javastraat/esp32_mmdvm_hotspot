@@ -46,6 +46,9 @@ void dmrLookupTask(void *parameter);
 
 // DMR user info cache
 String getCachedDmrUserInfo(uint32_t dmrId);
+// Queue an async lookup (cache, SD, radioid.net); the lookup task updates the call display when done.
+// Used by P25 too (P25 radio ids are DMR ids). false = queue full or no lookup task.
+bool dmrQueueUserLookup(uint32_t dmrId);
 
 // DMR network protocol functions
 void connectToDMRNetwork();

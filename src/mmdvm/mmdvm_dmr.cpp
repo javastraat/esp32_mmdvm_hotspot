@@ -2276,6 +2276,11 @@ static void parseDmrUserInfo(const String &userInfo,
     }
 }
 
+bool dmrQueueUserLookup(uint32_t dmrId) {   // P25 / NXDN (from fernandofatech's CE fork)
+    if (dmrLookupQueue == nullptr || dmrId == 0) return false;
+    return xQueueSend(dmrLookupQueue, &dmrId, 0) == pdTRUE;
+}
+
 void dmrLookupTask(void *parameter) {
     uint32_t dmrId;
     while (true) {

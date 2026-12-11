@@ -9,23 +9,30 @@
  */
 
 /*
- * MMDVM NXDN Protocol Module
- * Handles NXDN protocol processing
+ * mmdvm_nxdn.h - NXDN mode: radio <-> NXDN reflector (talkgroup)
+ * Ported from fernandofatech's Community Edition fork (9a98529), all credit to him.
+ *
+ * Runs inside the multi-mode core (mmdvm_mode.h) while NXDN is the active mode. The voice (AMBE) is
+ * never transcoded: frames from the radio are decoded (LICH, SACCH, FACCH1, layer 3) and go to the
+ * reflector as NXDND packets; packets from the reflector are rebuilt into frames for the radio
+ * (MMDVMHost NXDNControl logic). The reflector number is the talkgroup. Settings: NVS namespace "nxdn".
  */
-
 #ifndef MMDVM_NXDN_H
 #define MMDVM_NXDN_H
 
 #include <Arduino.h>
-#include "include/config.h"
+#include "src/mmdvm/tgrefl_link.h"
 
-// Task handle
-extern TaskHandle_t nxdnTaskHandle;
+void nxdnRegisterMode();              // called by the core at boot
+extern TgReflLink nxdnLink;           // settings (nxdnLink.s, code = RAN), favourites, link, counters
 
-// Function to create and start NXDN task
-void initNxdnTask();
+// Kept for the old task code paths (admin page, modem flasher): NXDN has no task of its own
+extern TaskHandle_t nxdnTaskHandle;   // always NULL
+void initNxdnTask();                  // nothing to do: the mode core runs NXDN
 
-// NXDN task function
-void nxdnTask(void *parameter);
+bool   nxdnRfActive();
+bool   nxdnNetActive();
+String nxdnCallName(uint32_t id);     // callsign from the radioid.net NXDN lookup, "" while unknown
+String nxdnStatusJson();              // {"tg":...,"state":...,"ran":1,...}
 
 #endif // MMDVM_NXDN_H

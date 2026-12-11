@@ -81,6 +81,8 @@
 #include "src/system/system_fcsdir.h"
 #include "src/web/handlers/web_handlers_m17.h"
 #include "src/system/system_m17dir.h"
+#include "src/web/handlers/web_handlers_p25nxdn.h"
+#include "src/system/system_p25nxdndir.h"
 #include "src/system/system_xlxdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
@@ -565,6 +567,7 @@ void webServerTask(void *parameter) {
   registerBootlogosRoutes();
   registerModeRoutes();            // multi-mode core + YSF (src/mmdvm/MODES.md)
   registerM17Routes();             // M17 (from fernandofatech's CE fork)
+  registerP25NxdnRoutes();         // P25 / NXDN reflectors (from fernandofatech's CE fork)
 
   // Captive portal detection endpoints (iOS, Android, Windows, Firefox).
   // When in AP mode these redirect the device's portal-check to the main page,
@@ -596,6 +599,8 @@ void webServerTask(void *parameter) {
     processFcsDirectory();
     // M17 reflector list (M17 mode), same reason
     processM17Directory();
+    // P25 / NXDN reflector lists, NXDN caller names, same reason
+    processP25NxdnDirectories();
     // XLX reflector list (DMR network XLX), same reason
     processXlxDirectory();
 

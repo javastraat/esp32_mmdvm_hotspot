@@ -6,6 +6,16 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **NXDN and P25 modes** (ported from fernandofatech's Community Edition fork, all credit to him):
+  the placeholders are replaced by the real modes. Each links one reflector, and the reflector number
+  is the talkgroup, as NXDNGateway / P25Gateway do. The voice is never transcoded: frames from the
+  radio go to the reflector and frames from the reflector are rebuilt for the radio (MMDVMHost
+  NXDNControl / P25Control logic). New "NXDN Mode" and "P25 Mode" pages: make the mode active, pick a
+  talkgroup from the list (search, favourites) or type a number or host, RAN (NXDN) / NAC (P25), TX
+  level and hang time, link state and last callers. Reflector lists come from pistar.uk; NXDN callers
+  are looked up on radioid.net and P25 callers through the DMR lookup (P25 ids are DMR ids). CE's
+  host test for both (125 checks) passes against this tree. Not tested with an NXDN or P25 radio yet,
+  and not on the TFT menu yet: pick the talkgroup on the web page.
 - **FCS rooms in YSF mode** (ported from fernandofatech's Community Edition fork, all credit to him):
   FCS is the other System Fusion reflector network. The YSF page has a new "FCS rooms" card: type a
   room number (00450 or FCS004-50), or search the room list by name or server, with favourites. One
