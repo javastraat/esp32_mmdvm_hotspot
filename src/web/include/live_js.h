@@ -164,7 +164,7 @@ function updateArc(ownLat,ownLon,callerLat,callerLon,live,rf){
 var DEFAULT_VIEWBOX=document.getElementById('live-map').getAttribute('viewBox');
 var dvb=DEFAULT_VIEWBOX.split(' ').map(Number);
 var mapAspect=dvb[2]/dvb[3];
-var ZOOM_THRESHOLD_DEG=14;  // ~1550 km at the equator; farther apart, show the whole world
+var ZOOM_THRESHOLD_DEG=40;  // ~4450 km: all of Europe/N-Africa/Middle East zooms; farther apart, show the whole world
 var ZOOM_MIN_SPAN_LON=12;  // never zoom in tighter than this (land outline has no finer detail)
 var ZOOM_PADDING=2.4;  // margin around the two points, as a multiple of their raw span
 var curViewBox=dvb.slice(), zoomTarget=dvb.slice(), zoomKey=null, zoomAnim=null;
