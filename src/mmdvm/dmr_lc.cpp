@@ -253,3 +253,58 @@ bool dmrDecodeFullLc(const uint8_t burst[33], uint8_t dataType, DmrFullLc &lc) {
   }
   return lc.rsOk;
 }
+
+// ---- Data header and CSBK (from fernandofatech's CE fork, e7712ce) ----------------------------------
+uint16_t dmrCrcCcitt(const uint8_t *d, int n) {
+  uint16_t crc = 0;
+  for (int i = 0; i < n; i++) {
+    crc ^= (uint16_t)d[i] << 8;
+    for (int b = 0; b < 8; b++) crc = (crc & 0x8000) ? (uint16_t)((crc << 1) ^ 0x1021) : (uint16_t)(crc << 1);
+  }
+  return (uint16_t)~crc;
+}
+
+uint8_t dmrDataHeaderBlocks(const uint8_t h[12]) {
+  switch (h[0] & 0x0F) {
+    case 0x00: return (h[8] & 0x03) + 1;                       // UDT
+    case 0x01: case 0x02: case 0x03: return h[8] & 0x7F;       // response, unconfirmed, confirmed
+    case 0x0D: case 0x0E: return (h[0] & 0x30) + (h[1] & 0x0F);// defined short, raw/status short
+    default:   return 0;                                       // proprietary, unknown
+  }
+}
+
+static uint32_t id24(const uint8_t *p) { return ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2]; }
+
+bool dmrDecodeDataInfo(const uint8_t burst[33], uint8_t dataType, DmrDataInfo &d) {
+  bool bits[196], m[196];
+  uint8_t b[12];
+  int syn;
+  dmrExtractInfoBits(burst, bits);
+  dmrBptcDeinterleave(bits, m);
+  dmrBptcCorrect(m, syn);
+  dmrBptcExtractData(m, b);
+  uint16_t mask = dataType == DMR_DT_CSBK ? 0xA5A5 : 0xCCCC;
+  if (dmrCrcCcitt(b, 10) != (uint16_t)((((uint16_t)b[10] << 8) | b[11]) ^ mask)) return false;
+  memset(&d, 0, sizeof(d));
+  if (dataType == DMR_DT_CSBK) {
+    d.kind = b[0] & 0x3F;
+    bool swap = d.kind == 0x26 || (d.kind == 0x24 && b[3] != 0x80);   // NACK response, radio check answer
+    d.dst = id24(b + (swap ? 7 : 4));
+    d.src = id24(b + (swap ? 4 : 7));
+    if (d.kind == DMR_CSBKO_PREAMBLE) {
+      d.group = b[2] & 0x40;
+      d.dataPreamble = b[2] & 0x80;
+      d.blocks = b[3];
+    }
+    d.group = d.group || d.kind == 0x27;                       // emergency
+  } else {
+    d.kind = b[0] & 0x0F;
+    d.group = b[0] & 0x80;
+    if (d.kind != 0x0F) {                                      // proprietary: no addresses
+      d.dst = id24(b + 2);
+      d.src = id24(b + 5);
+    }
+    d.blocks = dmrDataHeaderBlocks(b);
+  }
+  return true;
+}

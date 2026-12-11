@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **DMR SMS and GPS through the hotspot** (ported from fernandofatech's Community Edition fork, all
+  credit to him): data calls now pass both ways, as in MMDVMHost DMRSlot. From the radio: CSBKs (not
+  BS activation) and data headers with a good CRC start a data call with a new stream ID; the header's
+  block count says how many rate 1/2, 3/4 and 1 blocks follow. From the network: data bursts get this
+  hotspot's colour code and MS data sync. BrandMeister SMS (262993) and GPS to APRS work through the
+  hotspot. The log (and the TFT screen) shows "SMS / data" with source and destination. CE's host tests
+  for the data header, CSBK and CRC pass against this tree.
 - **Build Date shows the real build time**: it came from `__DATE__`/`__TIME__` in files the build
   reused unchanged, so a fresh firmware could show a time hours old. Now one small file
   (`src/system/build_info.cpp`) that `build-firmware.sh` and every PlatformIO build compile again.

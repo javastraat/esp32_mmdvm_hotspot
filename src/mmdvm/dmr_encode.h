@@ -46,6 +46,9 @@ int dmrBuildTalkerAlias(const char *latin1, uint8_t lc[4][9]);
 // B..E carry fragment n-1 of the embedded LC, F a null fragment).
 void dmrBuildVoiceBurst(uint8_t n, uint8_t colorCode, const bool embRaw128[128], uint8_t burst[33]);
 
+// Slot type (colour code + data type, Golay(20,8)) and MS data sync on a data burst; the info bits stay.
+void dmrSetSlotType(uint8_t burst[33], uint8_t colorCode, uint8_t dataType);
+
 // Overwrites the 48 sync bits (108..155) with the MS sourced voice or data sync pattern.
 void dmrSetMsSync(uint8_t burst[33], bool voice);
 

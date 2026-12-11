@@ -44,6 +44,10 @@
 #include "src/mmdvm/dmr_encode.h"
 #include "src/mmdvm/xlx_logic.h"
 #include "src/system/system_xlxdir.h"
+#include "src/boards/board.h"
+#if BOARD_HAS_TFT
+#include "src/display/tft_display.h"         // tftNotify (SMS / data calls)
+#endif
 
 // SD card status from system_sdcard.h
 extern bool sdCardMounted;
@@ -212,6 +216,7 @@ static uint32_t getDmrIdToSend();
 static bool          rfNetActive = false;
 static uint8_t       rfNetSlot = 0;
 static uint32_t      rfNetStream = 0;
+static bool          rfNetData = false;    // the stream is a data call (SMS, GPS), not voice
 static uint8_t       rfNetSeq = 0;
 static uint8_t       rfNetVoiceN = 0;
 static uint32_t      rfNetFrames = 0;
@@ -466,6 +471,7 @@ static void startRfToNet(uint8_t slot) {
   rfNetSeq = 0;
   rfNetVoiceN = 0;
   rfNetFrames = 0;
+  rfNetData = false;
   rfLastBer = -1.0f;
   addLogMessage("[DMR] RF→Net: " + String(rfCallSrc[slot]) + "→" + (rfCallGroup[slot] ? "TG" : "") +
                 String(rfCallDst[slot]) + " slot=" + String(slot) + (dmrServerEspNow ? " (via ESP-NOW relay)" : ""));
@@ -479,6 +485,7 @@ static void endRfToNet(const char *reason) {
   rfTotStop(rfTot);
   if (!rfNetActive) return;
   rfNetActive = false;
+  rfNetData = false;
   addLogMessage("[DMR] RF→Net ended: " + String(rfCallSrc[rfNetSlot]) + "→" + String(rfCallDst[rfNetSlot]) +
                 " (" + String(rfNetFrames) + " frames" + (reason ? String(", ") + reason : String("")) + ")");
   publishMqtt(mqttDmrTaskTopic.c_str(),
@@ -512,13 +519,80 @@ static bool rfCallBusy() {
   return rfCallSrc[1] != 0 || rfCallSrc[2] != 0;
 }
 
+// ===== Data calls (SMS, GPS -> APRS): CSBK preambles, data header, rate 1/2, 3/4 and 1 blocks =====
+// From fernandofatech's CE fork (e7712ce), as MMDVMHost DMRSlot: a CSBK (not BS activation) or a data
+// header with a good CRC starts the data call, each of them with a new stream ID; the header says how
+// many blocks follow, and the call ends with the last one (or when the modem stops delivering frames).
+// DMRD frame type 2 + the data type.
+static bool    rfDataOn = false;       // a data call from the radio is on the air
+static uint8_t rfDataLeft = 0;         // blocks still to come after its data header
+
+static void showDataCall(uint32_t src, uint32_t dst, bool group, const char *how) {
+  char line[40];
+  snprintf(line, sizeof(line), "%lu > %s%lu", (unsigned long)src, group ? "TG " : "", (unsigned long)dst);
+  addLogMessage(String("[DMR] SMS/data: ") + line + " (" + how + ")");
+#if BOARD_HAS_TFT
+  tftNotify("SMS / data", line, how, 3000);
+#endif
+}
+
+static void endRfData(uint8_t slot) {
+  rfDataOn = false;
+  rfDataLeft = 0;
+  if (rfNetData) endRfToNet("data");
+  rfCallSrc[slot] = 0;
+}
+
+static void handleRfData(uint8_t slot, uint8_t dt, const uint8_t *burst) {
+  if (!dmrIsDataBlock(dt)) {                             // CSBK or data header
+    DmrDataInfo d;
+    if (!dmrDecodeDataInfo(burst, dt, d)) return;        // CRC bad: dropped, like MMDVMHost
+    if (dt == DMR_DT_CSBK && d.kind == DMR_CSBKO_BSDWNACT) return;
+    if (rfCallSrc[slot] && !rfDataOn) return;            // a voice call runs on this slot
+    if (dt == DMR_DT_DATA_HEADER && rfDataLeft) return;  // header repeated inside the data call
+    bool fresh = !rfDataOn || d.src != rfCallSrc[slot] || d.dst != rfCallDst[slot];
+    if (rfNetActive && (fresh || slot != rfNetSlot) && rfNetData) endRfToNet("new data call");
+    rfDataOn = true;
+    rfCallSrc[slot] = d.src;
+    rfCallDst[slot] = d.dst;
+    rfCallGroup[slot] = d.group;
+    if (!rfNetActive && rfNetCanSend()) {
+      rfNetActive = rfNetData = true;
+      rfNetSlot = slot;
+      rfNetSeq = 0;
+      rfNetFrames = 0;
+    }
+    bool sending = rfNetActive && rfNetData && slot == rfNetSlot;
+    if (fresh) {
+      if (getCachedDmrUserInfo(d.src).isEmpty() && dmrLookupQueue != nullptr) xQueueSend(dmrLookupQueue, &d.src, 0);
+      showRfCall(slot);
+      showDataCall(d.src, d.dst, d.group, sending ? "to the DMR network" : "Not sent to the network");
+    }
+    if (sending) rfNetStream = esp_random();             // MMDVMHost: a new stream per CSBK / data header
+    if (dt == DMR_DT_DATA_HEADER) {
+      rfDataLeft = d.blocks;
+      addLogMessage("[DMR] RF data header TS" + String(slot) + ": " + String(d.src) + " -> " + (d.group ? "TG " : "ID ") +
+                    String(d.dst) + ", " + String(d.blocks) + " blocks (DPF " + String(d.kind) + ")");
+    }
+    if (sending) sendRfToNet(0x20 | dt, burst);
+    if (dt == DMR_DT_DATA_HEADER && !d.blocks) endRfData(slot);
+    return;
+  }
+  if (!rfDataOn || !rfDataLeft || slot != rfNetSlot) return;   // a block without its header
+  rfDataLeft--;
+  if (rfNetActive && rfNetData) sendRfToNet(0x20 | dt, burst);
+  if (!rfDataLeft) endRfData(slot);
+}
+
 static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) {
   if (length < 34) return;
   uint8_t ctrl = payload[0];
   const uint8_t *burst = payload + 1;
   if (ctrl & 0x40) {                                   // data sync
     uint8_t dataType = ctrl & 0x0F;
-    if (dataType == DMR_DT_VOICE_LC_HEADER || dataType == DMR_DT_TERMINATOR_WITH_LC) {
+    if (dataType == DMR_DT_CSBK || dataType == DMR_DT_DATA_HEADER || dmrIsDataBlock(dataType)) {
+      handleRfData(slot, dataType, burst);
+    } else if (dataType == DMR_DT_VOICE_LC_HEADER || dataType == DMR_DT_TERMINATOR_WITH_LC) {
       DmrFullLc lc;
       bool ok = dmrDecodeFullLc(burst, dataType, lc);
       bool header = (dataType == DMR_DT_VOICE_LC_HEADER);
@@ -539,7 +613,9 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       addLogMessage(String("[DMR] RF ") + (header ? "start" : "end") + " TS" + String(slot) + ": " +
                     String(lc.src) + " -> " + (lc.groupCall ? "TG " : "ID ") + String(lc.dst) + status);
       if (ok && header) {
-        bool newCall = (lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot]);
+        bool newCall = (lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot]) || rfDataOn;
+        rfDataOn = false;
+        rfDataLeft = 0;
         if (rfNetActive && (newCall || slot != rfNetSlot)) endRfToNet("new call");
         rfCallSrc[slot] = lc.src;
         rfCallDst[slot] = lc.dst;
@@ -552,7 +628,7 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       // Forward headers and the terminator of a running stream (a later header copy may have bit
       // errors: the network side checks it again; the data type itself is protected by the slot type)
       if (!header && rfCallSrc[slot] != 0) rfQualityReport();   // before rf_ended (carries the BER)
-      if (rfNetActive && slot == rfNetSlot) {
+      if (rfNetActive && slot == rfNetSlot && !rfNetData) {
         sendRfToNet(0x20 | dataType, burst);
         if (!header) endRfToNet(nullptr);
       }
@@ -582,7 +658,7 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
     }
     if (ctrl & 0x20) { rfQBits += 48; rfQErrs += dmrSyncErrors(burst); }   // A: sync
     else             { rfQBits += 15; rfQErrs += embErrors(burst); }       // B-F: EMB
-    if (rfNetActive && slot == rfNetSlot) {
+    if (rfNetActive && slot == rfNetSlot && !rfNetData) {
       uint8_t flags;
       if (ctrl & 0x20) { rfNetVoiceN = 0; flags = 0x10; }                 // voice sync = frame A
       else             { rfNetVoiceN = (rfNetVoiceN + 1) % 6; flags = rfNetVoiceN; }   // B-F
@@ -1027,6 +1103,29 @@ static void netStallCheck() {
   if (mmdvmDebug) addLogMessage("[DMR] Net→RF: no packet for " + String(now - netRxLastPktTime) + " ms, filling in");
 }
 
+// Data call from the network (SMS to the radio): shown, and its end found from the header's block
+// count (from fernandofatech's CE fork, e7712ce)
+static bool    netDataOn = false;
+static uint8_t netDataLeft = 0;
+static uint32_t netDataSrc = 0, netDataDst = 0;
+
+static void netDataFrame(uint8_t dt, const uint8_t *burst, uint32_t src, uint32_t dst, bool group) {
+  if (dmrIsDataBlock(dt)) {
+    if (netDataLeft && !--netDataLeft) netDataOn = false;
+    return;
+  }
+  DmrDataInfo d;
+  bool ok = dmrDecodeDataInfo(burst, dt, d);
+  if (!netDataOn || src != netDataSrc || dst != netDataDst) showDataCall(src, dst, group, "From the network");
+  netDataOn = true;
+  netDataSrc = src;
+  netDataDst = dst;
+  if (ok && dt == DMR_DT_DATA_HEADER) {
+    netDataLeft = d.blocks;
+    if (!d.blocks) netDataOn = false;
+  }
+}
+
 // ===== DMR Network: Process a validated DMRD packet =====
 // Called from both the UDP receive path and the ESP-NOW receiver inject path.
 // Does NOT forward over ESP-NOW (only the UDP path does that, to avoid loops).
@@ -1130,7 +1229,9 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   {
       static String lastTa;
       if (isNewTx) lastTa = "";
-      String ta = tryExtractTA(&packet[20], isNewTx);
+      uint8_t ftTa = (slotBits >> 4) & 0x03, dtTa = slotBits & 0x0F;   // SMS / GPS bursts carry no alias
+      bool dataTa = ftTa == 2 && (dtTa == DMR_DT_CSBK || dtTa == DMR_DT_DATA_HEADER || dmrIsDataBlock(dtTa));
+      String ta = dataTa ? String() : tryExtractTA(&packet[20], isNewTx);
       if (ta.length() > 0 && userInfo.isEmpty() && ta != lastTa) {
           setDmrTxUserInfo(ta, String(srcId), "", "", "", "");
           addLogMessage("[DMR-TA] Talker Alias: " + ta);
@@ -1203,6 +1304,18 @@ static void processDMRDPacket(const uint8_t* packet, int len)
     // whatever sync their source sent, often BS (repeater) sync. A simplex hotspot must send MS sync -
     // strict radios (TYT MD380) ignore BS sync on a simplex channel, the AT-878 accepts both (#22).
     uint8_t frameType = (slotBits >> 4) & 0x03;   // 1 = voice sync (frame A), 2 = data sync
+    uint8_t dtNet = slotBits & 0x0F;
+    // SMS / GPS data call (CSBK, data header, data blocks): no jitter cushion, no Talker Alias
+    bool data = frameType == 2 && (dtNet == DMR_DT_CSBK || dtNet == DMR_DT_DATA_HEADER || dmrIsDataBlock(dtNet));
+    if (data) {
+      netDataFrame(dtNet, burstOut, srcId, dstId, isGroup);
+      uint8_t dataBurst[33];                     // this hotspot's colour code + MS data sync (MMDVMHost regenerates them)
+      memcpy(dataBurst, burstOut, 33);
+      dmrSetSlotType(dataBurst, dmrColorCode, dtNet);
+      enqueue(dataBurst);
+      return;
+    }
+    netDataOn = false;
     // Jitter handling (see netJitterPrefill): cushion in front of a new call, lost bursts filled in
     if (isNewTx) {
       netVoiceOn = false;
@@ -1671,7 +1784,9 @@ void dmrTask(void *parameter)
       // terminator lost: end the RF call and its network stream here
       if (rfCallSrc[1] != 0 || rfCallSrc[2] != 0) rfQualityReport();
       else rfQualityReset();                          // RF without a decoded call: start clean next time
-      endRfToNet("no terminator");
+      endRfToNet(rfDataOn ? "data, last block missing" : "no terminator");
+      rfDataOn = false;
+      rfDataLeft = 0;
       rfCallSrc[1] = rfCallSrc[2] = 0;
       rfEmbeddedLcReset();                            // late entry: start fresh next time
     }
@@ -1685,6 +1800,8 @@ void dmrTask(void *parameter)
     {
       netRxActive = false;
       netVoiceOn = false;
+      netDataOn = false;
+      netDataLeft = 0;
       if (dmrTxActive) {
         writeDMRStart(false);
         dmrTxActive = false;

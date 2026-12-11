@@ -66,6 +66,11 @@ void dmrBuildDataBurst(uint8_t dataType, uint8_t colorCode, const uint8_t lc12[1
   for (int i = 0; i < 196; i++) tx[(i * 181) % 196] = m[i];          // interleave (Annex B.1.1)
   for (int k = 0; k < 98; k++) setBit(burst, k, tx[k]);
   for (int k = 0; k < 98; k++) setBit(burst, 166 + k, tx[98 + k]);
+  dmrSetSlotType(burst, colorCode, dataType);
+}
+
+// From fernandofatech's CE fork (e7712ce)
+void dmrSetSlotType(uint8_t burst[33], uint8_t colorCode, uint8_t dataType) {
   uint8_t st8 = (uint8_t)((colorCode & 0x0F) << 4) | (dataType & 0x0F);
   uint32_t st20 = ((uint32_t)st8 << 12) | dmrGolay2008Parity(st8);
   putBits(burst, 98, st20 >> 10, 10);                                 // slot type, first half
