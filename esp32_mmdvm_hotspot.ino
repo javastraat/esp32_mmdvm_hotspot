@@ -91,6 +91,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/system/system_origin.h"
 #include "src/system/system_improv.h"
 #include "src/system/system_heapdebug.h"
+#include <esp_heap_caps.h>
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"
 #endif
@@ -779,6 +780,11 @@ void loadSettings()
 
   preferences.end();
 
+  // Why the last restart happened ("Brownout" = the supply dipped, e.g. a weak cell under TX)
+  esp_reset_reason_t resetReason = esp_reset_reason();
+  const char *resetReasons[] = {"Unknown", "Power-on", "External", "Software", "Panic", "Interrupt WDT", "Task WDT", "Other WDT", "Deepsleep", "Brownout", "SDIO"};
+  addLogMessage(String("[System] Started, last reset: ") + (resetReason < 11 ? resetReasons[resetReason] : "Unknown"));
+
   // Log current settings
   addLogMessage("[Settings] Callsign: " + userCallsign + "-" + String(userDmrSsid) + " DMR ID: " + String(userDmrId));
   addLogMessage("[Settings] Modes - DMR:" + String(modeDmrEnabled ? "ON" : "OFF") + " DSTAR:" + String(modeDstarEnabled ? "ON" : "OFF") + " YSF:" + String(modeYsfEnabled ? "ON" : "OFF") + " P25:" + String(modeP25Enabled ? "ON" : "OFF") + " NXDN:" + String(modeNxdnEnabled ? "ON" : "OFF") + " POCSAG:" + String(modePocsagEnabled ? "ON" : "OFF"));
@@ -1306,5 +1312,12 @@ void loop()
   // This loop is actually part of the "idle" task.
   // (Serial input: Improv Wi-Fi + hidden origin command are handled by the serial task, system_improv.cpp)
   powerTick();
+  // Free memory in the log every 30 min, so a slow leak shows as a trend before it ends in a reboot
+  static unsigned long lastHeapLog = 0;
+  if (millis() - lastHeapLog >= 30UL * 60000UL) {
+    lastHeapLog = millis();
+    addLogMessage("[System] Memory: " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + " KB free, lowest " +
+                  String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024) + " KB");
+  }
   vTaskDelay(1000 / portTICK_PERIOD_MS);
 }

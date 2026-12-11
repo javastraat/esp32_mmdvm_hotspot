@@ -6,6 +6,21 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-10
 
+- **Battery: shut down on an empty cell, USB from the port, no-cell detection** (TFT boards; ideas
+  from Meshtastic's power code, as in **fernandofatech's Community Edition fork**,
+  github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
+  - **Empty cell:** 10 readings in a row (20 s) under 3.30 V (the curve's 0 % point) on battery and
+    the screen shows "Empty, shutting down", the log and MQTT get it (`battery_shutdown` event), and
+    the hotspot goes into deep sleep with the modem held in reset and the display power off; either
+    button wakes it. Consecutive readings only: one good reading, USB or no cell resets the count,
+    so a stray low reading never triggers it. Before, a flat cell ran into brownout reboot loops.
+  - **USB detected by the port:** on the S3 the USB-Serial-JTAG port says when a computer is on it,
+    so a full cell on a computer port is never taken for battery. A wall charger still goes by the
+    voltage, with the same hysteresis.
+  - **No cell fitted** (averaged reading under 2.60 V): shows USB, no low warning, no shutdown.
+- **Log: why the hotspot last restarted** ("Brownout", "Task WDT"...) at boot, and free memory
+  every 30 minutes, so a slow leak shows as a trend before it ends in a reboot.
+
 - **Battery calibration without opening the case** (TFT boards; a commercial-unit user's full
   battery showed 85 %). The ESP32-S3 ADC and the 1:2 divider read a few % low per unit, so a full
   cell under the hotspot's ~150 mA load (~4.12 V) read ~4.02 V. New: charge it full, unplug USB,
