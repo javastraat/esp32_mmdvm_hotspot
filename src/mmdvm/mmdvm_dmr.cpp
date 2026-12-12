@@ -45,6 +45,7 @@
 #include "src/mmdvm/dmr_ambe.h"            // BER of the RF voice for the network (DMRD byte 53)
 #include "src/mmdvm/xlx_logic.h"
 #include "src/system/system_xlxdir.h"
+#include "src/system/system_nethealth.h"
 #include "src/boards/board.h"
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"         // tftNotify (SMS / data calls)
@@ -1151,6 +1152,8 @@ static void netDataFrame(uint8_t dt, const uint8_t *burst, uint32_t src, uint32_
 // ===== DMR Network: Process a validated DMRD packet =====
 // Called from both the UDP receive path and the ESP-NOW receiver inject path.
 // Does NOT forward over ESP-NOW (only the UDP path does that, to avoid loops).
+static uint32_t netStreamsSkippedFrames = 0;      // frames of other streams dropped during this call (stream lock)
+
 static void processDMRDPacket(const uint8_t* packet, int len)
 {
   dmrLastNetRxMs = millis();                   // TFT data arrow (counts also while RF holds it back)
@@ -1179,6 +1182,31 @@ static void processDMRDPacket(const uint8_t* packet, int len)
       heldSrc = srcId;
     }
     return;
+  }
+
+  // Stream lock: one network call at a time, as a repeater. On a busy talkgroup (TG 91) BrandMeister
+  // sends several streams at once on the same slot; passed through, the radio got the voice of two or
+  // three callers interleaved in one transmission (2552 frames, three callers) and muted parts of it.
+  // The stream that was first keeps the hotspot until its terminator, or until it sends nothing for
+  // 500 ms (lost terminator / caller gone); frames of other streams meanwhile are dropped.
+  {
+    static uint32_t lockStream = 0, lockSrc = 0, skippedStream = 0;
+    static unsigned long lockLastMs = 0;
+    uint32_t streamId = ((uint32_t)packet[16] << 24) | ((uint32_t)packet[17] << 16) | ((uint32_t)packet[18] << 8) | packet[19];
+    unsigned long nowLock = millis();
+    bool locked = lockStream && nowLock - lockLastMs <= 500;
+    if (locked && streamId != lockStream) {
+      netStreamsSkippedFrames++;
+      if (streamId != skippedStream) {               // one line per skipped stream
+        skippedStream = streamId;
+        addLogMessage("[DMR] Net→RF skipped: " + String(srcId) + "→" + String(dstId) + " (" + String(lockSrc) + " is on the air)");
+      }
+      return;
+    }
+    lockStream = streamId;
+    lockSrc = srcId;
+    lockLastMs = nowLock;
+    if (((slotBits >> 4) & 0x03) == 2 && (slotBits & 0x0F) == 2) lockStream = 0;   // terminator: free now
   }
 
   // New transmission = different station, OR no network packet for 3s.
@@ -1507,6 +1535,7 @@ static void handleDMRUdpPacket(uint8_t *packet, int len)
     case DMR_STATE::WAITING_CONFIG:
       dmrLoggedIn = true;
       dmrLoginStatus = "Connected";
+      netHealthMasterBack();
       dmrState = DMR_STATE::CONNECTED;
       loginAttempts = 0;
       lastKeepalive = millis();
@@ -1846,6 +1875,7 @@ void dmrTask(void *parameter)
             publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"login_failed\",\"reason\":\"max_retries\"}");
             dmrLoginStatus = "Login Failed";
             dmrState = DMR_STATE::DISCONNECTED;
+            netHealthLoginRoundFailed();   // zombie Wi-Fi check (system_nethealth.h)
           }
         }
       }
@@ -1888,6 +1918,7 @@ void dmrTask(void *parameter)
         dmrLoggedIn = false;
         dmrLoginStatus = "Connection lost";
         dmrState = DMR_STATE::DISCONNECTED;
+        netHealthMasterLost();
       }
     }
 
@@ -1928,7 +1959,9 @@ void dmrTask(void *parameter)
 #endif
       addLogMessage("[DMR] Net→RF ended: " + String(netRxSrcId) + "→" + String(netRxDstId) +
                     (netQBits ? ", " + String(100.0f * netQLost / netQFrames, 1) + "% packet loss, BER " +
-                                String(100.0f * netQErrs / netQBits, 1) + "%" : String("")));
+                                String(100.0f * netQErrs / netQBits, 1) + "%" : String("")) +
+                    (netStreamsSkippedFrames ? ", " + String(netStreamsSkippedFrames) + " frames of other callers skipped" : String("")));
+      netStreamsSkippedFrames = 0;
       netQualityShow(netRxSrcId);
       String json = "{\"event\":\"ended\""
                     ",\"src\":" + String(netRxSrcId) +

@@ -4,6 +4,22 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-12
+
+- **Network check when BrandMeister goes silent**: on Wi-Fi the hotspot could stay "connected" while
+  nothing got through any more (no BrandMeister, no web page), and the Wi-Fi monitor saw nothing
+  wrong. Now when the master stops answering, a `[NET]` line in the log shows the link (RSSI,
+  channel, access point, IP, gateway), the internal RAM and whether the router answers. When a full
+  login round fails and the router does not answer either while Wi-Fi still says connected, Wi-Fi is
+  dropped and connects again; after 2 such reconnects without result the hotspot restarts (never in
+  the first 10 minutes). When the router answers, it's the master or the internet: nothing is done.
+- **One caller at a time on the air**: on busy talkgroups BrandMeister can send two calls at once;
+  their frames used to be mixed into one transmission, and voices went quiet or garbled. The call
+  that is on the air now keeps it until its end (or 0.5 s of silence); the other caller's frames are
+  dropped and counted in the log.
+- **USB log**: every line starts with the uptime (`[00:12:24]`, `[1d 03:04:05]` after a day), and
+  arrows and dashes are plain ASCII (`->`) so every terminal shows them right.
+
 ## 2026-12-11
 
 - **Server lists only download while the radio is quiet, plus a new Server Lists page**: after half
