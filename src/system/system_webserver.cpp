@@ -31,6 +31,7 @@
 #include "src/web/pages/mode_dstar.h"
 #include "src/web/pages/mode_ysf.h"
 #include "src/web/pages/mode_p25.h"
+#include "src/web/pages/system_lists.h"
 #include "src/web/pages/mode_nxdn.h"
 #include "src/web/pages/mode_m17.h"
 #include "src/web/pages/mode_pocsag.h"
@@ -82,9 +83,11 @@
 #include "src/web/handlers/web_handlers_m17.h"
 #include "src/system/system_m17dir.h"
 #include "src/web/handlers/web_handlers_p25nxdn.h"
+#include "src/web/handlers/web_handlers_lists.h"
 #include "src/system/system_p25nxdndir.h"
 #include "src/system/system_dmrhostdir.h"
 #include "src/system/system_tgdir.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_xlxdir.h"
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_mqtt_settings.h"
@@ -410,6 +413,7 @@ void webServerTask(void *parameter) {
   server.on("/mode-dstar", handleModeDstar);
   server.on("/mode-ysf", handleModeYsf);
   server.on("/mode-p25", handleModeP25);
+  server.on("/system-lists", handleSystemLists);
   server.on("/mode-nxdn", handleModeNxdn);
   server.on("/mode-m17", handleModeM17);
   server.on("/mode-pocsag", handleModePocsag);
@@ -569,6 +573,7 @@ void webServerTask(void *parameter) {
   registerBootlogosRoutes();
   registerModeRoutes();            // multi-mode core + YSF (src/mmdvm/MODES.md)
   registerM17Routes();             // M17 (from fernandofatech's CE fork)
+  registerListsRoutes();           // Server Lists page (downloaded lists, refresh)
   registerP25NxdnRoutes();         // P25 / NXDN reflectors (from fernandofatech's CE fork)
 
   // Captive portal detection endpoints (iOS, Android, Windows, Firefox).
@@ -595,6 +600,8 @@ void webServerTask(void *parameter) {
     processRemoteFirmwareCheck();
     // Firmware download asked for from the device menu (TFT "Firmware update"), same reason
     processDeviceFirmwareUpdate();
+    // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)
+    dirGateTick();
     // YSF reflector list / caller names (YSF mode), same reason
     processYsfDirectory();
     // FCS room names (YSF mode, FCS rooms), same reason
@@ -712,6 +719,12 @@ void handleModeP25()
 {
   requestCount++;
   sendPage(getModeP25PageHTML);
+}
+
+void handleSystemLists()
+{
+  requestCount++;
+  sendPage(getSystemListsPageHTML);
 }
 
 void handleModeNxdn()

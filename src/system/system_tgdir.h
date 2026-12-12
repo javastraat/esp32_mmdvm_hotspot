@@ -43,6 +43,8 @@ enum TgDirState : uint8_t { TGD_EMPTY, TGD_LOADING, TGD_READY, TGD_FAILED };
 enum TgDirError : uint8_t { TGE_NONE, TGE_NO_NETWORK, TGE_HTTP, TGE_PARSE, TGE_MEMORY };
 
 void        tgDirRequest();                 // load (cache or download); refresh when older than 7 days
+void        tgDirLoadCache();               // the cached list only, never a download (main page call list)
+void        tgDirRefresh();                 // download now, even when the cache is new (Server Lists page)
 TgDirState  tgDirState();
 TgDirError  tgDirError();
 int         tgDirHttpCode();                // with TGE_HTTP (negative = connection error)

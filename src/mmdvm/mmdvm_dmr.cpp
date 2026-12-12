@@ -1560,9 +1560,68 @@ static void handleDMRUdpPacket(uint8_t *packet, int len)
   }
 }
 
+// ===== Modem health (diagnostics): what the modem itself reports =====
+// The 250 ms keepalive GET_STATUS replies were read and dropped. Now they are logged when the modem's
+// state, enabled modes or error flags change, and every Net->RF transmission ends with a summary: frames
+// handed to the modem, whether the modem ever said it was transmitting, NAKs. Hunting "TX START in the
+// log but nothing on the radio" after 30-40 min, which a mode switch (full modem reconfig) cures.
+static bool     mdmStSeen = false;
+static uint8_t  mdmModes = 0, mdmState = 0, mdmFlags = 0;
+static uint32_t mdmTxFrames = 0, mdmTxNaks = 0, mdmTxStatus = 0;
+static bool     mdmTxSawTx = false;
+static uint8_t  mdmTxStateSeen = 0xFF, mdmTxSpaceMin = 0xFF;
+
+static const char *mdmStateName(uint8_t s) {
+  switch (s) { case 0: return "idle"; case 1: return "D-Star"; case 2: return "DMR"; case 3: return "YSF";
+               case 4: return "P25"; case 5: return "NXDN"; case 6: return "POCSAG"; case 7: return "M17";
+               default: return "other"; }
+}
+
+static void mdmStatusReply(const uint8_t *f, int len) {
+  if (len < 6) return;
+  uint8_t modes = f[3], state = f[4], flags = f[5];
+  if (!mdmStSeen || modes != mdmModes || state != mdmState) {
+    addLogMessage(String("[MODEM] Status: state ") + mdmStateName(state) + " (" + String(state) + "), modes 0x" +
+                  String(modes, HEX) + (modes & 0x02 ? " (DMR on)" : " (DMR OFF)"));
+  }
+  uint8_t errBits = flags & 0x3E, oldErr = mdmStSeen ? (mdmFlags & 0x3E) : 0;
+  if (errBits & ~oldErr) {
+    String e;
+    if (errBits & 0x02) e += " ADC-overflow";
+    if (errBits & 0x04) e += " RX-overflow";
+    if (errBits & 0x08) e += " TX-overflow";
+    if (errBits & 0x10) e += " lockout";
+    if (errBits & 0x20) e += " DAC-overflow";
+    addLogMessage("[MODEM] Status flags:" + e);
+  }
+  mdmStSeen = true;
+  mdmModes = modes;
+  mdmState = state;
+  mdmFlags = flags;
+  if (dmrTxActive) {
+    mdmTxStatus++;
+    if (flags & 0x01) mdmTxSawTx = true;
+    mdmTxStateSeen = state;
+    if (len > 8 && f[8] < mdmTxSpaceMin) mdmTxSpaceMin = f[8];
+  }
+}
+
+static void mdmNak(const uint8_t *f, int len) {
+  mdmTxNaks++;
+  static unsigned long lastLog = 0;
+  if (millis() - lastLog < 5000) return;          // one line per 5 s, the count is in the TX summary
+  lastLog = millis();
+  addLogMessage("[MODEM] NAK for command 0x" + String(len > 3 ? f[3] : 0, HEX) + ", reason " + String(len > 4 ? f[4] : 0));
+}
+
 // ===== DMR Modem: Send DMR START/STOP command =====
 void writeDMRStart(bool tx)
 {
+  if (tx) {
+    mdmTxFrames = mdmTxNaks = mdmTxStatus = 0;
+    mdmTxSawTx = false;
+    mdmTxStateSeen = mdmTxSpaceMin = 0xFF;
+  }
   uint8_t buffer[4];
   buffer[0] = MMDVM_FRAME_START;
   buffer[1] = 4;
@@ -1572,7 +1631,15 @@ void writeDMRStart(bool tx)
   MMDVM_SERIAL.write(buffer, 4);
   MMDVM_SERIAL.flush();
 
-  addLogMessage(tx ? "[DMR] Modem TX START" : "[DMR] Modem TX STOP");
+  if (tx) {
+    addLogMessage("[DMR] Modem TX START");
+  } else {
+    addLogMessage("[DMR] Modem TX STOP - " + String(mdmTxFrames) + " frames to the modem, modem said TX: " +
+                  (mdmTxSawTx ? "yes" : "NO") + ", state " +
+                  (mdmTxStateSeen == 0xFF ? String("?") : String(mdmStateName(mdmTxStateSeen))) +
+                  ", min space " + (mdmTxSpaceMin == 0xFF ? String("?") : String(mdmTxSpaceMin)) +
+                  ", " + String(mdmTxStatus) + " status replies" + (mdmTxNaks ? ", NAKs " + String(mdmTxNaks) : String("")));
+  }
 }
 
 // When the last GET_STATUS went to the modem: the TX pacing poll and the keepalive in dmrTask both
@@ -1644,17 +1711,23 @@ static int dmrModemTxSpace()
 // Only one mode runs at a time. When the active mode is not DMR, this task closes its network
 // session (RPTCL), stops any call, empties the TX queue and leaves the modem serial port to the
 // mode core. When DMR becomes active again it logs in at once.
+// The same pause is used while a server list downloads ("Pause DMR during list downloads" on the
+// Server Lists page, system_dirgate.cpp): logout, download, login again.
 volatile bool dmrParked = false;
+volatile bool dmrPauseForLists = false;
 static bool dmrResumeNow = false;
+static bool dmrParkedForLists = false;
 
 static bool dmrParkStep()
 {
-  if (mmdvmActiveMode == MMDVM_MODE_DMR) {
+  bool listPause = dmrPauseForLists && !dmrServerEspNow;
+  if (mmdvmActiveMode == MMDVM_MODE_DMR && !listPause) {
     if (dmrParked) {
       dmrParked = false;
       dmrResumeNow = true;
       dmrLoginStatus = "Connecting";
-      addLogMessage("[DMR] Active mode again - logging in");
+      addLogMessage(dmrParkedForLists ? "[DMR] List download done - logging in again" : "[DMR] Active mode again - logging in");
+      dmrParkedForLists = false;
     }
     return false;
   }
@@ -1671,13 +1744,24 @@ static bool dmrParkStep()
       dmrUdp.beginPacket(dmrConnHost.c_str(), dmrConnPort);
       dmrUdp.write(pkt, sizeof(pkt));
       dmrUdp.endPacket();
-      addLogMessage("[DMR] Network session closed (RPTCL): another mode is active");
+      addLogMessage(mmdvmActiveMode == MMDVM_MODE_DMR ? "[DMR] Network session closed (RPTCL): paused for a list download"
+                                                     : "[DMR] Network session closed (RPTCL): another mode is active");
     }
     dmrLoggedIn = false;
     dmrState = DMR_STATE::DISCONNECTED;
-    dmrLoginStatus = "Standby";
+    dmrLoginStatus = mmdvmActiveMode == MMDVM_MODE_DMR ? "Paused (list download)" : "Standby";
+    dmrParkedForLists = mmdvmActiveMode == MMDVM_MODE_DMR;
     dmrParked = true;
   }
+  if (mmdvmActiveMode != MMDVM_MODE_DMR) dmrParkedForLists = false;   // the mode core owns the modem now
+  // Paused for a list download, DMR still the active mode: keep the modem's 2 s watchdog fed so it
+  // stays in DMR (see 5b. in the task loop); the status reply is read and dropped here.
+  if (dmrParkedForLists && !pocsagTxInProgress && millis() - dmrLastStatusSentMs >= 250) {
+    const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
+    MMDVM_SERIAL.write(req, 3);
+    dmrLastStatusSentMs = millis();
+  }
+  if (dmrParkedForLists) while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
   while (dmrUdp.parsePacket() > 0) dmrUdp.clear();    // nothing from an old session piles up
   return true;
 }
@@ -1913,6 +1997,7 @@ void dmrTask(void *parameter)
             dmrTxActive = true;
           }
           sendMMDVMCommand(frame.cmd, frame.data, 34);
+          mdmTxFrames++;
           frame.valid = false;
           lastTxPaced = millis();
         }
@@ -1935,6 +2020,7 @@ void dmrTask(void *parameter)
             dmrTxActive = true;
           }
           sendMMDVMCommand(frame.cmd, frame.data, 34);
+          mdmTxFrames++;
           frame.valid = false;
           dmrTxTail = (dmrTxTail + 1) % DMR_TX_BUFFER_SIZE;
           lastTxPaced = nowPaced;
@@ -2008,6 +2094,12 @@ void dmrTask(void *parameter)
                 dmrRfRxLastFrameMs = millis();
                 break;
               }
+              case CMD_GET_STATUS:                    // the 250 ms keepalive reply (diagnostics)
+                mdmStatusReply(modemRxBuffer, frameLength);
+                break;
+              case CMD_NAK:
+                mdmNak(modemRxBuffer, frameLength);
+                break;
             }
             modemRxPtr = 0;
           }

@@ -31,6 +31,7 @@ struct M17DirData {
 enum M17DirState : uint8_t { M7D_EMPTY, M7D_LOADING, M7D_READY, M7D_FAILED };
 
 void                 m17DirRequest();              // load (cache or download); refresh when older than 7 days
+void                 m17DirRefresh();              // download now, even when the cache is new (Server Lists page)
 M17DirState          m17DirState();
 int                  m17DirHttpCode();
 const M17DirData    *m17DirData();                 // nullptr until loaded; stays valid until the next refresh

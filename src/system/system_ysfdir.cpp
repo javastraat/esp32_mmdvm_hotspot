@@ -13,6 +13,7 @@
  */
 #include "src/system/system_ysfdir.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -33,6 +34,7 @@ static const uint32_t YSFDIR_MAX_AGE_S = 7UL * 24 * 3600;
 static volatile YsfDirState state = YSD_EMPTY;
 static volatile bool wantLoad = false;
 static bool cacheTried = false;
+static bool forceLoad = false;                     // Refresh button: download even when the cache is new
 static int lastHttp = 0;
 static YsfDirData *current = nullptr, *previous = nullptr;
 
@@ -47,12 +49,20 @@ static bool networkUp() { return WiFi.status() == WL_CONNECTED || ethConnected; 
 
 void ysfDirRequest() {
   if (state == YSD_LOADING) return;
+  if (!dirGateDue(DIRL_YSF)) return;               // a failed download waits for its next try
   if (state == YSD_READY && current && current->savedEpoch) {
     time_t now = time(nullptr);
     if (now < 1700000000 || (uint32_t)now - current->savedEpoch < YSFDIR_MAX_AGE_S) return;
   } else if (state == YSD_READY) {
     return;
   }
+  state = YSD_LOADING;
+  wantLoad = true;
+}
+
+void ysfDirRefresh() {
+  dirGateClearWait(DIRL_YSF);
+  forceLoad = true;
   state = YSD_LOADING;
   wantLoad = true;
 }
@@ -355,10 +365,12 @@ void processYsfDirectory() {
       install(d);
       addLogMessage("[YSF list] " + String(d->count) + " reflectors from the cache");
       time_t now = time(nullptr);
-      if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < YSFDIR_MAX_AGE_S) return;
-      addLogMessage("[YSF list] Cache is older than 7 days: checking for a new one");
+      if (!forceLoad && (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < YSFDIR_MAX_AGE_S)) return;
+      addLogMessage(forceLoad ? "[YSF list] Refresh asked: checking for a new one" : "[YSF list] Cache is older than 7 days: checking for a new one");
     }
   }
+  if (!dirGateOpen(DIRL_YSF)) { wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  forceLoad = false;
   // Older than 7 days, but still have a list in RAM: a HEAD request is far cheaper than the full
   // file, skip the re-download when the source hasn't actually changed size.
   if (current && current->savedRemoteSize) {
@@ -368,10 +380,12 @@ void processYsfDirectory() {
       saveCache(current);
       addLogMessage("[YSF list] Unchanged (" + String(size) + " bytes) - kept the cached list");
       state = YSD_READY;
+      dirGateDone(DIRL_YSF, true);
       return;
     }
   }
   YsfDirData *d = download();
+  dirGateDone(DIRL_YSF, d != nullptr);
   if (d) {
     saveCache(d);
     install(d);

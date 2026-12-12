@@ -32,6 +32,7 @@ struct XlxDirData {
 enum XlxDirState : uint8_t { XLD_EMPTY, XLD_LOADING, XLD_READY, XLD_FAILED };
 
 void                xlxDirRequest();          // load (cache or download); refresh when older than 7 days
+void                xlxDirRefresh();          // download now, even when the cache is new (Server Lists page)
 XlxDirState         xlxDirState();
 int                 xlxDirHttpCode();
 const XlxDirData   *xlxDirData();             // nullptr until loaded; stays valid until the next refresh

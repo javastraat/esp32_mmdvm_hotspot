@@ -14,6 +14,7 @@
  */
 #include "src/system/system_fcsdir.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -30,12 +31,11 @@ static const char *FCSDIR_CACHE = "/fcs_rooms.bin";
 static const uint32_t FCSDIR_MAGIC = 0x52534346;            // "FCSR"
 static const uint32_t FCSDIR_FORMAT = 1;
 static const uint32_t FCSDIR_MAX_AGE_S = 7UL * 24 * 3600;
-static const unsigned long FCSDIR_RETRY_MS = 60000;         // after a failed download
 
 static volatile FcsDirState state = FSD_EMPTY;
 static volatile bool wantLoad = false;
 static bool cacheTried = false;
-static unsigned long failedAt = 0;
+static bool forceLoad = false;                     // Refresh button: download even when the cache is new
 static FcsDirData *current = nullptr, *previous = nullptr;
 
 static void *psAlloc(size_t n) {
@@ -49,13 +49,20 @@ static bool networkUp() { return WiFi.status() == WL_CONNECTED || ethConnected; 
 
 void fcsDirRequest() {
   if (state == FSD_LOADING) return;
-  if (state == FSD_FAILED && failedAt && millis() - failedAt < FCSDIR_RETRY_MS) return;
+  if (!dirGateDue(DIRL_FCS)) return;               // a failed download waits for its next try
   if (state == FSD_READY && current && current->savedEpoch) {
     time_t now = time(nullptr);
     if (now < 1700000000 || (uint32_t)now - current->savedEpoch < FCSDIR_MAX_AGE_S) return;
   } else if (state == FSD_READY) {
     return;
   }
+  state = FSD_LOADING;
+  wantLoad = true;
+}
+
+void fcsDirRefresh() {
+  dirGateClearWait(DIRL_FCS);
+  forceLoad = true;
   state = FSD_LOADING;
   wantLoad = true;
 }
@@ -238,22 +245,22 @@ void processFcsDirectory() {
       install(d, FSD_READY);
       addLogMessage("[FCS list] " + String(d->count) + " rooms from the cache");
       time_t now = time(nullptr);
-      if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < FCSDIR_MAX_AGE_S) return;
+      if (!forceLoad && (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < FCSDIR_MAX_AGE_S)) return;
     }
   }
+  if (!dirGateOpen(DIRL_FCS)) { wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  forceLoad = false;
   FcsDirData *d = download();
+  dirGateDone(DIRL_FCS, d != nullptr);
   if (d) {
     saveCache(d);
     install(d, FSD_READY);
-    failedAt = 0;
   } else if (current) {
     state = current->count ? FSD_READY : FSD_FAILED;
-    if (!current->count) failedAt = millis() | 1;
   } else {
     // Fallback: the built-in servers, no room names. Any room can still be typed.
     FcsDirData *fb = finish(nullptr, 0, 0);
     if (fb) install(fb, FSD_FAILED);
     else state = FSD_FAILED;
-    failedAt = millis() | 1;
   }
 }

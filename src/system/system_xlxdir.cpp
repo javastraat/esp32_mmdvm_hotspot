@@ -13,6 +13,7 @@
  */
 #include "src/system/system_xlxdir.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -35,6 +36,7 @@ static const uint32_t XLXDIR_MAX_AGE_S = 7UL * 24 * 3600;
 static volatile XlxDirState state = XLD_EMPTY;
 static volatile bool wantLoad = false;
 static bool cacheTried = false;
+static bool forceLoad = false;                     // Refresh button: download even when the cache is new
 static int lastHttp = 0;
 static XlxDirData *current = nullptr, *previous = nullptr;
 
@@ -49,12 +51,20 @@ static bool networkUp() { return WiFi.status() == WL_CONNECTED || ethConnected; 
 
 void xlxDirRequest() {
   if (state == XLD_LOADING) return;
+  if (!dirGateDue(DIRL_XLX)) return;               // a failed download waits for its next try
   if (state == XLD_READY && current && current->savedEpoch) {
     time_t now = time(nullptr);
     if (now < 1700000000 || (uint32_t)now - current->savedEpoch < XLXDIR_MAX_AGE_S) return;
   } else if (state == XLD_READY) {
     return;
   }
+  state = XLD_LOADING;
+  wantLoad = true;
+}
+
+void xlxDirRefresh() {
+  dirGateClearWait(DIRL_XLX);
+  forceLoad = true;
   state = XLD_LOADING;
   wantLoad = true;
 }
@@ -261,10 +271,12 @@ void processXlxDirectory() {
       install(d);
       addLogMessage("[XLX list] " + String(d->count) + " reflectors from the cache");
       time_t now = time(nullptr);
-      if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < XLXDIR_MAX_AGE_S) return;
-      addLogMessage("[XLX list] Cache is older than 7 days: checking for a new one");
+      if (!forceLoad && (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < XLXDIR_MAX_AGE_S)) return;
+      addLogMessage(forceLoad ? "[XLX list] Refresh asked: checking for a new one" : "[XLX list] Cache is older than 7 days: checking for a new one");
     }
   }
+  if (!dirGateOpen(DIRL_XLX)) { wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  forceLoad = false;
   // Older than 7 days, but still have a list in RAM (just loaded from cache, or an earlier
   // download): a HEAD request is far cheaper than the full file, skip the re-download when the
   // source hasn't actually changed size (just extends the 7-day clock on what we already have).
@@ -275,10 +287,12 @@ void processXlxDirectory() {
       saveCache(current);
       addLogMessage("[XLX list] Unchanged (" + String(size) + " bytes) - kept the cached list");
       state = XLD_READY;
+      dirGateDone(DIRL_XLX, true);
       return;
     }
   }
   XlxDirData *d = download();
+  dirGateDone(DIRL_XLX, d != nullptr);
   if (d) {
     saveCache(d);
     install(d);

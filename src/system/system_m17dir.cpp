@@ -16,6 +16,7 @@
  */
 #include "src/system/system_m17dir.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -37,6 +38,7 @@ static const int M17DIR_MAX = 600;                           // 50 bytes each
 static volatile M17DirState state = M7D_EMPTY;
 static volatile bool wantLoad = false;
 static bool cacheTried = false;
+static bool forceLoad = false;                     // Refresh button: download even when the cache is new
 static int lastHttp = 0;
 static M17DirData *current = nullptr, *previous = nullptr;
 
@@ -47,12 +49,20 @@ static void *psAlloc(size_t n) {
 
 void m17DirRequest() {
   if (state == M7D_LOADING) return;
+  if (!dirGateDue(DIRL_M17)) return;               // a failed download waits for its next try
   if (state == M7D_READY && current && current->savedEpoch) {
     time_t now = time(nullptr);
     if (now < 1700000000 || (uint32_t)now - current->savedEpoch < M17DIR_MAX_AGE_S) return;
   } else if (state == M7D_READY) {
     return;
   }
+  state = M7D_LOADING;
+  wantLoad = true;
+}
+
+void m17DirRefresh() {
+  dirGateClearWait(DIRL_M17);
+  forceLoad = true;
   state = M7D_LOADING;
   wantLoad = true;
 }
@@ -184,10 +194,13 @@ void processM17Directory() {
       install(d);
       addLogMessage("[M17 list] " + String(d->count) + " reflectors from the cache");
       time_t now = time(nullptr);
-      if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < M17DIR_MAX_AGE_S) return;
+      if (!forceLoad && (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < M17DIR_MAX_AGE_S)) return;
     }
   }
+  if (!dirGateOpen(DIRL_M17)) { wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  forceLoad = false;
   M17DirData *d = download();
+  dirGateDone(DIRL_M17, d != nullptr);
   if (d) {
     saveCache(d);
     install(d);

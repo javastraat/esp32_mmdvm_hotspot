@@ -1324,12 +1324,17 @@ void loop()
   // This loop is actually part of the "idle" task.
   // (Serial input: Improv Wi-Fi + hidden origin command are handled by the serial task, system_improv.cpp)
   powerTick();
-  // Free memory in the log every 30 min, so a slow leak shows as a trend before it ends in a reboot
+  // Free memory in the log every 5 min (and 1 min after boot), so a slow leak shows as a trend before it
+  // ends in a reboot. Largest block: a download needs one piece of ~16 KB for TLS (system_dirgate.cpp).
   static unsigned long lastHeapLog = 0;
-  if (millis() - lastHeapLog >= 30UL * 60000UL) {
+  static bool firstHeapLog = true;
+  if (firstHeapLog ? millis() >= 60000UL : millis() - lastHeapLog >= 5UL * 60000UL) {
+    firstHeapLog = false;
     lastHeapLog = millis();
     addLogMessage("[System] Memory: " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024) + " KB free, lowest " +
-                  String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024) + " KB");
+                  String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024) + " KB, largest block " +
+                  String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024) + " KB, PSRAM " +
+                  String(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024) + " KB free");
   }
   vTaskDelay(1000 / portTICK_PERIOD_MS);
 }

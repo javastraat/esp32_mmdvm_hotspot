@@ -23,6 +23,9 @@
 #include "src/web/include/bm_servers.h"
 
 void           dmrHostDirRequest();                 // load (cache or download); refresh when older than 7 days
+void           dmrHostDirRefresh();                 // download now, even when the cache is new (Server Lists page)
+bool           dmrHostDirRunning();                 // asked for or downloading right now
+uint32_t       dmrHostDirSavedEpoch();              // when the loaded list was downloaded, 0 = built-in list / unknown
 bool           dmrHostDirLoaded();                  // true = the downloaded list is in use
 // The servers for the web form, grouped by network: the downloaded list, or the built-in one
 const BMServer *dmrServerList(int &count);

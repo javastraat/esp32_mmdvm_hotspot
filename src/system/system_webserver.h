@@ -45,6 +45,7 @@ void handleModeDmr();
 void handleModeDstar();
 void handleModeYsf();
 void handleModeP25();
+void handleSystemLists();
 void handleModeNxdn();
 void handleModeM17();
 void handleModePocsag();

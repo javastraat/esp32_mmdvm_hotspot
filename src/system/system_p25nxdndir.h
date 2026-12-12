@@ -34,6 +34,7 @@ struct RefDirData {
 };
 
 void             refDirRequest(RefDirKind k);        // load (cache or download); refresh when older than 7 days
+void             refDirRefresh(RefDirKind k);        // download now, even when the cache is new (Server Lists page)
 RefDirState       refDirState(RefDirKind k);
 int              refDirHttpCode(RefDirKind k);
 const RefDirData *refDirData(RefDirKind k);           // nullptr until loaded; stays valid until the next refresh

@@ -14,6 +14,7 @@
  */
 #include "src/system/system_tgdir.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -139,8 +140,8 @@ static volatile TgDirError lastError = TGE_NONE;
 static volatile int lastHttp = 0;
 static volatile bool wantLoad = false;
 static bool cacheTried = false;
-static unsigned long failedAt = 0;                 // a failed download waits 10 minutes before the next try
-static const unsigned long TGDIR_RETRY_MS = 10UL * 60 * 1000;
+static bool forceLoad = false;                     // Refresh button: download even when the cache is new
+static volatile bool cacheOnly = false;            // main page: load the cached list, never download
 
 TgDirState tgDirState() { return state; }
 TgDirError tgDirError() { return lastError; }
@@ -156,9 +157,24 @@ static bool stale(const TgDirData *d) {
 
 void tgDirRequest() {
   if (state == TGD_LOADING) return;
-  if (failedAt && millis() - failedAt < TGDIR_RETRY_MS) return;
+  if (!dirGateDue(DIRL_TG)) return;                // a failed download waits for its next try
   if (state == TGD_READY && !stale(current)) return;
   if (state != TGD_READY) state = TGD_LOADING;     // READY + old list: refreshed in the background
+  cacheOnly = false;
+  wantLoad = true;
+}
+
+void tgDirLoadCache() {
+  if (current || cacheTried || wantLoad) return;
+  cacheOnly = true;
+  wantLoad = true;
+}
+
+void tgDirRefresh() {
+  dirGateClearWait(DIRL_TG);
+  forceLoad = true;
+  cacheOnly = false;
+  if (state != TGD_READY) state = TGD_LOADING;
   wantLoad = true;
 }
 
@@ -412,21 +428,25 @@ void processTgDirectory() {
     if (d) {
       install(d);
       addLogMessage("[TG list] " + String(d->count) + " talkgroups from the cache");
-      if (!stale(d)) return;
-      addLogMessage("[TG list] Cache is older than 7 days: downloading again");
+      if (!stale(d) && !forceLoad) return;
+      if (!cacheOnly) addLogMessage(forceLoad ? "[TG list] Refresh asked: downloading" : "[TG list] Cache is older than 7 days: downloading again");
     }
   }
+  if (cacheOnly) {                                 // the main page only reads the cache: no download
+    cacheOnly = false;
+    return;
+  }
+  if (!dirGateOpen(DIRL_TG)) { wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  forceLoad = false;
   TgDirData *d = download();
+  dirGateDone(DIRL_TG, d != nullptr);
   if (d) {
     saveCache(d);
     install(d);
-    failedAt = 0;
   } else if (current) {
-    failedAt = millis() | 1;
     state = TGD_READY;                             // keep the old list
     addLogMessage("[TG list] Refresh failed, the cached list stays");
   } else {
-    failedAt = millis() | 1;
     state = TGD_FAILED;
   }
 }

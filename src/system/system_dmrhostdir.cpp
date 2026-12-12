@@ -15,6 +15,7 @@
 #include "src/system/system_dmrhostdir.h"
 #include "src/system/dmrhost_logic.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -30,7 +31,6 @@ static const char *DMRHOST_CACHE = "/dmr_hosts.bin";
 static const uint32_t DMRHOST_MAGIC = 0x54534844;           // "DHST"
 static const uint32_t DMRHOST_FORMAT = 1;
 static const uint32_t DMRHOST_MAX_AGE_S = 7UL * 24 * 3600;
-static const unsigned long DMRHOST_RETRY_MS = 10UL * 60 * 1000;   // after a failed download
 
 struct DmrHostDirData {
   uint32_t savedEpoch;
@@ -41,7 +41,7 @@ struct DmrHostDirData {
 
 static volatile bool wantLoad = false, loading = false;
 static bool cacheTried = false;
-static unsigned long failedAt = 0;
+static bool forceLoad = false;                     // Refresh button: download even when the cache is new
 static DmrHostDirData *current = nullptr, *previous = nullptr;
 
 static void *psAlloc(size_t n) {
@@ -55,13 +55,22 @@ static bool networkUp() { return WiFi.status() == WL_CONNECTED || ethConnected; 
 
 void dmrHostDirRequest() {
   if (loading || wantLoad) return;
-  if (failedAt && millis() - failedAt < DMRHOST_RETRY_MS) return;
+  if (!dirGateDue(DIRL_DMRHOST)) return;           // a failed download waits for its next try
   if (current) {
     time_t now = time(nullptr);
     if (!current->savedEpoch || now < 1700000000 || (uint32_t)now - current->savedEpoch < DMRHOST_MAX_AGE_S) return;
   }
   wantLoad = true;
 }
+
+void dmrHostDirRefresh() {
+  dirGateClearWait(DIRL_DMRHOST);
+  forceLoad = true;
+  wantLoad = true;
+}
+
+bool dmrHostDirRunning() { return loading || wantLoad; }
+uint32_t dmrHostDirSavedEpoch() { const DmrHostDirData *d = current; return d ? d->savedEpoch : 0; }
 
 bool dmrHostDirLoaded() { return current != nullptr; }
 
@@ -211,16 +220,16 @@ void processDmrHostDirectory() {
       install(d);
       addLogMessage("[DMR list] " + String(d->count) + " DMR masters from the cache");
       time_t now = time(nullptr);
-      if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < DMRHOST_MAX_AGE_S) { loading = false; return; }
+      if (!forceLoad && (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < DMRHOST_MAX_AGE_S)) { loading = false; return; }
     }
   }
+  if (!dirGateOpen(DIRL_DMRHOST)) { loading = false; wantLoad = true; return; }   // radio busy / low RAM: later
+  forceLoad = false;
   DmrHostDirData *d = download();
+  dirGateDone(DIRL_DMRHOST, d != nullptr);
   if (d) {
     saveCache(d);
     install(d);
-    failedAt = 0;
-  } else {
-    failedAt = millis() | 1;                       // the built-in list (or the cached one) stays
-  }
+  }                                                // failed: the built-in list (or the cached one) stays
   loading = false;
 }

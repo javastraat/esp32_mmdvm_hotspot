@@ -37,6 +37,7 @@ struct FcsDirData {
 enum FcsDirState : uint8_t { FSD_EMPTY, FSD_LOADING, FSD_READY, FSD_FAILED };
 
 void              fcsDirRequest();                 // load (cache or download); refresh when older than 7 days
+void              fcsDirRefresh();                 // download now, even when the cache is new (Server Lists page)
 FcsDirState       fcsDirState();
 const FcsDirData *fcsDirData();                    // nullptr until loaded (or after a failed download
                                                    // a list with the built-in servers and no names)

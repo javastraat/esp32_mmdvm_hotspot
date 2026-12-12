@@ -64,6 +64,7 @@ void writeDMRStart(bool tx);
 extern volatile bool dmrTxActive;
 
 // DMR RF RX state (true while modem is receiving a DMR transmission from RF)
+extern volatile bool dmrPauseForLists;          // set by the list gate: log out of the DMR network until cleared
 extern volatile bool dmrRfRxActive;
 
 // DMR test transmission (web button): set to request; the DMR task checks and transmits

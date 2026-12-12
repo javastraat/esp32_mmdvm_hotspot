@@ -84,6 +84,7 @@ void        clearDmrTxUserInfo();
 // dashboard then show it with the mode tag and the destination instead of the talkgroup.
 void        setModeCallRoute(uint8_t mode, const String& dest, bool fromNetwork);
 DmrCallInfo getDmrCallInfo();
+bool        dmrCallOnAir();             // a call (any mode) is on the air right now; cheap, no lock
 String      getDmrActivityJson();       // current call + last 15 calls (web interface)
 DmrLastHeard getDmrLastHeard();         // newest history entry (displays)
 // Today's summary (local day, reset at midnight): calls heard and made, airtime, busiest talkgroups.

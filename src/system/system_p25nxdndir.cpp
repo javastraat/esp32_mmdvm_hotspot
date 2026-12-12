@@ -14,6 +14,7 @@
  */
 #include "src/system/system_p25nxdndir.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
@@ -38,6 +39,7 @@ struct DirSlot {
   bool cacheTried;
   int lastHttp;
   RefDirData *current, *previous;
+  bool forceLoad;                                  // Refresh button: download even when the cache is new
 };
 
 static DirSlot slots[2] = {
@@ -53,15 +55,26 @@ static void *psAlloc(size_t n) {
 static int maxEntries() { return psramFound() ? TGDIR_MAX : 700; }
 static bool networkUp() { return WiFi.status() == WL_CONNECTED || ethConnected; }
 
+static DirList gateId(const DirSlot &s) { return &s == &slots[RFD_P25] ? DIRL_P25 : DIRL_NXDN; }
+
 void refDirRequest(RefDirKind k) {
   DirSlot &s = slots[k];
   if (s.state == RFD_LOADING) return;
+  if (!dirGateDue(gateId(s))) return;              // a failed download waits for its next try
   if (s.state == RFD_READY && s.current && s.current->savedEpoch) {
     time_t now = time(nullptr);
     if (now < 1700000000 || (uint32_t)now - s.current->savedEpoch < TGDIR_MAX_AGE_S) return;
   } else if (s.state == RFD_READY) {
     return;
   }
+  s.state = RFD_LOADING;
+  s.wantLoad = true;
+}
+
+void refDirRefresh(RefDirKind k) {
+  DirSlot &s = slots[k];
+  dirGateClearWait(gateId(s));
+  s.forceLoad = true;
   s.state = RFD_LOADING;
   s.wantLoad = true;
 }
@@ -208,11 +221,14 @@ static void processSlot(DirSlot &s) {
       install(s, d);
       addLogMessage(String("[") + s.tag + " list] " + String(d->count) + " reflectors from the cache");
       time_t now = time(nullptr);
-      if (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < TGDIR_MAX_AGE_S) return;
-      addLogMessage(String("[") + s.tag + " list] Cache is older than 7 days: downloading again");
+      if (!s.forceLoad && (!d->savedEpoch || now < 1700000000 || (uint32_t)now - d->savedEpoch < TGDIR_MAX_AGE_S)) return;
+      addLogMessage(String("[") + s.tag + (s.forceLoad ? " list] Refresh asked: downloading" : " list] Cache is older than 7 days: downloading again"));
     }
   }
+  if (!dirGateOpen(gateId(s))) { s.wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  s.forceLoad = false;
   RefDirData *d = download(s);
+  dirGateDone(gateId(s), d != nullptr);
   if (d) {
     saveCache(s, d);
     install(s, d);

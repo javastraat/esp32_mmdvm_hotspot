@@ -277,6 +277,10 @@ void clearDmrTxUserInfo() {
   clearDmrTxUserInfoLocked();
 }
 
+// Active and its timeout (refreshed on every frame) not passed: the flag itself is only cleared by the
+// OLED/TFT drawing code, so with the screen on another page, asleep or absent it stays set after the call.
+bool dmrCallOnAir() { return dmrTxUserActive && (long)(millis() - dmrTxUserDisplayUntil) < 0; }
+
 DmrCallInfo getDmrCallInfo() {
   ActivityLock lock;
   DmrCallInfo info;
@@ -394,7 +398,7 @@ String getDmrActivityJson() {
   json += ",\"dest\":\"" + dmrJsonEscape(dmrCallDest) + "\"";
   json += "},\"history\":[";
   bool tgNames = dmrNetworkIsBrandMeister();        // names from the BrandMeister talkgroup list
-  if (tgNames) tgDirRequest();                      // cache or download, once (refreshed weekly)
+  if (tgNames) tgDirLoadCache();                    // the cached list only: downloads are for the DMR / Server Lists page
   for (int i = 0; i < dmrCallHistoryCount; i++) {
     int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;
     if (i > 0) json += ",";

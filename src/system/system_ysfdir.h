@@ -35,6 +35,7 @@ struct YsfDirData {
 enum YsfDirState : uint8_t { YSD_EMPTY, YSD_LOADING, YSD_READY, YSD_FAILED };
 
 void              ysfDirRequest();                 // load (cache or download); refresh when older than 7 days
+void              ysfDirRefresh();                 // download now, even when the cache is new (Server Lists page)
 YsfDirState       ysfDirState();
 int               ysfDirHttpCode();                // last HTTP answer (negative = connection error)
 const YsfDirData *ysfDirData();                    // nullptr until loaded; stays valid until the next refresh

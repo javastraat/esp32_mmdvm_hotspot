@@ -6,6 +6,21 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-11
 
+- **Server lists only download while the radio is quiet, plus a new Server Lists page**: after half
+  an hour on the main page the hotspot could stop putting BrandMeister audio on the air, hang the web
+  page and reconnect to BrandMeister. The likely cause: the main page call list started the big HTTPS
+  download of the BrandMeister talkgroup list (and, when it failed, again every 10 minutes) during
+  calls, which took the internal RAM the DMR network needs. Now every list (DMR masters, BrandMeister
+  talkgroups, XLX, YSF, FCS, M17, P25, NXDN) goes through one gate before it downloads: only when the
+  radio has been quiet for 5 s (no call, modem not on the air, no mode switch, no POCSAG), the network
+  is up and enough internal RAM is free, one list at a time with a pause between two. A failed download
+  waits 10 min, 30 min, 1 h, 3 h, then 6 h before the next try. The main page only loads the talkgroup
+  names from the copy in LittleFS, never from the internet: the download is for the DMR page and the
+  new **Server Lists** page (System menu, every board), which shows each list's size, date and state
+  (why it waits, HTTP errors, the next try) with a Refresh button per list and "Refresh all". Optional
+  switch there, off by default: **Pause DMR during list downloads**, which logs out of the DMR
+  network before the first download and logs in again a few seconds after the last one (at most
+  3 minutes). Not with ESP-NOW or when another mode is active.
 - **BrandMeister talkgroup names** (the talkgroup list from fernandofatech's Community Edition fork,
   all credit to him): the list of every BrandMeister talkgroup is downloaded from
   api.brandmeister.network, cached in LittleFS (`/bm_tg.bin`, when there is room) and refreshed every
