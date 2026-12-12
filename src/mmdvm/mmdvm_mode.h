@@ -71,6 +71,9 @@ void initModeCore();                              // starts the core task (after
 bool mmdvmRequestMode(uint8_t mode, const char *from);
 bool mmdvmModeSwitching();                        // a switch is queued or running
 void mmdvmReapplyConfig();                        // send SET_CONFIG again (a mode's level / hang changed)
+// Reset the modem's radio chip the way a mode switch does (SET_CONFIG + SET_MODE of the active mode),
+// right now, from the calling task. Used by the DMR task when the modem stops playing out frames.
+bool mmdvmModemReinit();
 
 // TX queue (core task only): one frame = the payload of ops.txCmd, e.g. YSF [0x00 + 120 bytes];
 // with txCmd 0 the first byte is the modem command, e.g. M17 [0x46, 0x00 + 48 bytes]

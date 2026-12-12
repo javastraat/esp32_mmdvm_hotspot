@@ -2040,6 +2040,42 @@ void dmrTask(void *parameter)
         dmrTxTail = (dmrTxTail + 1) % DMR_TX_BUFFER_SIZE;
       }
     }
+
+    // Modem TX stall: still answering, still "transmitting", but its DMR queue stopped draining (the
+    // radio hears a carrier without audio or name, until a mode switch). Healthy, it takes one frame
+    // per 60 ms (~50 per 3 s) while frames wait here. Fewer than 15 in 3 s with frames waiting the
+    // whole time = stalled: reset the radio chip like a mode switch (SET_CONFIG + SET_MODE) and drop
+    // the backlog, which is seconds old by then. At most once per 10 s.
+    {
+      static unsigned long winStartMs = 0, lastReinitMs = 0;
+      static uint32_t winStartFrames = 0;
+      static bool winQueueEmptied = true;
+      static uint16_t reinitCount = 0;
+      unsigned long nowSt = millis();
+      bool waiting = dmrTxTail != dmrTxHead;
+      bool watch = dmrTxActive && waiting && !pocsagTxInProgress && !rfBusy && nowSt - lastStatusReplyMs < 500;
+      if (!watch || !waiting) winQueueEmptied = true;
+      if (winQueueEmptied || nowSt - winStartMs >= 3000) {
+        uint32_t sent = mdmTxFrames - winStartFrames;
+        bool stalled = !winQueueEmptied && nowSt - winStartMs >= 3000 && sent < 15 &&
+                       (lastReinitMs == 0 || nowSt - lastReinitMs >= 10000);
+        if (stalled) {
+          reinitCount++;
+          addLogMessage("[MODEM] TX stalled - " + String(sent) + " frames taken in 3 s, " +
+                        String((dmrTxHead - dmrTxTail + DMR_TX_BUFFER_SIZE) % DMR_TX_BUFFER_SIZE) +
+                        " waiting - resetting the modem (" + String(reinitCount) + " since boot)");
+          dmrTxHead = 0;
+          dmrTxTail = 0;
+          for (int i = 0; i < DMR_TX_BUFFER_SIZE; i++) dmrTxBuffer[i].valid = false;
+          bool ok = mmdvmModemReinit();
+          lastReinitMs = millis();
+          if (!ok) addLogMessage("[MODEM] Reset after the TX stall did not complete");
+        }
+        winStartMs = nowSt;
+        winStartFrames = mdmTxFrames;
+        winQueueEmptied = !watch;
+      }
+    }
 #else
     if (dmrTxTail != dmrTxHead && !pocsagTxInProgress)
     {

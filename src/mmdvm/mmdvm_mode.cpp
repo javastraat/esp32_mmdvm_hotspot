@@ -350,6 +350,11 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
   return ok;
 }
 
+bool mmdvmModemReinit() {
+  if (mmdvmModeSwitching()) return false;          // a switch is resetting it anyway
+  return applyModemConfig(mmdvmActiveMode, false);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Switching
 // ---------------------------------------------------------------------------------------------
