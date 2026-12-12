@@ -1580,7 +1580,9 @@ static const char *mdmStateName(uint8_t s) {
 static void mdmStatusReply(const uint8_t *f, int len) {
   if (len < 6) return;
   uint8_t modes = f[3], state = f[4], flags = f[5];
-  if (!mdmStSeen || modes != mdmModes || state != mdmState) {
+  // idle <-> DMR is the normal mode hang now (5c): only the first status, other modes / states are logged
+  bool normal = mdmStSeen && modes == mdmModes && (state == 0 || state == 2) && (mdmState == 0 || mdmState == 2);
+  if (!normal && (!mdmStSeen || modes != mdmModes || state != mdmState)) {
     addLogMessage(String("[MODEM] Status: state ") + mdmStateName(state) + " (" + String(state) + "), modes 0x" +
                   String(modes, HEX) + (modes & 0x02 ? " (DMR on)" : " (DMR OFF)"));
   }
@@ -2050,6 +2052,36 @@ void dmrTask(void *parameter)
       const uint8_t req[3] = {MMDVM_FRAME_START, 3, CMD_GET_STATUS};
       MMDVM_SERIAL.write(req, 3);
       dmrLastStatusSentMs = millis();
+    }
+
+    // ===== 5c. Mode hang, as MMDVMHost: the modem goes to IDLE between calls =====
+    // MMDVMHost puts the modem back in IDLE 3 s after a network call (NetModeHang) and 10 s after a
+    // call from the radio (RFModeHang); the next call puts it in DMR again, and MMDVM_HS sets the
+    // ADF7021 up again on every mode change. Kept in DMR for good, the radio chip went without a new
+    // setup for the whole session: after 30-40 min of a busy talkgroup the modem still said "TX" but
+    // the radio heard nothing, until a mode switch (a full setup) brought the voice back.
+    // In IDLE the modem still listens for DMR (the only mode enabled) and switches to DMR by itself
+    // on a call from the radio or on the first frame from the network (seen at boot).
+    {
+      static unsigned long lastIdleSentMs = 0, dmrSetSentMs = 0;
+      unsigned long nowIdle = millis();
+      bool quiet = !dmrTxActive && !dmrRfRxActive && !rfCallBusy() && !netRxActive && !dmrTestTxActive &&
+                   dmrTxTail == dmrTxHead && !pocsagTxInProgress && mmdvmActiveMode == MMDVM_MODE_DMR;
+      bool netHangOver = !netRxLastPktTime || nowIdle - netRxLastPktTime >= 3000;
+      bool rfHangOver = !dmrRfRxLastFrameMs || nowIdle - dmrRfRxLastFrameMs >= 10000;
+      if (quiet && netHangOver && rfHangOver && mdmStSeen && mdmState == 2 && nowIdle - lastIdleSentMs >= 30000) {
+        uint8_t st = MODE_IDLE;
+        sendMMDVMCommand(CMD_SET_MODE, &st, 1);
+        lastIdleSentMs = nowIdle;                     // the status reply says when it is idle
+      }
+      // Backup: a network call is on the air but the modem stays IDLE -> ask for DMR (once per call)
+      if (dmrTxActive && mdmStSeen && mdmState == 0 && mdmTxStatus >= 3 && nowIdle - lastTxPaced < 2000 &&
+          nowIdle - dmrSetSentMs >= 2000 && !pocsagTxInProgress) {
+        uint8_t st = MMDVM_MODE_DMR;
+        sendMMDVMCommand(CMD_SET_MODE, &st, 1);
+        dmrSetSentMs = nowIdle;
+        addLogMessage("[MODEM] Still idle while transmitting - SET_MODE DMR");
+      }
     }
 
     // ===== 6. Process incoming modem serial frames =====
