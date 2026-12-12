@@ -174,9 +174,11 @@ const int WEB_SERVER_PORT = 80;
 #define DMR_PORT 62031    // BrandMeister default port
 
 // Net->RF pacing. 1: send a frame only when the modem reports room in its DMR queue (GET_STATUS),
-// like the factory firmware of the 1.9" TFT hotspot. 0: legacy fixed 55 ms timer.
+// like MMDVMHost (hasDMRSpace) and the factory firmware of the 1.9" TFT hotspot. 0: legacy fixed
+// 55 ms timer - on busy talkgroups the modem went silent after a few minutes of unbroken TX (still
+// "transmitting", no audio until a mode switch); modem-paced it held 6+ minutes (WorldNet 2026-12-12).
 #ifndef DMR_TX_FLOW_CONTROL
-#define DMR_TX_FLOW_CONTROL 0
+#define DMR_TX_FLOW_CONTROL 1
 #endif
 #define DMR_LOCAL_PORT 0  // Local UDP port for hotspot (0 = ephemeral port for NAT compatibility)
 // Your DMR credentials

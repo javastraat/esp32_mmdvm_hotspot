@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-12
 
+- **No more silent modem on busy talkgroups (all boards)**: after a few minutes of unbroken
+  transmission (one caller after another on TG 91) the modem could keep "transmitting" without any
+  audio until a mode switch. Frames now go to the modem only when it reports room in its DMR queue,
+  as MMDVMHost does, instead of on a fixed 55 ms timer. Tested through the WorldNet: unbroken
+  transmissions of over 6 minutes, audio all the way.
+
 - **Caller names: 2000 callers remembered (was 100)**: on a busy talkgroup every caller not in the
   small cache was looked up again - in the SQLite database on the SD card, or without SD card over
   HTTPS at RadioID.net, during the call. The cache now holds 2000 callers in PSRAM (the one heard
