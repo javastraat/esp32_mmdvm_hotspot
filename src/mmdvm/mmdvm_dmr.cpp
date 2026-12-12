@@ -21,6 +21,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <esp_heap_caps.h>
 
 #include "mbedtls/md.h"
 #include "sqlite3.h"
@@ -2182,17 +2183,24 @@ void dmrTask(void *parameter)
 // ===== DMR User Info Lookup (callsign, name, location, etc.) =====
 // Sequence: Cache -> SQLite -> RadioID.net API -> Cache
 
-//#define DMR_USER_CACHE_SIZE 32
+// Caller cache. With PSRAM it holds DMR_USER_CACHE_PSRAM callers (about 270 KB), so on a busy
+// talkgroup every regular talker is looked up (SQLite / RadioID.net over HTTPS) only once per uptime.
+// Plain char arrays, never Strings: short Strings live in internal RAM, which the WiFi driver and
+// lwIP need. Without PSRAM: DMR_USER_CACHE_SIZE entries in internal RAM. When full, the caller
+// that was heard longest ago makes room.
+#ifndef DMR_USER_CACHE_PSRAM
+#define DMR_USER_CACHE_PSRAM 2000
+#endif
+static const size_t DMR_USER_INFO_MAX = 128;
 struct DmrUserCacheEntry {
-    uint32_t dmrId;
-    String userInfo;
-    unsigned long timestamp;
+    uint32_t lastUse;                  // millis() of the last hit / store
+    char userInfo[DMR_USER_INFO_MAX];
 };
-static DmrUserCacheEntry dmrUserCache[DMR_USER_CACHE_SIZE];
-static int dmrUserCacheIndex = 0;
+static uint32_t *dmrUserCacheIds = nullptr;          // separate, so the search walks 4 bytes per entry
+static DmrUserCacheEntry *dmrUserCache = nullptr;
+static int dmrUserCacheCap = 0;
 
-// Written by the lookup task (core 0), read by the DMR and P25 tasks (core 1): one lock, or a
-// String could be freed while another task copies it (heap corruption on a busy talkgroup).
+// Written by the lookup task (core 0), read by the DMR and P25 tasks (core 1): one lock.
 static portMUX_TYPE dmrUserCacheMux = portMUX_INITIALIZER_UNLOCKED;
 static SemaphoreHandle_t dmrUserCacheLock()
 {
@@ -2205,13 +2213,52 @@ static SemaphoreHandle_t dmrUserCacheLock()
     return m;
 }
 
+static bool dmrUserCacheReady()        // caller holds the lock
+{
+    if (dmrUserCache) return true;
+    static bool failed = false;
+    if (failed) return false;
+    int cap = DMR_USER_CACHE_PSRAM;
+    bool inPsram = psramFound();
+    if (inPsram) {
+        dmrUserCacheIds = (uint32_t *)heap_caps_calloc(cap, sizeof(uint32_t), MALLOC_CAP_SPIRAM);
+        dmrUserCache = (DmrUserCacheEntry *)heap_caps_calloc(cap, sizeof(DmrUserCacheEntry), MALLOC_CAP_SPIRAM);
+    }
+    if (!dmrUserCacheIds || !dmrUserCache) {
+        free(dmrUserCacheIds); free(dmrUserCache);
+        inPsram = false;
+        cap = DMR_USER_CACHE_SIZE;
+        dmrUserCacheIds = (uint32_t *)calloc(cap, sizeof(uint32_t));
+        dmrUserCache = (DmrUserCacheEntry *)calloc(cap, sizeof(DmrUserCacheEntry));
+    }
+    if (!dmrUserCacheIds || !dmrUserCache) {
+        free(dmrUserCacheIds); free(dmrUserCache);
+        dmrUserCacheIds = nullptr; dmrUserCache = nullptr;
+        failed = true;
+        addLogMessage("[DMR-LOOKUP] No memory for the caller cache");
+        return false;
+    }
+    dmrUserCacheCap = cap;
+    addLogMessage("[DMR-LOOKUP] Caller cache: " + String(cap) + " callers in " + (inPsram ? "PSRAM" : "internal RAM"));
+    return true;
+}
+
+static int dmrUserCacheFind(uint32_t dmrId)   // caller holds the lock
+{
+    for (int i = 0; i < dmrUserCacheCap; i++)
+        if (dmrUserCacheIds[i] == dmrId) return i;
+    return -1;
+}
+
 String getCachedDmrUserInfo(uint32_t dmrId) {
     String out;
+    if (dmrId == 0) return out;
     if (xSemaphoreTake(dmrUserCacheLock(), pdMS_TO_TICKS(50)) != pdTRUE) return out;
-    for (int i = 0; i < DMR_USER_CACHE_SIZE; i++) {
-        if (dmrUserCache[i].dmrId == dmrId && dmrUserCache[i].userInfo.length() > 0) {
+    if (dmrUserCacheReady()) {
+        int i = dmrUserCacheFind(dmrId);
+        if (i >= 0) {
+            dmrUserCache[i].lastUse = millis();
             out = dmrUserCache[i].userInfo;
-            break;
         }
     }
     xSemaphoreGive(dmrUserCacheLock());
@@ -2219,11 +2266,24 @@ String getCachedDmrUserInfo(uint32_t dmrId) {
 }
 
 void cacheDmrUserInfo(uint32_t dmrId, String userInfo) {
+    if (dmrId == 0 || userInfo.length() == 0) return;
     if (xSemaphoreTake(dmrUserCacheLock(), pdMS_TO_TICKS(200)) != pdTRUE) return;
-    dmrUserCache[dmrUserCacheIndex].dmrId = dmrId;
-    dmrUserCache[dmrUserCacheIndex].userInfo = userInfo;
-    dmrUserCache[dmrUserCacheIndex].timestamp = millis();
-    dmrUserCacheIndex = (dmrUserCacheIndex + 1) % DMR_USER_CACHE_SIZE;
+    if (dmrUserCacheReady()) {
+        int i = dmrUserCacheFind(dmrId);
+        if (i < 0) {                                  // a free slot, else the one heard longest ago
+            uint32_t now = millis();
+            uint32_t oldestAge = 0;
+            i = 0;
+            for (int j = 0; j < dmrUserCacheCap; j++) {
+                if (dmrUserCacheIds[j] == 0) { i = j; break; }
+                uint32_t age = now - dmrUserCache[j].lastUse;
+                if (age > oldestAge) { oldestAge = age; i = j; }
+            }
+        }
+        dmrUserCacheIds[i] = dmrId;
+        dmrUserCache[i].lastUse = millis();
+        strlcpy(dmrUserCache[i].userInfo, userInfo.c_str(), DMR_USER_INFO_MAX);
+    }
     xSemaphoreGive(dmrUserCacheLock());
 }
 

@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-12
 
+- **Caller names: 2000 callers remembered (was 100)**: on a busy talkgroup every caller not in the
+  small cache was looked up again - in the SQLite database on the SD card, or without SD card over
+  HTTPS at RadioID.net, during the call. The cache now holds 2000 callers in PSRAM (the one heard
+  longest ago makes room), so regular talkers are looked up once per uptime. Stored as plain text
+  in PSRAM instead of short Strings, which took internal RAM the Wi-Fi needs. Without PSRAM: 100
+  callers as before.
+
 - **Network check when BrandMeister goes silent**: on Wi-Fi the hotspot could stay "connected" while
   nothing got through any more (no BrandMeister, no web page), and the Wi-Fi monitor saw nothing
   wrong. Now when the master stops answering, a `[NET]` line in the log shows the link (RSSI,
