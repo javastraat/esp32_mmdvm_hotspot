@@ -271,11 +271,21 @@ build_eth_factory() {
     else
         print_info "ETH-Elite bootloader + partition table up to date (no PlatformIO compile needed)"
     fi
+    # Offsets from the partition table (since 2026-12-08: NVS 0x9000-0x1E000, otadata 0x1E000, app0
+    # 0x20000). The old fixed 0xe000/0x10000 put the app inside NVS: web-flasher installs did not boot.
+    local csv="boards/ethelite_16MB.csv"
+    local ota_off app_off
+    ota_off=$(awk -F, '$1 ~ /^otadata/ {gsub(/ /,"",$4); print $4}' "$csv")
+    app_off=$(awk -F, '$1 ~ /^app0/ {gsub(/ /,"",$4); print $4}' "$csv")
+    if [ -z "$ota_off" ] || [ -z "$app_off" ]; then
+        print_error "Could not read otadata/app0 offsets from $csv - not publishing"
+        exit 1
+    fi
     "$pio_py" "$esptool" --chip esp32s3 merge-bin -o "$factory_file" \
         --flash-mode dio --flash-freq 80m --flash-size 16MB \
-        0x0 "$pio_dir/bootloader.bin" 0x8000 "$pio_dir/partitions.bin" 0xe000 "$boot_app0" 0x10000 "$app_file"
-    # The app inside the image must be byte-identical to the update file
-    if ! cmp -s <(tail -c +65537 "$factory_file") "$app_file"; then
+        0x0 "$pio_dir/bootloader.bin" 0x8000 "$pio_dir/partitions.bin" "$ota_off" "$boot_app0" "$app_off" "$app_file"
+    # The app inside the image must be byte-identical to the update file, at app0's offset
+    if ! cmp -s <(tail -c +$(( app_off + 1 )) "$factory_file") "$app_file"; then
         print_error "App in $factory_file differs from $app_file - not publishing"
         exit 1
     fi

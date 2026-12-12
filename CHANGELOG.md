@@ -6,11 +6,25 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-12
 
+- **Web flasher: ETH-Elite installs boot again**: since the bigger NVS of 2026-12-08 the ETH-Elite
+  USB image still put the firmware at the old address (0x10000, now inside NVS), so a fresh install
+  from the web flasher did not start ("No bootable app partitions"). The image is now built with the
+  addresses from the partition table (boot selector 0x1E000, firmware 0x20000).
+- **USB flash keeps the settings**: PlatformIO wrote the boot selector at 0xE000, which is inside
+  our NVS (0x9000-0x1E000), so each USB upload wiped part of the saved settings (the active mode came
+  back OFF). It now goes to the otadata partition at 0x1E000.
+
 - **No more silent modem on busy talkgroups (all boards)**: after a few minutes of unbroken
   transmission (one caller after another on TG 91) the modem could keep "transmitting" without any
   audio until a mode switch. Frames now go to the modem only when it reports room in its DMR queue,
   as MMDVMHost does, instead of on a fixed 55 ms timer. Tested through the WorldNet: unbroken
   transmissions of over 6 minutes, audio all the way.
+- **Stuck modem is reset automatically**: the modem could still stop playing out audio after a
+  long busy stretch (the radio showed a full signal but no audio and no name, until a mode switch).
+  With the modem-paced feed this is now visible: it stops taking frames. When it takes fewer than
+  15 frames in 3 seconds while frames wait (normally about 50), the hotspot resets the modem's radio
+  chip the way a mode switch does and logs `[MODEM] TX stalled - ... resetting the modem`. At most
+  once every 10 seconds.
 
 - **Caller names: 2000 callers remembered (was 100)**: on a busy talkgroup every caller not in the
   small cache was looked up again - in the SQLite database on the SD card, or without SD card over
