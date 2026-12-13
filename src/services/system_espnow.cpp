@@ -118,7 +118,6 @@ void initEspNowDiscovery() {
 #define ESPNOW_MESH_CHANNEL  0      // 0 = follow current WiFi channel
 #define HEARTBEAT_INTERVAL   120000  // ms: node → coordinator announce interval
 
-#define ESPNOW_MAX_PEERS     6
 
 static UniversalMesh mesh;
 static bool          _meshReady = false;
@@ -128,30 +127,16 @@ static uint8_t  _coordinatorMac[6]   = {};
 static bool     _coordinatorFound    = false;
 static uint32_t _coordinatorLastSeen = 0;
 
-// Coordinator mode: track announcing nodes
-struct NodeEntry { uint8_t mac[6]; uint32_t lastSeen; };
-static NodeEntry _nodes[ESPNOW_MAX_PEERS] = {};
-static int       _nodeCount = 0;
+// Receiver: where the DMR frames come from (the sender hotspot), for the Mesh Status page
+static uint8_t  _dmrFromMac[6]   = {};
+static uint32_t _dmrFromRptId    = 0;
+static uint32_t _dmrFromLastSeen = 0;   // 0 = nothing received yet
 
 QueueHandle_t espnowDmrNetQueue  = nullptr;
 QueueHandle_t espnowPocsagQueue  = nullptr;
 QueueHandle_t espnowDmrUplinkQueue = nullptr;
 
 extern bool espnowPocsagEnabled;
-
-static void updateNodeEntry(const uint8_t* mac) {
-  for (int i = 0; i < _nodeCount; i++) {
-    if (memcmp(_nodes[i].mac, mac, 6) == 0) {
-      _nodes[i].lastSeen = millis();
-      return;
-    }
-  }
-  if (_nodeCount < ESPNOW_MAX_PEERS) {
-    memcpy(_nodes[_nodeCount].mac, mac, 6);
-    _nodes[_nodeCount].lastSeen = millis();
-    _nodeCount++;
-  }
-}
 
 // ── Mesh receive callback ──────────────────────────────────────────────────
 static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
@@ -190,6 +175,11 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
   if (packet->appId == MESH_APP_RAW) {
     if (!dmrServerEspNow || espnowDmrNetQueue == nullptr) return;
     if (packet->payloadLen < 1) return;
+    memcpy(_dmrFromMac, packet->srcMac, 6);
+    if (packet->payloadLen >= 15)   // DMRD: bytes 11-14 = repeater ID of the sending hotspot
+      _dmrFromRptId = ((uint32_t)packet->payload[11] << 24) | ((uint32_t)packet->payload[12] << 16) |
+                      ((uint32_t)packet->payload[13] << 8)  |  (uint32_t)packet->payload[14];
+    _dmrFromLastSeen = millis() | 1;
     EspNowDmrNetPacket pkt = {};
     pkt.type = ESPNOW_TYPE_DMR_NET;
     pkt.len  = packet->payloadLen;
@@ -228,18 +218,13 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
     xQueueSend(espnowPocsagQueue, &pkt, 0);
   }
 
-  else if (packet->appId == MESH_APP_HEARTBEAT) {
-    if (!espnowSenderEnabled) updateNodeEntry(packet->srcMac);
-  }
+  // Announces go to the coordinator; we only see one addressed to us or to everyone
   else if (packet->appId == MESH_APP_ANNOUNCE) {
-    if (!espnowSenderEnabled) {
-      updateNodeEntry(packet->srcMac);
-      if (espnowDebug && packet->payloadLen > 0) {
-        char name[65] = {};
-        int len = packet->payloadLen > 64 ? 64 : packet->payloadLen;
-        memcpy(name, packet->payload, len);
-        addLogMessage(String("[MESH] Node: ") + name);
-      }
+    if (espnowDebug && packet->payloadLen > 0) {
+      char name[65] = {};
+      int len = packet->payloadLen > 64 ? 64 : packet->payloadLen;
+      memcpy(name, packet->payload, len);
+      addLogMessage(String("[MESH] Node: ") + name);
     }
   }
 }
@@ -361,18 +346,17 @@ void espnowSendPocsagPacket(uint32_t ric, uint8_t functional, const String& mess
 #endif  // ESPNOW_SENDER
 
 // ── Mesh status JSON ─────────────────────────────────────────────────────────
-// Always compiled. [{mac, status}, ...] × ESPNOW_MAX_PEERS
-// Coordinator mode: shows announced nodes with last-seen.
-// Node mode: shows coordinator connection status.
+// Always compiled. [{mac, status}, ...]: the coordinator, plus on a receiver where its DMR comes from.
 String espnowGetPeerStatusJson() {
   #if ESPNOW_SENDER
-  // First line: the coordinator, in sender and receiver mode alike (the hotspot is always a mesh node;
-  // the coordinator is a separate device). Green = found, orange = still searching, grey = ESP-NOW off.
+  // The hotspot is always a mesh node; the coordinator (a separate device) keeps the list of nodes.
+  // Line 1: the coordinator. Green = found, orange = still searching, grey = UniversalMesh off.
+  // Line 2 (receiver only): where the DMR frames come from. Green = now, orange = earlier / nothing yet.
+  char mac[18];
   String json = "[";
   if (!_meshReady) {
     json += "{\"mac\":\"UniversalMesh off (sender and relays off)\",\"status\":\"none\"}";
   } else if (_coordinatorFound) {
-    char mac[18];
     snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
              _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
              _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
@@ -380,18 +364,19 @@ String espnowGetPeerStatusJson() {
   } else {
     json += "{\"mac\":\"searching for the coordinator\",\"status\":\"idle\"}";
   }
-  // Below it, in sender mode: nodes heard announcing themselves
-  for (int i = 0; i < ESPNOW_MAX_PEERS - 1; i++) {
-    json += ",";
-    if (espnowSenderEnabled && i < _nodeCount) {
-      char mac[18];
-      snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-               _nodes[i].mac[0], _nodes[i].mac[1], _nodes[i].mac[2],
-               _nodes[i].mac[3], _nodes[i].mac[4], _nodes[i].mac[5]);
-      bool recent = (millis() - _nodes[i].lastSeen) < 120000;
-      json += "{\"mac\":\"" + String(mac) + "\",\"status\":\"" + (recent ? "ok" : "idle") + "\"}";
+  if (_meshReady && dmrServerEspNow) {
+    if (_dmrFromLastSeen == 0) {
+      json += ",{\"mac\":\"DMR from: nothing received yet\",\"status\":\"idle\"}";
     } else {
-      json += "{\"mac\":\"\",\"status\":\"none\"}";
+      snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
+               _dmrFromMac[0], _dmrFromMac[1], _dmrFromMac[2],
+               _dmrFromMac[3], _dmrFromMac[4], _dmrFromMac[5]);
+      uint32_t ago = (millis() - _dmrFromLastSeen) / 1000;
+      String when = ago < 120 ? String(ago) + " s ago" : String(ago / 60) + " min ago";
+      String line = "DMR from " + String(mac);
+      if (_dmrFromRptId) line += " (ID " + String(_dmrFromRptId) + ")";
+      line += ", " + when;
+      json += ",{\"mac\":\"" + line + "\",\"status\":\"" + (ago < 10 ? "ok" : "idle") + "\"}";
     }
   }
   json += "]";

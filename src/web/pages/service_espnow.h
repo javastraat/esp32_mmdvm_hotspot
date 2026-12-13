@@ -13,7 +13,7 @@
  *
  * Three cards:
  *   1. Sender       — forward BrandMeister into the mesh (a node, not the coordinator), debug log
- *   2. Mesh Status  — live coordinator/node status dots (polls /api/espnow-peer-status)
+ *   2. Mesh Status  — live coordinator dot, plus where the DMR comes from on a receiver (polls /api/espnow-peer-status)
  *   3. Modes        — per-protocol forwarding toggles (DMR, POCSAG)
  *
  * No MAC address inputs — UniversalMesh auto-discovers peers via PING/PONG.
@@ -34,6 +34,7 @@ extern bool   espnowSenderEnabled;
 extern bool   espnowDebug;
 extern bool   espnowDmrEnabled;
 extern bool   espnowPocsagEnabled;
+extern bool   dmrServerEspNow;
 
 String getServiceEspnowPageHTML()
 {
@@ -67,7 +68,7 @@ String getServiceEspnowPageHTML()
   html += "<span class='metric-label'>Debug Logging:</span>";
   html += "<label class='switch'><input type='checkbox' id='en-debug'" + String(espnowDebug ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
-  html += "<p style='font-size:0.82em;color:#888;margin-top:4px;'>Logs node announce messages. Disable unless debugging.</p>";
+  html += "<p style='font-size:0.82em;color:#888;margin-top:4px;'>Logs announce messages addressed to this hotspot. Disable unless debugging.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveSender()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetSender()'>Reset to Default</button>";
@@ -77,10 +78,11 @@ String getServiceEspnowPageHTML()
   // ── Card 2: Mesh Status ───────────────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Mesh Status</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>First line: the mesh coordinator (a separate device). Green = found, orange = searching, grey = UniversalMesh off."
-          + String(espnowSenderEnabled ? " Below it: nodes heard announcing themselves." : "") + "</p>";
-  for (int i = 0; i < 6; i++) {
-    html += "<div class='metric'>";
+  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>The mesh coordinator (a separate device): green = found, orange = searching, grey = UniversalMesh off. "
+          "The coordinator keeps the list of nodes in the Wijk."
+          + String(dmrServerEspNow ? " Below it: where this hotspot's DMR comes from (green = now)." : "") + "</p>";
+  for (int i = 0; i < 2; i++) {
+    html += "<div class='metric' id='mesh-row-" + String(i) + "'" + String(i > 0 ? " style='display:none'" : "") + ">";
     html += "<span id='dot-" + String(i) + "' title='Loading...' style='display:inline-block;width:10px;height:10px;border-radius:50%;background:#ccc;margin-right:8px;vertical-align:middle;cursor:default;'></span>";
     html += "<span id='mac-label-" + String(i) + "' style='font-family:monospace;font-size:0.88em;color:#555;'>&mdash;</span>";
     html += "</div>";
@@ -202,10 +204,12 @@ String getServiceEspnowPageHTML()
   html += "};";
   html += "function updateDots(){";
   html += "fetch('/api/espnow-peer-status').then(function(r){return r.json();}).then(function(data){";
-  html += "  for(var i=0;i<6;i++){";
+  html += "  for(var i=0;i<2;i++){";
   html += "    var dot=document.getElementById('dot-'+i);";
   html += "    var lbl=document.getElementById('mac-label-'+i);";
+  html += "    var row=document.getElementById('mesh-row-'+i);";
   html += "    if(!dot||!lbl)continue;";
+  html += "    if(row)row.style.display=(i===0||data[i])?'':'none';";
   html += "    var entry=data[i]||{};";
   html += "    var s=entry.status||'none';";
   html += "    var cfg=DOT_CFG[s]||DOT_CFG.none;";
