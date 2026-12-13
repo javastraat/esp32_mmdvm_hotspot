@@ -42,7 +42,7 @@ void registerEspnowSettingsRoutes()
     saveSettings();
     addLogMessage("[MESH] Sender settings saved. Sender: " + String(espnowSenderEnabled ? "on" : "off") +
                   " Debug: " + String(espnowDebug ? "on" : "off"));
-    server.send(200, "text/plain", "ESP-NOW sender settings saved. Reboot to apply.");
+    server.send(200, "text/plain", "UniversalMesh sender settings saved. Reboot to apply.");
   });
 
   server.on("/api/reset-espnow-sender", HTTP_POST, []() {
@@ -50,7 +50,7 @@ void registerEspnowSettingsRoutes()
     espnowDebug         = ESPNOW_DEBUG;
     saveSettings();
     addLogMessage("[MESH] Sender settings reset to default");
-    server.send(200, "text/plain", "ESP-NOW sender settings reset to default. Reboot to apply.");
+    server.send(200, "text/plain", "UniversalMesh sender settings reset to default. Reboot to apply.");
   });
 
   // ── Protocol Modes ────────────────────────────────────────────────────────
@@ -63,17 +63,17 @@ void registerEspnowSettingsRoutes()
     espnowDmrEnabled    = (server.arg("dmr") == "1");
     espnowPocsagEnabled = (server.arg("pocsag") == "1");
     saveSettings();
-    addLogMessage("[ESP-NOW] Modes saved. DMR: " + String(espnowDmrEnabled ? "on" : "off") +
+    addLogMessage("[MESH] Modes saved. DMR: " + String(espnowDmrEnabled ? "on" : "off") +
                   " POCSAG: " + String(espnowPocsagEnabled ? "on" : "off"));
-    server.send(200, "text/plain", "ESP-NOW mode settings saved.");
+    server.send(200, "text/plain", "UniversalMesh mode settings saved.");
   });
 
   server.on("/api/reset-espnow-modes", HTTP_POST, []() {
     espnowDmrEnabled    = ESPNOW_DMR;
     espnowPocsagEnabled = ESPNOW_POCSAG;
     saveSettings();
-    addLogMessage("[ESP-NOW] Mode settings reset to default");
-    server.send(200, "text/plain", "ESP-NOW mode settings reset to default.");
+    addLogMessage("[MESH] Mode settings reset to default");
+    server.send(200, "text/plain", "UniversalMesh mode settings reset to default.");
   });
 
   // ── Mesh status ───────────────────────────────────────────────────────────

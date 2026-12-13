@@ -219,7 +219,7 @@ void dapnetTask(void* parameter)
     // ESP-NOW relay mode: skip DAPNET TCP entirely, drain ESP-NOW POCSAG queue
     // The source (server or ESP-NOW) is fixed at boot: the ESP-NOW receiver only starts at boot.
     if (pocsagServerEspNow) {
-        addLogMessage("[DAPNET Task] ESP-NOW relay mode — skipping DAPNET server, receiving via ESP-NOW");
+        addLogMessage("[DAPNET Task] UniversalMesh mode — skipping DAPNET server, receiving pages from the mesh");
         publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"espnow_relay_ready\"}");
         for (;;) {
             dapnetLoggedIn = dapnetWanted();
@@ -229,7 +229,7 @@ void dapnetTask(void* parameter)
                     if (pkt.type == ESPNOW_TYPE_POCSAG && dapnetLoggedIn) {   // DAPNET off: drop
                         pkt.message[POCSAG_MSG_MAX_LEN] = '\0';
                         String msg = String(pkt.message);
-                        addLogMessage("[DAPNET Task] ESP-NOW page RIC=" + String(pkt.ric) +
+                        addLogMessage("[DAPNET Task] Mesh page RIC=" + String(pkt.ric) +
                                       " func=" + String(pkt.functional) + " msg=" + msg);
                         queuePocsagMessage(pkt.ric, msg, pkt.functional);
                         addToMessageHistory(pkt.ric, pkt.functional, msg);

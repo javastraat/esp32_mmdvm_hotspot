@@ -1212,7 +1212,7 @@ void setup()
   }
   if (espnowSenderEnabled || dmrServerEspNow || pocsagServerEspNow)
   {
-    addLogMessage("[Setup] ESP-NOW enabled (sender=" +
+    addLogMessage("[Setup] UniversalMesh enabled (sender=" +
                   String(espnowSenderEnabled ? "yes" : "no") +
                   " dmr-relay=" + String(dmrServerEspNow ? "yes" : "no") +
                   " pocsag-relay=" + String(pocsagServerEspNow ? "yes" : "no") + ")");

@@ -399,7 +399,7 @@ static bool netConnected() {
 static bool sendNetShortCall(uint8_t slot, uint32_t dst, bool group) {
   if (!netConnected()) {
     addLogMessage("[DMR] Network call refused: not connected to a network" +
-                  String(dmrServerEspNow ? " (ESP-NOW relay)" : ""));
+                  String(dmrServerEspNow ? " (via UniversalMesh)" : ""));
     return false;
   }
   if (shortCallCount >= sizeof(shortCallQueue) / sizeof(shortCallQueue[0])) return false;
@@ -495,7 +495,7 @@ static void startRfToNet(uint8_t slot) {
   rfNetData = false;
   rfLastBer = -1.0f;
   addLogMessage("[DMR] RF→Net: " + String(rfCallSrc[slot]) + "→" + (rfCallGroup[slot] ? "TG" : "") +
-                String(rfCallDst[slot]) + " slot=" + String(slot) + (dmrServerEspNow ? " (via ESP-NOW relay)" : ""));
+                String(rfCallDst[slot]) + " slot=" + String(slot) + (dmrServerEspNow ? " (via UniversalMesh)" : ""));
   publishMqtt(mqttDmrTaskTopic.c_str(),
               ("{\"event\":\"rf2net\",\"src\":" + String(rfCallSrc[slot]) +
                ",\"dst\":" + String(rfCallDst[slot]) + ",\"slot\":" + String(slot) +
@@ -1446,7 +1446,7 @@ static void forwardRelayUplink() {
       upSrc = ((uint32_t)ep.data[5] << 16) | ((uint32_t)ep.data[6] << 8) | ep.data[7];
       upDst = ((uint32_t)ep.data[8] << 16) | ((uint32_t)ep.data[9] << 8) | ep.data[10];
       addLogMessage("[DMR] Relay→Net: " + String(upSrc) + "→" + ((ep.data[15] & 0x40) ? "" : "TG") +
-                    String(upDst) + " slot=" + String((ep.data[15] & 0x80) ? 2 : 1) + " (ESP-NOW node)");
+                    String(upDst) + " slot=" + String((ep.data[15] & 0x80) ? 2 : 1) + " (UniversalMesh node)");
     }
     frames++;
     if ((ep.data[15] & 0x30) == 0x20 && (ep.data[15] & 0x0F) == DMR_DT_TERMINATOR_WITH_LC)
@@ -1900,9 +1900,9 @@ void dmrTask(void *parameter)
     // handleDMRNetwork() → processDMRDPacket() on every loop iteration.
     // WiFi driver must be up for ESP-NOW (handled by initEspNow()), but we
     // do not need a routed internet connection.
-    addLogMessage("[DMR Task] ESP-NOW relay mode — BrandMeister disabled, receiving via ESP-NOW");
+    addLogMessage("[DMR Task] UniversalMesh mode — BrandMeister disabled, receiving DMR from the mesh");
     publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"espnow_relay_ready\"}");
-    dmrLoginStatus = "ESP-NOW Relay";
+    dmrLoginStatus = "UniversalMesh";
   }
   else
   {

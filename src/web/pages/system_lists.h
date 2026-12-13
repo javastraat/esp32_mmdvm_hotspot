@@ -59,7 +59,7 @@ String getSystemListsPageHTML()
 <h3>DMR during downloads</h3>
 <div class='metric'><span class='metric-label'>Pause DMR during list downloads:</span><label class='switch'><input type='checkbox' id='l-pause' onchange='lPause(this.checked)'><span class='slider'></span></label></div>
 <div class='metric'><span class='metric-label'>DMR right now:</span><span class='metric-value' id='l-paused'>-</span></div>
-<p style='font-size:0.85em;opacity:0.8;'>On: the hotspot logs out of the DMR network before the first download and logs in again a few seconds after the last one (at most 3 minutes). Calls are missed during that time, but the download has the memory and the network to itself. Off by default. Not used with ESP-NOW or when another mode is active.</p>
+<p style='font-size:0.85em;opacity:0.8;'>On: the hotspot logs out of the DMR network before the first download and logs in again a few seconds after the last one (at most 3 minutes). Calls are missed during that time, but the download has the memory and the network to itself. Off by default. Not used with UniversalMesh as the DMR source or when another mode is active.</p>
 </div>
 <script>
 function le(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}

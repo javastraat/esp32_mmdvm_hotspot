@@ -97,7 +97,7 @@ String getSetupPageHTML()
             "this hotspot is already set up. Save &amp; Reboot switches DMR to BrandMeister, uses one frequency "
             "for receive and transmit (simplex) and applies the board preset you pick.";
     if (dmrServerEspNow)
-      html += "<br><b>DMR now comes from the ESP-NOW relay</b>: saving here switches it back to BrandMeister.";
+      html += "<br><b>DMR now comes from UniversalMesh</b>: saving here switches it back to BrandMeister.";
     if (dmrRxFreq != dmrTxFreq)
       html += "<br><b>Receive and transmit frequency differ now</b>: saving here sets both to one frequency.";
     html += "</div>";

@@ -74,7 +74,7 @@ String getModeDmrPageHTML()
   html += "<input type='radio' name='dmr_source' value='brandmeister'" + String(!dmrServerEspNow ? " checked" : "") + " onchange='updateSourceMode()'> BrandMeister";
   html += "</label>";
   html += "<label style='cursor:pointer;'>";
-  html += "<input type='radio' name='dmr_source' value='espnow'" + String(dmrServerEspNow ? " checked" : "") + " onchange='updateSourceMode()'> ESP-NOW Relay";
+  html += "<input type='radio' name='dmr_source' value='espnow'" + String(dmrServerEspNow ? " checked" : "") + " onchange='updateSourceMode()'> UniversalMesh";
   html += "</label>";
   html += "</div>";
   dmrHostDirRequest();                       // loads the downloaded list in the background (next page load)
@@ -279,7 +279,7 @@ String getModeDmrPageHTML()
   html += "  var body = 'source=' + source + '&rxfreq=' + rxfreq + '&txfreq=' + txfreq + '&colorcode=' + colorcode + '&rfpower=' + rfpower;\n";
   html += "  var confirmMsg;\n";
   html += "  if (source === 'espnow') {\n";
-  html += "    confirmMsg = 'Save DMR network settings?<br><br>Source: ESP-NOW Relay';\n";
+  html += "    confirmMsg = 'Save DMR network settings?<br><br>Source: UniversalMesh';\n";
   html += "  } else {\n";
   html += "    var server = document.getElementById('serverInput').value;\n";
   html += "    var password = document.querySelector('[name=dmr_password]').value;\n";

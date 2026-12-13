@@ -157,7 +157,7 @@ void registerModeRoutes() {
           extern bool dmrServerEspNow;
           extern String dmrServer;
           String net = dmrXlxActive() ? dmrXlxLabel() : dmrServer;
-          if (dmrServerEspNow)           { state = "ESP-NOW relay"; level = "ok"; }
+          if (dmrServerEspNow)           { state = "via UniversalMesh"; level = "ok"; }
           else if (dmrLoggedIn)          { state = "connected to " + net; level = "ok"; }
           else if (dmrAuthRefused())     { state = "WRONG PASSWORD (" + net + ")"; level = "bad"; }
           else                           { state = "connecting to " + net + "..."; }

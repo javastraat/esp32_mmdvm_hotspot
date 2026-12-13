@@ -90,7 +90,7 @@ String getServiceDapnetPageHTML()
     html += "<input type='radio' name='dapnet_source' value='server'" + String(!pocsagServerEspNow ? " checked" : "") + " onchange='updateDapnetSource()'> DAPNET Server";
     html += "</label>";
     html += "<label style='cursor:pointer;'>";
-    html += "<input type='radio' name='dapnet_source' value='espnow'" + String(pocsagServerEspNow ? " checked" : "") + " onchange='updateDapnetSource()'> ESP-NOW Relay";
+    html += "<input type='radio' name='dapnet_source' value='espnow'" + String(pocsagServerEspNow ? " checked" : "") + " onchange='updateDapnetSource()'> UniversalMesh";
     html += "</label>";
     html += "</div>";
 

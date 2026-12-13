@@ -62,11 +62,11 @@ static void espnowDiscoveryTask(void* param) {
   }
   WiFiUDP udp;
   if (!udp.begin(ESPNOW_DISCOVERY_PORT)) {
-    addLogMessage("[ESP-NOW] Discovery: failed to bind UDP port " + String(ESPNOW_DISCOVERY_PORT));
+    addLogMessage("[MESH] Discovery: failed to bind UDP port " + String(ESPNOW_DISCOVERY_PORT));
     vTaskDelete(nullptr);
     return;
   }
-  addLogMessage("[ESP-NOW] Discovery responder on UDP port " + String(ESPNOW_DISCOVERY_PORT));
+  addLogMessage("[MESH] Discovery responder on UDP port " + String(ESPNOW_DISCOVERY_PORT));
   for (;;) {
     int len = udp.parsePacket();
     if (len > 0) {
@@ -84,7 +84,7 @@ static void espnowDiscoveryTask(void* param) {
         udp.beginPacket(udp.remoteIP(), udp.remotePort());
         udp.write((const uint8_t*)resp.c_str(), resp.length());
         udp.endPacket();
-        addLogMessage("[ESP-NOW] Discovery: replied to " + udp.remoteIP().toString()
+        addLogMessage("[MESH] Discovery: replied to " + udp.remoteIP().toString()
                     + " (" + name + ")");
       }
     }
@@ -283,6 +283,18 @@ static void espnowMeshTask(void* param) {
     mesh.update();
     unsigned long now = millis();
 
+    // The library can catch the coordinator's PONG itself: take its result over, once
+    if (!_coordinatorFound && mesh.isCoordinatorFound()) {
+      mesh.getCoordinatorMac(_coordinatorMac);
+      _coordinatorFound    = true;
+      _coordinatorLastSeen = now;
+      char mac[18];
+      snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
+               _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
+               _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
+      addLogMessage(String("[MESH] Coordinator found: ") + mac);
+    }
+
     // All nodes (sender and receiver) announce themselves once coordinator is known
     if (_coordinatorFound && now - lastHeartbeat >= HEARTBEAT_INTERVAL) {
       lastHeartbeat = now;
@@ -354,37 +366,32 @@ void espnowSendPocsagPacket(uint32_t ric, uint8_t functional, const String& mess
 // Node mode: shows coordinator connection status.
 String espnowGetPeerStatusJson() {
   #if ESPNOW_SENDER
+  // First line: the coordinator, in sender and receiver mode alike (the hotspot is always a mesh node;
+  // the coordinator is a separate device). Green = found, orange = still searching, grey = ESP-NOW off.
   String json = "[";
-  if (espnowSenderEnabled) {
-    // Add coordinator (this device) MAC as first entry
-    String myMac = WiFi.macAddress();
-    json += "{\"mac\":\"" + myMac + "\",\"status\":\"coordinator\"}";
-    for (int i = 0; i < ESPNOW_MAX_PEERS - 1; i++) {
-      json += ",";
-      if (i < _nodeCount) {
-        char mac[18];
-        snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-                 _nodes[i].mac[0], _nodes[i].mac[1], _nodes[i].mac[2],
-                 _nodes[i].mac[3], _nodes[i].mac[4], _nodes[i].mac[5]);
-        bool recent = (millis() - _nodes[i].lastSeen) < 120000;
-        json += "{\"mac\":\"" + String(mac) + "\",\"status\":\"" + (recent ? "ok" : "idle") + "\"}";
-      } else {
-        json += "{\"mac\":\"\",\"status\":\"none\"}";
-      }
-    }
+  if (!_meshReady) {
+    json += "{\"mac\":\"UniversalMesh off (sender and relays off)\",\"status\":\"none\"}";
+  } else if (_coordinatorFound) {
+    char mac[18];
+    snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
+             _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
+             _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
+    json += "{\"mac\":\"coordinator " + String(mac) + "\",\"status\":\"ok\"}";
   } else {
-    if (_coordinatorFound) {
+    json += "{\"mac\":\"searching for the coordinator\",\"status\":\"idle\"}";
+  }
+  // Below it, in sender mode: nodes heard announcing themselves
+  for (int i = 0; i < ESPNOW_MAX_PEERS - 1; i++) {
+    json += ",";
+    if (espnowSenderEnabled && i < _nodeCount) {
       char mac[18];
       snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-               _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
-               _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
-      bool recent = (millis() - _coordinatorLastSeen) < 120000;
+               _nodes[i].mac[0], _nodes[i].mac[1], _nodes[i].mac[2],
+               _nodes[i].mac[3], _nodes[i].mac[4], _nodes[i].mac[5]);
+      bool recent = (millis() - _nodes[i].lastSeen) < 120000;
       json += "{\"mac\":\"" + String(mac) + "\",\"status\":\"" + (recent ? "ok" : "idle") + "\"}";
     } else {
-      json += "{\"mac\":\"searching\",\"status\":\"idle\"}";
-    }
-    for (int i = 1; i < ESPNOW_MAX_PEERS; i++) {
-      json += ",{\"mac\":\"\",\"status\":\"none\"}";
+      json += "{\"mac\":\"\",\"status\":\"none\"}";
     }
   }
   json += "]";

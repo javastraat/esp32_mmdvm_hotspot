@@ -12,7 +12,7 @@
  * service_espnow.h - ESP-NOW / UniversalMesh Configuration Page
  *
  * Three cards:
- *   1. Sender       — enable coordinator mode, debug log
+ *   1. Sender       — forward BrandMeister into the mesh (a node, not the coordinator), debug log
  *   2. Mesh Status  — live coordinator/node status dots (polls /api/espnow-peer-status)
  *   3. Modes        — per-protocol forwarding toggles (DMR, POCSAG)
  *
@@ -42,23 +42,25 @@ String getServiceEspnowPageHTML()
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";
   html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'>";
-  html += "<title>ESP-NOW Configuration</title>";
+  html += "<title>UniversalMesh</title>";
   html += getSharedStyles();
   html += "</head><body>";
   html += getNavigation("service-espnow");
 
   html += "<div class='container'>";
-  html += "<h1>ESP-NOW / UniversalMesh</h1>";
-  html += "<p>Bridge DMR and POCSAG frames to nearby ESP32 nodes over ESP-NOW. ";
-  html += "Nodes are discovered automatically via mesh PING/PONG — no MAC addresses to configure.</p>";
+  html += "<h1>UniversalMesh</h1>";
+  html += "<p>Share DMR and POCSAG with other hotspots through the UniversalMesh network: over ESP-NOW (2.4 GHz) "
+          "within your Wijk, to other Wijks through a LoRa WTW gateway. The hotspot is a mesh node and finds the "
+          "coordinator (a separate device) by itself - no MAC addresses to configure.</p>";
   html += "<div class='admin-grid'>";
 
   // ── Card 1: Sender / Coordinator ─────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Sender</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>When enabled, this device acts as the mesh <strong>coordinator</strong> and forwards frames to all discovered nodes. WiFi must be up.</p>";
+  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>On: this hotspot forwards its BrandMeister traffic into the mesh, "
+          "for hotspots that use UniversalMesh as their DMR source. It stays a mesh node; the coordinator is a separate device. WiFi must be up.</p>";
   html += "<div class='metric'>";
-  html += "<span class='metric-label'>Enable Sender:</span>";
+  html += "<span class='metric-label'>Forward BrandMeister to the mesh:</span>";
   html += "<label class='switch'><input type='checkbox' id='en-sender'" + String(espnowSenderEnabled ? " checked" : "") + " onchange='syncSender()'><span class='slider'></span></label>";
   html += "</div>";
   html += "<div class='metric'>";
@@ -75,11 +77,8 @@ String getServiceEspnowPageHTML()
   // ── Card 2: Mesh Status ───────────────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Mesh Status</h3>";
-  if (espnowSenderEnabled) {
-    html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Coordinator mode: nodes that have announced themselves. Green = seen within 2 min.</p>";
-  } else {
-    html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Node mode: coordinator connection. Green = coordinator seen within 2 min. Orange = searching.</p>";
-  }
+  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>First line: the mesh coordinator (a separate device). Green = found, orange = searching, grey = UniversalMesh off."
+          + String(espnowSenderEnabled ? " Below it: nodes heard announcing themselves." : "") + "</p>";
   for (int i = 0; i < 6; i++) {
     html += "<div class='metric'>";
     html += "<span id='dot-" + String(i) + "' title='Loading...' style='display:inline-block;width:10px;height:10px;border-radius:50%;background:#ccc;margin-right:8px;vertical-align:middle;cursor:default;'></span>";
@@ -112,7 +111,7 @@ String getServiceEspnowPageHTML()
 
   html += "<div class='info' style='margin-top:20px'>";
   html += "<strong>Note:</strong> Sender and Mode settings take effect at next boot. ";
-  html += "To use this device as a receiver node, select <em>ESP-NOW</em> as the DMR server source in DMR settings — ";
+  html += "To use this device as a receiver, choose <em>UniversalMesh</em> as the DMR source on the DMR page (and/or as the source on the DAPNET page) — ";
   html += "it will automatically find the coordinator via mesh PING.";
   html += "</div>";
 
@@ -196,7 +195,7 @@ String getServiceEspnowPageHTML()
 
   // Mesh status dots — polls /api/espnow-peer-status every 5 s
   html += "var DOT_CFG={";
-  html += "  ok:{color:'#4CAF50',tip:'Active — seen within 2 minutes'},";
+  html += "  ok:{color:'#4CAF50',tip:'Found / active'},";
   html += "  idle:{color:'#FF9800',tip:'Not seen recently or still searching'},";
   html += "  fail:{color:'#f44336',tip:'Connection lost'},";
   html += "  none:{color:'#ccc',tip:'No peer'}";

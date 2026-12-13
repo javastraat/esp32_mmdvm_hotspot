@@ -190,7 +190,7 @@ void registerDmrSettingsRoutes()
     dmrServerEspNow = espnow;
 
     saveSettings();
-    String src = espnow ? "ESP-NOW Relay" : dmrServer;
+    String src = espnow ? "UniversalMesh" : dmrServer;
     if (!espnow) src += ":" + String(dmrPort);
     addLogMessage("[Settings] DMR network updated: " + src + " CC=" + String(dmrColorCode));
     // Apply now instead of after a restart (idea from fernandofatech's CE fork, CE commit 155b844):
