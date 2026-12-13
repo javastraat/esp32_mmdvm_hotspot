@@ -195,7 +195,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 ### Building from source
 
 - **PlatformIO** (pinned core and libraries, see [platformio.ini](platformio.ini)): `pio run -e eth-elite`, `pio run -e tdisplay-s3`, `pio run -e tft-commercial`, or `pio run -e s3-oled-16mb` / `s3-oled-8mb`; add `-t upload` to flash over USB.
-- **Arduino IDE / arduino-cli:** the ETH-Elite build; board definitions are in [boards/](boards/).
+- **Arduino IDE / arduino-cli:** the ETH-Elite build; board definitions are in [boards/](boards/). Install [UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO once as a library (the folder `lib/UniversalMesh` of commit `4759453`, the same version as in platformio.ini) and add `-DUM_DEBUG_MODE=0` to the compiler flags; PlatformIO and `build-firmware.sh` fetch it themselves.
 - **Release builds** (maintainers): `./build-firmware.sh [normal|beta|both] [--no-push] [--no-commit] [--no-tft]` builds the update files and USB images, checks the board markers and updates the version files and the web flasher manifests.
 
 

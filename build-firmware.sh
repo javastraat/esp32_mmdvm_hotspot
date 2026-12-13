@@ -50,6 +50,15 @@ BUILD_DIR="build/esp32.esp32.mmdvm"
 
 BINARY_NAME="esp32_mmdvm_hotspot.ino.bin"
 
+# UniversalMesh by PD8JO, for the arduino-cli build: cloned once into a cache folder and checked out at a
+# pinned commit. Keep UM_COMMIT the same as the UniversalMesh line in lib_deps in platformio.ini (the
+# PlatformIO builds fetch it themselves). Override the folder with UM_CACHE_DIR=...
+UM_REPO="https://github.com/johestephan/UniversalMesh.git"
+UM_COMMIT="4759453b43d00e79f516a9b5613650576045a10a"
+UM_CACHE_DIR="${UM_CACHE_DIR:-$HOME/.cache/esp32_mmdvm_hotspot/UniversalMesh}"
+# UM_DEBUG_MODE=0: UniversalMesh v2 prints debug output to Serial by default (our log console)
+UM_BUILD_FLAGS="-DUM_DEBUG_MODE=0"
+
 # Function to print colored output
 print_info() {
     echo -e "${BLUE}[INFO]${NC} $1"
@@ -125,13 +134,34 @@ clean_build() {
     print_success "Build directory cleaned"
 }
 
+# Function to fetch UniversalMesh at the pinned commit (once; later runs only check the commit)
+fetch_universalmesh() {
+    if ! grep -q "UniversalMesh.git#$UM_COMMIT" platformio.ini; then
+        print_error "UM_COMMIT in build-firmware.sh differs from the UniversalMesh pin in platformio.ini"
+        exit 1
+    fi
+    if [ ! -d "$UM_CACHE_DIR/.git" ]; then
+        print_info "Fetching UniversalMesh into $UM_CACHE_DIR..."
+        mkdir -p "$(dirname "$UM_CACHE_DIR")"
+        git clone --quiet "$UM_REPO" "$UM_CACHE_DIR"
+    fi
+    if [ "$(git -C "$UM_CACHE_DIR" rev-parse HEAD)" != "$UM_COMMIT" ]; then
+        git -C "$UM_CACHE_DIR" cat-file -e "$UM_COMMIT^{commit}" 2>/dev/null || git -C "$UM_CACHE_DIR" fetch --quiet origin
+        git -C "$UM_CACHE_DIR" checkout --quiet "$UM_COMMIT"
+    fi
+    print_info "UniversalMesh at ${UM_COMMIT:0:7}"
+}
+
 # Function to compile firmware
 compile_firmware() {
     print_info "Compiling firmware..."
     # Build date = this build: arduino-cli compiles build_info.cpp again only when its content or an
     # include changed (touch is not enough), so write the stamp it includes (src/system/build_info.h)
     echo "// $(date '+%Y-%m-%d %H:%M:%S') - written by build-firmware.sh, not in git" > src/system/build_stamp.h
-    arduino-cli compile --fqbn "$FQBN" . --export-binaries --verbose
+    fetch_universalmesh
+    arduino-cli compile --fqbn "$FQBN" . --export-binaries --verbose \
+        --library "$UM_CACHE_DIR/lib/UniversalMesh" \
+        --build-property "compiler.cpp.extra_flags=$UM_BUILD_FLAGS"
     print_success "Compilation completed"
 }
 
