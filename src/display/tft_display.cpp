@@ -370,16 +370,26 @@ static int pollButton(Button &b) {
 
 // Custom boot logo: the same /bootlogo.bin as the OLED (LittleFS, 128x64, 1 bit per pixel, MSB first,
 // row by row, 1024 bytes; chosen with the monitor icon in the file browser). Drawn 2x (256x128).
-static uint8_t bootLogo[1024];
-static int     bootLogoState = -1;          // -1 = not checked yet, 0 = none, 1 = loaded
+// Only needed on the boot screen: PSRAM (heap without PSRAM), freed by freeBootLogos() after it. It used to
+// be a static array that kept 1 KB of internal RAM for good.
+static const size_t BOOT_LOGO_BYTES = 1024;
+static uint8_t *bootLogo = nullptr;
+static int      bootLogoState = -1;          // -1 = not checked yet, 0 = none, 1 = loaded
 
 static bool loadBootLogo() {
   if (bootLogoState < 0) {
     bootLogoState = 0;
     File f = LittleFS.open("/bootlogo.bin", "r");
-    if (f && f.size() == sizeof(bootLogo) && f.read(bootLogo, sizeof(bootLogo)) == sizeof(bootLogo)) {
-      bootLogoState = 1;
-      addLogMessage("[TFT Task] Custom boot logo loaded from LittleFS");
+    if (f && f.size() == BOOT_LOGO_BYTES) {
+      bootLogo = (uint8_t *)ps_malloc(BOOT_LOGO_BYTES);
+      if (!bootLogo) bootLogo = (uint8_t *)malloc(BOOT_LOGO_BYTES);
+      if (bootLogo && f.read(bootLogo, BOOT_LOGO_BYTES) == BOOT_LOGO_BYTES) {
+        bootLogoState = 1;
+        addLogMessage("[TFT Task] Custom boot logo loaded from LittleFS");
+      } else {
+        free(bootLogo);
+        bootLogo = nullptr;
+      }
     }
     if (f) f.close();
   }
@@ -461,6 +471,17 @@ static void drawBootScreen(const char *line) {
   flush();
 }
 
+// The boot screen is over: both logos are never drawn again (they load again if it ever is)
+static void freeBootLogos() {
+  free(bootLogo);
+  bootLogo = nullptr;
+  bootLogoState = -1;
+  free(tftLogo);
+  tftLogo = nullptr;
+  tftLogoLen = 0;
+  tftLogoState = -1;
+}
+
 static void drawRecoveryScreen(const char *l1, const char *l2, const char *l3) {
   g->fillScreen(RGB565(60, 0, 0));
   centerText("=== RECOVERY ===", 20, 2, RGB565_WHITE);
@@ -504,6 +525,7 @@ static void bootScreenWithRecovery() {
     }
     vTaskDelay(pdMS_TO_TICKS(20));
   }
+  freeBootLogos();
 }
 
 // State badge centred in the top bar (Pi-Star style). Returns its left x.

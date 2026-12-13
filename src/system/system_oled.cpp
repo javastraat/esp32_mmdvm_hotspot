@@ -28,6 +28,7 @@ volatile bool firmwareReadyMessageActive = false;
 #include "src/mmdvm/mmdvm_dapnet.h"
 #include <WiFi.h>
 #include <LittleFS.h>
+#include <esp_heap_caps.h>
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_SH110X.h>
@@ -638,17 +639,25 @@ void oledTask(void *parameter)
 
   // Display boot logo — use custom /bootlogo.bin from LittleFS if present (1024 bytes, 128×64 1bpp)
   oledClear();
-  static uint8_t customLogo[LOGO_WIDTH * LOGO_HEIGHT / 8]; // 1024 bytes on stack
+  // 1 KB, only needed during the logo window: PSRAM (heap without PSRAM), freed after the window.
+  // It used to be a static array that kept 1 KB of internal RAM for good.
+  const size_t LOGO_BYTES = LOGO_WIDTH * LOGO_HEIGHT / 8;
+  uint8_t *customLogo = nullptr;
   bool usedCustom = false;
   File lf = LittleFS.open("/bootlogo.bin", "r");
-  if (lf && lf.size() == sizeof(customLogo)) {
-    lf.read(customLogo, sizeof(customLogo));
+  if (lf && lf.size() == LOGO_BYTES) {
+    customLogo = (uint8_t *)heap_caps_malloc(LOGO_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!customLogo) customLogo = (uint8_t *)malloc(LOGO_BYTES);
+  }
+  if (customLogo && lf.read(customLogo, LOGO_BYTES) == LOGO_BYTES) {
     lf.close();
     display->drawBitmap(0, 0, customLogo, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
     usedCustom = true;
     addLogMessage("[OLED Task] Custom boot logo loaded from LittleFS");
   } else {
     if (lf) lf.close();
+    free(customLogo);
+    customLogo = nullptr;
     display->drawBitmap(0, 0, logo_bmp, LOGO_WIDTH, LOGO_HEIGHT, SSD1306_WHITE);
   }
   oledShow();
@@ -731,6 +740,8 @@ void oledTask(void *parameter)
       vTaskDelay(SLICE);
     }
   }
+  free(customLogo);                                // logo window over: never drawn again
+  customLogo = nullptr;
 
   // Credits screen after the (possibly custom) boot logo
   {
