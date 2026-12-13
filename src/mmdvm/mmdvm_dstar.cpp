@@ -238,15 +238,24 @@ static const char *DCS_HTML =
     "<table border=\"0\" width=\"95%\"><tr><td width=\"4%\"><img border=\"0\" src=hotspot.jpg></td>"
     "<td width=\"96%\"><font size=\"2\"><b>HOTSPOT</b> ESP32 MMDVM Hotspot CE</font></td></tr></table>";
 
+// The two bigger packet buffers live in PSRAM (allocated on first use, kept): about 1.1 KB less
+// internal RAM than the static arrays of the CE version. Only the D-Star task touches them.
+static uint8_t *psBuf(size_t n) {
+  void *b = heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return (uint8_t *)(b ? b : malloc(n));           // boards without PSRAM
+}
+
 static void sendConnect() {
   if (proto == DSP_DEXTRA) {
     uint8_t p[DEXTRA_CONNECT_LEN];
     dextraBuildConnect(p, myCall, dstarSettings.module, dstarSettings.reflModule);
     sendPacket(p, sizeof(p));
   } else {
-    static uint8_t p[DCS_CONNECT_LEN];             // 519 bytes: not on the task stack
+    static uint8_t *p = nullptr;                   // 519 bytes: not on the task stack
+    if (!p) p = psBuf(DCS_CONNECT_LEN);
+    if (!p) return;
     dcsBuildConnect(p, myCall, dstarSettings.module, protoRefl, dstarSettings.reflModule, DCS_HTML);
-    sendPacket(p, sizeof(p));
+    sendPacket(p, DCS_CONNECT_LEN);
   }
   lastConnectMs = millis();
 }
@@ -929,11 +938,14 @@ static void dstarLoop(unsigned long now) {
   playbackLoop(now, rfActive || netActive);
 
   if (!udpOpen) return;
+  static const size_t RX_LEN = 600;
+  static uint8_t *buf = nullptr;
+  if (!buf) buf = psBuf(RX_LEN);
+  if (!buf) return;
   for (int guard = 0; guard < 16; guard++) {
     int size = udp.parsePacket();
     if (size <= 0) break;
-    static uint8_t buf[600];
-    int len = udp.read(buf, sizeof(buf));
+    int len = udp.read(buf, RX_LEN);
     if (udp.remoteIP() != reflIp) continue;        // only the reflector we linked
     dstarStats.pktIn++;
     lastReflRxMs = now;
