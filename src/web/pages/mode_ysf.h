@@ -33,13 +33,13 @@ String getModeYsfPageHTML()
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";
   html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'>";
-  html += "<title>YSF Configuration</title>";
+  html += "<title>YSF / C4FM Configuration</title>";
   html += getSharedStyles();
   html += "</head><body>";
   html += getNavigation("mode-ysf");
 
   html += "<div class='container'>";
-  html += "<h1>YSF/Fusion Configuration</h1>";
+  html += "<h1>YSF / C4FM Configuration</h1>";
   html += "<div id='y-msg' class='info' style='display:none;margin-bottom:15px;'></div>";
   html += "<p>Yaesu System Fusion (C4FM) through a YSF reflector. One mode is active at a time: switching between DMR and YSF needs no reboot.</p>";
   html += "<div class='admin-grid'>";

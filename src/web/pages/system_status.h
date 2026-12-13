@@ -310,7 +310,7 @@ String getSystemStatusPageHTML()
   bool hasMode = false;
   if (modeDmrEnabled) { modesBadges += "<span class='mode-badge'>DMR</span>"; hasMode = true; }
   if (modeDstarEnabled) { modesBadges += "<span class='mode-badge'>D-STAR</span>"; hasMode = true; }
-  if (modeYsfEnabled) { modesBadges += "<span class='mode-badge'>YSF</span>"; hasMode = true; }
+  if (modeYsfEnabled) { modesBadges += "<span class='mode-badge'>YSF / C4FM</span>"; hasMode = true; }
   if (modeP25Enabled) { modesBadges += "<span class='mode-badge'>P25</span>"; hasMode = true; }
   if (modeNxdnEnabled) { modesBadges += "<span class='mode-badge'>NXDN</span>"; hasMode = true; }
   if (modeM17Enabled) { modesBadges += "<span class='mode-badge'>M17</span>"; hasMode = true; }

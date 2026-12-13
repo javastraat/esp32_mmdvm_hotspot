@@ -163,7 +163,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<div class='feature' style='text-align:center;padding:30px 20px;'>";
     html += "<div style='font-size:2.4em;margin-bottom:12px;'>&#128263;</div>";
     html += "<h3 style='margin-top:0;color:var(--text-secondary);'>No Mode Enabled</h3>";
-    html += "<p style='color:var(--text-secondary);margin-bottom:20px;'>Enable at least one digital voice mode &mdash; DMR, D-STAR, YSF, P25, or NXDN &mdash; or POCSAG / DAPNET to see live activity here.</p>";
+    html += "<p style='color:var(--text-secondary);margin-bottom:20px;'>Enable at least one digital voice mode &mdash; DMR, D-STAR, YSF / C4FM, P25, or NXDN &mdash; or POCSAG / DAPNET to see live activity here.</p>";
     html += "<button onclick=\"setTimeout(function(){document.getElementById('menuDropdown').classList.add('active');var s=document.querySelectorAll('.dropdown-submenu');s.forEach(function(e){e.classList.remove('active');});for(var i=0;i<s.length;i++){var sp=s[i].querySelector('span');if(sp&&sp.textContent.indexOf('Mode')>=0){s[i].classList.add('active');break;}}},0)\" style='padding:8px 22px;background:#007bff;color:#fff;border:none;border-radius:6px;font-size:0.95em;cursor:pointer;'>Go to Mode Settings</button>";
     html += "</div>";
   }
