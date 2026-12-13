@@ -20,6 +20,8 @@
 #include "src/system/system_dmrhostdir.h"   // dmrNetworkIsBrandMeister()
 #include <time.h>
 #include <utility>   // std::swap (Today's summary)
+#include <new>       // placement new (call history in PSRAM)
+#include <esp_heap_caps.h>
 
 extern String hotspotLatitude, hotspotLongitude;   // Hotspot Config (own position for the Live View map)
 
@@ -35,44 +37,84 @@ struct ActivityLock {
 
 // ===================================== DMR =====================================
 
+// Text of the calls heard, in fixed buffers instead of String. Every caller heard used to leave six to
+// eight small Strings (callsign, name, city, country...) in internal RAM: up to 128 bytes stays there
+// (see system_tls_psram.cpp), and these lived for minutes, scattered over the one large free block that
+// HTTPS and the network need. Fixed buffers never touch the heap; the call history table itself sits in
+// PSRAM. Longer text is cut at a UTF-8 character boundary.
+// From the CE edition by Fernando Francisco Azevedo (fernandofatech), CE commit 72ceab9.
+template <size_t N> struct FixStr {
+  char s[N];
+  FixStr() { s[0] = 0; }
+  FixStr &operator=(const char *v) {
+    if (!v) v = "";
+    size_t n = strlcpy(s, v, N);
+    if (n >= N) {                                   // cut: do not leave half a UTF-8 character
+      size_t len = N - 1, i = len - 1;
+      while (i > 0 && ((uint8_t)s[i] & 0xC0) == 0x80) i--;
+      uint8_t lead = (uint8_t)s[i];
+      size_t need = lead < 0x80 ? 1 : lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
+      if (i + need > len) s[i] = 0;
+    }
+    return *this;
+  }
+  FixStr &operator=(const String &v) { return *this = v.c_str(); }
+  size_t length() const { return strlen(s); }
+  const char *c_str() const { return s; }
+  bool operator==(const String &o) const { return o == s; }
+  operator String() const { return String(s); }
+};
+typedef FixStr<16> CallStr;     // callsign
+typedef FixStr<12> IdStr;       // DMR ID as text
+typedef FixStr<48> NameStr;     // name, city, state, country (database text)
+typedef FixStr<40> DestStr;     // non-DMR destination / room / reflector
+
 // DMR TX user info display state
 static bool dmrTxUserActive = false;
-static String dmrTxUserCallsign = "";
-static String dmrTxUserId = "";
-static String dmrTxUserName = "";
-static String dmrTxUserCity = "";
-static String dmrTxUserState = "";
-static String dmrTxUserCountry = "";
+static CallStr dmrTxUserCallsign;
+static IdStr   dmrTxUserId;
+static NameStr dmrTxUserName;
+static NameStr dmrTxUserCity;
+static NameStr dmrTxUserState;
+static NameStr dmrTxUserCountry;
 static unsigned long dmrTxUserDisplayUntil = 0;
 static uint32_t dmrCallTalkgroup = 0;
 static uint8_t  dmrCallSlot = 0;
 static bool     dmrCallGroup = true;
 static bool     dmrCallFromNetwork = true;
 static uint8_t  dmrCallMode = MMDVM_MODE_DMR;   // multi-mode: which mode the current call is in
-static String   dmrCallDest = "";                // non-DMR modes: destination / room
+static DestStr  dmrCallDest;                     // non-DMR modes: destination / room
 
 // DMR call history (Net→RF and RF→Net, last 15 calls)
 #define DMR_CALL_HISTORY_SIZE 15
 struct DmrCallEntry {
-  String callsign;
-  String id;
-  String name;
-  String city;
-  String country;
-  String time;       // "HH:MM:SS"
+  CallStr callsign;
+  IdStr id;
+  NameStr name;
+  NameStr city;
+  NameStr country;
+  FixStr<9> time;    // "HH:MM:SS"
   time_t epochSec = 0; // when the entry was created, for "N min ago" on the TFT
   uint32_t durationSec = 0; // call length in seconds (backfilled on end)
-  String state;
+  NameStr state;
   uint32_t talkgroup = 0;
   uint8_t slot = 0;
   bool groupCall = true;
   bool fromNetwork = true;   // false = from the user's radio (RF → network)
   int16_t berX10 = -1;       // bit error rate in 0.1 % units (RF and network calls), -1 = not measured
   uint8_t mode = MMDVM_MODE_DMR;
-  String dest;               // non-DMR modes: destination / room / reflector
+  DestStr dest;              // non-DMR modes: destination / room / reflector
   int16_t lossX10 = -1;      // network calls: packet loss in 0.1 % units, -1 = not measured
 };
-static DmrCallEntry dmrCallHistory[DMR_CALL_HISTORY_SIZE];
+// In PSRAM (~3.5 KB), allocated before setup(); internal RAM only on a board without PSRAM
+static DmrCallEntry *allocCallHistory() {
+  void *m = heap_caps_calloc(DMR_CALL_HISTORY_SIZE, sizeof(DmrCallEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!m) m = heap_caps_calloc(DMR_CALL_HISTORY_SIZE, sizeof(DmrCallEntry), MALLOC_CAP_8BIT);
+  DmrCallEntry *t = (DmrCallEntry *)m;
+  for (int i = 0; i < DMR_CALL_HISTORY_SIZE; i++) new (&t[i]) DmrCallEntry();
+  return t;
+}
+static DmrCallEntry *const dmrCallHistory = allocCallHistory();
 static int dmrCallHistoryCount = 0;
 static int dmrCallHistoryHead = 0; // next write position
 static unsigned long dmrCallStartMillis = 0; // millis() when current call started
@@ -85,7 +127,7 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
 
   // Detect new call by DMR ID change (not callsign), so a history entry is always
   // created even when the user is not yet in the cache (callsign still empty).
-  bool isNewCall = (!dmrTxUserActive || id != dmrTxUserId);
+  bool isNewCall = (!dmrTxUserActive || id != dmrTxUserId.c_str());
 
   if (isNewCall) {
     // Late async lookup after call ended: update the last entry in place rather
@@ -115,11 +157,14 @@ void setDmrTxUserInfo(const String& callsign, const String& id, const String& na
       snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
       // Use callsign if resolved, fall back to DMR ID as a placeholder
       String display = callsign.length() > 0 ? callsign : id;
-      dmrCallHistory[dmrCallHistoryHead] = {display, id, name, city, country, String(timeBuf), now, 0,
-                                            state, dmrCallTalkgroup, dmrCallSlot, dmrCallGroup,
-                                            dmrCallFromNetwork, -1};
-      dmrCallHistory[dmrCallHistoryHead].mode = dmrCallMode;
-      dmrCallHistory[dmrCallHistoryHead].dest = dmrCallDest;
+      DmrCallEntry &e = dmrCallHistory[dmrCallHistoryHead];
+      e = DmrCallEntry();
+      e.callsign = display; e.id = id; e.name = name; e.city = city; e.country = country;
+      e.time = timeBuf; e.epochSec = now; e.state = state;
+      e.talkgroup = dmrCallTalkgroup; e.slot = dmrCallSlot; e.groupCall = dmrCallGroup;
+      e.fromNetwork = dmrCallFromNetwork;
+      e.mode = dmrCallMode;
+      e.dest = dmrCallDest;
     }
     dmrCallHistoryHead = (dmrCallHistoryHead + 1) % DMR_CALL_HISTORY_SIZE;
     if (dmrCallHistoryCount < DMR_CALL_HISTORY_SIZE) dmrCallHistoryCount++;
@@ -412,7 +457,7 @@ String getDmrActivityJson() {
     json += ",\"country\":\"" + dmrJsonEscape(dmrCallHistory[idx].country) + "\"";
     json += ",\"lat\":" + (haveHLatLon ? String(hLat, 2) : String("null"));
     json += ",\"lon\":" + (haveHLatLon ? String(hLon, 2) : String("null"));
-    json += ",\"time\":\"" + dmrCallHistory[idx].time + "\"";
+    json += ",\"time\":\"" + String(dmrCallHistory[idx].time) + "\"";
     json += ",\"tg\":" + String(dmrCallHistory[idx].talkgroup);
     if (tgNames && dmrCallHistory[idx].groupCall && dmrCallHistory[idx].mode == MMDVM_MODE_DMR && dmrCallHistory[idx].talkgroup) {
       const char *tgn = tgDirName(dmrCallHistory[idx].talkgroup);
