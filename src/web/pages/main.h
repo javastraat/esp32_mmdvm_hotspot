@@ -497,6 +497,15 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "  }";
   html += "}, 1000);";
 
+  // Callsign as a link to its QRZ.com page (new tab). Only a real callsign (letters and digits, 3-8
+  // characters, at least one of each): a bare DMR ID or a POCSAG RIC stays plain text. Suffixes such as
+  // /P, -ESP or the D-Star module letter after a space are left out of the link.
+  html += "function qrzLink(cs) {";
+  html += "  cs = cs || ''; var b = cs.trim().split(/[\\/\\s-]/)[0].toUpperCase();";
+  html += "  if (!/^[A-Z0-9]{3,8}$/.test(b) || !/[A-Z]/.test(b) || !/[0-9]/.test(b)) return cs;";
+  html += "  return '<a href=\"https://www.qrz.com/db/' + b + '\" target=\"_blank\" rel=\"noopener\" title=\"' + b + ' on QRZ.com\" style=\"color:inherit;text-decoration:none;\" onmouseover=\"this.style.textDecoration=\\'underline\\'\" onmouseout=\"this.style.textDecoration=\\'none\\'\">' + cs + '</a>';";
+  html += "}";
+
   // Render history table
   html += "function renderHistory() {";
   html += "  var minDur = parseInt(document.getElementById('dur-filter').value, 10);";
@@ -538,7 +547,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + lossHtml + '</td>';";
   html += "    var flag = countryFlag(h.country||'');";
   html += "    var flagHtml = flag ? '<span title=\"'+(h.country||'')+'\" style=\"cursor:default;\">'+flag+'</span> ' : '';";
-  html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + (h.callsign||'') + '</td>';";
+  html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + qrzLink(h.callsign) + '</td>';";
   // TG column: destination + direction (RF = from the user's radio, NET = from BrandMeister)
   html += "    var dir = h.rf ? '<span style=\"background:#28a745;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">RF</span>' : '<span style=\"background:#6c757d;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">NET</span>';";
   html += "    var tg = (h.mode && h.mode !== 'dmr') ? '<span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-right:4px;\">' + h.mode.toUpperCase() + '</span>' + (h.dest||'') : h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";
@@ -601,7 +610,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "        var flag = countryFlag(c.country||'');";
   html += "        var ih = '';";
   html += "        if(flag) ih += '<span style=\"font-size:2.2em;line-height:1;\" title=\"'+(c.country||'')+'\">'+flag+'</span>';";
-  html += "        ih += '<span style=\"font-size:1.6em;font-weight:bold;letter-spacing:2px;color:var(--text-primary);\">'+c.callsign+'</span>';";
+  html += "        ih += '<span style=\"font-size:1.6em;font-weight:bold;letter-spacing:2px;color:var(--text-primary);\">'+qrzLink(c.callsign)+'</span>';";
   html += "        if(c.name) ih += '<span style=\"color:var(--text-secondary);padding:0 4px;\">·</span><span style=\"font-size:1em;\">'+c.name+'</span>';";
   html += "        if(loc)    ih += '<span style=\"color:var(--text-secondary);padding:0 4px;\">·</span><span style=\"font-size:0.9em;color:var(--text-secondary);\">'+loc+'</span>';";
   html += "        if(c.mode && c.mode !== 'dmr') ih += '<span style=\"color:var(--text-secondary);padding:0 4px;\">·</span><span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 6px;font-size:0.8em;\">'+c.mode.toUpperCase()+'</span> <span style=\"font-size:0.9em;\">'+(c.dest||'')+'</span>';";
