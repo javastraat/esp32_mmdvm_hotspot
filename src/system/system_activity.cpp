@@ -491,7 +491,20 @@ struct PocsagTxEntry {
   String message;
   String time; // "HH:MM:SS"
 };
-static PocsagTxEntry pocsagTxHistory[POCSAG_TX_HISTORY_SIZE];
+// In PSRAM, made on the first transmitted message (it was a static array: 720 bytes of internal RAM
+// on every hotspot, also without POCSAG). Only this file uses it, under ActivityLock.
+static PocsagTxEntry *pocsagTxHistory = nullptr;
+static PocsagTxEntry *pocsagTxHistoryAlloc() {
+  if (!pocsagTxHistory) {
+    void *m = heap_caps_calloc(POCSAG_TX_HISTORY_SIZE, sizeof(PocsagTxEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!m) m = calloc(POCSAG_TX_HISTORY_SIZE, sizeof(PocsagTxEntry));
+    if (!m) return nullptr;
+    PocsagTxEntry *h = (PocsagTxEntry *)m;
+    for (int i = 0; i < POCSAG_TX_HISTORY_SIZE; i++) new (&h[i]) PocsagTxEntry();
+    pocsagTxHistory = h;
+  }
+  return pocsagTxHistory;
+}
 static int pocsagTxHistoryCount = 0;
 static int pocsagTxHistoryHead  = 0; // next write slot
 
@@ -502,9 +515,11 @@ void setPocsagTxInfo(const String& ric, const String& message) {
   time_t now = time(nullptr);
   struct tm* t = localtime(&now);
   snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
-  pocsagTxHistory[pocsagTxHistoryHead] = {ric, message, String(timeBuf)};
-  pocsagTxHistoryHead = (pocsagTxHistoryHead + 1) % POCSAG_TX_HISTORY_SIZE;
-  if (pocsagTxHistoryCount < POCSAG_TX_HISTORY_SIZE) pocsagTxHistoryCount++;
+  if (pocsagTxHistoryAlloc()) {
+    pocsagTxHistory[pocsagTxHistoryHead] = {ric, message, String(timeBuf)};
+    pocsagTxHistoryHead = (pocsagTxHistoryHead + 1) % POCSAG_TX_HISTORY_SIZE;
+    if (pocsagTxHistoryCount < POCSAG_TX_HISTORY_SIZE) pocsagTxHistoryCount++;
+  }
 
   pocsagTxRic = ric;
   pocsagTxMessage = message;
@@ -529,8 +544,9 @@ PocsagTxInfo getPocsagTxInfo() {
 
 String getPocsagTxHistoryJson() {
   ActivityLock lock;
-  String json = "{\"count\":" + String(pocsagTxHistoryCount) + ",\"items\":[";
-  for (int i = 0; i < pocsagTxHistoryCount; i++) {
+  int count = pocsagTxHistory ? pocsagTxHistoryCount : 0;
+  String json = "{\"count\":" + String(count) + ",\"items\":[";
+  for (int i = 0; i < count; i++) {
     // newest first
     int idx = (pocsagTxHistoryHead - 1 - i + POCSAG_TX_HISTORY_SIZE) % POCSAG_TX_HISTORY_SIZE;
     if (i > 0) json += ",";

@@ -34,6 +34,8 @@
 #include "src/services/service_mqtt.h"
 #include "src/system/system_eth.h"
 #include "src/services/system_espnow.h"
+#include <new>              // placement new (message history in PSRAM)
+#include <esp_heap_caps.h>
 
 extern String firmwareVersion;
 extern String dapnetServer;
@@ -57,7 +59,20 @@ struct DapnetMsgEntry {
     String   msg;
     String   receivedTime; // "HH:MM:SS"
 };
-static DapnetMsgEntry dapnetMsgHistory[DAPNET_MSG_HISTORY];
+// In PSRAM, made on the first received message (it was a static array: 600 bytes of internal RAM on
+// every hotspot, also without DAPNET). Written by the DAPNET task, read by the web page (as before).
+static DapnetMsgEntry *dapnetMsgHistory = nullptr;
+static DapnetMsgEntry *dapnetMsgHistoryAlloc() {
+    if (!dapnetMsgHistory) {
+        void *m = heap_caps_calloc(DAPNET_MSG_HISTORY, sizeof(DapnetMsgEntry), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!m) m = calloc(DAPNET_MSG_HISTORY, sizeof(DapnetMsgEntry));
+        if (!m) return nullptr;
+        DapnetMsgEntry *h = (DapnetMsgEntry *)m;
+        for (int i = 0; i < DAPNET_MSG_HISTORY; i++) new (&h[i]) DapnetMsgEntry();
+        dapnetMsgHistory = h;
+    }
+    return dapnetMsgHistory;
+}
 static int dapnetMsgHistoryCount = 0;
 static int dapnetMsgHistoryHead  = 0; // next write slot
 
@@ -66,16 +81,18 @@ static void addToMessageHistory(uint32_t ric, uint8_t func, const String& msg) {
     time_t now = time(nullptr);
     struct tm* t = localtime(&now);
     snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
+    if (!dapnetMsgHistoryAlloc()) return;
     dapnetMsgHistory[dapnetMsgHistoryHead] = {ric, func, msg, String(timeBuf)};
     dapnetMsgHistoryHead = (dapnetMsgHistoryHead + 1) % DAPNET_MSG_HISTORY;
     if (dapnetMsgHistoryCount < DAPNET_MSG_HISTORY) dapnetMsgHistoryCount++;
 }
 
 String getDapnetMessageHistoryJson() {
-    String json = "{\"count\":" + String(dapnetMsgHistoryCount) + ",\"items\":[";
+    int count = dapnetMsgHistory ? dapnetMsgHistoryCount : 0;
+    String json = "{\"count\":" + String(count) + ",\"items\":[";
     // Walk from oldest → newest
-    int start = (dapnetMsgHistoryCount < DAPNET_MSG_HISTORY) ? 0 : dapnetMsgHistoryHead;
-    for (int i = 0; i < dapnetMsgHistoryCount; i++) {
+    int start = (count < DAPNET_MSG_HISTORY) ? 0 : dapnetMsgHistoryHead;
+    for (int i = 0; i < count; i++) {
         int idx = (start + i) % DAPNET_MSG_HISTORY;
         if (i > 0) json += ",";
         String escapedMsg = dapnetMsgHistory[idx].msg;
