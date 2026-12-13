@@ -34,9 +34,9 @@ the ESP32 firmware.
 - Andrew Moon
 - License: MIT or public domain
 
-### UniversalMesh — `lib/UniversalMesh/`, `lib/UniversalMeshCoordinator/`
+### UniversalMesh — fetched at build time (PlatformIO `lib_deps`, `build-firmware.sh`), not stored in this repository
 
-ESP-NOW mesh networking library.
+ESP-NOW mesh networking library (v2, pinned to commit 4759453).
 
 - Copyright 2026 johestephan
 - License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)

@@ -11,7 +11,7 @@
   <img src="images/esp32-mmdvm-logo-trans.png" alt="ESP32 MMDVM Hotspot Logo" width="200"/>
 </p>
 
-A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR (BrandMeister, TGIF, XLX reflectors), YSF (System Fusion), POCSAG and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board, on the commercially sold 1.9" TFT pocket hotspot (AliExpress / eBay, with knob and battery), on the LilyGO T-Display-S3 with an MMDVM_HS modem, and on a generic ESP32-S3 devkit with an OLED.
+A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. Designed for amateur radio operators, it currently supports DMR (BrandMeister, TGIF, FreeDMR and more, XLX reflectors), D-Star, YSF (System Fusion), M17, NXDN, P25, POCSAG and DAPNET, with a responsive web interface, MQTT integration, WireGuard VPN, UniversalMesh (share DMR and pages with other hotspots nearby over ESP-NOW), SD card database support, and over-the-air firmware updates. It runs on the ETH-Elite (OLED) board, on the commercially sold 1.9" TFT pocket hotspot (AliExpress / eBay, with knob and battery), on the LilyGO T-Display-S3 with an MMDVM_HS modem, and on a generic ESP32-S3 devkit with an OLED.
 
 **Install it from your browser:** [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (Chrome or Edge, no tools needed).
 
@@ -25,23 +25,23 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 | Mode | Status | Notes |
 |------|--------|-------|
-| **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. RF late entry is still in testing. Relay to other hotspots through UniversalMesh (see Network Connectivity). |
-| **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
-| **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
+| **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. "WRONG PASSWORD" on screen when the master refuses the login, network changes apply without a restart, the modem is reset by itself if it stops transmitting. RF late entry is still in testing. Relay to other hotspots through UniversalMesh (see Network Connectivity). |
+| **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist. Switched on and off without a reboot; a page waits until no mode is busy (3 s after network traffic, 10 s after RF, as MMDVMHost) |
+| **DAPNET** | ✅ Implemented | TCP paging network (or pages from UniversalMesh), message history, RIC filtering, no reboot when the settings change |
 | **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns. From fernandofatech (PR #12) |
 | **M17** | ✅ New | M17 reflectors, from fernandofatech's Community Edition fork |
 | **NXDN** | ✅ New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
 | **P25** | ✅ New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
-| D-Star | ❌ Not in firmware | Framework stub only |
+| **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
 
-One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
+One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
 
 ## Features
 
 ### Radio & Protocols
 
-- One voice mode at a time, DMR, YSF, M17, NXDN or P25, switched without a reboot (web or TFT menu)
+- One voice mode at a time, DMR, D-Star, YSF, M17, NXDN or P25, switched without a reboot (the mode bar on each mode page, the home page or the TFT menu)
 - DMR on BrandMeister, TGIF, FreeDMR, ADN Systems, SystemX, DMR+ or an XLX reflector (pick it by number and module, with a searchable reflector list): network→RF and RF→network, group/private call flag, CW ID, DMR test transmission
 - DMR server list downloaded from pistar.uk (cached in LittleFS, refreshed weekly) with a built-in list as fallback; picking a server fills in its port and public password
 - DMR call history with BER (AMBE bit errors, as MMDVMHost) and packet loss for network calls; the BER of your own radio also goes to the network
@@ -54,14 +54,16 @@ One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched withou
 - YSF (System Fusion) reflectors: public list with search, by country and favourites (web and TFT menu), relink after a network problem
 - FCS rooms in YSF mode (the other Fusion network): room list with search and favourites on the web page
 - M17, NXDN and P25 reflectors, each with a public list, search and favourites on its web page
-- POCSAG transmitter with queue and whitelist/blacklist, DAPNET client
+- D-Star: DCS, XRF (DExtra) and XLX reflectors with a reflector list, UR commands (link / unlink from the radio) and an echo test
+- POCSAG transmitter with queue and whitelist/blacklist, DAPNET client; POCSAG and DAPNET switch on and off without a reboot, and a page waits until the other modes are quiet
+- HamPager: send paging messages to a callsign from the web page
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
 - MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface
 
 ### Network Connectivity
 
 - WiFi with 6 stored networks and a setup access point, Ethernet (W5500, ETH-Elite board), mDNS
-- WireGuard VPN, MQTT, Telegram notifications
+- WireGuard VPN, MQTT, Telegram notifications (and POCSAG pages forwarded to Telegram)
 - **UniversalMesh** ([johestephan/UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO, v2): share DMR and POCSAG with other hotspots in your neighbourhood (Wijk) over ESP-NOW, without internet on the receiving side. One hotspot forwards its BrandMeister traffic into the mesh, the others choose UniversalMesh as their DMR / DAPNET source and send RF calls back the same way. The hotspot is a mesh node: it finds the Wijk's coordinator or LoRa WTW gateway by itself and registers there under its callsign, with its location. Its web page shows the coordinator, the Wijk, where the DMR comes from and the packet counters. Calls and pages also reach small satellite displays (for example a T-Watch)
 
 ### Time & Synchronisation
@@ -74,7 +76,12 @@ One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched withou
 - Live view of the display on the home page: the OLED (ETH-Elite) and the TFT screen (TFT boards), with power and brightness controls and full-screen. TFT boards also have screen timeout and rotation
 - **Live View** page (every board): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, full-screen for a TV or tablet; map and script cached by the browser
 - Battery calibration on TFT boards (System Info, or the knob menu): learns a full battery by itself after a long charge, or "Battery is full", or a multimeter value
-- Login with basic authentication, file browsers for flash and SD card, serial monitor, system information
+- Setup wizard and first-time setup card on the home page
+- Mode bar on every mode page: shows which mode is active, "Make X active" and "Turn off" without a reboot
+- Callsigns in the call list link to their QRZ.com page
+- Confirmations and messages appear inside the page, not as browser popups
+- Can be added to a phone's home screen as an app (PWA icons)
+- Login with basic authentication (on/off, own port and password), file browsers for flash and SD card, SD card format (FAT32), serial monitor, system information
 
 ### MQTT Integration
 
@@ -83,6 +90,7 @@ One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched withou
 ### Firmware Updates
 
 - Over-the-air updates for the ESP32 (stable and beta) and for the modem, from the **Firmware** page; on TFT boards also from the knob menu (**Firmware update**, push to reboot into it)
+- The device checks for a new version after boot and every few hours when the radio is quiet, and shows a banner on every page when one is available
 - The device only accepts the firmware file made for its own board
 - Install or repair over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/)
 
@@ -93,7 +101,7 @@ One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched withou
 
 ### Display & Indicators
 
-- 128×64 OLED (ETH-Elite) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
+- 128×64 OLED (ETH-Elite and devkit; SSD1306 / SSD1308 or SH1106, chosen on the Hardware page with the Pi-Star / MMDVMHost OLED type numbers 3, 4 and 6) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
 - TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status; knob menu with battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), rotate, radio setup, disconnect talkgroups, Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
@@ -108,7 +116,7 @@ One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched withou
 
 ## Hardware Requirements
 
-An ESP32-S3 board with 16 MB flash and PSRAM, plus an MMDVM_HS-compatible modem board (UART). Supported boards:
+An ESP32-S3 board with 16 MB flash (8 MB for one devkit build) and PSRAM, plus an MMDVM_HS-compatible modem board (UART). Supported boards:
 
 | Board | Display | Status | Web flasher choice | Update file |
 |-------|---------|--------|--------------------|-------------|
@@ -176,7 +184,7 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 3. Log in with `admin` / `pi-star`
 4. Enter your callsign and DMR ID in the **First-time Setup** card on the home page (later under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
 5. On a LilyGO T-Display-S3 (no built-in modem): **Settings → Modem Settings → Board preset**, choose *LilyGO T-Display-S3 + JumboSPOT* and Save. The ETH-Elite and the commercial 1.9" TFT hotspot need no preset - their builds already default to the right pins
-6. Go to **Modes → DMR Mode**, tick **Enable DMR**, check the BrandMeister server, your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`), the RX/TX frequency and the colour code, and save
+6. Go to **Modes → DMR Mode**. The mode bar at the top shows whether DMR is active (if not: **Make DMR active**). Check the BrandMeister server and your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`) and save. The RX/TX frequency and the colour code are under **Settings → Modem Settings**
 7. **Last:** go to **Network → WiFi Config**, add your home WiFi and click **Save All & Reboot**. The hotspot leaves its setup network, joins your WiFi and connects to BrandMeister. Reconnect your phone or computer to your home WiFi and open `http://esp32-mmdvm.local` (or the IP address shown on the device screen or in your router)
 
 If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network comes back after a few attempts, so you can correct it.
@@ -203,27 +211,39 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 
 | Page | URL | Description |
 |------|-----|-------------|
-| Home | `/` | Overview and first-time setup wizard |
-| Status | `/system-status` | System metrics, network, modem, MQTT, WireGuard |
-| Settings | `/system-settings` | Settings menu aggregator |
-| Hotspot Config | `/system-hotspot` | Callsign, DMR ID, SSID, hotspot location |
-| DMR | `/mode-dmr` | Enable DMR, BrandMeister server and password, frequencies, color code |
-| POCSAG / DAPNET | `/mode-pocsag` | Frequency, DAPNET server/auth, RIC, whitelist/blacklist |
-| D-Star | `/mode-dstar` | Placeholder — not yet implemented |
-| YSF | `/mode-ysf` | Placeholder — not yet implemented |
-| P25 | `/mode-p25` | Placeholder — not yet implemented |
-| NXDN | `/mode-nxdn` | Placeholder — not yet implemented |
-| WiFi | `/system-wifi` | 6-slot credential management, AP settings, WiFi scan |
-| Firmware | `/system-firmware` | OTA download/flash for ESP32 and modem |
-| Admin | `/system-admin` | Logs, factory reset, service restart, reboot |
-| MQTT | `/system-mqtt` | Broker, auth, topics, hardware interval, command token |
-| WireGuard | `/system-wireguard` | Keys, endpoint, DNS, allowed IPs |
+| Home | `/` | On Air, last 15 calls, modes and services, live display, first-time setup |
+| Live View | `/live` | World map with the caller, distance and recent callers, full-screen |
+| Setup Wizard | `/setup` | Step-by-step first setup |
+| DMR | `/mode-dmr` | Network (BrandMeister and others) and hotspot password, talkgroups, BrandMeister talkgroup list, XLX reflector, test transmission, mode bar |
+| D-Star | `/mode-dstar` | Reflector (DCS / XRF / XLX) and module, reflector list, mode bar |
+| YSF / C4FM | `/mode-ysf` | YSF reflectors and FCS rooms, public lists with search and favourites, mode bar |
+| M17 | `/mode-m17` | M17 reflector and module, public list with search and favourites, mode bar |
+| NXDN | `/mode-nxdn` | NXDN reflector (= talkgroup), public list, mode bar |
+| P25 | `/mode-p25` | P25 reflector (= talkgroup), public list, mode bar |
+| POCSAG | `/mode-pocsag` | Frequency, queue, RIC, whitelist/blacklist, send a page |
+| WiFi Config | `/system-wifi` | 6 stored networks, setup access point, WiFi scan |
+| Network Config | `/system-network` | Hostname and network, time zone, web login (on/off, port, password), Ethernet |
+| WireGuard VPN | `/service-wireguard` | Keys, endpoint, DNS, allowed IPs |
 | UniversalMesh | `/service-espnow` | Forward BrandMeister into the mesh, DMR / POCSAG forwarding, coordinator, Wijk registration, DMR source, packet counters |
-| SD Card | `/system-sdcard` | Status, database download/sync, file browser |
-| Serial Monitor | `/system-serialmonitor` | MMDVM UART settings, baud rate, pins |
-| System Info | `/system-info` | Chip model, memory, partitions |
-| RF Settings | `/settings-mmdvm` | RX/TX frequency, color code, RF power, CW ID |
-
+| DAPNET | `/service-dapnet` | DAPNET server and login, source (DAPNET or UniversalMesh), received messages |
+| HamPager | `/service-hampager` | Account and sending paging messages |
+| Telegram | `/service-telegram` | Bot settings, test message, POCSAG pages forwarded to Telegram |
+| MQTT | `/service-mqtt` | Broker, authentication, topics, hardware interval, command token |
+| Hotspot Config | `/system-hotspot` | Callsign, DMR ID, SSID, hotspot location |
+| Modem Settings | `/system-modem` | RX/TX frequency, colour code, RF power, board preset, modem pins and baud rate, CW ID |
+| Hardware Settings | `/system-hardware` | Display (OLED screen type, TFT), buttons and battery, LED, SD card |
+| SD Card | `/system-sdcard` | Status, file browser, format (FAT32) |
+| DMR Database | `/system-database` | SQLite / CSV database download to the SD card, DMR ID search |
+| LittleFS | `/system-littlefs` | Flash storage status, owner information, file browser |
+| Server Lists | `/system-lists` | Downloaded server and reflector lists (DMR, YSF, FCS, M17, NXDN, P25, D-Star) with refresh |
+| Firmware | `/system-firmware` | OTA update for the ESP32 and the modem, partitions, ArduinoOTA |
+| Backup/Restore | `/system-backup` | Export / import settings, snapshots on flash and SD card |
+| Extras | `/system-extra` | Boot logo packs |
+| Administration | `/system-admin` | Reboot, service restart, factory reset / Clean Start, NVS usage, power profile |
+| System Status | `/system-status` | Station, WiFi, Ethernet, modem, WireGuard, MQTT, SD card |
+| System Info | `/system-info` | Hardware, memory, task stacks, storage, software, modem, network, battery calibration |
+| Serial Monitor | `/system-serialmonitor` | Live log |
+| License | `/license` | License text |
 
 ## MQTT Commands
 
@@ -250,7 +270,7 @@ The firmware runs on FreeRTOS with tasks pinned to specific cores, keeping modem
 
 | Core | Tasks |
 |---|---|
-| **Core 1** — modem and RF-driven protocols, never blocked by network/web work | MODEM, DMR, D-Star, YSF, P25, NXDN, POCSAG, TFT display (TFT boards), Serial (Improv Wi-Fi) |
+| **Core 1** — modem and RF-driven protocols, never blocked by network/web work | MODEM, DMR, D-Star, YSF, M17, P25, NXDN, POCSAG, TFT display (TFT boards), Serial (Improv Wi-Fi) |
 | **Core 0** — networking, storage and services | WiFi, Ethernet, Web Server, OLED display, SD Card, NTP, ArduinoOTA, DAPNET, MQTT, Telegram, WireGuard, UniversalMesh, Sensor, LED |
 
 A separate low-priority **DMR Database** task runs on Core 0 and performs blocking SQLite / HTTP lookups asynchronously so DMR keepalives are never delayed.
@@ -284,7 +304,7 @@ Configuration can be exported as a `key=value` text file and re-imported, or sav
 - **system_status.h**: System Status page. Live status cards for station info, WiFi, Ethernet, MMDVM hardware, and more.
 - **system_info.h**: System Information page. Hardware, firmware, memory, and task details.
 - **system_hardware.h**: Hardware Settings page. Configure GPIO pins, OLED, SD card, and save/reboot controls.
-- **mode_*.h, service_*.h**: Additional pages for each digital mode and service (DMR, D-STAR, YSF, P25, NXDN, POCSAG, DAPNET, MQTT, Telegram, WireGuard).
+- **mode_*.h, service_*.h**: Additional pages for each digital mode and service (DMR, D-Star, YSF, M17, NXDN, P25, POCSAG, DAPNET, HamPager, MQTT, Telegram, WireGuard, UniversalMesh).
 
 #### Cards (Dashboard/Info Cards)
 - **Main Page**: "On Air" status, Last 15 Calls, DAPNET Messages, POCSAG Queue.
@@ -298,11 +318,12 @@ Configuration can be exported as a `key=value` text file and re-imported, or sav
 - **esp32_mmdvm_hotspot.ino**: Main sketch (stays in the root, required by the Arduino IDE).
 - **include/config.h**: Central configuration header for all system and hardware settings.
 - **src/system/**: Core system modules (system_*.h/cpp) for WiFi, Ethernet, webserver, OLED, SD card, logger, NTP, firmware, modem, origin, plus the modem flasher and SD card handlers.
-- **src/mmdvm/**: Digital voice and paging protocols (DMR, POCSAG, DAPNET, YSF, D-Star, P25, NXDN).
+- **src/mmdvm/**: Digital voice and paging protocols (DMR, POCSAG, DAPNET, YSF, D-Star, M17, P25, NXDN) and the multi-mode core (`MODES.md`).
+- **src/boards/**, **src/display/**: Board profiles (pins, capabilities) and the display drivers (OLED, TFT).
 - **src/services/**: Network services: MQTT, Telegram, WireGuard, UniversalMesh (`system_espnow.cpp`; the library itself is fetched at build time, see Building from source).
 - **src/web/handlers/**: HTTP API endpoint handlers (web_handlers_*.h/cpp) for admin, config, WiFi, bootlogos, snapshots, and more.
 - **src/web/pages/**, **src/web/include/**, **src/web/api/**: Web UI pages, shared styles/navigation, and API pages.
-- **src/wireguard/**, **lib/**: Third-party code (see THIRD_PARTY_NOTICES.md).
+- **src/wireguard/**: Third-party code (see THIRD_PARTY_NOTICES.md). UniversalMesh is not in the repository: PlatformIO and `build-firmware.sh` fetch it at build time.
 
 Every `#include` uses a path from the repository root (for example `"src/system/system_wifi.h"`), so the project builds the same way in the Arduino IDE, arduino-cli and PlatformIO.
 
@@ -313,7 +334,8 @@ Every `#include` uses a path from the repository root (for example `"src/system/
 - **images/**: Bootlogos and UI assets.
 - **boards/**: Board definitions and partition tables.
 - **factory-setup/**: Factory setup sketches and configs.
-- **receivers/**: Separate ESP-NOW receiver firmware (LilyGO T-Watch 2020, Ulanzi TC001, M5Dial), one folder per device.
+- **tools/**: Build helpers for PlatformIO (build date, quiet warnings) and image converters.
+- **receivers/**: Separate ESP-NOW receiver firmware for satellite displays (LilyGO T-Watch 2020, Ulanzi TC001, M5Dial), one folder per device.
 - **test-sketches/**: Standalone test sketches (ESP-NOW transmitter/sniffer, T-Display-S3 screen test, ...).
 
 ## Web UI Features
