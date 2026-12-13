@@ -27,9 +27,8 @@ String getModeP25PageHTML()
   p.key = "p25";
   p.mode = MMDVM_MODE_P25;
   p.title = "<title>P25 Configuration</title>";
-  p.heading = "<h1>P25 Configuration</h1><p>APCO P25 phase 1 through a P25 reflector: the number of the reflector is the talkgroup. One mode is active at a time: switching needs no reboot.</p>";
+  p.heading = "<h1>P25 Configuration</h1><p>APCO P25 phase 1 through a P25 reflector: the number of the reflector is the talkgroup.</p>";
   p.statusTitle = "<h3>P25 Status</h3>";
-  p.makeActive = "<span>Make P25 the active mode</span>";
   p.codeRow = "<span class='metric-label'>NAC (hex):</span>";
   p.codeHelp = "<p style='font-size:0.85em;opacity:0.8;'>Network Access Code of your radio, 3 hex digits (default 293). F7E receives any NAC.</p>";
   p.settingsTitle = "<h3>P25 Settings</h3>";

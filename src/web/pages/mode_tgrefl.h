@@ -23,6 +23,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/web/include/mode_bar.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/tgrefl_link.h"
 
@@ -32,7 +33,6 @@ struct TgReflPage {
   const char *title;        // the title element
   const char *heading;      // page heading (h1) and intro (p)
   const char *statusTitle;  // status card heading (h3)
-  const char *makeActive;   // button text (HTML)
   const char *codeRow;      // label of the code field (span)
   const char *codeHelp;     // help under the code field (p)
   const char *settingsTitle;
@@ -44,6 +44,7 @@ struct TgReflPage {
 String getTgReflPageHTML(const TgReflPage &p, TgReflLink &l)
 {
   String k = p.key;
+  String kName = k; kName.toUpperCase();         // "P25" / "NXDN" for the mode bar
   HtmlOut html;
   html.reserve(16000);
   html = "<!DOCTYPE html><html lang='en'><head>";
@@ -56,22 +57,19 @@ String getTgReflPageHTML(const TgReflPage &p, TgReflLink &l)
 
   html += "<div class='container'>";
   html += p.heading;
-  html += "<div id='t-msg' class='info' style='display:none;margin-bottom:15px;'></div>"
-          "<div class='admin-grid'>";
+  html += "<div id='t-msg' class='info' style='display:none;margin-bottom:15px;'></div>";
+  html += getModeBarHTML(k.c_str(), kName.c_str());   // active mode + this mode's state, Make active / Turn off
+  html += "<div class='admin-grid'>";
 
   // Card 1: status and the active mode
-  bool on = mmdvmActiveMode == p.mode;
   html += "<div class='card'>";
   html += p.statusTitle;
-  html += "<div class='metric'><span class='metric-label'>Active mode:</span><span class='metric-value' id='t-mode'>" + String(mmdvmModeName(mmdvmActiveMode)) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Talkgroup:</span><span class='metric-value' id='t-tg'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Link:</span><span class='metric-value' id='t-state'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Gateway callsign:</span><span class='metric-value' id='t-gw'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Packets in / out:</span><span class='metric-value' id='t-pkts'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Calls (radio / network):</span><span class='metric-value' id='t-calls'>-</span></div>"
           "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-  html += "<button class='btn btn-success' id='t-on' onclick='tMode(\"" + k + "\")'" + String(on ? " style='display:none'" : "") + ">" + p.makeActive + "</button>";
-  html += "<button class='btn btn-secondary' id='t-off' onclick='tMode(\"dmr\")'" + String(on ? "" : " style='display:none'") + ">Back to DMR</button>";
   html += "<button class='btn btn-danger' onclick='tUnlink()'>Unlink talkgroup</button>"
           "</div>"
           "<h4 style='margin-top:15px;'>Last callers</h4>"
@@ -117,7 +115,6 @@ function showAlert(m){var e=document.getElementById('t-msg');e.textContent=m;e.s
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b||''});}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function txt(r){return r.text().then(function(t){if(!r.ok)throw t;return t;});}
-function tMode(m){post('/api/mode-select','mode='+m).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(tStatus,1500);});}
 function tUnlink(){post('/api/'+TK+'-unlink').then(function(){setTimeout(tStatus,800);});}
 function tLink(tg){post('/api/'+TK+'-link','tg='+tg).then(txt).then(function(t){document.getElementById('t-state').textContent=t;setTimeout(tStatus,1500);}).catch(showAlert);}
 function tLinkHost(){
@@ -147,12 +144,6 @@ function tLoadList(off){
   }).catch(function(){setTimeout(function(){tLoadList(off);},5000);});
 }
 function tStatus(){
-  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(j){
-    document.getElementById('t-mode').textContent=j.active_name+(j.switching?' ...':'');
-    var on=j.active===TK;
-    document.getElementById('t-on').style.display=on?'none':'';
-    document.getElementById('t-off').style.display=on?'':'none';
-  }).catch(function(){});
   fetch('/api/'+TK+'-status').then(function(r){return r.json();}).then(function(y){
     document.getElementById('t-tg').textContent=y.tg?'TG '+y.tg+' ('+y.host+')':'-';
     document.getElementById('t-state').textContent=y.state;

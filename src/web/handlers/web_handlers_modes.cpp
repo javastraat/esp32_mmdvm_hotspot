@@ -14,6 +14,7 @@
  *
  *   GET  /api/mode-core                 active mode, implemented modes, core counters (+ "ysf" block)
  *   POST /api/mode-select  mode=dmr|ysf|off   switch the active mode now (no reboot), saved
+ *   GET  /api/mode-bar?mode=dstar       the mode bar on every mode page: active mode + this mode's state
  *   GET  /api/ysf-status                reflector, link state, counters, last callers
  *   GET  /api/ysf-reflectors?q=&cc=&fav=1&off=0   the list (number, name, description), 300 per page
  *   POST /api/ysf-link     id=12345  or  host=&port=&name=   link and remember a reflector
@@ -32,6 +33,11 @@
 #include "src/system/system_fcsdir.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_ysf.h"
+#include "src/mmdvm/mmdvm_dmr.h"
+#include "src/mmdvm/mmdvm_dstar.h"
+#include "src/mmdvm/mmdvm_m17.h"
+#include "src/mmdvm/mmdvm_p25.h"
+#include "src/mmdvm/mmdvm_nxdn.h"
 
 static String esc(const char *s) {
   String o;
@@ -138,6 +144,60 @@ static void sendFcsRooms() {
 
 void registerModeRoutes() {
   server.on("/api/mode-core", HTTP_GET, []() { server.send(200, "application/json", mmdvmModeStatusJson()); });
+
+  // The mode bar (web/include/mode_bar.h): is this page's mode the active one, and what is it doing.
+  // level: "ok" (green), "warn" (orange: linking / not linked), "bad" (red: refused / failed)
+  server.on("/api/mode-bar", HTTP_GET, []() {
+    uint8_t mode = mmdvmModeFromName(server.arg("mode").c_str());
+    bool on = mode != MMDVM_MODE_NONE && mmdvmActiveMode == mode;
+    String state, level = "warn";
+    if (on) {
+      switch (mode) {
+        case MMDVM_MODE_DMR: {
+          extern bool dmrServerEspNow;
+          extern String dmrServer;
+          String net = dmrXlxActive() ? dmrXlxLabel() : dmrServer;
+          if (dmrServerEspNow)           { state = "ESP-NOW relay"; level = "ok"; }
+          else if (dmrLoggedIn)          { state = "connected to " + net; level = "ok"; }
+          else if (dmrAuthRefused())     { state = "WRONG PASSWORD (" + net + ")"; level = "bad"; }
+          else                           { state = "connecting to " + net + "..."; }
+          break;
+        }
+        case MMDVM_MODE_YSF:
+          if (!ysfSettings.reflName[0]) state = "no reflector linked";
+          else { state = String(ysfLinked() ? "linked to " : String(ysfLinkStateName(ysfLinkState())) + ": ") + ysfSettings.reflName; if (ysfLinked()) level = "ok"; }
+          break;
+        case MMDVM_MODE_DSTAR:
+          if (!dstarSettings.reflName[0]) state = "no reflector linked";
+          else { state = String(dstarLinked() ? "linked to " : String(dstarLinkStateName(dstarLinkState())) + ": ") + dstarLinkedName(); if (dstarLinked()) level = "ok"; }
+          break;
+        case MMDVM_MODE_M17:
+          if (!m17Settings.reflName[0]) state = "no reflector linked";
+          else { state = String(m17Linked() ? "linked to " : String(m17LinkStateName(m17LinkState())) + ": ") + m17LinkedName(); if (m17Linked()) level = "ok"; }
+          break;
+        case MMDVM_MODE_P25:
+        case MMDVM_MODE_NXDN: {
+          TgReflLink &l = mode == MMDVM_MODE_P25 ? p25Link : nxdnLink;
+          if (!l.s.reflId) state = "no talkgroup linked";
+          else { state = String(l.linked() ? "linked to TG " : String(tgLinkStateName(l.state())) + ": TG ") + String(l.s.reflId); if (l.linked()) level = "ok"; }
+          break;
+        }
+        default:
+          state = "running"; level = "ok";
+          break;
+      }
+    }
+    String j = String("{\"active\":\"") + mmdvmActiveModeKey() + "\",\"active_name\":\"" + mmdvmModeName(mmdvmActiveMode) +
+               "\",\"switching\":" + (mmdvmModeSwitching() ? "true" : "false") + ",\"on\":" + (on ? "true" : "false") +
+               ",\"state\":\"";
+    for (unsigned i = 0; i < state.length(); i++) {   // names come from lists and settings: escape for JSON
+      char c = state[i];
+      if (c == '"' || c == '\\') j += '\\';
+      if ((uint8_t)c >= 0x20) j += c;
+    }
+    j += "\",\"level\":\"" + level + "\"}";
+    server.send(200, "application/json", j);
+  });
 
   server.on("/api/mode-select", HTTP_POST, []() {
     String m = server.arg("mode");

@@ -25,6 +25,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/web/include/mode_bar.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_m17.h"
 
@@ -43,14 +44,13 @@ String getModeM17PageHTML()
   html += "<div class='container'>"
           "<h1>M17 Configuration</h1>"
           "<div id='m-msg' class='info' style='display:none;margin-bottom:15px;'></div>"
-          "<p>M17 through the M17 reflectors (mrefd). One mode is active at a time: switching between modes needs no reboot.</p>"
-          "<div class='admin-grid'>";
+          "<p>M17 through the M17 reflectors (mrefd).</p>";
+  html += getModeBarHTML("m17", "M17");   // active mode + this mode's state, Make active / Turn off
+  html += "<div class='admin-grid'>";
 
   // Card 1: status and the active mode
-  bool on = mmdvmActiveMode == MMDVM_MODE_M17;
   html += "<div class='card'>"
           "<h3>M17 Status</h3>";
-  html += "<div class='metric'><span class='metric-label'>Active mode:</span><span class='metric-value' id='m-mode'>" + String(mmdvmModeName(mmdvmActiveMode)) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Reflector:</span><span class='metric-value' id='m-refl'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Address:</span><span class='metric-value' id='m-host'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Link:</span><span class='metric-value' id='m-state'>-</span></div>"
@@ -59,8 +59,6 @@ String getModeM17PageHTML()
           "<div class='metric'><span class='metric-label'>Calls RF / network:</span><span class='metric-value' id='m-calls'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Parrot test:</span><span class='metric-value' id='m-parrot'>-</span></div>"
           "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-  html += "<button class='btn btn-success' id='m-on' onclick='mMode(\"m17\")'" + String(on ? " style='display:none'" : "") + ">Make M17 the active mode</button>";
-  html += "<button class='btn btn-secondary' id='m-off' onclick='mMode(\"dmr\")'" + String(on ? "" : " style='display:none'") + ">Back to DMR</button>";
   html += "<button class='btn btn-primary' onclick='mParrot()'>Parrot test</button>"
           "<button class='btn btn-danger' onclick='mUnlink()'>Unlink reflector</button>"
           "</div>"
@@ -107,7 +105,6 @@ function showAlert(m){var e=document.getElementById('m-msg');e.textContent=m;e.s
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b||''});}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function mMod(){return document.getElementById('m-mod').value;}
-function mMode(m){post('/api/mode-select','mode='+m).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(mStatus,1500);});}
 function mUnlink(){post('/api/m17-unlink').then(function(){setTimeout(mStatus,800);});}
 function mParrot(){post('/api/m17-parrot').then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(mStatus,1500);});}
 function mLink(n,h,p){post('/api/m17-link','name='+encodeURIComponent(n)+'&module='+mMod()+'&host='+encodeURIComponent(h||'')+'&port='+(p||'')).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(mStatus,1500);});}
@@ -128,12 +125,6 @@ function mLoadList(){
   }).catch(function(){setTimeout(mLoadList,5000);});
 }
 function mStatus(){
-  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(j){
-    document.getElementById('m-mode').textContent=j.active_name+(j.switching?' ...':'');
-    var on=j.active==='m17';
-    document.getElementById('m-on').style.display=on?'none':'';
-    document.getElementById('m-off').style.display=on?'':'none';
-  }).catch(function(){});
   fetch('/api/m17-status').then(function(r){return r.json();}).then(function(d){
     document.getElementById('m-refl').textContent=d.reflector?d.reflector+' '+d.reflector_module:'-';
     document.getElementById('m-host').textContent=d.host?d.host+':'+d.port:'-';

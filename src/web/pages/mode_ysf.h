@@ -23,6 +23,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/web/include/mode_bar.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_ysf.h"
 
@@ -41,21 +42,18 @@ String getModeYsfPageHTML()
   html += "<div class='container'>";
   html += "<h1>YSF / C4FM Configuration</h1>";
   html += "<div id='y-msg' class='info' style='display:none;margin-bottom:15px;'></div>";
-  html += "<p>Yaesu System Fusion (C4FM) through a YSF reflector. One mode is active at a time: switching between DMR and YSF needs no reboot.</p>";
+  html += "<p>Yaesu System Fusion (C4FM) through a YSF reflector or FCS room.</p>";
+  html += getModeBarHTML("ysf", "YSF / C4FM");   // active mode + this mode's state, Make active / Turn off
   html += "<div class='admin-grid'>";
 
   // Card 1: status and the active mode
-  bool ysfOn = mmdvmActiveMode == MMDVM_MODE_YSF;
   html += "<div class='card'>";
   html += "<h3>YSF Status</h3>";
-  html += "<div class='metric'><span class='metric-label'>Active mode:</span><span class='metric-value' id='y-mode'>" + String(mmdvmModeName(mmdvmActiveMode)) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Reflector:</span><span class='metric-value' id='y-refl'>-</span></div>";
   html += "<div class='metric'><span class='metric-label'>Link:</span><span class='metric-value' id='y-state'>-</span></div>";
   html += "<div class='metric'><span class='metric-label'>Gateway callsign:</span><span class='metric-value' id='y-gw'>-</span></div>";
   html += "<div class='metric'><span class='metric-label'>Packets in / out:</span><span class='metric-value' id='y-pkts'>-</span></div>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-  html += "<button class='btn btn-success' id='y-on' onclick='ysfMode(\"ysf\")'" + String(ysfOn ? " style='display:none'" : "") + ">Make YSF the active mode</button>";
-  html += "<button class='btn btn-secondary' id='y-off' onclick='ysfMode(\"dmr\")'" + String(ysfOn ? "" : " style='display:none'") + ">Back to DMR</button>";
   html += "<button class='btn btn-danger' onclick='ysfUnlink()'>Unlink reflector</button>";
   html += "</div>";
   html += "<h4 style='margin-top:15px;'>Last callers</h4>";
@@ -112,7 +110,6 @@ function showAlert(m){var e=document.getElementById('y-msg');e.textContent=m;e.s
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b||''});}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function pad5(n){return ('0000'+n).slice(-5);}
-function ysfMode(m){post('/api/mode-select','mode='+m).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(ysfStatus,1500);});}
 function ysfUnlink(){post('/api/ysf-unlink').then(function(){setTimeout(ysfStatus,800);});}
 function ysfLink(id){post('/api/ysf-link','id='+id).then(function(r){return r.text();}).then(function(t){document.getElementById('y-state').textContent=t;setTimeout(ysfStatus,1500);});}
 function ysfLinkHost(){
@@ -147,12 +144,6 @@ function ysfLoadList(off){
   }).catch(function(){setTimeout(function(){ysfLoadList(off);},5000);});
 }
 function ysfStatus(){
-  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(j){
-    document.getElementById('y-mode').textContent=j.active_name+(j.switching?' ...':'');
-    var on=j.active==='ysf';
-    document.getElementById('y-on').style.display=on?'none':'';
-    document.getElementById('y-off').style.display=on?'':'none';
-  }).catch(function(){});
   fetch('/api/ysf-status').then(function(r){return r.json();}).then(function(y){
     document.getElementById('y-refl').textContent=y.reflector?(y.net==='fcs'?'':(y.id?pad5(y.id)+' ':''))+y.reflector:'-';
     document.getElementById('y-state').textContent=y.state;

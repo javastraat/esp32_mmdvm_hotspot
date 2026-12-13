@@ -22,6 +22,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/web/include/mode_bar.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_dstar.h"
 
@@ -40,14 +41,13 @@ String getModeDstarPageHTML()
   html += "<div class='container'>"
           "<h1>D-Star Configuration</h1>"
           "<div id='d-msg' class='info' style='display:none;margin-bottom:15px;'></div>"
-          "<p>D-Star through DCS, XLX and XRF reflectors. One mode is active at a time: switching between modes needs no reboot.</p>"
-          "<div class='admin-grid'>";
+          "<p>D-Star through DCS, XLX and XRF reflectors.</p>";
+  html += getModeBarHTML("dstar", "D-Star");   // active mode + this mode's state, Make active / Turn off
+  html += "<div class='admin-grid'>";
 
   // Card 1: status and the active mode
-  bool on = mmdvmActiveMode == MMDVM_MODE_DSTAR;
   html += "<div class='card'>"
           "<h3>D-Star Status</h3>";
-  html += "<div class='metric'><span class='metric-label'>Active mode:</span><span class='metric-value' id='d-mode'>" + String(mmdvmModeName(mmdvmActiveMode)) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Reflector:</span><span class='metric-value' id='d-refl'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Link:</span><span class='metric-value' id='d-state'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Hotspot (RPT1):</span><span class='metric-value' id='d-rpt1'>-</span></div>"
@@ -55,8 +55,6 @@ String getModeDstarPageHTML()
           "<div class='metric'><span class='metric-label'>Packets in / out:</span><span class='metric-value' id='d-pkts'>-</span></div>"
           "<div class='metric'><span class='metric-label'>Slow data text:</span><span class='metric-value' id='d-text'>-</span></div>"
           "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-  html += "<button class='btn btn-success' id='d-on' onclick='dsMode(\"dstar\")'" + String(on ? " style='display:none'" : "") + ">Make D-Star the active mode</button>";
-  html += "<button class='btn btn-secondary' id='d-off' onclick='dsMode(\"dmr\")'" + String(on ? "" : " style='display:none'") + ">Back to DMR</button>";
   html += "<button class='btn btn-danger' onclick='dsUnlink()'>Unlink reflector</button>"
           "</div>"
           "<h4 style='margin-top:15px;'>Last callers</h4>"
@@ -102,7 +100,6 @@ function showAlert(m){var e=document.getElementById('d-msg');e.textContent=m;e.s
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b||''});}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function dsMod(){return document.getElementById('d-mod').value;}
-function dsMode(m){post('/api/mode-select','mode='+m).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(dsStatus,1500);});}
 function dsUnlink(){post('/api/dstar-unlink').then(function(){setTimeout(dsStatus,800);});}
 function dsLink(n){post('/api/dstar-link','name='+encodeURIComponent(n)+'&module='+dsMod()).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(dsStatus,1500);});}
 function dsLinkTyped(){var n=document.getElementById('d-name').value.trim();if(!n){showAlert('Enter a reflector name, e.g. XLX123');return;}dsLink(n);}
@@ -131,12 +128,6 @@ function dsLoadList(off){
   }).catch(function(){setTimeout(function(){dsLoadList(off);},5000);});
 }
 function dsStatus(){
-  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(j){
-    document.getElementById('d-mode').textContent=j.active_name+(j.switching?' ...':'');
-    var on=j.active==='dstar';
-    document.getElementById('d-on').style.display=on?'none':'';
-    document.getElementById('d-off').style.display=on?'':'none';
-  }).catch(function(){});
   fetch('/api/dstar-status').then(function(r){return r.json();}).then(function(d){
     document.getElementById('d-refl').textContent=d.reflector?d.reflector+' '+d.reflector_module+(d.protocol?' ('+d.protocol+')':''):'-';
     document.getElementById('d-state').textContent=d.state;

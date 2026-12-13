@@ -25,9 +25,8 @@ String getModeNxdnPageHTML()
   p.key = "nxdn";
   p.mode = MMDVM_MODE_NXDN;
   p.title = "<title>NXDN Configuration</title>";
-  p.heading = "<h1>NXDN Configuration</h1><p>NXDN (Kenwood NXDN, Icom IDAS) through an NXDN reflector: the number of the reflector is the talkgroup. One mode is active at a time: switching needs no reboot.</p>";
+  p.heading = "<h1>NXDN Configuration</h1><p>NXDN (Kenwood NXDN, Icom IDAS) through an NXDN reflector: the number of the reflector is the talkgroup.</p>";
   p.statusTitle = "<h3>NXDN Status</h3>";
-  p.makeActive = "<span>Make NXDN the active mode</span>";
   p.codeRow = "<span class='metric-label'>RAN:</span>";
   p.codeHelp = "<p style='font-size:0.85em;opacity:0.8;'>Radio Access Number of your radio, 0 to 63 (default 1).</p>";
   p.settingsTitle = "<h3>NXDN Settings</h3>";

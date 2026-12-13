@@ -22,6 +22,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/web/include/mode_bar.h"
 #include "src/web/include/bm_servers.h"
 #include "src/system/system_dmrhostdir.h"   // downloaded master list (built-in list as fallback)
 #include "src/system/system_tgdir.h"        // BrandMeister talkgroup names
@@ -57,27 +58,12 @@ String getModeDmrPageHTML()
   html += getNavigation("mode-dmr");
   html += "<div class='container'>";
   html += "<h1>DMR Configuration</h1>";
-  html += "<p>Configure DMR mode and BrandMeister network. For station identity and location see <a href='/system-hotspot' style='color:var(--link-color);'>Hotspot Config</a>.</p>";
+  html += "<p>DMR through BrandMeister, TGIF, FreeDMR and other masters, or an XLX reflector. For station identity and location see <a href='/system-hotspot' style='color:var(--link-color);'>Hotspot Config</a>.</p>";
+  html += getModeBarHTML("dmr", "DMR");   // active mode + login state (WRONG PASSWORD), Make active / Turn off
   html += "<div class='admin-grid'>";
 
-  // Card 1: DMR Mode Status & Enable
-  html += "<div class='card'>";
-  html += "<h3>DMR Status</h3>";
-  html += "<div class='metric'><span class='metric-label'>Status:</span><span class='metric-value'>" + String(modeDmrEnabled ? "Enabled" : "Disabled") + "</span></div>";
-  html += "<div class='metric'>";
-  html += "<span class='metric-label'>Enable DMR:</span>";
-  html += "<label class='switch'>";
-  html += "<input type='checkbox' id='mode-dmr'" + String(modeDmrEnabled ? " checked" : "") + ">";
-  html += "<span class='slider'></span>";
-  html += "</label>";
-  html += "</div>";
-  html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-  html += "<button class='btn btn-success' onclick='saveDmrMode()'>Save &amp; Reboot</button>";
-  html += "<button class='btn btn-danger' onclick='resetDmrMode()'>Reset to Defaults</button>";
-  html += "</div>";
-  html += "</div>";
+  // Card: BrandMeister Network / ESP-NOW Relay
 
-  // Card 2: BrandMeister Network / ESP-NOW Relay
   html += "<div class='card'>";
   html += "<h3>DMR Network</h3>";
   html += "<form id='form-network' onsubmit='return saveDmrNetwork(event)'>";
@@ -214,13 +200,6 @@ String getModeDmrPageHTML()
 
   html += "</div>"; // close admin-grid
 
-  // Save All & Reboot button
-  html += "<div class='action-buttons-vertical' style='margin-top:20px;'>";
-  html += "<button class='btn btn-success' onclick='saveAllSettings()'>Save All &amp; Reboot</button>";
-  html += "</div>";
-  html += "<div class='info' style='margin-top:20px'>";
-  html += "<strong>Note:</strong> After changing settings, click Save All &amp; Reboot for all changes to take effect.";
-  html += "</div>";
 
   // ===============================
   // JavaScript
@@ -286,30 +265,7 @@ String getModeDmrPageHTML()
   html += "  else { pw.value = ''; hint.textContent = o.parentNode.label + ' uses your personal hotspot password from its self-care page.'; }\n";
   html += "}\n";
 
-  // Card 1: DMR mode toggle
-  html += "function saveDmrMode() {\n";
-  html += "  var enable = document.getElementById('mode-dmr').checked;\n";
-  html += "  showConfirm('Save DMR mode and reboot?', function() {\n";
-  html += "    fetch('/api/mode-toggle', {\n";
-  html += "      method: 'POST',\n";
-  html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},\n";
-  html += "      body: 'mode=dmr&enable=' + enable\n";
-  html += "    }).then(r => r.text()).then(msg => { saveAndReboot(msg); })\n";
-  html += "      .catch(function() { showAlert('Failed to save settings.'); });\n";
-  html += "  });\n";
-  html += "}\n";
-  html += "function resetDmrMode() {\n";
-  html += "  showConfirm('Disable DMR mode and reboot?', function() {\n";
-  html += "    fetch('/api/mode-toggle', {\n";
-  html += "      method: 'POST',\n";
-  html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},\n";
-  html += "      body: 'mode=dmr&enable=false'\n";
-  html += "    }).then(r => r.text()).then(msg => { saveAndReboot(msg); })\n";
-  html += "      .catch(function() { showAlert('Failed to reset settings.'); });\n";
-  html += "  });\n";
-  html += "}\n";
-
-  // Card 2: DMR Network save/reset
+  // DMR Network save/reset
   html += "function saveDmrNetwork(e) {\n";
   html += "  e.preventDefault();\n";
   html += "  var source = document.querySelector('[name=dmr_source]:checked').value;\n";
@@ -444,34 +400,6 @@ String getModeDmrPageHTML()
   html += "xlxStatus(); setInterval(xlxStatus, 5000);\n";
   html += "tgSearch();\n";
 
-  // Save All & Reboot
-  html += "function saveAllSettings() {\n";
-  html += "  showConfirm('Save all DMR settings and reboot?', function() {\n";
-  html += "    var post = function(url, body) {\n";
-  html += "      return fetch(url, { method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body });\n";
-  html += "    };\n";
-  html += "    var enable = document.getElementById('mode-dmr').checked;\n";
-  html += "    var source = document.querySelector('[name=dmr_source]:checked').value;\n";
-  html += "    var rxfreq = document.querySelector('[name=dmr_rx_freq]').value;\n";
-  html += "    var txfreq = document.querySelector('[name=dmr_tx_freq]').value;\n";
-  html += "    var colorcode = document.querySelector('[name=dmr_color_code]').value;\n";
-  html += "    var rfpower = document.querySelector('[name=dmr_rf_power]').value;\n";
-  html += "    var netBody = 'source=' + source + '&rxfreq=' + rxfreq + '&txfreq=' + txfreq + '&colorcode=' + colorcode + '&rfpower=' + rfpower;\n";
-  html += "    if (source !== 'espnow') {\n";
-  html += "      var server = document.getElementById('serverInput').value;\n";
-  html += "      var password = document.querySelector('[name=dmr_password]').value;\n";
-  html += "      netBody += '&server=' + encodeURIComponent(server) + '&password=' + encodeURIComponent(password);\n";
-  html += "    }\n";
-  html += "    post('/api/mode-toggle', 'mode=dmr&enable=' + enable)\n";
-  html += "    .then(function() { return post('/api/save-dmr-network', netBody); })\n";
-  html += "    .then(function() {\n";
-  html += "      showAlert('All DMR settings saved.<br><br>The device will now reboot.');\n";
-  html += "      fetch('/api/reboot', {method: 'POST'});\n";
-  html += "      document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';\n";
-  html += "      setTimeout(function() { location.reload(); }, 10000);\n";
-  html += "    }).catch(function(err) { showAlert('Error saving settings: ' + err); });\n";
-  html += "  });\n";
-  html += "}\n";
 
   html += "</script>\n";
 
