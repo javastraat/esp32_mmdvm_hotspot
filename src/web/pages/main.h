@@ -704,6 +704,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    if(soon){ col='#333'; txt='NOT YET'; }";
   html += "    else if(!m.enabled){ col='#555'; txt='DISABLED'; }";
   html += "    else if(m.nomodem){ col='#dc3545'; txt='NO MODEM'; }";
+  html += "    else if(m.badpass){ col='#dc3545'; txt='WRONG PASSWORD'; }";
   html += "    else if('connected'in m&&!m.connected){ col='#fd7e14'; txt='NOT CONNECTED'; }";
   html += "    else if('connected'in m&&m.connected&&m.softap){ col='#17a2b8'; txt='SOFTAP'; }";
   html += "    else if('connected'in m&&m.connected){ col='#28a745'; txt='CONNECTED'; }";

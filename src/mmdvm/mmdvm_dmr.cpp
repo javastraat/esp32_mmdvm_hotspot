@@ -113,6 +113,17 @@ volatile DMR_STATE dmrState = DMR_STATE::DISCONNECTED;
 volatile bool dmrLoggedIn = false;
 String dmrLoginStatus = "Not Connected";
 
+// Last NAK from the master: at which login step, and when (for dmrAuthRefused). From fernandofatech's CE fork.
+enum : uint8_t { NAK_NONE, NAK_LOGIN, NAK_AUTH, NAK_CONFIG, NAK_RUNNING };
+static volatile uint8_t lastNakStage = NAK_NONE;
+static volatile unsigned long lastNakMs = 0;
+
+bool dmrAuthRefused()
+{
+  unsigned long at = lastNakMs;
+  return !dmrLoggedIn && lastNakStage == NAK_AUTH && at && millis() - at < 90000;
+}
+
 // File-scope UDP socket (only used by dmrTask)
 static WiFiUDP dmrUdp;
 
@@ -1486,15 +1497,36 @@ static void handleDMRUdpPacket(uint8_t *packet, int len)
     dmrLoggedIn = false;
     dmrLoginStatus = "Login Failed";
 
-    String stage;
+    // The stage and what it usually means, as documented in DMRGateway (DMRNetwork.cpp).
+    // From fernandofatech's CE fork.
+    String stage, hint;
+    uint8_t code;
     switch (dmrState)
     {
-    case DMR_STATE::WAITING_LOGIN:  stage = "LOGIN";   break;
-    case DMR_STATE::WAITING_AUTH:   stage = "AUTH";    break;
-    case DMR_STATE::WAITING_CONFIG: stage = "CONFIG";  break;
-    default:                        stage = "UNKNOWN"; break;
+    case DMR_STATE::WAITING_LOGIN:
+      stage = "LOGIN";  code = NAK_LOGIN;
+      hint = "ID not recognised or not permitted on this network (DMR ID / ESSID)";
+      break;
+    case DMR_STATE::WAITING_AUTH:
+      stage = "AUTH";   code = NAK_AUTH;
+      hint = "wrong hotspot password (BrandMeister: the one from your SelfCare page)";
+      break;
+    case DMR_STATE::WAITING_CONFIG:
+      stage = "CONFIG"; code = NAK_CONFIG;
+      hint = "configuration refused: often this ID is already connected elsewhere (use another ESSID)";
+      break;
+    case DMR_STATE::CONNECTED:
+      stage = "RUNNING"; code = NAK_RUNNING;
+      hint = "session dropped by the master (same ID logged in elsewhere?)";
+      break;
+    default:
+      stage = "UNKNOWN"; code = NAK_NONE;
+      break;
     }
-    addLogMessage("[DMR] BrandMeister NAK at stage: " + stage);
+    lastNakStage = code;
+    lastNakMs = millis();
+    if (code == NAK_AUTH) dmrLoginStatus = "Wrong hotspot password";
+    addLogMessage("[DMR] Master NAK at stage " + stage + (hint.length() ? " - " + hint : ""));
     publishMqtt(mqttDmrTaskTopic.c_str(), ("{\"event\":\"nak\",\"stage\":\"" + stage + "\"}").c_str());
 
     dmrState = DMR_STATE::DISCONNECTED;

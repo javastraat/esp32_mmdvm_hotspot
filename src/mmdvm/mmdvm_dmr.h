@@ -34,6 +34,9 @@ enum class DMR_STATE
 extern volatile DMR_STATE dmrState;
 extern volatile bool dmrLoggedIn;
 extern String dmrLoginStatus;
+// The master refused the hotspot password (NAK at the AUTH step) in the last 90 s and we are not logged
+// in: the screens say "WRONG PASSWORD" instead of "connecting...". From fernandofatech's CE fork.
+bool dmrAuthRefused();
 
 // Task handle
 extern TaskHandle_t dmrTaskHandle;

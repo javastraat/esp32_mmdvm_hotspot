@@ -594,6 +594,9 @@ static void drawStatusPage() {
   } else if (dmrLoggedIn) {
     g->setTextColor(C_GREEN);
     g->print("CONNECTED");
+  } else if (dmrAuthRefused()) {                    // from fernandofatech's CE fork
+    g->setTextColor(RGB565(255, 90, 80));
+    g->print("WRONG PASSWORD");
   } else {
     g->setTextColor(C_ORANGE);
     g->print("connecting...");
@@ -844,8 +847,9 @@ static void drawCallView(const CallView &v, int pulse) {
     printFit(ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState()), 6, 126, 2, ysfLinked() ? C_GREEN : C_ORANGE, 15);
   } else if (v.empty) {
     bool connected = modeDmrEnabled && dmrLoggedIn;
-    printFit(!modeDmrEnabled ? "DMR off" : (connected ? "CONNECTED" : "connecting..."),
-             6, 126, 2, connected ? C_GREEN : C_ORANGE, 15);
+    bool badPass = modeDmrEnabled && dmrAuthRefused();   // from fernandofatech's CE fork
+    printFit(!modeDmrEnabled ? "DMR off" : connected ? "CONNECTED" : badPass ? "WRONG PASSWORD" : "connecting...",
+             6, 126, 2, connected ? C_GREEN : badPass ? RGB565(255, 90, 80) : C_ORANGE, 15);
   } else {
     String route;
     if (v.mode != MMDVM_MODE_DMR) route = String(mmdvmModeName(v.mode)) + " " + v.dest;   // YSF: the reflector

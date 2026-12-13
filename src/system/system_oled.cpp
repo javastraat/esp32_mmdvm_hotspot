@@ -1024,7 +1024,7 @@ void displaySystemInfo()
     switch (mode) {
       case 0:
         display->setCursor(0, 14);
-        display->println(modemPresent ? "DMR Mode Active" : "DMR: NO MODEM!");
+        display->println(!modemPresent ? "DMR: NO MODEM!" : dmrAuthRefused() ? "DMR: WRONG PASSWORD" : "DMR Mode Active");
         drawDMRmiddle();
         break;
       case 1:

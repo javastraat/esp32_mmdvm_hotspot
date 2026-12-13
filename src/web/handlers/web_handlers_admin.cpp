@@ -65,6 +65,7 @@ extern void saveSettings();
 
 // Runtime connection status (defined in mmdvm task files)
 extern volatile bool dmrLoggedIn;
+bool dmrAuthRefused();                    // mmdvm_dmr.cpp: master refused the hotspot password
 extern volatile bool dapnetLoggedIn;
 extern bool dmrServerEspNow;
 
@@ -292,7 +293,8 @@ void registerAdminRoutes()
     String json = "[";
     // "nomodem": the mode is on but the modem gave no answer at init (see modemPresent)
     String noModem = modemPresent ? "" : ",\"nomodem\":true";
-    json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") + "},";
+    json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") +
+            (modeDmrEnabled && dmrAuthRefused() ? ",\"badpass\":true" : "") + "},";
     json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_DSTAR) ? "true" : "false") + "},";
     json += "{\"id\":\"ysf\",\"label\":\"YSF / C4FM\",\"enabled\":" + String(modeYsfEnabled ? "true" : "false") + ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (modeYsfEnabled ? noModem : "") + "},";
