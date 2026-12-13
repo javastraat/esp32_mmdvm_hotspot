@@ -74,6 +74,9 @@ void mmdvmReapplyConfig();                        // send SET_CONFIG again (a mo
 // Reset the modem's radio chip the way a mode switch does (SET_CONFIG + SET_MODE of the active mode),
 // right now, from the calling task. Used by the DMR task when the modem stops playing out frames.
 bool mmdvmModemReinit();
+// The DMR network settings changed the frequency / power / colour code: the next modem config sends
+// SET_FREQ first. With another mode active the core does that now; DMR does it in its reconnect.
+void mmdvmRadioSettingsChanged();
 
 // TX queue (core task only): one frame = the payload of ops.txCmd, e.g. YSF [0x00 + 120 bytes];
 // with txCmd 0 the first byte is the modem command, e.g. M17 [0x46, 0x00 + 48 bytes]

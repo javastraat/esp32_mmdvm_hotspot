@@ -339,13 +339,18 @@ String getModeDmrPageHTML()
   html += "      method: 'POST',\n";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},\n";
   html += "      body: body\n";
-  html += "    }).then(r => r.text()).then(msg => { saveAndReboot(msg); });\n";
+  html += "    }).then(r => r.text()).then(msg => { netSaved(msg); });\n";
   html += "  });\n";
   html += "  return false;\n";
   html += "}\n";
+  // Applied at once (log out, new radio settings, log in); only a switch to/from the ESP-NOW relay restarts
+  html += "function netSaved(msg) {\n";
+  html += "  if (/restart/i.test(msg)) { saveAndReboot(msg); return; }\n";
+  html += "  showAlert(msg + '<br><br>The hotspot logs in on the new server now (no restart). The main page shows when it is connected.');\n";
+  html += "}\n";
   html += "function resetDmrNetwork() {\n";
   html += "  showConfirm('Reset BrandMeister network settings to defaults?', function() {\n";
-  html += "    fetch('/api/reset-dmr-network', {method: 'POST'}).then(r => r.text()).then(msg => { saveAndReboot(msg); });\n";
+  html += "    fetch('/api/reset-dmr-network', {method: 'POST'}).then(r => r.text()).then(msg => { netSaved(msg); });\n";
   html += "  });\n";
   html += "}\n";
 

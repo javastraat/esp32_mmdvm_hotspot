@@ -39,6 +39,8 @@
 
 extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled, modeP25Enabled, modeNxdnEnabled, modePocsagEnabled, modeM17Enabled;
 extern uint8_t dmrColorCode;
+extern uint32_t dmrRxFreq, dmrTxFreq;
+extern uint8_t dmrRfPower;
 
 volatile uint8_t mmdvmActiveMode = MMDVM_MODE_DMR;
 
@@ -64,6 +66,7 @@ static const MmdvmModeOps *modeTable[MMDVM_MODE_COUNT] = {nullptr};
 static volatile uint8_t requestedMode = 0xFF;      // 0xFF = no switch pending
 static volatile bool switching = false;
 static volatile bool reapplyWanted = false;
+static volatile bool radioDirty = false;           // frequency / power changed: SET_FREQ before the next SET_CONFIG
 static TaskHandle_t coreTaskHandle = nullptr;
 
 static const char *NVS_NS = "mmode";               // own namespace: the main settings stay untouched
@@ -153,6 +156,11 @@ bool mmdvmModeSwitching() { return switching || requestedMode != 0xFF; }
 void mmdvmReapplyConfig() {
   reapplyWanted = true;
   if (coreTaskHandle) xTaskNotifyGive(coreTaskHandle);
+}
+
+void mmdvmRadioSettingsChanged() {
+  radioDirty = true;
+  mmdvmReapplyConfig();                            // another mode active: the core sends it now
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -328,6 +336,15 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
   in.globalLevel = modemTxLevelByte();
   const MmdvmModeOps *ops = mmdvmModeOps(mode);
   if (ops && ops->configure) ops->configure(in);
+  if (radioDirty) {                                // new frequency / power from the DMR network settings
+    radioDirty = false;
+    while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
+    sendFrequency(dmrRxFreq, dmrTxFreq, dmrRfPower);
+    bool fack = waitForModemAck(1000);
+    vTaskDelay(30 / portTICK_PERIOD_MS);
+    addLogMessage(String("[MODE] Modem frequency ") + String(dmrRxFreq) + "/" + String(dmrTxFreq) + ", power " +
+                  String(dmrRfPower) + " (" + (fack ? "ACK" : "no ACK") + ")");
+  }
   uint8_t cfg[23];
   int n = mmdvmBuildConfig(in, cfg);
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();

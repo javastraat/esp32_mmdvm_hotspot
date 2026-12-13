@@ -280,6 +280,12 @@ static uint32_t rfRelinkTg[3] = {0, 0, 0};    // one TG at a time: link this TG 
 
 void dmrRequestUnlink() { dmrUnlinkRequested = true; }
 
+// New DMR network settings saved on the web: log out of the old master (RPTCL), send the new
+// frequency / power / colour code to the modem and log in on the new master, without a restart.
+// Idea from fernandofatech's CE fork (CE commit 155b844). Done by the DMR task.
+static volatile bool dmrReconnectRequested = false;
+void dmrRequestReconnect() { dmrReconnectRequested = true; }
+
 // Talkgroups that do not stay linked on the network: local, unlink, parrot, XLX module select
 static bool isLinkableTg(uint32_t tg) {
   return tg != 0 && tg != 9 && tg != 4000 && tg != 9990 && !(tg >= 4001 && tg <= 4026);
@@ -1782,6 +1788,35 @@ volatile bool dmrPauseForLists = false;
 static bool dmrResumeNow = false;
 static bool dmrParkedForLists = false;
 
+// Close the session on the master we are logged in on (dmrConnHost: still the old one after a settings change)
+static void sendRptcl()
+{
+  uint32_t id = getDmrIdToSend();
+  uint8_t pkt[9] = {'R', 'P', 'T', 'C', 'L', (uint8_t)(id >> 24), (uint8_t)(id >> 16), (uint8_t)(id >> 8), (uint8_t)id};
+  dmrUdp.beginPacket(dmrConnHost.c_str(), dmrConnPort);
+  dmrUdp.write(pkt, sizeof(pkt));
+  dmrUdp.endPacket();
+}
+
+// The work behind dmrRequestReconnect(), in the DMR task
+static void dmrReconnectStep()
+{
+  endRfToNet("network settings changed");
+  netRxActive = false;
+  if (dmrTxActive) { writeDMRStart(false); dmrTxActive = false; }
+  dmrRfRxActive = false;
+  dmrTxHead = 0;
+  dmrTxTail = 0;
+  String from = dmrConnHost.length() ? dmrConnHost + ":" + String(dmrConnPort) : String("-");
+  if (!dmrServerEspNow && dmrLoggedIn) sendRptcl();
+  dmrLoggedIn = false;
+  bool ok = mmdvmModemReinit();                    // new frequency / power / colour code to the modem
+  addLogMessage("[DMR] Network settings saved: logged out of " + from + ", logging in on " + dmrServer + ":" +
+                String(dmrPort) + (ok ? "" : " (modem config not sent: busy)"));
+  dmrState = DMR_STATE::DISCONNECTED;
+  dmrResumeNow = true;                             // log in now, not after the 30 s reconnect wait
+}
+
 static bool dmrParkStep()
 {
   bool listPause = dmrPauseForLists && !dmrServerEspNow;
@@ -1803,11 +1838,7 @@ static bool dmrParkStep()
     dmrTxHead = 0;
     dmrTxTail = 0;
     if (!dmrServerEspNow && dmrLoggedIn) {
-      uint32_t id = getDmrIdToSend();
-      uint8_t pkt[9] = {'R', 'P', 'T', 'C', 'L', (uint8_t)(id >> 24), (uint8_t)(id >> 16), (uint8_t)(id >> 8), (uint8_t)id};
-      dmrUdp.beginPacket(dmrConnHost.c_str(), dmrConnPort);
-      dmrUdp.write(pkt, sizeof(pkt));
-      dmrUdp.endPacket();
+      sendRptcl();
       addLogMessage(mmdvmActiveMode == MMDVM_MODE_DMR ? "[DMR] Network session closed (RPTCL): paused for a list download"
                                                      : "[DMR] Network session closed (RPTCL): another mode is active");
     }
@@ -1876,7 +1907,17 @@ void dmrTask(void *parameter)
 
   while (true)
   {
-    if (dmrParkStep()) { vTaskDelay(50 / portTICK_PERIOD_MS); continue; }
+    if (dmrParkStep()) {
+      // Another mode active: the mode core sends the new radio settings, the next DMR login reads the new
+      // master anyway. Paused for a list download (DMR still active): keep it for after the pause.
+      if (mmdvmActiveMode != MMDVM_MODE_DMR) dmrReconnectRequested = false;
+      vTaskDelay(50 / portTICK_PERIOD_MS);
+      continue;
+    }
+    if (dmrReconnectRequested) {
+      dmrReconnectRequested = false;
+      dmrReconnectStep();
+    }
     unsigned long now = millis();
 
     // ===== 1. Handle incoming DMR network packets (UDP or ESP-NOW queue) =====

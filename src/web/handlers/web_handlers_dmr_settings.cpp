@@ -59,6 +59,8 @@ extern bool dmrSingleTg;
 extern bool dmrTalkerAlias;
 extern bool dmrSelfOnly;
 extern void dmrRequestUnlink();
+extern void dmrRequestReconnect();        // mmdvm_dmr.cpp: log out and in on the new master now
+extern void mmdvmRadioSettingsChanged();  // mmdvm_mode.cpp: frequency / power to the modem now
 extern String qrzLookupUrl;
 extern void saveSettings();
 
@@ -147,7 +149,7 @@ void registerDmrSettingsRoutes()
             {
     // source=espnow means ESP-NOW relay mode — BrandMeister fields are optional
     bool espnow = (server.arg("source") == "espnow");
-    dmrServerEspNow = espnow;
+    bool wasEspnow = dmrServerEspNow;
 
     if (!espnow) {
       if (!server.hasArg("server") || !server.hasArg("password")) {
@@ -185,12 +187,20 @@ void registerDmrSettingsRoutes()
       uint8_t rfPower = server.arg("rfpower").toInt();
       dmrRfPower = rfPower;
     }
+    dmrServerEspNow = espnow;
 
     saveSettings();
     String src = espnow ? "ESP-NOW Relay" : dmrServer;
     if (!espnow) src += ":" + String(dmrPort);
     addLogMessage("[Settings] DMR network updated: " + src + " CC=" + String(dmrColorCode));
-    server.send(200, "text/plain", "DMR network saved (" + src + ")"); });
+    // Apply now instead of after a restart (idea from fernandofatech's CE fork, CE commit 155b844):
+    // new frequency / power / colour code to the modem, log out of the old master and in on the new one.
+    // The ESP-NOW relay (to, from or staying on it) still restarts, as before: its tasks start at boot.
+    mmdvmRadioSettingsChanged();
+    bool now = !espnow && !wasEspnow;
+    if (now) dmrRequestReconnect();
+    server.send(200, "text/plain", "DMR network saved (" + src + ")" +
+                (now ? String(": reconnecting") : String(": restart the hotspot to apply"))); });
 
   server.on("/api/reset-dmr-network", HTTP_POST, []()
             {
@@ -204,7 +214,9 @@ void registerDmrSettingsRoutes()
     saveSettings();
 
     addLogMessage("[Settings] DMR network reset to defaults");
-    server.send(200, "text/plain", "DMR network reset to defaults"); });
+    mmdvmRadioSettingsChanged();
+    if (!dmrServerEspNow) dmrRequestReconnect();
+    server.send(200, "text/plain", String("DMR network reset to defaults") + (dmrServerEspNow ? "" : ": reconnecting")); });
 
   // Disconnect talkgroups (call to 4000), sent by the DMR task; the log shows the result
   server.on("/api/dmr-unlink", HTTP_POST, []()

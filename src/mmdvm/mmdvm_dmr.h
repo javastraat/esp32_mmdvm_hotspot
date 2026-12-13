@@ -77,6 +77,9 @@ extern volatile bool dmrTestTxRequested;
 // Disconnect talkgroups: the DMR task sends a call to 4000 to the master (private call on
 // BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Safe to call from any task (web, menu).
 void dmrRequestUnlink();
+// New network settings: log out (RPTCL), new radio settings to the modem, log in on the new master.
+// Safe from any task; done by the DMR task. From fernandofatech's CE fork (idea).
+void dmrRequestReconnect();
 extern bool dmrSingleTg;                     // NVS "dmr_single": one talkgroup at a time (default off)
 extern bool dmrTalkerAlias;                  // NVS "dmr_ta_on": looked-up callsign + name as Talker Alias (default off)
 extern bool dmrSelfOnly;                     // NVS "dmr_self": only the own DMR ID goes from RF to the network (default off)
