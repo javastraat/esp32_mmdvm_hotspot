@@ -94,11 +94,11 @@ String getSystemInfoPageHTML()
       html += "  refused:['Refused: read '+d.lastRaw.toFixed(2)+' V - battery not full, or the value is too far off','#dc3545'],usb:['Unplug USB first, then try again','#dc3545'],idle:['','']}[d.state]||['',''];";
       html += " s.textContent=m[0]; s.style.color=m[1]; if(d.state==='running') setTimeout(batCalPoll,2000);}";
       html += "function batCalPoll(){fetch('/api/battery-cal').then(function(r){return r.json();}).then(batCalShow).catch(function(){});}";
-      html += "function batCal(a){if(a==='reset'&&!confirm('Reset the battery calibration to default?'))return;";
-      html += " fetch('/api/battery-cal',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action='+a})";
+      html += "function batCal(a){if(a==='reset'){uiConfirm('Reset the battery calibration to default?',function(){batCalGo(a);});return;} batCalGo(a);}";
+      html += "function batCalGo(a){fetch('/api/battery-cal',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action='+a})";
       html += " .then(function(){setTimeout(batCalPoll,2500);}).catch(function(){});}";
       html += "function batCalMeter(){var v=parseFloat(document.getElementById('batcal-meter').value);";
-      html += " if(!(v>=3&&v<=4.3)){alert('Enter the cell voltage, 3.00 - 4.30 V');return;}";
+      html += " if(!(v>=3&&v<=4.3)){uiAlert('Enter the cell voltage, 3.00 - 4.30 V');return;}";
       html += " fetch('/api/battery-cal',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'action=measured&volts='+v.toFixed(3)})";
       html += " .then(function(){setTimeout(batCalPoll,1500);}).catch(function(){});}";
       html += "batCalPoll();";

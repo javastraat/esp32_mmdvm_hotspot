@@ -193,8 +193,9 @@ String getSystemSdcardPageHTML()
 
   // Format the SD card: typed confirmation, then follow the SD card task until it is done
   html += "function sdFormat() {";
-  html += "  var t = prompt('Format the SD card as FAT32?\\n\\nEVERYTHING on the card will be erased (database, logos, files).\\n\\nType FORMAT to continue:');";
-  html += "  if (t === null) return;";
+  html += "  uiPrompt('Format the SD card as FAT32?\\n\\nEVERYTHING on the card will be erased (database, logos, files).\\n\\nType FORMAT to continue:', sdFormatGo);";
+  html += "}";
+  html += "function sdFormatGo(t) {";
   html += "  if (t.trim().toUpperCase() !== 'FORMAT') { showAlert('Not formatted: type FORMAT to confirm'); return; }";
   html += "  var btn = document.getElementById('sd-format-btn'), st = document.getElementById('sd-format-status');";
   html += "  btn.disabled = true; st.style.color = ''; st.textContent = 'Starting...';";

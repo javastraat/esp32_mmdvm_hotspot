@@ -180,6 +180,24 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "var icon=document.getElementById('themeIcon'); if(icon) icon.innerHTML=savedTheme==='dark'?'&#9728;':'&#127769;';";
   nav += "});";
 
+  // Inline dialogs for every page, instead of the browser's alert() / confirm() / prompt().
+  // Own names: most pages still define their own showAlert / showConfirm, those stay as they are.
+  // The text is set as text (not HTML), line breaks (\n) are kept.
+  nav += "function uiModal(msg,btns,input){";
+  nav += "var o=document.createElement('div');o.className='modal-overlay';";
+  nav += "var b=document.createElement('div');b.className='modal-box';";
+  nav += "var h=document.createElement('h4');h.style.whiteSpace='pre-line';h.textContent=msg;b.appendChild(h);";
+  nav += "var inp=null;if(input){inp=document.createElement('input');inp.type='text';b.appendChild(inp);}";
+  nav += "var row=document.createElement('div');row.className='modal-buttons';";
+  nav += "function close(){if(o.parentNode)o.parentNode.removeChild(o);}";
+  nav += "btns.forEach(function(d){var e=document.createElement('button');e.textContent=d[0];e.className='btn '+d[1];";
+  nav += "e.onclick=function(){close();if(d[2])d[2](inp?inp.value:undefined);};row.appendChild(e);});";
+  nav += "b.appendChild(row);o.appendChild(b);document.body.appendChild(o);";
+  nav += "if(inp){inp.focus();inp.onkeydown=function(ev){if(ev.key==='Enter')row.firstChild.click();};}}";
+  nav += "function uiAlert(msg,onOk){uiModal(msg,[['OK','btn-primary',onOk]]);}";
+  nav += "function uiConfirm(msg,onYes){uiModal(msg,[['Yes','btn-success',onYes],['Cancel','btn-danger',null]]);}";
+  nav += "function uiPrompt(msg,onOk){uiModal(msg,[['OK','btn-success',onOk],['Cancel','btn-danger',null]],true);}";
+
   // Highlight current page in dropdown menu (runs immediately - nav DOM already exists)
   nav += "(function(){";
   nav += "var path=window.location.pathname;";

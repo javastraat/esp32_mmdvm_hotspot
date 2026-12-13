@@ -55,9 +55,12 @@ function upd(){
   }).catch(function(){});
 }
 window.mbSet=function(on){
-  if(!on&&!confirm('Turn off '+N+'?\n\nThe hotspot will be silent until you choose a mode again.'))return;
-  fetch('/api/mode-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+(on?K:'off')})
-    .then(function(){upd();setTimeout(upd,1500);setTimeout(upd,4000);});
+  function go(){
+    fetch('/api/mode-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+(on?K:'off')})
+      .then(function(){upd();setTimeout(upd,1500);setTimeout(upd,4000);});
+  }
+  if(on)go();
+  else uiConfirm('Turn off '+N+'?\n\nThe hotspot will be silent until you choose a mode again.',go);
 };
 upd();setInterval(upd,3000);
 })();</script>)MB";
