@@ -1638,6 +1638,11 @@ static uint8_t  mdmModes = 0, mdmState = 0, mdmFlags = 0;
 static uint32_t mdmTxFrames = 0, mdmTxNaks = 0, mdmTxStatus = 0;
 static bool     mdmTxSawTx = false;
 static uint8_t  mdmTxStateSeen = 0xFF, mdmTxSpaceMin = 0xFF;
+// For the end of a network call (TX STOP only when the modem has played its queue out):
+// every status reply counts, the DMR queue space of the last one, and the largest space seen
+// (= the size of the empty queue).
+static uint32_t mdmStatusCount = 0;
+static uint8_t  mdmLastSpace = 0, mdmEmptySpace = 0;
 
 static const char *mdmStateName(uint8_t s) {
   switch (s) { case 0: return "idle"; case 1: return "D-Star"; case 2: return "DMR"; case 3: return "YSF";
@@ -1668,6 +1673,11 @@ static void mdmStatusReply(const uint8_t *f, int len) {
   mdmModes = modes;
   mdmState = state;
   mdmFlags = flags;
+  mdmStatusCount++;
+  if (len > 8) {
+    mdmLastSpace = f[8];
+    if (f[8] > mdmEmptySpace) mdmEmptySpace = f[8];
+  }
   if (dmrTxActive) {
     mdmTxStatus++;
     if (flags & 0x01) mdmTxSawTx = true;
@@ -2016,6 +2026,28 @@ void dmrTask(void *parameter)
     // NOT on a per-frame timer. Calling writeDMRStart(false/true) mid-call resets the modem's
     // m_frameCount and causes a 1.2s startup silence every time. MMDVM_HS does NOT fill gaps by
     // itself: an empty TX buffer switches its transmitter off, hence the jitter handling above.
+    // The TX STOP waits until the modem has played its queue out (below): a STOP while its queue is
+    // still full (a backlog after "TX buffer full" drops) left the modem silent with that full queue,
+    // and the next call stalled ("space 1, TX not started") until the stall reset 3 s later.
+    // MMDVMHost never sends DMR START / STOP to a simplex modem: it keys up and drops by itself.
+    static bool txStopPending = false;
+    static unsigned long txStopSinceMs = 0;
+    static uint32_t txStopStatusFrom = 0;
+    if (txStopPending) {
+      unsigned long waited = millis() - txStopSinceMs;
+      // a fresh status reply (the keepalive asks every 250 ms) after the call ended
+      bool fresh = mdmStatusCount - txStopStatusFrom >= 2;
+      bool modemDone = fresh && (!(mdmFlags & 0x01) || (mdmEmptySpace && mdmLastSpace >= mdmEmptySpace));
+      if (!dmrTxActive || netRxActive || dmrTxTail != dmrTxHead) {
+        txStopPending = false;                     // stopped elsewhere, or the next call goes on in this TX
+      } else if (modemDone || waited > 5000) {
+        txStopPending = false;
+        if (waited > 5000) addLogMessage("[DMR] Modem queue not empty after 5 s (space " + String(mdmLastSpace) +
+                                         " of " + String(mdmEmptySpace) + ") - TX STOP anyway");
+        writeDMRStart(false);
+        dmrTxActive = false;
+      }
+    }
     if (netRxActive && (millis() - netRxLastPktTime > NET_RX_IDLE_MS))
     {
       netRxActive = false;
@@ -2023,8 +2055,9 @@ void dmrTask(void *parameter)
       netDataOn = false;
       netDataLeft = 0;
       if (dmrTxActive) {
-        writeDMRStart(false);
-        dmrTxActive = false;
+        txStopPending = true;
+        txStopSinceMs = millis();
+        txStopStatusFrom = mdmStatusCount;
       }
 #if DMR_TX_FLOW_CONTROL
       // drop leftovers so a late frame of this call never leaks into the next one
