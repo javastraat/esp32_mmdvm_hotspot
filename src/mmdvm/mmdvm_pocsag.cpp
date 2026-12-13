@@ -20,6 +20,13 @@
 #include "src/system/system_oled.h"
 #include "src/mmdvm/mmdvm_pocsag.h"
 #include "src/mmdvm/mmdvm_dmr.h"
+#include "src/mmdvm/mmdvm_mode.h"      // active mode, core TX state (POCSAG waits for every mode)
+#include "src/mmdvm/mmdvm_ysf.h"
+#include "src/mmdvm/mmdvm_dstar.h"
+#include "src/mmdvm/mmdvm_m17.h"
+#include "src/mmdvm/mmdvm_p25.h"
+#include "src/mmdvm/mmdvm_nxdn.h"
+#include "src/system/system_activity.h"   // dmrCallOnAir(): a call (any mode) on the air
 #include <WiFi.h>
 #include "src/system/system_eth.h"
 #include <vector>
@@ -507,6 +514,43 @@ void initPocsagTask()
     log_e("[POCSAG] Task creation FAILED! Free heap: %u", ESP.getFreeHeap());
 }
 
+// ---------------------------------------------------------------------------
+// Wait for every mode, like MMDVMHost: a page only goes out when the hotspot is idle.
+// MMDVMHost is idle again 3 s after a network call (net mode hang) and 10 s after the
+// user's radio stopped transmitting (RF mode hang); POCSAG uses the same times.
+// ---------------------------------------------------------------------------
+static const uint32_t POCSAG_NET_HANG_MS = 3000;
+static const uint32_t POCSAG_RF_HANG_MS  = 10000;
+static unsigned long lastNetBusyMs = 0;            // 0 = never busy since boot
+static unsigned long lastRfBusyMs  = 0;
+
+// The hotspot transmits a call (DMR or a mode of the multi-mode core), or a mode switch runs.
+// The core's TX state is only up to date while one of its modes is active (as in system_dirgate).
+static bool pocsagNetBusy() {
+  bool coreTx = mmdvmModeOps(mmdvmActiveMode) != nullptr && mmdvmModemTransmitting();
+  return dmrTxActive || dmrCallOnAir() || coreTx || mmdvmModeSwitching();
+}
+
+// The user's radio transmits into the hotspot (only the active mode can be true)
+static bool pocsagRfBusy() {
+  return dmrRfRxActive || ysfRfActive() || dstarRfActive() || m17RfActive() || p25RfActive() || nxdnRfActive();
+}
+
+// Note when the radio was last busy; called every 100 ms, also while the queue is empty
+static void pocsagTrackRadio() {
+  unsigned long now = millis();
+  if (pocsagNetBusy()) lastNetBusyMs = now | 1;
+  if (pocsagRfBusy())  lastRfBusyMs  = now | 1;
+}
+
+static bool pocsagRadioQuiet() {
+  pocsagTrackRadio();
+  unsigned long now = millis();
+  if (lastNetBusyMs && now - lastNetBusyMs < POCSAG_NET_HANG_MS) return false;
+  if (lastRfBusyMs  && now - lastRfBusyMs  < POCSAG_RF_HANG_MS)  return false;
+  return true;
+}
+
 /*
  * TASK: POCSAG Protocol Handler
  * Priority: Medium - Paging protocol, less time-critical than voice
@@ -566,6 +610,7 @@ void pocsagTask(void *parameter)
           pocsagQueueDisplayCount = (uint8_t)actualDepth;
         taskEXIT_CRITICAL(&pocsagDisplayMux);
       }
+      pocsagTrackRadio();
       continue; // nothing to transmit this iteration
     }
     if (!modePocsagEnabled) {                      // switched off while this one was waiting
@@ -577,31 +622,21 @@ void pocsagTask(void *parameter)
       }
       continue;
     }
-    // Wait for modem to be idle (no DMR TX) for at least 2 seconds
-      if (dmrTxActive) {
-        addLogMessage("[POCSAG Task] Waiting for DMR TX to finish...");
-        // Restore modem first if we somehow ended up here mid-POCSAG
+    // Wait until the hotspot is idle in every mode: nothing transmitting, the user's radio
+    // not transmitting, then 3 s quiet after network traffic / 10 s after RF (MMDVMHost mode hang)
+      if (!pocsagRadioQuiet()) {
+        bool rf = lastRfBusyMs && millis() - lastRfBusyMs < POCSAG_RF_HANG_MS;
+        addLogMessage(String("[POCSAG Task] Waiting: ") + (rf ? "radio transmitting into the hotspot" : "call on the air") + "...");
+        // Restore modem first if a call came in between two pages of a batch
         if (modemInPocsagMode) {
           restoreModemAfterPocsag();
           modemInPocsagMode = false;
           pocsagTxInProgress = false;
         }
-        while (true) {
-          while (dmrTxActive) {
-            vTaskDelay(100 / portTICK_PERIOD_MS);
-          }
-          bool stayedIdle = true;
-          for (int i = 0; i < 20; i++) {
-            vTaskDelay(100 / portTICK_PERIOD_MS);
-            if (dmrTxActive) {
-              stayedIdle = false;
-              addLogMessage("[POCSAG Task] DMR TX restarted - waiting again...");
-              break;
-            }
-          }
-          if (stayedIdle) break;
+        while (!pocsagRadioQuiet()) {
+          vTaskDelay(100 / portTICK_PERIOD_MS);
         }
-        addLogMessage("[POCSAG Task] Modem idle for 2s - proceeding");
+        addLogMessage("[POCSAG Task] Radio quiet (3 s after network / 10 s after RF) - proceeding");
       }
 
       UBaseType_t remaining = uxQueueMessagesWaiting(pocsagQueue);

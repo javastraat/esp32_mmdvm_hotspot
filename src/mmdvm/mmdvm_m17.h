@@ -48,6 +48,7 @@ enum M17LinkState : uint8_t { M7L_NONE, M7L_WAIT_NET, M7L_WAIT_LIST, M7L_NOT_FOU
 M17LinkState m17LinkState();
 const char  *m17LinkStateName(M17LinkState s);
 bool         m17Linked();
+bool         m17RfActive();          // the user's radio is transmitting M17 into the hotspot
 String       m17LinkedName();        // "M17-XOR C" (the saved reflector), "" when none
 
 struct M17Caller { char call[10]; char dst[10]; bool rf; uint32_t epoch; uint16_t secs; };

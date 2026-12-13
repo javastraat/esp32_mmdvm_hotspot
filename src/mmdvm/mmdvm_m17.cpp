@@ -279,6 +279,7 @@ static void enqueueEot() {
 // ---------------------------------------------------------------------------------------------
 enum RfCmd : uint8_t { RFC_NONE, RFC_LINK, RFC_UNLINK };
 static bool rfActive = false;
+bool m17RfActive() { return rfActive; }          // read-only, for the POCSAG wait (like ysfRfActive)
 static uint8_t rfLsd[M17_LSD_LEN];                // as sent to the reflector
 static char rfSrc[11], rfDst[11];
 static uint16_t rfStream = 0, rfLastFn = 0;
