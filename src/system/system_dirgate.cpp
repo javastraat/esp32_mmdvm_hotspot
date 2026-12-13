@@ -116,6 +116,12 @@ void dirGateTick() {
   }
 }
 
+unsigned long dirGateQuietForMs() {
+  dirGateTick();
+  if (radioBusy() || anyWaitingOrRunning()) return 0;
+  return millis() - lastBusyMs;   // lastBusyMs 0 = never busy since boot: quiet since boot
+}
+
 static unsigned long retryLeft(const GateSlot &s) {
   if (!s.fails) return 0;
   unsigned long wait = RETRY_MS[min<int>(s.fails, sizeof(RETRY_MS) / sizeof(RETRY_MS[0])) - 1];

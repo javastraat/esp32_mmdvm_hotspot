@@ -35,7 +35,8 @@ RemoteFirmwareInfo getRemoteFirmwareInfo();
 
 // Ask for a check unless one is already pending/running. force=false only asks when there is no
 // result yet or the last one is older than maxAgeMs.
-void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs = 60UL * 60UL * 1000UL);
+// why: shown in the log line of the result ("Firmware page", "Check now", "after boot"...)
+void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs = 60UL * 60UL * 1000UL, const char *why = nullptr);
 
 // Update banner: what the last check says about the running firmware. FW_UPDATE_PENDING while there is
 // no result yet. NEWER = the latest version has a later date; REBUILD = same version, but the update file
@@ -43,6 +44,8 @@ void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs = 60UL * 60UL
 enum FwUpdateKind { FW_UPDATE_PENDING = -1, FW_UPDATE_NONE = 0, FW_UPDATE_NEWER = 1, FW_UPDATE_REBUILD = 2 };
 FwUpdateKind firmwareUpdateKind(const RemoteFirmwareInfo &r);
 
+// Also starts the automatic check (update banner on, fwCheckHours > 0): once after boot and then every
+// fwCheckHours, each time only when the radio, the list downloads and the web pages are quiet.
 // Runs a requested check (~1.5 s after the request). Call from the web server task's main loop,
 // after server.handleClient(), so the HTTPS connection uses that task's stack (no extra task).
 void processRemoteFirmwareCheck();

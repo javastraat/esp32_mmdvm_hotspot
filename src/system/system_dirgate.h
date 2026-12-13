@@ -48,7 +48,8 @@ bool        dirGateDue(DirList l);         // false while a failed list waits fo
 bool        dirGateOpen(DirList l);        // web server task, right before a download: false = not now, ask again
 void        dirGateDone(DirList l, bool ok);
 void        dirGateClearWait(DirList l);   // Refresh button: forget the wait after a failure
-String      dirGateWhyClosed();            // "" = downloads may run now, else the reason
+String      dirGateWhyClosed();
+unsigned long dirGateQuietForMs();         // radio quiet and no list download waiting/running for this long (0 = busy now)            // "" = downloads may run now, else the reason
 DirGateInfo dirGateInfo(DirList l);
 bool        dirGatePauseDmr();             // setting: pause DMR during list downloads
 void        dirGateSetPauseDmr(bool on);   // saves it in NVS

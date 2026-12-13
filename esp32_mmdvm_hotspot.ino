@@ -326,6 +326,7 @@ int arduinoOtaPort = ARDUINO_OTA_PORT;
 
 // Firmware update banner on every web page (Firmware page switch; NVS "fw_banner")
 bool fwBannerEnabled = true;
+uint8_t fwCheckHours = 24;   // automatic update check (banner on): every 6, 12 or 24 h, 0 = off (NVS "fw_chk_h")
 
 // DMR/POCSAG Server Mode
 bool dmrServerEspNow    = DMR_SERVER_ESPNOW;    // true = receive DMR frames via ESP-NOW instead of BrandMeister
@@ -614,6 +615,7 @@ void loadSettings()
     arduinoOtaPassword = getStringNonEmpty("ota_pass", ARDUINO_OTA_PASSWORD);
     arduinoOtaPort = preferences.getInt("ota_port", ARDUINO_OTA_PORT);
     fwBannerEnabled = preferences.getBool("fw_banner", true);
+    fwCheckHours = preferences.getUChar("fw_chk_h", 24);
 
     // ESP-NOW Settings
     espnowSenderEnabled   = preferences.getBool("espnow_sender", ESPNOW_SENDER);
@@ -1052,6 +1054,7 @@ void saveSettings()
   nvsPutString("ota_pass", arduinoOtaPassword);
   nvsCheck(preferences.putInt("ota_port", arduinoOtaPort), "ota_port");
   nvsCheck(preferences.putBool("fw_banner", fwBannerEnabled), "fw_banner");
+  nvsCheck(preferences.putUChar("fw_chk_h", fwCheckHours), "fw_chk_h");
 
   // ESP-NOW Settings
   nvsCheck(preferences.putBool("espnow_sender", espnowSenderEnabled), "espnow_sender");

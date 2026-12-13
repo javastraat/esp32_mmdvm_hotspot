@@ -38,6 +38,7 @@ extern bool arduinoOtaEnabled;
 extern String arduinoOtaPassword;
 extern int arduinoOtaPort;
 extern bool fwBannerEnabled;
+extern uint8_t fwCheckHours;
 
 // The part of the ESP32 card that depends on the background GitHub check (src/system/system_fwcheck.*):
 // remote status, latest version, OTA file size and the status badge. Built here for the page and again
@@ -103,7 +104,7 @@ String getSystemFirmwarePageHTML()
   bool isBetaVersion = String(firmwareVersion).indexOf("_BETA") != -1;
   // Remote info comes from the background check (src/system/system_fwcheck.*): no HTTPS while
   // building this page. Starts a new check when there is no result or it is older than 60 min.
-  requestRemoteFirmwareCheck(false);
+  requestRemoteFirmwareCheck(false, 60UL * 60UL * 1000UL, "Firmware page");   // only when the result is over 1 h old
   RemoteFirmwareInfo remote = getRemoteFirmwareInfo();
   size_t ota_url_size = remote.otaSize;
   html += "<div class='metric'><span class='metric-label'>Chip Model:</span><span class='metric-value'>" + String(ESP.getChipModel()) + "</span></div>";
@@ -157,6 +158,17 @@ String getSystemFirmwarePageHTML()
   html += "<label style='display:flex;gap:8px;align-items:center;margin-top:12px;font-size:0.9em;cursor:pointer;'>"
           "<input type='checkbox' id='fw-banner-on' onchange=\"fetch('/api/fw-banner',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(this.checked?1:0)}).then(function(r){return r.text();}).then(showAlert);\"" +
           String(fwBannerEnabled ? " checked" : "") + ">Show an update banner on every page when a new firmware is out</label>";
+  {
+    // Automatic check for the banner: after boot and then every N hours, only when the hotspot is quiet
+    html += "<div style='display:flex;gap:8px;align-items:center;margin-top:6px;font-size:0.9em;'>Check automatically:"
+            "<select id='fw-check-hours' style='padding:2px 6px;' onchange=\"fetch('/api/fw-banner',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'hours='+this.value}).then(function(r){return r.text();}).then(showAlert);\">";
+    const uint8_t opts[] = {6, 12, 24, 0};
+    for (uint8_t h : opts) {
+      html += "<option value='" + String(h) + "'" + (fwCheckHours == h ? " selected" : "") + ">" +
+              (h ? "every " + String(h) + " h" : String("off")) + "</option>";
+    }
+    html += "</select></div>";
+  }
   html += "</div>";
 
   // // Card 1: ESP32 Firmware OTA

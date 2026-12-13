@@ -222,6 +222,9 @@ static String makeSessionToken() {
   return t;
 }
 
+// Last web page load (not /api/ polls): the automatic update check waits until pages are quiet
+volatile unsigned long webLastPageMs = 0;
+
 static bool sessionValid(WebServer &srv) {
   if (!sessionToken.length() || millis() - sessionCreatedMs > SESSION_MAX_AGE_MS) return false;
   String cookie = srv.header("Cookie");
@@ -333,6 +336,11 @@ void webServerTask(void *parameter) {
   // Global auth middleware - protects all routes when webEnabled is true
   server.addMiddleware([](WebServer &srv, Middleware::Callback next) -> bool {
     powerActivity();   // full CPU clock while someone uses the web interface
+    {   // a page being loaded (not the 1 s polls of an open dashboard): the update check waits for quiet
+      extern volatile unsigned long webLastPageMs;
+      const String &u = srv.uri();
+      if (!u.startsWith("/api/") && !u.startsWith("/js/")) webLastPageMs = millis() | 1;
+    }
     // Setup wizard on a brand-new hotspot (default callsign AND default web password): no login
     // needed, the default password is public anyway. Everything else stays protected.
     if (setupNeeded() && webUsername == WEB_USERNAME && webPassword == WEB_PASSWORD) {
@@ -529,8 +537,6 @@ void webServerTask(void *parameter) {
     server.sendHeader("Set-Cookie", "session=" + sessionToken + "; Path=/; HttpOnly; Max-Age=86400");
     server.send(200, "text/plain", "OK");
     addLogMessage("[WebServer] Login OK (" + u + ")");
-    extern bool fwBannerEnabled;
-    if (fwBannerEnabled) requestRemoteFirmwareCheck(false);   // update banner: fresh result (kept 60 min)
   });
   server.on("/api/logout", HTTP_POST, []() {
     sessionToken = "";
@@ -549,7 +555,7 @@ void webServerTask(void *parameter) {
   server.on("/system-database", handleSystemDatabase);
   server.on("/system-firmware", handleSystemFirmware);
   server.on("/api/firmware-check", HTTP_POST, []() {   // "Check now" on the Firmware page
-    requestRemoteFirmwareCheck(true);
+    requestRemoteFirmwareCheck(true, 0, "Check now");
     server.send(200, "text/plain", "Firmware check started");
   });
   // Update banner on every page (navigation.h): show / pending / nothing. Starts a check when the last
@@ -560,8 +566,7 @@ void webServerTask(void *parameter) {
     if (!fwBannerEnabled) {
       j = "{\"show\":false}";
     } else {
-      requestRemoteFirmwareCheck(false);
-      RemoteFirmwareInfo r = getRemoteFirmwareInfo();
+      RemoteFirmwareInfo r = getRemoteFirmwareInfo();   // only reads: the check runs by itself (system_fwcheck.cpp)
       FwUpdateKind k = firmwareUpdateKind(r);
       if (k == FW_UPDATE_PENDING) j = "{\"pending\":true}";
       else if (k == FW_UPDATE_NONE) j = "{\"show\":false}";
@@ -571,12 +576,22 @@ void webServerTask(void *parameter) {
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", j);
   });
-  server.on("/api/fw-banner", HTTP_POST, []() {   // switch on the Firmware page
+  server.on("/api/fw-banner", HTTP_POST, []() {   // banner switch and check interval on the Firmware page
     extern bool fwBannerEnabled;
+    extern uint8_t fwCheckHours;
     extern void saveSettings();
-    fwBannerEnabled = server.arg("on") == "1";
+    String msg;
+    if (server.hasArg("on")) {
+      fwBannerEnabled = server.arg("on") == "1";
+      msg = fwBannerEnabled ? "Update banner on" : "Update banner off";
+    }
+    if (server.hasArg("hours")) {
+      int h = server.arg("hours").toInt();
+      fwCheckHours = (h == 6 || h == 12 || h == 24) ? h : 0;
+      msg = fwCheckHours ? "Automatic update check every " + String(fwCheckHours) + " h" : String("Automatic update check off");
+    }
     saveSettings();
-    server.send(200, "text/plain", fwBannerEnabled ? "Update banner on" : "Update banner off");
+    server.send(200, "text/plain", msg);
   });
   server.on("/api/firmware-check/card", HTTP_GET, []() {   // the Firmware page fills in the check result in place
     RemoteFirmwareInfo r = getRemoteFirmwareInfo();

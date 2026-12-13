@@ -23,7 +23,9 @@
 #include "src/system/system_heapdebug.h"
 #include "src/system/fw_board_check.h"
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
+#include "src/system/system_dirgate.h"   // dirGateQuietForMs(): radio and list downloads quiet
 
 extern String firmwareVersion;
 
@@ -35,6 +37,7 @@ static SemaphoreHandle_t fwMutex = nullptr;
 static RemoteFirmwareInfo fwInfo = { false, false, "N/A", 0, 0 };
 static volatile bool          checkPending  = false;
 static volatile unsigned long requestedAtMs = 0;
+static const char            *checkWhy      = "";
 
 static void ensureMutex() {
   if (!fwMutex) fwMutex = xSemaphoreCreateMutex();
@@ -49,7 +52,7 @@ RemoteFirmwareInfo getRemoteFirmwareInfo() {
   return copy;
 }
 
-void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs) {
+void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs, const char *why) {
   ensureMutex();
   xSemaphoreTake(fwMutex, portMAX_DELAY);
   bool stale = !fwInfo.checked || (millis() - fwInfo.checkedAtMs > maxAgeMs);
@@ -57,6 +60,7 @@ void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs) {
     fwInfo.running = true;
     requestedAtMs  = millis();
     checkPending   = true;
+    checkWhy       = why ? why : "";
   }
   xSemaphoreGive(fwMutex);
 }
@@ -76,17 +80,24 @@ static void runCheck() {
 
   size_t otaSize = 0;
   String latest  = "N/A";
+  size_t blockBefore = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
   {
+    // Both files are on raw.githubusercontent.com: one TLS connection (keep-alive) carries both requests,
+    // so one handshake instead of two - the handshake is what churns internal RAM. If the server closes
+    // after the first answer, HTTPClient simply connects again. No certificate check, as before.
+    WiFiClientSecure client;
+    client.setInsecure();
     HTTPClient http;
+    http.setReuse(true);
     http.setConnectTimeout(CONNECT_TIMEOUT_MS);
     http.setTimeout(RESPONSE_TIMEOUT_MS);
 
-    http.begin(otaUrl);
+    http.begin(client, otaUrl);
     int headCode = http.sendRequest("HEAD");
     if (headCode > 0) otaSize = http.getSize();
     http.end();
 
-    http.begin(versionUrl);
+    http.begin(client, versionUrl);
     int httpCode = http.GET();
     HEAP_MARK("after GET firmware check");
     if (httpCode == 200) {
@@ -94,6 +105,7 @@ static void runCheck() {
       latest.trim();
     }
     http.end();
+    client.stop();
 
     if ((headCode < 0 || httpCode < 0) && checkAttempt < CHECK_RETRIES) {
       checkAttempt++;
@@ -118,7 +130,11 @@ static void runCheck() {
   fwInfo.checkedAtMs   = millis();
   xSemaphoreGive(fwMutex);
 
-  addLogMessage("[FW Check] Latest: " + latest + ", OTA size: " + String((unsigned)otaSize) + " bytes");
+  // Largest internal block before and after: shows in the log whether a check fragments internal RAM
+  size_t blockAfter = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  addLogMessage("[FW Check] Latest: " + latest + ", OTA size: " + String((unsigned)otaSize) + " bytes" +
+                (checkWhy[0] ? String(" (") + checkWhy + ")" : String("")) +
+                " - internal largest block " + String(blockBefore / 1024) + " KB -> " + String(blockAfter / 1024) + " KB");
 }
 
 // "20261213_ESP32_BETA" -> 20261213; 0 when it does not start with a date
@@ -137,7 +153,50 @@ FwUpdateKind firmwareUpdateKind(const RemoteFirmwareInfo &r) {
   return FW_UPDATE_NONE;
 }
 
+// ===== Automatic check (update banner) =====
+// Once after boot (not before AUTO_FIRST_MS: the boot-time list downloads and the network login first),
+// then every fwCheckHours. Only when quiet: no call and no list download for AUTO_QUIET_MS, and no web
+// page loaded for AUTO_QUIET_MS (the 1 s polls of an open dashboard do not count, see webLastPageMs).
+// A talkgroup that never rests for 30 s would hold it off for ever: after AUTO_RELAX_MS of waiting
+// a gap of AUTO_QUIET_SHORT_MS between two overs is enough.
+extern bool fwBannerEnabled;
+extern uint8_t fwCheckHours;
+extern volatile unsigned long webLastPageMs;
+static const unsigned long AUTO_FIRST_MS       = 3UL * 60000;
+static const unsigned long AUTO_QUIET_MS       = 30000;
+static const unsigned long AUTO_QUIET_SHORT_MS = 5000;
+static const unsigned long AUTO_RELAX_MS       = 10UL * 60000;
+
+static void autoCheckTick() {
+  static unsigned long lastTick = 0, waitingSince = 0;
+  unsigned long now = millis();
+  if (now - lastTick < 1000) return;
+  lastTick = now;
+  if (!fwBannerEnabled || !fwCheckHours) { waitingSince = 0; return; }
+
+  xSemaphoreTake(fwMutex, portMAX_DELAY);
+  bool busy = fwInfo.running || checkPending, checked = fwInfo.checked;
+  unsigned long age = now - fwInfo.checkedAtMs;
+  xSemaphoreGive(fwMutex);
+  if (busy) return;
+  bool first = !checked;
+  bool due = first ? now >= AUTO_FIRST_MS : age >= (unsigned long)fwCheckHours * 3600000UL;
+  if (!due) { waitingSince = 0; return; }
+
+  if (!waitingSince) waitingSince = now | 1;
+  unsigned long need = now - waitingSince > AUTO_RELAX_MS ? AUTO_QUIET_SHORT_MS : AUTO_QUIET_MS;
+  if (dirGateQuietForMs() < need) return;
+  if (webLastPageMs && now - webLastPageMs < need) return;
+  waitingSince = 0;
+  static char why[24];
+  if (first) strlcpy(why, "after boot", sizeof(why));
+  else snprintf(why, sizeof(why), "every %u h", (unsigned)fwCheckHours);
+  requestRemoteFirmwareCheck(true, 0, why);
+}
+
 void processRemoteFirmwareCheck() {
+  ensureMutex();
+  autoCheckTick();
   if (!checkPending || millis() - requestedAtMs < CHECK_DELAY_MS) return;
   checkPending = false;
   runCheck();
