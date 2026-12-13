@@ -52,7 +52,6 @@ String getLivePageHTML()
   html += ".live-body{display:flex;gap:12px;flex-wrap:wrap;min-height:64vh}";
   html += ".live-map-card{display:flex;flex-direction:column;flex:3 1 480px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:10px;min-width:280px}";
   html += "#live-map{flex:1;min-height:0;width:100%;display:block;background:#0b1620;border-radius:4px}";
-  html += "#live-route{margin-top:8px;font-size:0.95em;color:var(--text-secondary)}";
   html += ".live-fs-btn{background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-primary);border-radius:6px;padding:4px 10px;cursor:pointer}";
   // Right sidebar: recent-callers feed (narrow column, so a stacked list reads better than a table)
   html += ".live-sidebar{display:flex;flex-direction:column;flex:1 1 260px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:12px 16px;min-width:220px;overflow-y:auto}";
@@ -67,7 +66,10 @@ String getLivePageHTML()
   html += "#live-panel-flag{font-size:2.4em;line-height:1}";
   html += "#live-panel-call{font-size:1.6em;font-weight:bold;color:var(--text-primary)}";
   html += "#live-panel-sub{color:var(--text-secondary);margin-top:4px;line-height:1.4}";
-  html += "#live-panel-bottom{margin-left:auto;font-size:1.2em;font-weight:bold}";
+  // Right side of the caller card: talkgroup/timeslot (or reflector) above the timer / last heard
+  html += ".live-panel-right{margin-left:auto;text-align:right}";
+  html += "#live-panel-route{color:var(--text-secondary);margin-bottom:4px}";
+  html += "#live-panel-bottom{font-size:1.2em;font-weight:bold}";
   // Fullscreen: hide the nav bar (requestFullscreen() targets <html>, so its descendants match
   // :fullscreen) but keep the footer/copyright — body itself becomes the 100vh flex column (topbar,
   // map, caller-card, footer), with live-wrap+live-body as the flexible remainder, so everything
@@ -110,7 +112,6 @@ String getLivePageHTML()
   html += "<circle id='live-caller-pulse' r='3' fill='none' stroke='#e67e22' stroke-width='0.6' visibility='hidden'></circle>";
   html += "<circle id='live-caller-dot' r='1.8' fill='#e67e22' visibility='hidden'></circle>";
   html += "</svg>";
-  html += "<div id='live-route'></div>";
   html += "</div>";
 
   html += "<div class='live-sidebar'>";
@@ -125,7 +126,7 @@ String getLivePageHTML()
   html += "<div id='live-panel-call'>LISTENING</div>";
   html += "<div id='live-panel-sub'>Waiting for the first call</div>";
   html += "</div>";
-  html += "<div id='live-panel-bottom'></div>";
+  html += "<div class='live-panel-right'><div id='live-panel-route'></div><div id='live-panel-bottom'></div></div>";
   html += "</div>"; // live-caller-card
   html += "</div>"; // live-wrap
 

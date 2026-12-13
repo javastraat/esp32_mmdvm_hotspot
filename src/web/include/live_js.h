@@ -34,7 +34,7 @@ static const char LIVE_JS[] PROGMEM = R"JS(
 // line) - and any one country's own path can be redrawn on top, highlighted. Technique from
 // fernandofatech's Community Edition fork (github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
 // countryPaths (ISO alpha-2 -> SVG path) comes from /js/worldmap.js, loaded just before this script
-function rebuildLand(){ var all=''; for(var k in countryPaths) all+=countryPaths[k]; document.getElementById('live-land').setAttribute('d',all); }
+function rebuildLand(){ sameCache={}; var all=''; for(var k in countryPaths) all+=countryPaths[k]; document.getElementById('live-land').setAttribute('d',all); }
 rebuildLand();
 // Optional hi-res upgrade: the same per-country paths from a sharper (50m instead of 110m)
 // dataset - coastlines/borders are quite blocky once auto-zoom focuses on one country at the
@@ -167,6 +167,26 @@ var mapAspect=dvb[2]/dvb[3];
 var ZOOM_THRESHOLD_DEG=40;  // ~4450 km: all of Europe/N-Africa/Middle East zooms; farther apart, show the whole world
 var ZOOM_MIN_SPAN_LON=12;  // never zoom in tighter than this (land outline has no finer detail)
 var ZOOM_PADDING=2.4;  // margin around the two points, as a multiple of their raw span
+// Caller from the hotspot's own country: the two dots are a country apart at most, so the view fits that
+// country (a small margin, at least 3 degrees) instead of the regional minimum of ~29 degrees above.
+// "Own country" = the hotspot's position lies in the caller country's bounding box (good enough here).
+var ZOOM_SAME_PADDING=1.3, ZOOM_SAME_MIN_SPAN=3;
+var sameCache={};   // country -> same as the hotspot's? (parsing a country path every poll adds up)
+function sameCountry(ownLat,ownLon,country){
+  if(!country || ownLat===null || ownLon===null) return false;
+  var k=country+'|'+ownLat+'|'+ownLon;
+  if(k in sameCache) return sameCache[k];
+  var cb=countryBox(country,ownLon);
+  return sameCache[k] = !!cb && ownLon>=cb[0] && ownLon<=cb[2] && -ownLat>=cb[1] && -ownLat<=cb[3];
+}
+// " · ≈850 km" from the hotspot to the caller's country centre (not the caller's city: approximate,
+// for fun). Nothing for a caller from the hotspot's own country: every one of them would show the same
+// distance to the middle of the country, which says nothing.
+function distText(ownLat,ownLon,lat,lon,country){
+  if(ownLat===null||ownLon===null||lat===null||lat===undefined||lon===null||lon===undefined) return '';
+  if(sameCountry(ownLat,ownLon,country)) return '';
+  return ' &middot; &asymp;'+Math.round(angularSepDeg(ownLat,ownLon,lat,lon)*Math.PI/180*6371).toLocaleString()+' km';
+}
 var curViewBox=dvb.slice(), zoomTarget=dvb.slice(), zoomKey=null, zoomAnim=null;
 function angularSepDeg(lat1,lon1,lat2,lon2){
   function toVec(lat,lon){var la=lat*Math.PI/180,lo=lon*Math.PI/180;return [Math.cos(la)*Math.cos(lo),Math.cos(la)*Math.sin(lo),Math.sin(la)];}
@@ -182,6 +202,11 @@ function computeZoomBox(ownLat,ownLon,callerLat,callerLon,country){
   var cb=countryBox(country,lon2);
   if(cb){ minX=Math.min(minX,cb[0]); minY=Math.min(minY,cb[1]); maxX=Math.max(maxX,cb[2]); maxY=Math.max(maxY,cb[3]); }
   var cx=(minX+maxX)/2, cy=(minY+maxY)/2;
+  if(sameCountry(ownLat,ownLon,country)){
+    var sx=Math.max(Math.max(maxX-minX, ZOOM_SAME_MIN_SPAN)*ZOOM_SAME_PADDING,
+                    Math.max(maxY-minY, ZOOM_SAME_MIN_SPAN/mapAspect)*ZOOM_SAME_PADDING*mapAspect);
+    return [cx-sx/2, cy-sx/mapAspect/2, sx, sx/mapAspect];
+  }
 // Both the longitude gap and the latitude gap must fit inside the box — deriving spanY from
 // spanX alone (ignoring the actual lat delta) can leave a point outside the box vertically when
 // the two sites are mostly north-south apart (e.g. same longitude, very different latitude)
@@ -237,7 +262,7 @@ document.addEventListener('fullscreenchange', function(){
 });
 
 // Recent-callers feed in the sidebar, from the same history[] the Home page uses
-function renderLiveHistory(history){
+function renderLiveHistory(history,ownLat,ownLon){
   var list=document.getElementById('live-history-list');
   if(!history || !history.length){ list.innerHTML='<div style="color:var(--text-secondary);padding:6px 0;">No calls yet</div>'; return; }
   var rows='';
@@ -250,7 +275,7 @@ function renderLiveHistory(history){
     rows += '<span class="live-hist-time">'+(h.time||'').substring(0,5)+'</span>';
     rows += '<span class="live-hist-call">'+(flag?flag+' ':'')+(h.callsign||'')+'</span>';
     rows += '<div class="live-hist-sub">'+[h.name,[h.city,h.country].filter(Boolean).join(', ')].filter(Boolean).join(' &middot; ')+'</div>';
-    rows += '<div class="live-hist-sub">'+tg+' '+dir+'</div>';
+    rows += '<div class="live-hist-sub">'+tg+' '+dir+distText(ownLat,ownLon,h.lat,h.lon,h.country||'')+'</div>';
     rows += '</div>';
   }
   list.innerHTML=rows;
@@ -272,7 +297,9 @@ function pollLive(){
     var subEl=document.getElementById('live-panel-sub');
     var botEl=document.getElementById('live-panel-bottom');
     var flagEl=document.getElementById('live-panel-flag');
-    var routeEl=document.getElementById('live-route');
+    var routeEl=document.getElementById('live-panel-route');
+    var ownLat=(d.ownLat!==undefined && d.ownLat!==null)?d.ownLat:null;
+    var ownLon=(d.ownLon!==undefined && d.ownLon!==null)?d.ownLon:null;
     if(empty){
       callEl.textContent='LISTENING'; callEl.style.color='var(--text-secondary)';
       subEl.textContent='Waiting for the first call'; botEl.textContent=''; flagEl.textContent='';
@@ -280,16 +307,15 @@ function pollLive(){
     } else {
       callEl.textContent=cur.callsign||'?'; callEl.style.color = live ? '#28a745' : 'var(--text-primary)';
       var loc=[cur.city,cur.state,cur.country].filter(Boolean).join(', ');
-      subEl.innerHTML=[cur.name,loc].filter(Boolean).join('<br>');
+      var dt=distText(ownLat,ownLon,cur.lat,cur.lon,cur.country||'');
+      subEl.innerHTML=[cur.name, loc ? loc+dt : dt.replace(/^ &middot; /,'')].filter(Boolean).join('<br>');
       flagEl.innerHTML=countryFlag(cur.country||'');
       if(live){ botEl.textContent=fmtSec(d.elapsed||0); botEl.style.color='#28a745'; }
       else { botEl.textContent='LAST HEARD '+((cur.time||'').substring(0,5)); botEl.style.color='var(--text-secondary)'; }
       var route = (cur.mode && cur.mode!=='dmr') ? (cur.mode.toUpperCase()+' '+(cur.dest||'')) : ((cur.group?'TG ':'PRIV ')+(cur.tg||'')+(cur.slot?'  TS'+cur.slot:''));
-      routeEl.textContent = (live?'':'Last: ')+route;
+      routeEl.textContent = route;
       routeEl.style.opacity = live ? '1' : '0.55';
     }
-    var ownLat=(d.ownLat!==undefined && d.ownLat!==null)?d.ownLat:null;
-    var ownLon=(d.ownLon!==undefined && d.ownLon!==null)?d.ownLon:null;
     var callerLat = (!empty && cur.lat!==undefined) ? cur.lat : null;
     var callerLon = (!empty && cur.lon!==undefined) ? cur.lon : null;
     var ownDot=document.getElementById('live-own-dot');
@@ -302,17 +328,11 @@ function pollLive(){
       callerPulse.setAttribute('cx',callerLon); callerPulse.setAttribute('cy',-callerLat);
       callerPulse.setAttribute('visibility', live ? 'visible' : 'hidden');
     } else { callerDot.setAttribute('visibility','hidden'); callerPulse.setAttribute('visibility','hidden'); }
-    if(!empty && ownLat!==null && callerLat!==null && callerLat!==undefined){
-// Approximate — great-circle distance between the hotspot's set location and the caller's
-// country centroid (not the caller's actual city), for fun rather than precision
-      var distKm=Math.round(angularSepDeg(ownLat,ownLon,callerLat,callerLon)*Math.PI/180*6371);
-      routeEl.textContent += ' · ≈'+distKm.toLocaleString()+' km';
-    }
     updateArc(ownLat,ownLon,callerLat,callerLon,live,!empty && !!cur.rf);
     lightCountry(empty ? '' : (cur.country||''), !empty && !!cur.rf);
     var zkey = empty ? 'empty' : (live ? ('L:'+(cur.callsign||'')+':'+(cur.tg||'')+':'+(cur.dest||'')) : ('H:'+(cur.time||'')));
     updateZoom(ownLat,ownLon,callerLat,callerLon,zkey,empty?'':(cur.country||''));
-    renderLiveHistory(d.history);
+    renderLiveHistory(d.history,ownLat,ownLon);
   }).catch(function(){}).then(function(){ clearTimeout(to); setTimeout(pollLive,1000); });
 }
 pollLive();
