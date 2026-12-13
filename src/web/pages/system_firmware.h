@@ -38,6 +38,44 @@ extern bool arduinoOtaEnabled;
 extern String arduinoOtaPassword;
 extern int arduinoOtaPort;
 
+// The part of the ESP32 card that depends on the background GitHub check (src/system/system_fwcheck.*):
+// remote status, latest version, OTA file size and the status badge. Built here for the page and again
+// for /api/firmware-check/card, which the page fetches when the check finishes: the result appears in
+// place, without a reload and without this logic in JavaScript as well.
+String getFirmwareRemoteBlockHTML()
+{
+  RemoteFirmwareInfo remote = getRemoteFirmwareInfo();
+  size_t sketch_size = ESP.getSketchSize();
+  bool isBetaVersion = String(firmwareVersion).indexOf("_BETA") != -1;
+  size_t ota_url_size = remote.otaSize;
+  String latestVersion = remote.checked ? remote.latestVersion : String("checking...");
+  String remoteStatus;
+  if (remote.running) {
+    remoteStatus = "checking GitHub...";
+  } else if (remote.checked) {
+    remoteStatus = "checked " + String((millis() - remote.checkedAtMs) / 60000UL) + " min ago";
+  }
+  String h;
+  h.reserve(1200);
+  h += "<div class='metric'><span class='metric-label'>Remote Firmware Info:</span><span class='metric-value'>" + remoteStatus +
+       " <a href='#' onclick=\"fwCheckNow(this);return false;\">Check now</a></span></div>";
+  h += String("<div class='metric'><span class='metric-label'>") + (isBetaVersion ? "Latest Beta:" : "Latest Stable:") +
+       "</span><span class='metric-value'>" + latestVersion + "</span></div>";
+  h += "<div class='metric'><span class='metric-label'>OTA URL File Size:</span><span class='metric-value'>" + String(ota_url_size) + " bytes</span></div>";
+  if (!remote.checked || remote.running) {
+    h += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>Checking for updates...</div></div>";
+  } else if (ota_url_size > 0) {
+    if (sketch_size == ota_url_size) {
+      h += "<div class='status-badge-wrap'><div class='status-badge badge-success'>ESP32 firmware up to date</div></div>";
+    } else {
+      h += "<div class='status-badge-wrap'><div class='status-badge badge-danger'>ESP32 update available</div></div>";
+    }
+  } else {
+    h += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>OTA URL not available</div></div>";
+  }
+  return h;
+}
+
 String getSystemFirmwarePageHTML()
 {
   HtmlOut html;
@@ -67,43 +105,15 @@ String getSystemFirmwarePageHTML()
   requestRemoteFirmwareCheck(false);
   RemoteFirmwareInfo remote = getRemoteFirmwareInfo();
   size_t ota_url_size = remote.otaSize;
-  String latestVersion = remote.checked ? remote.latestVersion : String("checking...");
-  String remoteStatus;
-  if (remote.running) {
-    remoteStatus = "checking GitHub...";
-  } else if (remote.checked) {
-    remoteStatus = "checked " + String((millis() - remote.checkedAtMs) / 60000UL) + " min ago";
-  }
   html += "<div class='metric'><span class='metric-label'>Chip Model:</span><span class='metric-value'>" + String(ESP.getChipModel()) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Partition Size:</span><span class='metric-value'>" + String(running_size) + " bytes</span></div>";
   html += "<div class='metric'><span class='metric-label'>Version:</span><span class='metric-value'>" + firmwareVersion + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Build Date:</span><span class='metric-value'>" + String(firmwareBuildDate()) + "</span></div>";
   html += "<div class='metric'><span class='metric-label'>Firmware Size:</span><span class='metric-value'>" + String(sketch_size) + " bytes</span></div>";
-  html += "<div class='metric'><span class='metric-label'>Remote Firmware Info:</span><span class='metric-value'>" + remoteStatus +
-          " <a href='#' onclick=\"fetch('/api/firmware-check',{method:'POST'}).then(function(){setTimeout(function(){location.reload();},6000);});this.textContent='checking...';return false;\">Check now</a></span></div>";
-  
-  //html += "<div style='margin-top:10px;font-size:0.85em;font-weight:bold;color:var(--text-color);'>Remote Firmware Info</div>";
-  if (isBetaVersion) {
-    html += "<div class='metric'><span class='metric-label'>Latest Beta:</span><span class='metric-value'>" + latestVersion + "</span></div>";
-  } else {
-    html += "<div class='metric'><span class='metric-label'>Latest Stable:</span><span class='metric-value'>" + latestVersion + "</span></div>";
-  }
-  html += "<div class='metric'><span class='metric-label'>OTA URL File Size:</span><span class='metric-value'>" + String(ota_url_size) + " bytes</span></div>";
-  if (!remote.checked) {
-    html += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>Checking for updates... reload in a few seconds</div></div>";
-    html += "<details style='margin-top:10px;' open>";
-  } else if (ota_url_size > 0) {
-    if (sketch_size == ota_url_size) {
-      html += "<div class='status-badge-wrap'><div class='status-badge badge-success'>ESP32 firmware up to date</div></div>";
-      html += "<details style='margin-top:10px;'>";
-    } else {
-      html += "<div class='status-badge-wrap'><div class='status-badge badge-danger'>ESP32 update available</div></div>";
-      html += "<details style='margin-top:10px;' open>";
-    }
-  } else {
-    html += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>OTA URL not available</div></div>";
-    html += "<details style='margin-top:10px;' open>";
-  }
+  html += "<div id='fw-remote'>" + getFirmwareRemoteBlockHTML() + "</div>";
+  // Update Options open while there is no result yet or an update is waiting, closed when up to date
+  bool fwUpToDate = remote.checked && !remote.running && ota_url_size > 0 && sketch_size == ota_url_size;
+  html += String("<details id='fw-options' style='margin-top:10px;'") + (fwUpToDate ? "" : " open") + ">";
   html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Update Options</summary>";
   html += "<div style='margin-top:8px;'>";
   html += "<p>Over-the-Air (OTA) firmware update options:</p>";
@@ -412,11 +422,29 @@ String getSystemFirmwarePageHTML()
   html += "    icon.innerHTML = \"<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z'/><circle cx='12' cy='12' r='3'/></svg>\";";
   html += "  }";
   html += "}";
-  if (isBetaVersion) {
-    html += "window.onload = function() { checkLatestBetaVersion(); };";
-  } else {
-    html += "window.onload = function() { checkLatestVersion(); };";
-  }
+  // While the background check runs, ask the hotspot for the ESP32 card's remote part and put it in place
+  // when the check is done (no reload: the version choice and Update Options stay as they are)
+  html += "var fwPollN = 0;";
+  html += "function fwPoll() {";
+  html += "  fetch('/api/firmware-check/card').then(function(r) {";
+  html += "    var busy = r.headers.get('X-Fw-Running') === '1';";
+  html += "    return r.text().then(function(t) {";
+  html += "      var el = document.getElementById('fw-remote'); if (el) el.innerHTML = t;";
+  html += "      if (busy && ++fwPollN < 30) { setTimeout(fwPoll, 1500); return; }";
+  html += "      var opt = document.getElementById('fw-options');";
+  html += "      if (opt && !opt.dataset.touched && t.indexOf('badge-success') >= 0) opt.open = false;";
+  html += "    });";
+  html += "  }).catch(function() { if (++fwPollN < 30) setTimeout(fwPoll, 3000); });";
+  html += "}";
+  html += "function fwCheckNow(a) {";
+  html += "  a.textContent = 'checking...';";
+  html += "  fetch('/api/firmware-check', {method: 'POST'}).then(function() { fwPollN = 0; setTimeout(fwPoll, 1500); });";
+  html += "}";
+  html += "window.addEventListener('load', function() {";
+  html += "  var opt = document.getElementById('fw-options');";
+  html += "  if (opt) opt.querySelector('summary').addEventListener('click', function() { opt.dataset.touched = '1'; });";   // the user's own choice wins
+  html += "  if (document.getElementById('fw-remote').textContent.indexOf('Checking for updates') >= 0) setTimeout(fwPoll, 1500);";
+  html += "});";
   html += "</script>";
 
   html += "<div class='metric' style='position:relative;'>";
@@ -508,43 +536,6 @@ String getSystemFirmwarePageHTML()
   html += "      setTimeout(() => { location.reload(); }, 10000);";
   html += "    });";
   html += "  }, function() { fetch('/cancel-flash',{method:'POST'}); enableFwButtons(); document.getElementById('update-status').innerHTML = '<div class=\"status status-success\">Download complete! <button onclick=\"confirmFlash()\" class=\"btn btn-danger\">Flash Now</button></div>'; });";
-  html += "}";
-
-  // Version check functions
-  html += "function checkLatestVersion() {";
-  html += "  fetch('" + String(OTA_VERSION_URL) + "')";
-  html += "    .then(response => response.text())";
-  html += "    .then(data => {";
-  html += "      var latestVersion = data.trim();";
-  html += "      var currentVersion = '" + firmwareVersion + "';";
-  html += "      var latestSpan = document.getElementById('latest-version');";
-  html += "      var statusDiv = document.getElementById('update-status-text');";
-  html += "      latestSpan.innerHTML = latestVersion;";
-  html += "      var currentBase = currentVersion.replace('_BETA', '').replace('_RTOS', '');";
-  html += "      if (latestVersion === currentVersion) {";
-  html += "        statusDiv.innerHTML = '<div class=\"status-badge badge-success\">Up to date</div>';";
-  html += "      } else if (currentBase < latestVersion) {";
-  html += "        statusDiv.innerHTML = '<div class=\"status-badge badge-danger\">Update available</div>';";
-  html += "      } else {";
-  html += "        statusDiv.innerHTML = '<div class=\"status-badge badge-warning\">Development Build</div>';";
-  html += "      }";
-  html += "    })";
-  html += "    .catch(err => {";
-  html += "      document.getElementById('latest-version').innerHTML = '<span style=\"color: #dc3545;\">Error checking version</span>';";
-  html += "    });";
-  html += "}";
-
-  html += "function checkLatestBetaVersion() {";
-  html += "  fetch('" + String(OTA_VERSION_BETA_URL) + "')";
-  html += "    .then(response => response.text())";
-  html += "    .then(data => {";
-  html += "      var latestBetaVersion = data.trim();";
-  html += "      var latestBetaSpan = document.getElementById('latest-beta-version');";
-  html += "      latestBetaSpan.innerHTML = latestBetaVersion;";
-  html += "    })";
-  html += "    .catch(err => {";
-  html += "      document.getElementById('latest-beta-version').innerHTML = '<span style=\"color: #dc3545;\">Error checking version</span>';";
-  html += "    });";
   html += "}";
 
   // Partition switching function

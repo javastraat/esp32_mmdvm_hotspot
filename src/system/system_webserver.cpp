@@ -550,6 +550,12 @@ void webServerTask(void *parameter) {
     requestRemoteFirmwareCheck(true);
     server.send(200, "text/plain", "Firmware check started");
   });
+  server.on("/api/firmware-check/card", HTTP_GET, []() {   // the Firmware page fills in the check result in place
+    RemoteFirmwareInfo r = getRemoteFirmwareInfo();
+    server.sendHeader("X-Fw-Running", (r.running || !r.checked) ? "1" : "0");
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "text/html", getFirmwareRemoteBlockHTML());
+  });
   server.on("/system-admin", handleSystemAdmin);
   server.on("/system-backup", handleSystemBackup);
   server.on("/system-extra", handleSystemExtra);
