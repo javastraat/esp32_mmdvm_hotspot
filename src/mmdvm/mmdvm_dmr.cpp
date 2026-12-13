@@ -2010,6 +2010,7 @@ void dmrTask(void *parameter)
     // clock and lets its queue run dry mid-call (choppy, robotic audio on the radio).
     // Fallback: no status reply for 300 ms -> one frame per 60 ms, so speech never stalls.
     static unsigned long lastStatusMs = 0, lastStatusReplyMs = 0, lastFallbackMs = 0;
+    static int lastSpace = -1;   // last DMR queue space the modem reported (for the stall log)
     // RF has priority: no status poll while a radio call is in progress (dmrRfRxActive, rfCallBusy())
     // or while the receive parser holds part of a frame (modemRxPtr) or bytes are waiting. A DMR frame
     // takes ~38 ms at 9600 baud, longer than this 10 ms poll, so the poll waits for the parser to finish
@@ -2019,7 +2020,7 @@ void dmrTask(void *parameter)
     {
       lastStatusMs = millis();
       int space = dmrModemTxSpace();
-      if (space >= 0) lastStatusReplyMs = millis();
+      if (space >= 0) { lastStatusReplyMs = millis(); lastSpace = space; }
       bool fallback = space == -1 && millis() - lastStatusReplyMs > 300 && millis() - lastFallbackMs >= 60;
       if (space >= 2 || fallback)
       {
@@ -2046,6 +2047,10 @@ void dmrTask(void *parameter)
     // per 60 ms (~50 per 3 s) while frames wait here. Fewer than 15 in 3 s with frames waiting the
     // whole time = stalled: reset the radio chip like a mode switch (SET_CONFIG + SET_MODE) and drop
     // the backlog, which is seconds old by then. At most once per 10 s.
+    // Not tied to dmrTxActive: the modem can also stall at the start of a call, answering every poll with
+    // "no room" so not one frame (and no DMR START) ever goes out (seen 2026-12-13 on TG 204, 3 minutes
+    // of dropped calls without a reset). A healthy modem with a full queue from the call before plays it
+    // out in under 2 s and then takes frames again, well over 15 in the window.
     {
       static unsigned long winStartMs = 0, lastReinitMs = 0;
       static uint32_t winStartFrames = 0;
@@ -2053,7 +2058,7 @@ void dmrTask(void *parameter)
       static uint16_t reinitCount = 0;
       unsigned long nowSt = millis();
       bool waiting = dmrTxTail != dmrTxHead;
-      bool watch = dmrTxActive && waiting && !pocsagTxInProgress && !rfBusy && nowSt - lastStatusReplyMs < 500;
+      bool watch = waiting && !pocsagTxInProgress && !rfBusy && nowSt - lastStatusReplyMs < 500;
       if (!watch || !waiting) winQueueEmptied = true;
       if (winQueueEmptied || nowSt - winStartMs >= 3000) {
         uint32_t sent = mdmTxFrames - winStartFrames;
@@ -2063,7 +2068,9 @@ void dmrTask(void *parameter)
           reinitCount++;
           addLogMessage("[MODEM] TX stalled - " + String(sent) + " frames taken in 3 s, " +
                         String((dmrTxHead - dmrTxTail + DMR_TX_BUFFER_SIZE) % DMR_TX_BUFFER_SIZE) +
-                        " waiting - resetting the modem (" + String(reinitCount) + " since boot)");
+                        " waiting, modem reports space " + String(lastSpace) +
+                        (dmrTxActive ? "" : ", TX not started") +
+                        " - resetting the modem (" + String(reinitCount) + " since boot)");
           dmrTxHead = 0;
           dmrTxTail = 0;
           for (int i = 0; i < DMR_TX_BUFFER_SIZE; i++) dmrTxBuffer[i].valid = false;
