@@ -191,7 +191,7 @@ void registerHwSettingsRoutes()
       oledWidth = width;
       oledHeight = height;
       saveSettings();
-      addLogMessage("[Settings] OLED settings saved: Enabled=" + String(oledEn) + ", Controller=" + (oledSh1106 ? "SH1106" : "SSD1306") + ", SDA=" + String(sda) + ", SCL=" + String(scl) + ", Addr=0x" + String(addr, HEX) + ", WxH=" + String(width) + "x" + String(height));
+      addLogMessage("[Settings] OLED settings saved: Enabled=" + String(oledEn) + ", Type=" + (oledSh1106 ? "6 (SH1106)" : "3/4 (SSD1306)") + ", SDA=" + String(sda) + ", SCL=" + String(scl) + ", Addr=0x" + String(addr, HEX) + ", WxH=" + String(width) + "x" + String(height));
       server.send(200, "text/plain", "OLED settings saved");
     } else {
       server.send(400, "text/plain", "Missing parameters");

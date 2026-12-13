@@ -150,16 +150,23 @@ String getSystemHardwarePageHTML()
   html += "</label>";
   html += "</div>";
   html += "<div class='metric'>";
-  html += "<span class='metric-label'>OLED Controller:</span>";
+  // Screen types with the numbers of Pi-Star / MMDVMHost ([OLED] Type), so a Pi-Star user finds his screen.
+  // Under the hood two drivers: SSD1306 (types 3 and 4) and SH1106 (type 6). The other types are shown
+  // but cannot be chosen: SPI screens (0, 1), 128x32 (2, our screens are laid out for 64 rows) and the
+  // 96x96 greyscale SSD1327 (5).
+  html += "<span class='metric-label'>OLED Screen Type:</span>";
   html += "<select id='oled-controller' style='max-width:60%;'>";
-  html += "<option value='0'" + String(!oledSh1106 ? " selected" : "") + ">SSD1306 (default)</option>";
-  html += "<option value='1'" + String(oledSh1106 ? " selected" : "") + ">SH1106</option>";
+  html += "<option value='0'" + String(!oledSh1106 ? " selected" : "") + ">Type 3 / 4 - SSD1306 / SSD1308 128x64 (0.96&quot;, 2.42&quot; SSD1309)</option>";
+  html += "<option value='1'" + String(oledSh1106 ? " selected" : "") + ">Type 6 - SH1106 128x64 (1.3&quot;)</option>";
+  html += "<option disabled>Type 0 / 1 - SPI screens (not supported)</option>";
+  html += "<option disabled>Type 2 - SSD1306 128x32 (0.91&quot;, not supported)</option>";
+  html += "<option disabled>Type 5 - Seeed 96x96 SSD1327 (not supported)</option>";
   html += "</select>";
   html += "</div>";
-  html += "<p style='font-size:0.8em;color:#666;margin-top:4px;'>Some generic/clone OLED modules use an SH1106 "
-          "controller instead of SSD1306 - same I2C address, incompatible chip. If your screen stays blank "
-          "with SSD1306 selected (even though this page and the web preview work fine), try SH1106 instead "
-          "and Save - no code/firmware change needed, just this setting + a reboot.</p>";
+  html += "<p style='font-size:0.8em;color:#666;margin-top:4px;'>The type numbers are the same as in Pi-Star "
+          "(MMDVMHost [OLED] Type). 0.96&quot; screens are almost always type 3, 1.3&quot; screens almost always "
+          "type 6 (SH1106): same I2C address, different chip. If the screen stays blank or shows a shifted image "
+          "while the web preview works, choose the other type and Save - this setting + a reboot, no other firmware.</p>";
   html += "<details style='margin-top:10px;'>";
   html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Advanced Pin Configuration</summary>";
   html += "<div style='margin-top:8px;'>";
