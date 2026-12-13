@@ -420,6 +420,10 @@ bool queuePocsagMessage(uint32_t ric, const String& message, uint8_t functional)
     addLogMessage("[POCSAG] Queue not initialized");
     return false;
   }
+  if (!modePocsagEnabled) {                        // switched off on the web page (the task keeps running)
+    addLogMessage("[POCSAG] POCSAG is off - RIC " + String(ric) + " dropped");
+    return false;
+  }
 
   // Whitelist / blacklist gate — checked before anything hits the queue
   // extern String pocsagBlacklist;
@@ -487,6 +491,7 @@ void initPocsagQueue()
 
 void initPocsagTask()
 {
+  if (pocsagTaskHandle != NULL) return; // already running (POCSAG switched on again on the web page)
   initPocsagQueue(); // ensure queue exists even if called independently
 
   BaseType_t result = xTaskCreatePinnedToCore(
@@ -562,6 +567,15 @@ void pocsagTask(void *parameter)
         taskEXIT_CRITICAL(&pocsagDisplayMux);
       }
       continue; // nothing to transmit this iteration
+    }
+    if (!modePocsagEnabled) {                      // switched off while this one was waiting
+      addLogMessage("[POCSAG Task] POCSAG is off - RIC " + String(item.ric) + " dropped");
+      if (modemInPocsagMode) {
+        restoreModemAfterPocsag();
+        modemInPocsagMode = false;
+        pocsagTxInProgress = false;
+      }
+      continue;
     }
     // Wait for modem to be idle (no DMR TX) for at least 2 seconds
       if (dmrTxActive) {

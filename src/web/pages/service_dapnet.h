@@ -128,7 +128,7 @@ String getServiceDapnetPageHTML()
     html += "</div>"; // end dapnet-server-fields
 
     html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-    html += "<button class='btn btn-success' onclick='saveDapnetSettings()'>Save &amp; Reboot</button>";
+    html += "<button class='btn btn-success' onclick='saveDapnetSettings()'>Save</button>";
     html += "<button class='btn btn-danger' onclick='resetDapnetSettings()'>Reset to Defaults</button>";
     html += "</div>";
     html += "<div id='dapnetResult' style='margin-top:8px;font-size:0.9em;'></div>";
@@ -153,6 +153,9 @@ String getServiceDapnetPageHTML()
   html += "function showConfirm(msg,onYes){showModal(function(b,close){b.innerHTML='<h4>'+msg+'</h4>';var btns=document.createElement('div');btns.className='modal-buttons';var y=document.createElement('button');y.textContent='Yes';y.className='btn btn-success';y.onclick=function(){close();onYes();};var n=document.createElement('button');n.textContent='Cancel';n.className='btn btn-danger';n.onclick=close;btns.appendChild(y);btns.appendChild(n);b.appendChild(btns);});}\n";
   html += "function saveAndReboot(msg){showAlert(msg+'<br><br>The device will now reboot.',function(){fetch('/api/reboot',{method:'POST'});document.body.innerHTML='<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';setTimeout(function(){location.reload();},10000);});}\n";
 
+  // Applied right away; only a new source (server / ESP-NOW relay) still needs a restart
+  html += "function dapnetSaved(msg){if(msg.indexOf('restart')>=0)saveAndReboot(msg);else showAlert(msg);}\n";
+
   // Show/hide DAPNET server fields based on source radio selection
   html += "function updateDapnetSource(){\n";
   html += "  var espnow=document.querySelector('input[name=\"dapnet_source\"]:checked').value==='espnow';\n";
@@ -169,10 +172,10 @@ String getServiceDapnetPageHTML()
   html += "    +'&dapnet_port='+encodeURIComponent(document.getElementById('dapnet_port').value)\n";
   html += "    +'&dapnet_cs='+encodeURIComponent(document.getElementById('dapnet_cs').value)\n";
   html += "    +'&dapnet_key='+encodeURIComponent(document.getElementById('dapnet_key').value);\n";
-  html += "  showConfirm('Save DAPNET settings and reboot?',function(){\n";
+  html += "  showConfirm('Save DAPNET settings?',function(){\n";
   html += "    fetch('/api/mode-toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode=dapnet&enable='+enable})\n";
   html += "    .then(function(){return fetch('/api/save-pocsag-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body});})\n";
-  html += "    .then(r=>r.text()).then(msg=>{saveAndReboot(msg);})\n";
+  html += "    .then(r=>r.text()).then(msg=>{dapnetSaved(msg);})\n";
   html += "    .catch(function(){showAlert('Failed to save settings.');});\n";
   html += "  });\n";
   html += "}\n";
@@ -180,7 +183,7 @@ String getServiceDapnetPageHTML()
   html += "function resetDapnetSettings(){\n";
   html += "  showConfirm('Reset DAPNET settings to defaults?',function(){\n";
   html += "    fetch('/api/reset-pocsag-settings',{method:'POST'})\n";
-  html += "    .then(r=>r.text()).then(msg=>{showAlert(msg+'<br>Reload to see defaults.');}).catch(function(){showAlert('Reset failed.');});\n";
+  html += "    .then(r=>r.text()).then(msg=>{if(msg.indexOf('restart')>=0)saveAndReboot(msg);else showAlert(msg+'<br>Reload to see defaults.');}).catch(function(){showAlert('Reset failed.');});\n";
   html += "  });\n";
   html += "}\n";
 

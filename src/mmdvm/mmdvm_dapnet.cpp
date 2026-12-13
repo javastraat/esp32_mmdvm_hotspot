@@ -45,9 +45,28 @@ extern String dapnetAuthKey;
 extern String userCallsign;
 extern String mqttDapnetTaskTopic;
 extern bool   pocsagServerEspNow;
+extern bool   modePocsagEnabled;
+extern bool   dapnetEnabled;
 
 TaskHandle_t dapnetTaskHandle = nullptr;
 volatile bool dapnetLoggedIn = false;
+
+// Settings changed on the web page: drop the connection and log in again with the new
+// server / callsign / key, or go idle when DAPNET (or POCSAG) was switched off. No reboot.
+static volatile bool reconnectWanted = false;
+
+void dapnetRequestReconnect() { reconnectWanted = true; }
+
+static bool dapnetWanted() { return modePocsagEnabled && dapnetEnabled; }
+
+// Wait, but wake up early when the settings change
+static void waitOrWake(uint32_t ms) {
+    while (ms > 0 && !reconnectWanted) {
+        uint32_t step = ms > 100 ? 100 : ms;
+        vTaskDelay(pdMS_TO_TICKS(step));
+        ms -= step;
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Last 15 received DAPNET message history (newest overwrites oldest)
@@ -114,7 +133,7 @@ String getDapnetMessageHistoryJson() {
 static String tcpReadLine(WiFiClient& client, unsigned long timeoutMs)
 {
     unsigned long start = millis();
-    while (client.connected() && (millis() - start) < timeoutMs) {
+    while (client.connected() && !reconnectWanted && (millis() - start) < timeoutMs) {
         if (client.available()) {
             String line = client.readStringUntil('\n');
             line.trim();
@@ -198,15 +217,16 @@ void dapnetTask(void* parameter)
 
 #if ESPNOW_SENDER
     // ESP-NOW relay mode: skip DAPNET TCP entirely, drain ESP-NOW POCSAG queue
+    // The source (server or ESP-NOW) is fixed at boot: the ESP-NOW receiver only starts at boot.
     if (pocsagServerEspNow) {
         addLogMessage("[DAPNET Task] ESP-NOW relay mode — skipping DAPNET server, receiving via ESP-NOW");
         publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"espnow_relay_ready\"}");
-        dapnetLoggedIn = true;
         for (;;) {
+            dapnetLoggedIn = dapnetWanted();
             if (espnowPocsagQueue) {
                 EspNowPocsagPacket pkt;
                 while (xQueueReceive(espnowPocsagQueue, &pkt, 0) == pdTRUE) {
-                    if (pkt.type == ESPNOW_TYPE_POCSAG) {
+                    if (pkt.type == ESPNOW_TYPE_POCSAG && dapnetLoggedIn) {   // DAPNET off: drop
                         pkt.message[POCSAG_MSG_MAX_LEN] = '\0';
                         String msg = String(pkt.message);
                         addLogMessage("[DAPNET Task] ESP-NOW page RIC=" + String(pkt.ric) +
@@ -221,10 +241,25 @@ void dapnetTask(void* parameter)
     }
 #endif
 
+    bool idleLogged = false;
     for (;;) {
-        while (WiFi.status() != WL_CONNECTED && !ethConnected) {
-            vTaskDelay(pdMS_TO_TICKS(5000));
+        reconnectWanted = false;                 // from here on the current settings are used
+
+        if (!dapnetWanted()) {                   // switched off on the web page: stay idle
+            dapnetLoggedIn = false;
+            if (!idleLogged) {
+                addLogMessage("[DAPNET Task] DAPNET off - idle");
+                idleLogged = true;
+            }
+            waitOrWake(1000);
+            continue;
         }
+        idleLogged = false;
+
+        while (WiFi.status() != WL_CONNECTED && !ethConnected && !reconnectWanted) {
+            vTaskDelay(pdMS_TO_TICKS(500));
+        }
+        if (reconnectWanted) continue;
 
         String cs = (dapnetNodeCs.length() > 0) ? dapnetNodeCs : userCallsign;
         cs.toUpperCase();
@@ -243,7 +278,7 @@ void dapnetTask(void* parameter)
             addLogMessage("[DAPNET Task] DNS resolve failed for " + dapnetServer + ", retry in 30s");
             publishMqtt(mqttDapnetTaskTopic.c_str(),
                         "{\"event\":\"dns_failed\",\"server\":\"" + dapnetServer + "\"}");
-            vTaskDelay(pdMS_TO_TICKS(30000));
+            waitOrWake(30000);
             continue;
         }
         addLogMessage("[DAPNET Task] Resolved " + dapnetServer + " -> " + serverIP.toString());
@@ -268,7 +303,7 @@ void dapnetTask(void* parameter)
         if (!tcpOk) {
             addLogMessage("[DAPNET Task] TCP connect failed, retry in 30s");
             publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"connect_failed\"}");
-            vTaskDelay(pdMS_TO_TICKS(30000));
+            waitOrWake(30000);
             continue;
         }
         addLogMessage("[DAPNET Task] TCP connected");
@@ -284,6 +319,7 @@ void dapnetTask(void* parameter)
         for (int step = 0; step < 20 && tcp.connected(); step++) {
             String line = tcpReadLine(tcp, 5000);
             if (line.length() == 0) {
+                if (reconnectWanted) break;      // settings changed during login
                 addLogMessage("[DAPNET Task] Handshake timeout at step " + String(step));
                 publishMqtt(mqttDapnetTaskTopic.c_str(),
                             "{\"event\":\"handshake_timeout\",\"step\":" + String(step) + "}");
@@ -319,10 +355,11 @@ void dapnetTask(void* parameter)
         }
 
         if (!loginOk) {
+            tcp.stop();
+            if (reconnectWanted) continue;       // new settings: log in again right away
             addLogMessage("[DAPNET Task] Login failed, retry in 60s");
             publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"login_failed\"}");
-            tcp.stop();
-            vTaskDelay(pdMS_TO_TICKS(60000));
+            waitOrWake(60000);
             continue;
         }
 
@@ -331,7 +368,7 @@ void dapnetTask(void* parameter)
         publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"logged_in\"}");
 
         // ── Page receive loop ───────────────────────────────────────────────
-        while (tcp.connected()) {
+        while (tcp.connected() && !reconnectWanted) {
             String line = tcpReadLine(tcp, 30000);
             if (line.length() == 0) continue;
 
@@ -354,18 +391,25 @@ void dapnetTask(void* parameter)
         }
 
         dapnetLoggedIn = false;
+        if (reconnectWanted) {                   // settings saved on the web page
+            tcp.stop();
+            addLogMessage("[DAPNET Task] Settings changed: logged out of " + dapnetServer);
+            publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"settings_changed\"}");
+            continue;
+        }
         addLogMessage("[DAPNET Task] TCP disconnected, retry in 30s");
         publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"disconnected\"}");
         tcp.stop();
-        vTaskDelay(pdMS_TO_TICKS(30000));
+        waitOrWake(30000);
     }
 }
 
 // ---------------------------------------------------------------------------
-// Start the DAPNET task (call only if dapnetEnabled)
+// Start the DAPNET task (once; it goes idle by itself when DAPNET is switched off)
 // ---------------------------------------------------------------------------
 void initDapnetTask()
 {
+    if (dapnetTaskHandle != nullptr) return;
     BaseType_t result = xTaskCreatePinnedToCore(
         dapnetTask,
         "DAPNET Task",
@@ -377,4 +421,15 @@ void initDapnetTask()
     );
     if (result != pdPASS)
         log_e("[DAPNET] Task creation FAILED! Free heap: %u", ESP.getFreeHeap());
+}
+
+// ---------------------------------------------------------------------------
+// POCSAG / DAPNET switched on or off, or their settings saved, on the web page:
+// start the tasks that are not running yet and let DAPNET log in again. No reboot.
+// ---------------------------------------------------------------------------
+void pocsagDapnetApply()
+{
+    if (modePocsagEnabled) initPocsagTask();
+    if (dapnetWanted() && dapnetTaskHandle == nullptr) initDapnetTask();
+    else if (dapnetTaskHandle != nullptr) dapnetRequestReconnect();
 }

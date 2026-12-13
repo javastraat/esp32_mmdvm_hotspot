@@ -43,6 +43,7 @@
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
+#include "src/mmdvm/mmdvm_dapnet.h"    // pocsagDapnetApply(): POCSAG / DAPNET on/off without a reboot
 #include "src/display/tft_display.h"     // battery calibration (TFT boards)
 
 // Forward declaration only — the page headers define functions in the header body,
@@ -206,8 +207,14 @@ void registerAdminRoutes()
     saveSettings();
 
     String action = enable ? "enabled" : "disabled";
+    bool paging = (mode == "pocsag" || mode == "dapnet");
     mode.toUpperCase();
     addLogMessage("[Settings] " + mode + " mode " + action);
+    if (paging) {                                  // POCSAG / DAPNET start and stop without a reboot
+      pocsagDapnetApply();                         // the modem's POCSAG bit is set before every page anyway
+      server.send(200, "text/plain", mode + " " + action + " (no reboot needed).");
+      return;
+    }
     server.send(200, "text/plain", mode + " mode " + action + ". Reboot required for changes to take effect."); });
 
   // Reboot endpoint

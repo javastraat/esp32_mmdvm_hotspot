@@ -63,7 +63,7 @@ String getModePocsagPageHTML()
   html += "</label>";
   html += "</div>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
-  html += "<button class='btn btn-success' onclick='savePocsagSettings()'>Save &amp; Reboot</button>";
+  html += "<button class='btn btn-success' onclick='savePocsagSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetPocsagDefaults()'>Reset to Defaults</button>";
   html += "</div>";
   html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Enable to transmit POCSAG messages and to use DAPNET/HamPager.</p>";
@@ -157,9 +157,9 @@ String getModePocsagPageHTML()
 
   html += "</div>"; // close admin-grid
 
-  // Save All & Reboot button
+  // Save All button
   html += "<div class='action-buttons-vertical' style='margin-top:20px;'>";
-  html += "<button class='btn btn-success' onclick='saveAllPocsagSettings()'>Save All &amp; Reboot</button>";
+  html += "<button class='btn btn-success' onclick='saveAllPocsagSettings()'>Save All</button>";
   html += "</div>";
 
   // ===============================
@@ -198,27 +198,24 @@ String getModePocsagPageHTML()
   html += "    btns.appendChild(yes);btns.appendChild(no);box.appendChild(btns);\n";
   html += "  });\n";
   html += "}\n";
-  html += "function saveAndReboot(msg){\n";
-  html += "  showAlert(msg+'<br><br>The device will now reboot.',function(){\n";
-  html += "    fetch('/api/reboot',{method:'POST'});\n";
-  html += "    document.body.innerHTML='<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';\n";
-  html += "    setTimeout(function(){location.reload();},10000);\n";
-  html += "  });\n";
+  // POCSAG on/off takes effect right away (no reboot): show the new state
+  html += "function pocsagSaved(msg,on){\n";
+  html += "  document.getElementById('mode-pocsag').checked=on;\n";
+  html += "  document.getElementById('pocsagStatus').textContent=on?'Enabled':'Disabled';\n";
+  html += "  showAlert(msg);\n";
   html += "}\n";
 
   // Card 1: Enable toggle
   html += "function savePocsagSettings(){\n";
   html += "  var enable=document.getElementById('mode-pocsag').checked;\n";
-  html += "  showConfirm('Save POCSAG settings and reboot?',function(){\n";
-  html += "    fetch('/api/mode-toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode=pocsag&enable='+enable})\n";
-  html += "    .then(r=>r.text()).then(msg=>{saveAndReboot(msg);})\n";
-  html += "    .catch(function(){showAlert('Failed to save settings.');});\n";
-  html += "  });\n";
+  html += "  fetch('/api/mode-toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode=pocsag&enable='+enable})\n";
+  html += "  .then(r=>r.text()).then(msg=>{pocsagSaved(msg,enable);})\n";
+  html += "  .catch(function(){showAlert('Failed to save settings.');});\n";
   html += "}\n";
   html += "function resetPocsagDefaults(){\n";
-  html += "  showConfirm('Reset POCSAG settings to defaults and reboot?',function(){\n";
+  html += "  showConfirm('Reset POCSAG mode to defaults (off)?',function(){\n";
   html += "    fetch('/api/mode-toggle',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode=pocsag&enable=false'})\n";
-  html += "    .then(r=>r.text()).then(msg=>{saveAndReboot(msg);})\n";
+  html += "    .then(r=>r.text()).then(msg=>{pocsagSaved(msg,false);})\n";
   html += "    .catch(function(){showAlert('Failed to reset settings.');});\n";
   html += "  });\n";
   html += "}\n";
@@ -302,9 +299,9 @@ String getModePocsagPageHTML()
   html += "refreshQueue();\n";
   html += "setInterval(refreshQueue,2000);\n";
 
-  // Save All & Reboot
+  // Save All
   html += "function saveAllPocsagSettings(){\n";
-  html += "  showConfirm('Save all POCSAG settings and reboot?',function(){\n";
+  html += "  showConfirm('Save all POCSAG settings?',function(){\n";
   html += "    var post=function(url,body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body});};\n";
   html += "    var pocsagOn=document.getElementById('mode-pocsag').checked;\n";
   html += "    var freqHz=Math.round(parseFloat(document.getElementById('pocsag_freq_mhz').value)*1000000);\n";
@@ -314,7 +311,7 @@ String getModePocsagPageHTML()
   html += "      +'&pocsag_blist='+encodeURIComponent(document.getElementById('pocsag_blist').value);\n";
   html += "    post('/api/mode-toggle','mode=pocsag&enable='+pocsagOn)\n";
   html += "      .then(function(){return post('/api/save-pocsag-settings',body);})\n";
-  html += "      .then(function(){saveAndReboot('All POCSAG settings saved.');})\n";
+  html += "      .then(function(){pocsagSaved('All POCSAG settings saved (no reboot needed).',pocsagOn);})\n";
   html += "      .catch(function(){showAlert('Failed to save settings.');});\n";
   html += "  });\n";
   html += "}\n";
@@ -322,7 +319,7 @@ String getModePocsagPageHTML()
   html += "</script>\n";
 
   html += "<div class='info' style='margin-top:20px'>";
-  html += "<strong>Note:</strong> Use <b>Save All &amp; Reboot</b> to save all cards at once, or use the individual Save buttons on each card.";
+  html += "<strong>Note:</strong> Use <b>Save All</b> to save all cards at once, or use the individual Save buttons on each card. Changes take effect right away.";
   html += "</div>";
 
   html += "</div>";

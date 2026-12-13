@@ -50,11 +50,27 @@ extern String hampagerPassword;
 extern String hampagerTxGroup;
 extern void saveSettings();
 
+// The DAPNET source (server or ESP-NOW relay) is fixed at boot: the ESP-NOW receiver only
+// starts at boot. Remembered on the first save, before anything is changed.
+static bool espnowAtBoot() {
+  static const bool v = pocsagServerEspNow;
+  return v;
+}
+
+// Settings saved: apply them live, unless the DAPNET source changed
+static String pocsagSavedReply(const char *what) {
+  if (pocsagServerEspNow != espnowAtBoot())
+    return String(what) + ": restart the hotspot to apply the new DAPNET source";
+  pocsagDapnetApply();                             // DAPNET logs in again with the new settings
+  return String(what) + " (no reboot needed)";
+}
+
 void registerPocsagRoutes()
 {
   server.on("/api/send-pocsag", HTTP_POST, []() { handleApiPocsagSend(server); });
 
   server.on("/api/save-pocsag-settings", HTTP_POST, []() {
+    espnowAtBoot();
     if (server.hasArg("pocsag_freq"))    pocsagFrequency    = server.arg("pocsag_freq").toInt();
     if (server.hasArg("pocsag_espnow"))  pocsagServerEspNow = (server.arg("pocsag_espnow") == "1");
     if (server.hasArg("dapnet_server"))  dapnetServer       = server.arg("dapnet_server");
@@ -65,10 +81,11 @@ void registerPocsagRoutes()
     if (server.hasArg("pocsag_wlist"))   pocsagWhitelist = server.arg("pocsag_wlist");
     if (server.hasArg("pocsag_blist"))   pocsagBlacklist = server.arg("pocsag_blist");
     saveSettings();
-    server.send(200, "text/plain", "POCSAG settings saved");
+    server.send(200, "text/plain", pocsagSavedReply("POCSAG settings saved"));
   });
 
   server.on("/api/reset-pocsag-settings", HTTP_POST, []() {
+    espnowAtBoot();
     pocsagFrequency    = POCSAG_FREQUENCY;
     pocsagServerEspNow = POCSAG_SERVER_ESPNOW;
     dapnetServer       = DAPNET_SERVER;
@@ -78,7 +95,7 @@ void registerPocsagRoutes()
     pocsagWhitelist = POCSAG_WHITELIST;
     pocsagBlacklist = POCSAG_BLACKLIST;
     saveSettings();
-    server.send(200, "text/plain", "POCSAG settings reset to defaults");
+    server.send(200, "text/plain", pocsagSavedReply("POCSAG settings reset to defaults"));
   });
 
   server.on("/api/pocsag-queue", HTTP_GET, []() {

@@ -24,6 +24,8 @@ extern TaskHandle_t dapnetTaskHandle;
 extern volatile bool dapnetLoggedIn;
 
 void initDapnetTask();
+void dapnetRequestReconnect();   // log out and in again with the saved settings (or go idle when off)
+void pocsagDapnetApply();        // web page changed POCSAG / DAPNET: start tasks, reconnect, no reboot
 void dapnetTask(void* parameter);
 String getDapnetMessageHistoryJson();
 
