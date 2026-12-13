@@ -55,6 +55,10 @@ String getSystemSdcardPageHTML()
   html += "  <div class='metric'><span class='metric-label'>Used Space:</span><span class='metric-value' id='card-used'>-</span></div>";
   html += "  <div class='metric'><span class='metric-label'>Free Space:</span><span class='metric-value' id='card-free'>-</span></div>";
   html += "</div>";
+  // Format: also offered when the card is "Not Available" (a Raspberry Pi or exFAT card), that is when it helps
+  html += "<p style='margin-top:14px;font-size:0.9em;color:var(--text-secondary);'>Format the card as FAT32 for the hotspot. <strong>Everything on the card is erased.</strong> After a format, download the DMR database again.</p>";
+  html += "<button class='btn btn-danger' id='sd-format-btn' onclick='sdFormat()'>Format SD card</button>";
+  html += "<div id='sd-format-status' style='margin-top:8px;font-size:0.9em;'></div>";
   html += "</div>";
 
   // Card 2: Owner Information
@@ -185,6 +189,31 @@ String getSystemSdcardPageHTML()
   html += "    statusEl.textContent = 'Error checking status';";
   html += "    statusEl.style.color = '#dc3545';";
   html += "  });";
+  html += "}";
+
+  // Format the SD card: typed confirmation, then follow the SD card task until it is done
+  html += "function sdFormat() {";
+  html += "  var t = prompt('Format the SD card as FAT32?\\n\\nEVERYTHING on the card will be erased (database, logos, files).\\n\\nType FORMAT to continue:');";
+  html += "  if (t === null) return;";
+  html += "  if (t.trim().toUpperCase() !== 'FORMAT') { showAlert('Not formatted: type FORMAT to confirm'); return; }";
+  html += "  var btn = document.getElementById('sd-format-btn'), st = document.getElementById('sd-format-status');";
+  html += "  btn.disabled = true; st.style.color = ''; st.textContent = 'Starting...';";
+  html += "  var fd = new FormData(); fd.append('confirm', 'FORMAT');";
+  html += "  fetch('/api/sdcard/format', { method: 'POST', body: fd }).then(r=>r.json()).then(d=>{";
+  html += "    if (!d.success) { st.textContent = d.message; st.style.color = '#dc3545'; btn.disabled = false; return; }";
+  html += "    var started = Date.now();";
+  html += "    (function poll() {";
+  html += "      fetch('/api/sdcard/format/status').then(r=>r.json()).then(s=>{";
+  html += "        if (s.state === 'running') {";
+  html += "          st.textContent = s.message + ' ' + Math.round((Date.now() - started) / 1000) + ' s (a large card can take a minute)';";
+  html += "          setTimeout(poll, 1500); return;";
+  html += "        }";
+  html += "        st.textContent = s.message; st.style.color = s.state === 'done' ? '#4CAF50' : '#dc3545';";
+  html += "        btn.disabled = false;";
+  html += "        if (s.state === 'done') { showAlert(s.message); checkSDCardStatus(); sdBrsNavigate('/'); }";
+  html += "      }).catch(()=>setTimeout(poll, 2000));";   // the hotspot may be slow to answer while writing
+  html += "    })();";
+  html += "  }).catch(e=>{ st.textContent = 'Error: ' + e.message; st.style.color = '#dc3545'; btn.disabled = false; });";
   html += "}";
 
   // Refresh file list — delegates to the browser card

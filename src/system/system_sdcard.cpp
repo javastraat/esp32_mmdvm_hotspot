@@ -15,6 +15,9 @@
 #include "src/system/system_sdcard.h"
 #include "src/system/system_logger.h"
 #include "src/services/service_mqtt.h"
+#include <esp_heap_caps.h>
+#include "sd_diskio.h"   // sdcard_init/uninit: the card as a FatFs drive without mounting it (format)
+#include "ff.h"          // f_mkfs
 
 
 extern String mqttSdCardTaskTopic; // MQTT topic for SD card task status updates
@@ -31,6 +34,100 @@ uint64_t sdCardSize = 0;
 uint64_t sdCardUsed = 0;
 
 TaskHandle_t sdCardTaskHandle = NULL;
+
+// ===== Format (web page "Format SD card") =====
+// Runs in this task, which owns the card: the web handler only asks for it. Works on a card the hotspot
+// cannot mount (Raspberry Pi card, exFAT, damaged), which is when a format is needed most.
+volatile uint8_t sdFormatState = SD_FORMAT_IDLE;
+static char sdFormatMsg[128] = "";
+
+const char *sdCardFormatMessage() { return sdFormatMsg; }
+
+bool sdCardRequestFormat()
+{
+  if (!sdCardTaskHandle || sdFormatState == SD_FORMAT_REQUESTED || sdFormatState == SD_FORMAT_RUNNING) return false;
+  strlcpy(sdFormatMsg, "Waiting for the SD card task...", sizeof(sdFormatMsg));
+  sdFormatState = SD_FORMAT_REQUESTED;
+  xTaskNotifyGive(sdCardTaskHandle);   // wakes the task from its 60 s wait
+  return true;
+}
+
+static void sdFormatFail(const char *why)
+{
+  strlcpy(sdFormatMsg, why, sizeof(sdFormatMsg));
+  sdFormatState = SD_FORMAT_FAILED;
+  addLogMessage(String("[SD Card Task] Format failed: ") + why);
+}
+
+static void sdCardDoFormat()
+{
+  sdFormatState = SD_FORMAT_RUNNING;
+  strlcpy(sdFormatMsg, "Formatting...", sizeof(sdFormatMsg));
+  addLogMessage("[SD Card Task] Format requested from the web page");
+
+  // Nobody else on the card meanwhile: caller lookups and downloads take this mutex too
+  if (xSemaphoreTake(sdCardMutex, pdMS_TO_TICKS(10000)) != pdTRUE) {
+    sdFormatFail("SD card busy (a download is running), try again later");
+    return;
+  }
+  if (sdCardMounted) SD.end();
+  sdCardMounted = false;
+
+  // Register the card with FatFs without mounting it (as SD.begin does before its mount)
+  uint8_t pdrv = sdcard_init(SD_CS_PIN, &sdSPI, 4000000);
+  if (pdrv == 0xFF) {
+    xSemaphoreGive(sdCardMutex);
+    sdFormatFail("Could not set up the SD card driver");
+    return;
+  }
+  char drv[3] = {(char)('0' + pdrv), ':', 0};
+
+  // A larger work buffer lets f_mkfs write many sectors at once (much faster on a big card)
+  const size_t workLen = 32768;
+  void *work = heap_caps_malloc(workLen, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  size_t len = workLen;
+  if (!work) { len = FF_MAX_SS; work = malloc(len); }
+  if (!work) {
+    sdcard_uninit(pdrv);
+    xSemaphoreGive(sdCardMutex);
+    sdFormatFail("Out of memory");
+    return;
+  }
+
+  // FAT32 (FAT16 on a card under 64 MB), in an MBR partition: also for cards over 32 GB, which a
+  // computer would make exFAT. Writing the empty FAT of a big card keeps core 0 busy for tens of
+  // seconds without a pause, so the idle-task watchdog on core 0 is off meanwhile.
+  unsigned long t0 = millis();
+  const MKFS_PARM opt = {(BYTE)(FM_FAT | FM_FAT32), 0, 0, 0, 0};
+  disableCore0WDT();
+  FRESULT res = f_mkfs(drv, &opt, work, len);
+  enableCore0WDT();
+  free(work);
+  sdcard_unmount(pdrv);
+  sdcard_uninit(pdrv);
+
+  if (res != FR_OK) {
+    xSemaphoreGive(sdCardMutex);
+    char m[96];
+    snprintf(m, sizeof(m), res == FR_NOT_READY ? "No SD card found (FatFs error %d)" : "Format did not complete (FatFs error %d)", (int)res);
+    sdFormatFail(m);
+    return;
+  }
+
+  bool mounted = mountSDCard();
+  if (mounted) createDatabaseDirectory();
+  xSemaphoreGive(sdCardMutex);
+  if (!mounted) {
+    sdFormatFail("Formatted, but the card does not mount again: take it out and put it back");
+    return;
+  }
+  sdCardSize = SD.cardSize() / (1024 * 1024);
+  snprintf(sdFormatMsg, sizeof(sdFormatMsg), "SD card formatted (FAT32, %lu MB) in %lu s",
+           (unsigned long)(SD.totalBytes() / (1024 * 1024)), (millis() - t0) / 1000);
+  sdFormatState = SD_FORMAT_DONE;
+  addLogMessage(String("[SD Card Task] ") + sdFormatMsg);
+  publishMqtt(mqttSdCardTaskTopic.c_str(), "{\"event\":\"formatted\"}");
+}
 
 void initSdCardTask()
 {
@@ -114,6 +211,8 @@ void sdCardTask(void *parameter)
 
   while (true)
   {
+    if (sdFormatState == SD_FORMAT_REQUESTED) sdCardDoFormat();
+
     if (sdCardMounted)
     {
       // Try to acquire mutex before touching the SD/SPI bus.
@@ -176,7 +275,7 @@ void sdCardTask(void *parameter)
       }
     }
 
-    vTaskDelay(SDCARD_CHECK_INTERVAL / portTICK_PERIOD_MS);
+    ulTaskNotifyTake(pdTRUE, SDCARD_CHECK_INTERVAL / portTICK_PERIOD_MS);   // a format request wakes it early
   }
 }
 

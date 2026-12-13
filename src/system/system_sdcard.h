@@ -42,6 +42,12 @@ void sdCardTask(void *parameter);
 
 // Helper functions
 bool mountSDCard();
+
+// Format the card (FAT32) from the web page: the request is carried out by the SD card task
+enum { SD_FORMAT_IDLE = 0, SD_FORMAT_REQUESTED, SD_FORMAT_RUNNING, SD_FORMAT_DONE, SD_FORMAT_FAILED };
+extern volatile uint8_t sdFormatState;
+bool sdCardRequestFormat();               // false when a format is already under way
+const char *sdCardFormatMessage();
 void unmountSDCard();
 bool createDatabaseDirectory();
 bool checkDatabaseFiles();

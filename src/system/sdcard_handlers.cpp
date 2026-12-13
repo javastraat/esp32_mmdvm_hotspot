@@ -1755,6 +1755,31 @@ static void handleSdBrowseMkdir()
   }
 }
 
+// ===== Format the SD card (FAT32) =====
+// POST /api/sdcard/format with confirm=FORMAT starts it (the SD card task does the work, it can take a
+// minute on a big card); GET /api/sdcard/format/status reports idle/running/done/failed and a message.
+static void handleSDCardFormat()
+{
+  if (server.arg("confirm") != "FORMAT") {
+    server.send(400, "application/json", "{\"success\":false,\"message\":\"Not confirmed\"}");
+    return;
+  }
+  if (!sdCardRequestFormat()) {
+    server.send(200, "application/json", "{\"success\":false,\"message\":\"A format is already running\"}");
+    return;
+  }
+  server.send(200, "application/json", "{\"success\":true,\"message\":\"Format started\"}");
+}
+
+static void handleSDCardFormatStatus()
+{
+  static const char *names[] = {"idle", "running", "running", "done", "failed"};
+  uint8_t st = sdFormatState;
+  String json = "{\"state\":\"" + String(names[st < 5 ? st : 0]) + "\",\"message\":\"" +
+                jsonEscape(String(sdCardFormatMessage())) + "\"}";
+  server.send(200, "application/json", json);
+}
+
 // ===== Setup Function =====
 
 void setupSDCardHandlers(WebServer &server)
@@ -1777,6 +1802,8 @@ void setupSDCardHandlers(WebServer &server)
   server.on("/api/sdcard/browse/download", HTTP_GET,  handleSdBrowseDownload);
   server.on("/api/sdcard/browse/delete",   HTTP_POST, handleSdBrowseDelete);
   server.on("/api/sdcard/browse/mkdir",    HTTP_POST, handleSdBrowseMkdir);
+  server.on("/api/sdcard/format",          HTTP_POST, handleSDCardFormat);
+  server.on("/api/sdcard/format/status",   HTTP_GET,  handleSDCardFormatStatus);
   server.on("/api/dmr/user/", HTTP_GET, handleDMRUserSearch);
   server.on("/api/sqlite/search", HTTP_GET, handleSQLiteSearch);
 
