@@ -370,11 +370,22 @@ void espnowSendPocsagPacket(uint32_t ric, uint8_t functional, const String& mess
 
 // ── Mesh status JSON ─────────────────────────────────────────────────────────
 // Always compiled. [{mac, status}, ...]: the coordinator, plus on a receiver where its DMR comes from.
+#if ESPNOW_SENDER
+// Names from the mesh (Wijk name) go into JSON: keep printable characters, drop quotes and backslashes
+static String meshJsonText(const char* s) {
+  String out;
+  for (; *s; s++) if (*s >= 0x20 && *s < 0x7F && *s != '"' && *s != '\\') out += *s;
+  return out;
+}
+#endif
+
 String espnowGetPeerStatusJson() {
   #if ESPNOW_SENDER
   // The hotspot is always a mesh node; the coordinator (a separate device) keeps the list of nodes.
   // Line 1: the coordinator. Green = found, orange = still searching, grey = UniversalMesh off.
-  // Line 2 (receiver only): where the DMR frames come from. Green = now, orange = earlier / nothing yet.
+  // Line 2: the Wijk (v2): registered under our callsign = green, not (yet) = orange.
+  // Line 3 (receiver only): where the DMR frames come from. Green = now, orange = earlier / nothing yet.
+  // Last line: library version and packet counters (no dot).
   char mac[18];
   String json = "[";
   if (!_meshReady) {
@@ -386,6 +397,15 @@ String espnowGetPeerStatusJson() {
     json += "{\"mac\":\"coordinator " + String(mac) + "\",\"status\":\"ok\"}";
   } else {
     json += "{\"mac\":\"searching for the coordinator\",\"status\":\"idle\"}";
+  }
+  if (_meshReady) {
+    if (meshObj->isRegisteredWithWijk()) {
+      const char* wn = meshObj->homeWijkName();
+      json += ",{\"mac\":\"Wijk " + (wn[0] ? meshJsonText(wn) : String("(no name)")) + ", registered as " +
+              meshJsonText(meshObj->nodeName()) + "\",\"status\":\"ok\"}";
+    } else {
+      json += ",{\"mac\":\"Wijk: not registered yet (as " + meshJsonText(meshObj->nodeName()) + ")\",\"status\":\"idle\"}";
+    }
   }
   if (_meshReady && dmrServerEspNow) {
     if (_dmrFromLastSeen == 0) {
@@ -401,6 +421,11 @@ String espnowGetPeerStatusJson() {
       line += ", " + when;
       json += ",{\"mac\":\"" + line + "\",\"status\":\"" + (ago < 10 ? "ok" : "idle") + "\"}";
     }
+  }
+  if (_meshReady) {
+    const UMMeshStats& st = meshObj->stats();
+    json += ",{\"mac\":\"UniversalMesh " UM_VERSION " - TX " + String(st.txPackets) + ", RX " + String(st.rxPackets) +
+            ", relayed " + String(st.forwardedMesh) + "\",\"status\":\"info\"}";
   }
   json += "]";
   return json;

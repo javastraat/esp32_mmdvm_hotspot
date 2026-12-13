@@ -79,9 +79,9 @@ String getServiceEspnowPageHTML()
   html += "<div class='card'>";
   html += "<h3>Mesh Status</h3>";
   html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>The mesh coordinator (a separate device): green = found, orange = searching, grey = UniversalMesh off. "
-          "The coordinator keeps the list of nodes in the Wijk."
-          + String(dmrServerEspNow ? " Below it: where this hotspot's DMR comes from (green = now)." : "") + "</p>";
-  for (int i = 0; i < 2; i++) {
+          "Then the Wijk this hotspot is registered in, under its callsign (the coordinator keeps the list of nodes)."
+          + String(dmrServerEspNow ? " Then where this hotspot's DMR comes from (green = now)." : "") + "</p>";
+  for (int i = 0; i < 4; i++) {
     html += "<div class='metric' id='mesh-row-" + String(i) + "'" + String(i > 0 ? " style='display:none'" : "") + ">";
     html += "<span id='dot-" + String(i) + "' title='Loading...' style='display:inline-block;width:10px;height:10px;border-radius:50%;background:#ccc;margin-right:8px;vertical-align:middle;cursor:default;'></span>";
     html += "<span id='mac-label-" + String(i) + "' style='font-family:monospace;font-size:0.88em;color:#555;'>&mdash;</span>";
@@ -200,11 +200,12 @@ String getServiceEspnowPageHTML()
   html += "  ok:{color:'#4CAF50',tip:'Found / active'},";
   html += "  idle:{color:'#FF9800',tip:'Not seen recently or still searching'},";
   html += "  fail:{color:'#f44336',tip:'Connection lost'},";
-  html += "  none:{color:'#ccc',tip:'No peer'}";
+  html += "  none:{color:'#ccc',tip:'No peer'},";
+  html += "  info:{color:'transparent',tip:''}";
   html += "};";
   html += "function updateDots(){";
   html += "fetch('/api/espnow-peer-status').then(function(r){return r.json();}).then(function(data){";
-  html += "  for(var i=0;i<2;i++){";
+  html += "  for(var i=0;i<4;i++){";
   html += "    var dot=document.getElementById('dot-'+i);";
   html += "    var lbl=document.getElementById('mac-label-'+i);";
   html += "    var row=document.getElementById('mesh-row-'+i);";

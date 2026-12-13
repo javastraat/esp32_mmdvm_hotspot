@@ -25,7 +25,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 
 | Mode | Status | Notes |
 |------|--------|-------|
-| **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. RF late entry and the ESP-NOW relay are still in testing. |
+| **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. RF late entry is still in testing. Relay to other hotspots through UniversalMesh (see Network Connectivity). |
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist |
 | **DAPNET** | ✅ Implemented | TCP paging network, message history, RIC filtering |
 | **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns. From fernandofatech (PR #12) |
@@ -62,7 +62,7 @@ One voice mode is active at a time (DMR, YSF, M17, NXDN or P25), switched withou
 
 - WiFi with 6 stored networks and a setup access point, Ethernet (W5500, ETH-Elite board), mDNS
 - WireGuard VPN, MQTT, Telegram notifications
-- ESP-NOW: send calls and pages to small satellite displays (for example a T-Watch), optional DMR relay
+- **UniversalMesh** ([johestephan/UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO, v2): share DMR and POCSAG with other hotspots in your neighbourhood (Wijk) over ESP-NOW, without internet on the receiving side. One hotspot forwards its BrandMeister traffic into the mesh, the others choose UniversalMesh as their DMR / DAPNET source and send RF calls back the same way. The hotspot is a mesh node: it finds the Wijk's coordinator or LoRa WTW gateway by itself and registers there under its callsign, with its location. Its web page shows the coordinator, the Wijk, where the DMR comes from and the packet counters. Calls and pages also reach small satellite displays (for example a T-Watch)
 
 ### Time & Synchronisation
 
@@ -218,6 +218,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | Admin | `/system-admin` | Logs, factory reset, service restart, reboot |
 | MQTT | `/system-mqtt` | Broker, auth, topics, hardware interval, command token |
 | WireGuard | `/system-wireguard` | Keys, endpoint, DNS, allowed IPs |
+| UniversalMesh | `/service-espnow` | Forward BrandMeister into the mesh, DMR / POCSAG forwarding, coordinator, Wijk registration, DMR source, packet counters |
 | SD Card | `/system-sdcard` | Status, database download/sync, file browser |
 | Serial Monitor | `/system-serialmonitor` | MMDVM UART settings, baud rate, pins |
 | System Info | `/system-info` | Chip model, memory, partitions |
@@ -250,7 +251,7 @@ The firmware runs on FreeRTOS with tasks pinned to specific cores, keeping modem
 | Core | Tasks |
 |---|---|
 | **Core 1** — modem and RF-driven protocols, never blocked by network/web work | MODEM, DMR, D-Star, YSF, P25, NXDN, POCSAG, TFT display (TFT boards), Serial (Improv Wi-Fi) |
-| **Core 0** — networking, storage and services | WiFi, Ethernet, Web Server, OLED display, SD Card, NTP, ArduinoOTA, DAPNET, MQTT, Telegram, WireGuard, ESP-NOW, Sensor, LED |
+| **Core 0** — networking, storage and services | WiFi, Ethernet, Web Server, OLED display, SD Card, NTP, ArduinoOTA, DAPNET, MQTT, Telegram, WireGuard, UniversalMesh, Sensor, LED |
 
 A separate low-priority **DMR Database** task runs on Core 0 and performs blocking SQLite / HTTP lookups asynchronously so DMR keepalives are never delayed.
 
@@ -298,7 +299,7 @@ Configuration can be exported as a `key=value` text file and re-imported, or sav
 - **include/config.h**: Central configuration header for all system and hardware settings.
 - **src/system/**: Core system modules (system_*.h/cpp) for WiFi, Ethernet, webserver, OLED, SD card, logger, NTP, firmware, modem, origin, plus the modem flasher and SD card handlers.
 - **src/mmdvm/**: Digital voice and paging protocols (DMR, POCSAG, DAPNET, YSF, D-Star, P25, NXDN).
-- **src/services/**: Network services: MQTT, Telegram, WireGuard, ESP-NOW, UniversalMesh.
+- **src/services/**: Network services: MQTT, Telegram, WireGuard, UniversalMesh (`system_espnow.cpp`; the library itself is fetched at build time, see Building from source).
 - **src/web/handlers/**: HTTP API endpoint handlers (web_handlers_*.h/cpp) for admin, config, WiFi, bootlogos, snapshots, and more.
 - **src/web/pages/**, **src/web/include/**, **src/web/api/**: Web UI pages, shared styles/navigation, and API pages.
 - **src/wireguard/**, **lib/**: Third-party code (see THIRD_PARTY_NOTICES.md).
