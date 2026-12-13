@@ -529,6 +529,8 @@ void webServerTask(void *parameter) {
     server.sendHeader("Set-Cookie", "session=" + sessionToken + "; Path=/; HttpOnly; Max-Age=86400");
     server.send(200, "text/plain", "OK");
     addLogMessage("[WebServer] Login OK (" + u + ")");
+    extern bool fwBannerEnabled;
+    if (fwBannerEnabled) requestRemoteFirmwareCheck(false);   // update banner: fresh result (kept 60 min)
   });
   server.on("/api/logout", HTTP_POST, []() {
     sessionToken = "";
@@ -549,6 +551,32 @@ void webServerTask(void *parameter) {
   server.on("/api/firmware-check", HTTP_POST, []() {   // "Check now" on the Firmware page
     requestRemoteFirmwareCheck(true);
     server.send(200, "text/plain", "Firmware check started");
+  });
+  // Update banner on every page (navigation.h): show / pending / nothing. Starts a check when the last
+  // result is older than 60 min, so a long open session still hears about a release.
+  server.on("/api/fw-banner", HTTP_GET, []() {
+    extern bool fwBannerEnabled;
+    String j;
+    if (!fwBannerEnabled) {
+      j = "{\"show\":false}";
+    } else {
+      requestRemoteFirmwareCheck(false);
+      RemoteFirmwareInfo r = getRemoteFirmwareInfo();
+      FwUpdateKind k = firmwareUpdateKind(r);
+      if (k == FW_UPDATE_PENDING) j = "{\"pending\":true}";
+      else if (k == FW_UPDATE_NONE) j = "{\"show\":false}";
+      else j = "{\"show\":true,\"kind\":\"" + String(k == FW_UPDATE_NEWER ? "newer" : "rebuild") +
+               "\",\"latest\":\"" + r.latestVersion + "\",\"key\":\"" + r.latestVersion + "|" + String((unsigned)r.otaSize) + "\"}";
+    }
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", j);
+  });
+  server.on("/api/fw-banner", HTTP_POST, []() {   // switch on the Firmware page
+    extern bool fwBannerEnabled;
+    extern void saveSettings();
+    fwBannerEnabled = server.arg("on") == "1";
+    saveSettings();
+    server.send(200, "text/plain", fwBannerEnabled ? "Update banner on" : "Update banner off");
   });
   server.on("/api/firmware-check/card", HTTP_GET, []() {   // the Firmware page fills in the check result in place
     RemoteFirmwareInfo r = getRemoteFirmwareInfo();

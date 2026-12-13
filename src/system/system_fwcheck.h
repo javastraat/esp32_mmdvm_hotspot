@@ -37,6 +37,12 @@ RemoteFirmwareInfo getRemoteFirmwareInfo();
 // result yet or the last one is older than maxAgeMs.
 void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs = 60UL * 60UL * 1000UL);
 
+// Update banner: what the last check says about the running firmware. FW_UPDATE_PENDING while there is
+// no result yet. NEWER = the latest version has a later date; REBUILD = same version, but the update file
+// differs in size from the running firmware (a second release on the same day).
+enum FwUpdateKind { FW_UPDATE_PENDING = -1, FW_UPDATE_NONE = 0, FW_UPDATE_NEWER = 1, FW_UPDATE_REBUILD = 2 };
+FwUpdateKind firmwareUpdateKind(const RemoteFirmwareInfo &r);
+
 // Runs a requested check (~1.5 s after the request). Call from the web server task's main loop,
 // after server.handleClient(), so the HTTPS connection uses that task's stack (no extra task).
 void processRemoteFirmwareCheck();

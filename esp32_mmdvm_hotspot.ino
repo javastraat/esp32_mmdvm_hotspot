@@ -324,6 +324,9 @@ bool arduinoOtaEnabled = ARDUINO_OTA_ENABLED;
 String arduinoOtaPassword = ARDUINO_OTA_PASSWORD;
 int arduinoOtaPort = ARDUINO_OTA_PORT;
 
+// Firmware update banner on every web page (Firmware page switch; NVS "fw_banner")
+bool fwBannerEnabled = true;
+
 // DMR/POCSAG Server Mode
 bool dmrServerEspNow    = DMR_SERVER_ESPNOW;    // true = receive DMR frames via ESP-NOW instead of BrandMeister
 bool pocsagServerEspNow = POCSAG_SERVER_ESPNOW; // true = receive POCSAG pages via ESP-NOW instead of DAPNET
@@ -610,6 +613,7 @@ void loadSettings()
     arduinoOtaEnabled = preferences.getBool("ota_en", ARDUINO_OTA_ENABLED);
     arduinoOtaPassword = getStringNonEmpty("ota_pass", ARDUINO_OTA_PASSWORD);
     arduinoOtaPort = preferences.getInt("ota_port", ARDUINO_OTA_PORT);
+    fwBannerEnabled = preferences.getBool("fw_banner", true);
 
     // ESP-NOW Settings
     espnowSenderEnabled   = preferences.getBool("espnow_sender", ESPNOW_SENDER);
@@ -1047,6 +1051,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("ota_en", arduinoOtaEnabled), "ota_en");
   nvsPutString("ota_pass", arduinoOtaPassword);
   nvsCheck(preferences.putInt("ota_port", arduinoOtaPort), "ota_port");
+  nvsCheck(preferences.putBool("fw_banner", fwBannerEnabled), "fw_banner");
 
   // ESP-NOW Settings
   nvsCheck(preferences.putBool("espnow_sender", espnowSenderEnabled), "espnow_sender");

@@ -37,6 +37,7 @@ extern String modemFirmwareVersion;
 extern bool arduinoOtaEnabled;
 extern String arduinoOtaPassword;
 extern int arduinoOtaPort;
+extern bool fwBannerEnabled;
 
 // The part of the ESP32 card that depends on the background GitHub check (src/system/system_fwcheck.*):
 // remote status, latest version, OTA file size and the status badge. Built here for the page and again
@@ -153,6 +154,9 @@ String getSystemFirmwarePageHTML()
   //html += "<div style='font-size:0.85em;color:#888;margin-top:5px;'>OTA URL: " + ota_url + "</div>";
   html += "</div>";
   html += "</details>";
+  html += "<label style='display:flex;gap:8px;align-items:center;margin-top:12px;font-size:0.9em;cursor:pointer;'>"
+          "<input type='checkbox' id='fw-banner-on' onchange=\"fetch('/api/fw-banner',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(this.checked?1:0)}).then(function(r){return r.text();}).then(showAlert);\"" +
+          String(fwBannerEnabled ? " checked" : "") + ">Show an update banner on every page when a new firmware is out</label>";
   html += "</div>";
 
   // // Card 1: ESP32 Firmware OTA

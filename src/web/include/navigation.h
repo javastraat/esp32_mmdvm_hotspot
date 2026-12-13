@@ -22,6 +22,7 @@ extern String userCallsign;
 extern bool sdcardEnabled;
 extern int    settingsSaveFailures;    // last saveSettings(): number of failed NVS writes
 extern String settingsSaveFailedKey;
+extern bool   fwBannerEnabled;          // firmware update banner (Firmware page switch)
 
 String getNavigation(String currentPage = "home", String currentTime = "") {
   String nav = getSharedStyles();
@@ -189,6 +190,29 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "})();";
   
   nav += "</script>";
+
+  // Firmware update banner: asks /api/fw-banner after the page loads (the check runs in the background,
+  // at most once an hour). Not on the Firmware page itself, which shows the same in its ESP32 card.
+  // Closing it is remembered per release (version + file size) in this browser.
+  if (fwBannerEnabled && currentPage != "system-firmware") {
+    nav += "<div id='fw-banner' style='display:none;background:#0d6efd;color:#fff;padding:8px 16px;text-align:center;'></div>";
+    nav += "<script>(function(){";
+    nav += "var n=0;";
+    nav += "function ask(){fetch('/api/fw-banner').then(function(r){return r.json();}).then(function(d){";
+    nav += "if(d.pending){if(++n<20)setTimeout(ask,3000);return;}";
+    nav += "if(!d.show||localStorage.getItem('fwBannerClosed')===d.key)return;";
+    nav += "var b=document.getElementById('fw-banner');";
+    nav += "var what=d.kind==='newer'?'Firmware update available: <strong>'+d.latest+'</strong>':'A new build of <strong>'+d.latest+'</strong> is available';";
+    nav += "b.innerHTML=what+' &middot; <a href=\"/system-firmware\" style=\"color:#fff;text-decoration:underline;\">Go to Firmware</a> ';";
+    nav += "var x=document.createElement('button');x.innerHTML='&times;';x.title='Close';";
+    nav += "x.style.cssText='background:none;border:0;color:#fff;font-size:1.2em;cursor:pointer;margin-left:10px;';";
+    nav += "x.onclick=function(){localStorage.setItem('fwBannerClosed',d.key);b.style.display='none';};";
+    nav += "b.appendChild(x);";
+    nav += "b.style.display='block';";
+    nav += "}).catch(function(){});}";
+    nav += "window.addEventListener('load',function(){setTimeout(ask,1000);});";
+    nav += "})();</script>";
+  }
 
   // Settings could not be saved (NVS full): red bar on every page until a save succeeds again
   if (settingsSaveFailures > 0) {

@@ -23,6 +23,7 @@
 #include "src/system/system_heapdebug.h"
 #include "src/system/fw_board_check.h"
 #include <HTTPClient.h>
+#include <esp_heap_caps.h>
 
 extern String firmwareVersion;
 
@@ -60,6 +61,14 @@ void requestRemoteFirmwareCheck(bool force, unsigned long maxAgeMs) {
   xSemaphoreGive(fwMutex);
 }
 
+// A negative HTTP code is no answer at all: the TLS handshake or TCP connect failed, mostly a moment
+// without a large enough block of internal RAM (a DMR call, a page being built, Wi-Fi buffers). Such a
+// check is tried twice more, 1.5 s apart, instead of showing "N/A" for an hour. A real HTTP answer
+// (404, 403...) is not repeated. Idea from the CE edition by Fernando Francisco Azevedo (fernandofatech),
+// CE commit 72ceab9; here without a blocking delay: the retry is scheduled like a new request.
+static const uint8_t CHECK_RETRIES = 2;
+static uint8_t       checkAttempt  = 0;
+
 static void runCheck() {
   bool isBeta = firmwareVersion.indexOf("_BETA") != -1;
   String otaUrl     = otaBoardUpdateUrl(isBeta);   // file for this board
@@ -73,19 +82,33 @@ static void runCheck() {
     http.setTimeout(RESPONSE_TIMEOUT_MS);
 
     http.begin(otaUrl);
-    int httpCode = http.sendRequest("HEAD");
-    if (httpCode > 0) otaSize = http.getSize();
+    int headCode = http.sendRequest("HEAD");
+    if (headCode > 0) otaSize = http.getSize();
     http.end();
 
     http.begin(versionUrl);
-    httpCode = http.GET();
+    int httpCode = http.GET();
     HEAP_MARK("after GET firmware check");
     if (httpCode == 200) {
       latest = http.getString();
       latest.trim();
     }
     http.end();
+
+    if ((headCode < 0 || httpCode < 0) && checkAttempt < CHECK_RETRIES) {
+      checkAttempt++;
+      addLogMessage("[FW Check] No answer from GitHub (" + String(headCode < 0 ? headCode : httpCode) +
+                    "), internal RAM free " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) +
+                    ", largest block " + String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)) +
+                    ": trying again (" + String(checkAttempt) + "/" + String(CHECK_RETRIES) + ")");
+      xSemaphoreTake(fwMutex, portMAX_DELAY);   // still running: the page keeps showing "checking"
+      requestedAtMs = millis();
+      checkPending  = true;
+      xSemaphoreGive(fwMutex);
+      return;
+    }
   }
+  checkAttempt = 0;
 
   xSemaphoreTake(fwMutex, portMAX_DELAY);
   fwInfo.latestVersion = latest;
@@ -96,6 +119,22 @@ static void runCheck() {
   xSemaphoreGive(fwMutex);
 
   addLogMessage("[FW Check] Latest: " + latest + ", OTA size: " + String((unsigned)otaSize) + " bytes");
+}
+
+// "20261213_ESP32_BETA" -> 20261213; 0 when it does not start with a date
+static uint32_t versionDate(const String &v) {
+  uint32_t d = 0; int n = 0;
+  for (unsigned i = 0; i < v.length() && isdigit((unsigned char)v[i]) && n < 9; i++, n++) d = d * 10 + (v[i] - '0');
+  return n == 8 ? d : 0;
+}
+
+FwUpdateKind firmwareUpdateKind(const RemoteFirmwareInfo &r) {
+  if (!r.checked || r.running) return FW_UPDATE_PENDING;
+  uint32_t latest = versionDate(r.latestVersion), mine = versionDate(firmwareVersion);
+  if (!latest || !mine) return FW_UPDATE_NONE;                 // version file unreadable ("N/A")
+  if (latest > mine) return FW_UPDATE_NEWER;
+  if (latest == mine && r.otaSize > 0 && r.otaSize != ESP.getSketchSize()) return FW_UPDATE_REBUILD;
+  return FW_UPDATE_NONE;
 }
 
 void processRemoteFirmwareCheck() {
