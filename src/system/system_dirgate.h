@@ -30,7 +30,7 @@
 #pragma once
 #include <Arduino.h>
 
-enum DirList : uint8_t { DIRL_DMRHOST, DIRL_TG, DIRL_XLX, DIRL_YSF, DIRL_FCS, DIRL_M17, DIRL_P25, DIRL_NXDN, DIRL_COUNT };
+enum DirList : uint8_t { DIRL_DMRHOST, DIRL_TG, DIRL_XLX, DIRL_YSF, DIRL_FCS, DIRL_M17, DIRL_P25, DIRL_NXDN, DIRL_DSTAR, DIRL_COUNT };
 
 struct DirGateInfo {
   uint8_t       fails;        // failed downloads in a row

@@ -23,6 +23,7 @@
 #include "src/mmdvm/mmdvm_pocsag.h"
 #include "src/mmdvm/mmdvm_ysf.h"
 #include "src/mmdvm/mmdvm_m17.h"
+#include "src/mmdvm/mmdvm_dstar.h"
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/system/system_modem.h"
@@ -97,6 +98,7 @@ static void registerBuiltinModes() {
   done = true;
   ysfRegisterMode();
   m17RegisterMode();                // ported from fernandofatech's CE fork
+  dstarRegisterMode();              // ported from fernandofatech's CE fork
   p25RegisterMode();                // ported from fernandofatech's CE fork
   nxdnRegisterMode();               // ported from fernandofatech's CE fork
   // Next modes plug in here (see MODES.md)

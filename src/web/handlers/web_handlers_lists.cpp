@@ -31,6 +31,7 @@
 #include "src/system/system_fcsdir.h"
 #include "src/system/system_m17dir.h"
 #include "src/system/system_p25nxdndir.h"
+#include "src/system/system_dstardir.h"
 
 struct ListState { int count; uint32_t epoch; const char *state; int http; };
 
@@ -92,6 +93,13 @@ static ListState listState(DirList l) {
       s.http = refDirHttpCode(k);
       break;
     }
+    case DIRL_DSTAR: {
+      const DStarDirData *d = dstarDirData();
+      if (d) { s.count = d->count; s.epoch = d->savedEpoch; }
+      s.state = stateName(dstarDirState());
+      s.http = dstarDirHttpCode();
+      break;
+    }
     default:
       break;
   }
@@ -108,6 +116,7 @@ static void refresh(DirList l) {
     case DIRL_M17:     m17DirRefresh(); break;
     case DIRL_P25:     refDirRefresh(RFD_P25); break;
     case DIRL_NXDN:    refDirRefresh(RFD_NXDN); break;
+    case DIRL_DSTAR:   dstarDirRefresh(); break;
     default: break;
   }
 }

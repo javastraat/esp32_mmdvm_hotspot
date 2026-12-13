@@ -85,6 +85,8 @@
 #include "src/web/handlers/web_handlers_p25nxdn.h"
 #include "src/web/handlers/web_handlers_lists.h"
 #include "src/system/system_p25nxdndir.h"
+#include "src/web/handlers/web_handlers_dstar.h"   // D-Star (from fernandofatech's CE fork)
+#include "src/system/system_dstardir.h"
 #include "src/system/system_dmrhostdir.h"
 #include "src/system/system_tgdir.h"
 #include "src/system/system_dirgate.h"
@@ -624,6 +626,7 @@ void webServerTask(void *parameter) {
   registerM17Routes();             // M17 (from fernandofatech's CE fork)
   registerListsRoutes();           // Server Lists page (downloaded lists, refresh)
   registerP25NxdnRoutes();         // P25 / NXDN reflectors (from fernandofatech's CE fork)
+  registerDstarRoutes();           // D-Star reflectors (from fernandofatech's CE fork)
 
   // Captive portal detection endpoints (iOS, Android, Windows, Firefox).
   // When in AP mode these redirect the device's portal-check to the main page,
@@ -659,6 +662,7 @@ void webServerTask(void *parameter) {
     processM17Directory();
     // P25 / NXDN reflector lists, NXDN caller names, same reason
     processP25NxdnDirectories();
+    processDstarDirectory();       // D-Star reflector list (D-Star mode)
     // DMR master list (DMR page server dropdown), same reason
     processDmrHostDirectory();
     // BrandMeister talkgroup names (call list, DMR page), same reason
