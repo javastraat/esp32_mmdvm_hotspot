@@ -14,7 +14,7 @@
  * Routes:
  *   POST /api/save-espnow-sender    sender enable, debug flag
  *   POST /api/reset-espnow-sender   reset sender settings to defaults
- *   POST /api/save-espnow-modes     DMR + POCSAG forward toggles
+ *   POST /api/save-espnow-modes     DMR + POCSAG forward toggles, DMR mesh hops (TTL 0-4)
  *   POST /api/reset-espnow-modes    reset mode settings to defaults
  *   GET  /api/espnow-peer-status    mesh status JSON (live, no reboot needed)
  *
@@ -62,15 +62,21 @@ void registerEspnowSettingsRoutes()
     }
     espnowDmrEnabled    = (server.arg("dmr") == "1");
     espnowPocsagEnabled = (server.arg("pocsag") == "1");
+    if (server.hasArg("hops")) {
+      int hops = server.arg("hops").toInt();
+      espnowDmrHops = (uint8_t)constrain(hops, 0, 4);
+    }
     saveSettings();
     addLogMessage("[MESH] Modes saved. DMR: " + String(espnowDmrEnabled ? "on" : "off") +
-                  " POCSAG: " + String(espnowPocsagEnabled ? "on" : "off"));
+                  " POCSAG: " + String(espnowPocsagEnabled ? "on" : "off") +
+                  " DMR hops: " + String(espnowDmrHops));
     server.send(200, "text/plain", "UniversalMesh mode settings saved.");
   });
 
   server.on("/api/reset-espnow-modes", HTTP_POST, []() {
     espnowDmrEnabled    = ESPNOW_DMR;
     espnowPocsagEnabled = ESPNOW_POCSAG;
+    espnowDmrHops       = ESPNOW_DMR_HOPS;
     saveSettings();
     addLogMessage("[MESH] Mode settings reset to default");
     server.send(200, "text/plain", "UniversalMesh mode settings reset to default.");

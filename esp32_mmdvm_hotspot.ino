@@ -338,6 +338,7 @@ String espnowReceiverMac   = ESPNOW_RECEIVER_MAC_STR;
 bool espnowDebug           = ESPNOW_DEBUG;
 bool espnowDmrEnabled      = ESPNOW_DMR;
 bool espnowPocsagEnabled   = ESPNOW_POCSAG;
+uint8_t espnowDmrHops      = ESPNOW_DMR_HOPS;
 
 // Helper: get string from NVS, but treat empty strings as "not set" and return the default
 String getStringNonEmpty(const char *key, const char *defaultVal)
@@ -623,6 +624,8 @@ void loadSettings()
     espnowDebug           = preferences.getBool("espnow_debug",  ESPNOW_DEBUG);
     espnowDmrEnabled      = preferences.getBool("espnow_dmr",    ESPNOW_DMR);
     espnowPocsagEnabled   = preferences.getBool("espnow_pocsag", ESPNOW_POCSAG);
+    espnowDmrHops         = preferences.getUChar("espnow_dmrhops", ESPNOW_DMR_HOPS);
+    if (espnowDmrHops > 4) espnowDmrHops = 4;
 
     addLogMessage("[Settings] Loaded from NVS");
   }
@@ -1062,6 +1065,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("espnow_debug", espnowDebug), "espnow_debug");
   nvsCheck(preferences.putBool("espnow_dmr", espnowDmrEnabled), "espnow_dmr");
   nvsCheck(preferences.putBool("espnow_pocsag", espnowPocsagEnabled), "espnow_pocsag");
+  nvsCheck(preferences.putUChar("espnow_dmrhops", espnowDmrHops), "espnow_dmrhops");
 
   nvsCheck(preferences.putBool("initialized", true), "initialized");
   preferences.end();

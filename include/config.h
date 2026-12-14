@@ -219,6 +219,7 @@ const int WEB_SERVER_PORT = 80;
 #define ESPNOW_DEBUG false                              // Default: suppress No ACK log spam
 #define ESPNOW_DMR true
 #define ESPNOW_POCSAG false
+#define ESPNOW_DMR_HOPS 0                               // Mesh hops for DMR (TTL): 0 = heard by every node in range, repeated by none
 
 // Alternative APIs:
 // #define DMR_API_URL "https://database.radioid.net/api/dmr/user/?id="  // Alternative RadioID mirror

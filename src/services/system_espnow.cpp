@@ -336,14 +336,14 @@ void espnowSendDmrNetPacket(const uint8_t* dmrdPacket, uint8_t len) {
   if (len > 60) len = 60;
   // appId 0x02 Raw Hex: raw DMRD bytes
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-  meshObj->send(broadcast, MESH_TYPE_DATA, MESH_APP_RAW, dmrdPacket, len, 4);
+  meshObj->send(broadcast, MESH_TYPE_DATA, MESH_APP_RAW, dmrdPacket, len, espnowDmrHops);
 }
 
 void espnowSendDmrUplink(const uint8_t* dmrdPacket, uint8_t len) {
   if (!_meshReady || !dmrServerEspNow) return;
   if (len > 60) len = 60;
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-  meshObj->send(broadcast, MESH_TYPE_DATA, MESH_APP_DMR_UP, dmrdPacket, len, 4);
+  meshObj->send(broadcast, MESH_TYPE_DATA, MESH_APP_DMR_UP, dmrdPacket, len, espnowDmrHops);
 }
 
 bool espnowUplinkReady() {

@@ -36,7 +36,7 @@ the ESP32 firmware.
 
 ### UniversalMesh — fetched at build time (PlatformIO `lib_deps`, `build-firmware.sh`), not stored in this repository
 
-ESP-NOW mesh networking library (v2, pinned to commit 8e3d318).
+ESP-NOW mesh networking library (v2, pinned to commit 0f2081c).
 
 - Copyright 2026 Joerg Stephan, PD8JO
 - License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)

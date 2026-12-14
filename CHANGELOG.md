@@ -24,6 +24,15 @@ for what's actually running, and the Firmware page for an update check.
   automatic config include, which the firmware uses instead of its own build workaround. No change on
   the air or in the firmware size. Also in this version, for the UniversalMesh gateway: the status
   display switches off after 60 s and the button wakes it (our pull request, merged by PD8JO).
+- **UniversalMesh v2.0.0-beta.3** (PD8JO, commit 0f2081c): every mesh packet is now signed
+  (HMAC-SHA256), with a boot counter against replayed packets. This changes the packet format: hotspots
+  and gateways must all run beta.3, an older hotspot no longer registers with a beta.3 gateway. The
+  library's receive queue is 8 deep instead of 24 here (2.1 KB internal RAM instead of 6.4 KB).
+- **New setting "Mesh hops for DMR"** (UniversalMesh page, Protocol Modes, 0-4, default 0): how many
+  times a DMR frame may be repeated in the mesh. With 0 every hotspot and gateway in range still hears
+  it, but none of them sends it again, so the gateway no longer puts all DMR traffic on the air a second
+  time (its "Fwd Mesh" counter stays still). Raise it only for a hotspot out of direct range of the
+  sender. Takes effect at once, no reboot. POCSAG and the mesh registration keep 4 hops.
 
 ## 2026-12-13
 

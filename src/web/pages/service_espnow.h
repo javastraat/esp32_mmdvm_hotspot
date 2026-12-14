@@ -34,6 +34,7 @@ extern bool   espnowSenderEnabled;
 extern bool   espnowDebug;
 extern bool   espnowDmrEnabled;
 extern bool   espnowPocsagEnabled;
+extern uint8_t espnowDmrHops;
 extern bool   dmrServerEspNow;
 
 String getServiceEspnowPageHTML()
@@ -103,6 +104,16 @@ String getServiceEspnowPageHTML()
   html += "<label class='switch'><input type='checkbox' id='en-pocsag'" + String(espnowPocsagEnabled ? " checked" : "") + " onchange='syncModes()'><span class='slider'></span></label>";
   html += "</div>";
   html += "<p style='font-size:0.82em;color:#888;margin-top:4px;'>Note: POCSAG messages over 58 chars are truncated by the 64-byte mesh payload limit.</p>";
+  html += "<div class='metric'>";
+  html += "<span class='metric-label'>Mesh hops for DMR:</span>";
+  html += "<select id='dmr-hops'>";
+  for (int h = 0; h <= 4; h++) {
+    html += "<option value='" + String(h) + "'" + String(espnowDmrHops == h ? " selected" : "") + ">" + String(h) + "</option>";
+  }
+  html += "</select>";
+  html += "</div>";
+  html += "<p style='font-size:0.82em;color:#888;margin-top:4px;'>0 = every hotspot and gateway in range hears the DMR frame, none of them repeats it (no double traffic). "
+          "Raise it only when a hotspot is out of direct range of the sender. Applies to DMR at once, no reboot.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveModes()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetModes()'>Reset to Default</button>";
@@ -174,9 +185,10 @@ String getServiceEspnowPageHTML()
   html += "function saveModes(){";
   html += "var dmr=document.getElementById('en-dmr').checked?'1':'0';";
   html += "var pocsag=document.getElementById('en-pocsag').checked?'1':'0';";
+  html += "var hops=document.getElementById('dmr-hops').value;";
   html += "showConfirm('Save protocol mode settings?',function(){";
   html += "fetch('/api/save-espnow-modes',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},";
-  html += "body:'dmr='+dmr+'&pocsag='+pocsag})";
+  html += "body:'dmr='+dmr+'&pocsag='+pocsag+'&hops='+hops})";
   html += ".then(r=>r.text()).then(msg=>{showAlert(msg);});});";
   html += "}";
 

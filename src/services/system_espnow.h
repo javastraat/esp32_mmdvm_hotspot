@@ -36,6 +36,7 @@ extern bool   espnowSenderEnabled;
 extern bool   espnowDebug;
 extern bool   espnowDmrEnabled;
 extern bool   espnowPocsagEnabled;
+extern uint8_t espnowDmrHops;   // mesh TTL for DMR frames (0-4), read at every send
 
 #if ESPNOW_SENDER
 
