@@ -2036,13 +2036,13 @@ static void drawPage() {
 //    Averaged with the factor already in use, so one charge that wasn't quite full only moves it
 //    half-way, and it follows the cell as it ages. (Watching the charge level off on USB isn't
 //    possible here: on USB the battery pin reads the charger, ~4.4 V, not the cell.)
-//  - By hand: "Battery is full" on the TFT menu's Battery page or the web System Info page (as
-//    LocalMesh's BATCAL FULL): taken as it is, not averaged - the user says it is full now.
+//  - By hand: "Battery is full" on the TFT menu's Battery page or the web System Info page: taken
+//    as it is, not averaged - the user says it is full now.
 //  - Measured (web only, for DIY boards where the cell can be reached): the voltage a multimeter
 //    reads on the cell right now, on battery = factor meter / reading, at any charge level. The most
 //    exact one, so the automatic learning leaves it alone (until "Battery is full" or a reset).
 // From a full charge only a factor of 0.97..1.06 is accepted (else: not full, or USB was still in);
-// a multimeter value 0.90..1.10 (as LocalMesh). Kept in its own NVS namespace "hwcal" (bat_cal =
+// a multimeter value 0.90..1.10. Kept in its own NVS namespace "hwcal" (bat_cal =
 // factor, bat_src = 0 none / 1 by hand / 2 learned / 3 measured), so a factory reset (which clears
 // "mmdvm") keeps it - it belongs to the hardware.
 static const float BAT_FULL_V = 4.15f;                    // = the 100 % point of batteryPercent()

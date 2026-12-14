@@ -38,7 +38,7 @@ the ESP32 firmware.
 
 ESP-NOW mesh networking library (v2, pinned to commit 8e3d318).
 
-- Copyright 2026 johestephan
+- Copyright 2026 Joerg Stephan, PD8JO
 - License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 - Source code: https://github.com/johestephan/UniversalMesh
 

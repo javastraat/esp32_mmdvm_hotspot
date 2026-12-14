@@ -283,7 +283,8 @@ for what's actually running, and the Firmware page for an update check.
   reading. After 30 s settling the device averages a minute of readings and stores
   factor = 4.15 V (the curve's 100 % point) / reading; only 0.97..1.06 is accepted (else "not
   full?"), and plugging USB in during it cancels. Stored in its own NVS namespace (`hwcal`), so a
-  factory reset keeps it - it belongs to the hardware. Same approach as LocalMesh's BATCAL FULL.
+  factory reset keeps it - it belongs to the hardware. No multimeter needed: the known voltage of
+  a full cell is the reference.
   API: `GET/POST /api/battery-cal` (`action=full|reset`).
   - **Also learns by itself** (from **fernandofatech's CE fork**, commit 2801ac4 "each unit learns
     its own 100 %", which fixed the same report): unplugged after 3 h or more on USB = the charger
