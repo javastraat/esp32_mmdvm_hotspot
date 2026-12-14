@@ -184,7 +184,7 @@ static int downloadOne(const char *url, DStarReflector *e, int count, int cap) {
   client.setInsecure();                            // public, read-only list
   HTTPClient http;
   http.begin(client, url);
-  http.setUserAgent("esp32-mmdvm-hotspot-ce");
+  http.setUserAgent("esp32-mmdvm-hotspot");
   http.setTimeout(max<uint16_t>(dmrApiTimeout, 8000));
   int code = http.GET();
   lastHttp = code;

@@ -6,6 +6,10 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-14
 
+- **M17 and D-Star list downloads use our own name**: when the hotspot downloads the reflector
+  lists from pistar.uk, it now identifies itself as `esp32-mmdvm-hotspot`, like all our other list
+  downloads, instead of the Community Edition's `esp32-mmdvm-hotspot-ce` that came along with the
+  ported code. The `-ce` names are for the Community Edition's own builds.
 - **Crash after boot or a reconnect fixed** (found and fixed by fernandofatech in his Community
   Edition fork, CE commit f78a48a, all credit to him): the hotspot could restart with
   `assert failed: sys_untimeout ... Required to lock TCPIP core functionality!`. The Arduino host name

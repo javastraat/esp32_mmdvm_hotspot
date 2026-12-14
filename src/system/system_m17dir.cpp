@@ -147,7 +147,7 @@ static M17DirData *download() {
   client.setInsecure();                            // public, read-only list
   HTTPClient http;
   http.begin(client, M17DIR_URL);
-  http.setUserAgent("esp32-mmdvm-hotspot-ce");
+  http.setUserAgent("esp32-mmdvm-hotspot");
   http.setTimeout(max<uint16_t>(dmrApiTimeout, 8000));
   int code = http.GET();
   lastHttp = code;
