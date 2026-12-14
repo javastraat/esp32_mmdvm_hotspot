@@ -148,6 +148,7 @@ function updateArc(ownLat,ownLon,callerLat,callerLon,live,rf){
   }
   pkt.setAttribute('r', (segs[0]&&segs[0].length>=2) ? 1.1*sc : 0);
   pkt.setAttribute('fill', live?'#fff':'#c9b89a');
+  pkt.setAttribute('data-live', live?'1':'0');   // light theme picks its own dot colours from this (live.h)
 // Only restart the packet's trip when the arc genuinely changes (a new call, or own/caller moved) -
 // not on every ~1s poll of the same ongoing call, which would reset it before the 1.8s lap ever
 // finishes (always stuck around the 1000/1800 ~= 55% mark)
@@ -275,7 +276,10 @@ function renderLiveHistory(history,ownLat,ownLon){
     rows += '<span class="live-hist-time">'+(h.time||'').substring(0,5)+'</span>';
     rows += '<span class="live-hist-call">'+(flag?flag+' ':'')+(h.callsign||'')+'</span>';
     rows += '<div class="live-hist-sub">'+[h.name,[h.city,h.country].filter(Boolean).join(', ')].filter(Boolean).join(' &middot; ')+'</div>';
-    rows += '<div class="live-hist-sub">'+tg+' '+dir+distText(ownLat,ownLon,h.lat,h.lon,h.country||'')+'</div>';
+    // How long the station transmitted (" · ⏱ 1:44"), after the distance; nothing while the call is still on
+    // air (duration 0). Idea from fernandofatech's Community Edition (CE commit ea842a6).
+    var dur = h.duration>0 ? ' &middot; &#9201; '+fmtSec(h.duration) : '';
+    rows += '<div class="live-hist-sub">'+tg+' '+dir+distText(ownLat,ownLon,h.lat,h.lon,h.country||'')+dur+'</div>';
     rows += '</div>';
   }
   list.innerHTML=rows;

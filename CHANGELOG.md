@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-14
 
+- **Live View: light map in light mode**: with the light theme the world map is light too (light
+  blue sea, off-white land, thin dark borders) instead of a dark block on a white page. The dark
+  theme keeps the dark map. Switches at once with the theme button.
+- **Live View: transmit time per station**: the Recent callers list shows how long each station
+  talked, after the distance ("TG 91 NET · ≈7,365 km · ⏱ 1:44"). Nothing while the call is still on
+  air. Idea from fernandofatech's Community Edition (CE commit ea842a6), all credit to him.
 - **M17 and D-Star list downloads use our own name**: when the hotspot downloads the reflector
   lists from pistar.uk, it now identifies itself as `esp32-mmdvm-hotspot`, like all our other list
   downloads, instead of the Community Edition's `esp32-mmdvm-hotspot-ce` that came along with the

@@ -52,6 +52,13 @@ String getLivePageHTML()
   html += ".live-body{display:flex;gap:12px;flex-wrap:wrap;min-height:64vh}";
   html += ".live-map-card{display:flex;flex-direction:column;flex:3 1 480px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:10px;min-width:280px}";
   html += "#live-map{flex:1;min-height:0;width:100%;display:block;background:#0b1620;border-radius:4px}";
+  // Light theme: a light map (light blue sea, off-white land, thin dark borders) instead of the dark one.
+  // CSS beats the SVG's own fill/stroke attributes, so the theme button switches it at once. Orange
+  // (caller) and green (own position, RF) stay; the travelling packet dot is dark here, white would vanish.
+  html += ":root:not([data-theme='dark']) #live-map{background:#d6e6f0}";
+  html += ":root:not([data-theme='dark']) #live-land{fill:#f5f2ea;stroke:rgba(40,55,70,0.35)}";
+  html += ":root:not([data-theme='dark']) #live-pkt[data-live='1']{fill:#2c3e50}";
+  html += ":root:not([data-theme='dark']) #live-pkt[data-live='0']{fill:#8a6a3a}";
   html += ".live-fs-btn{background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-primary);border-radius:6px;padding:4px 10px;cursor:pointer}";
   // Right sidebar: recent-callers feed (narrow column, so a stacked list reads better than a table)
   html += ".live-sidebar{display:flex;flex-direction:column;flex:1 1 260px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;padding:12px 16px;min-width:220px;overflow-y:auto}";
