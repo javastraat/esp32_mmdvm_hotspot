@@ -11,7 +11,7 @@
 #   python3 tools/firmware_fingerprint.py suspect.bin
 #   python3 tools/firmware_fingerprint.py suspect.bin --reference .pio/build/eth-elite/firmware.bin
 #   python3 tools/firmware_fingerprint.py suspect.bin --reference https://example.org/firmware.bin
-#   python3 tools/firmware_fingerprint.py suspect.bin --versions       (which of our releases was copied)
+#   python3 tools/firmware_fingerprint.py suspect.bin --versions       (which upstream release was copied)
 #   python3 tools/firmware_fingerprint.py suspect.bin --versions ce    (... of the Community Edition releases)
 #   python3 tools/firmware_fingerprint.py suspect.bin --versions all   (both)
 #   (other files - text, PDF - are refused; --force analyses them anyway)
@@ -33,7 +33,7 @@
 #      the file; the closest one is the release it was most likely made from (needs git, ~30 seconds).
 #      With --versions ce: the same for every GitHub release of the Community Edition (CE, Fernando's
 #      fork), which is based on our code. Needs internet; downloads are kept in ~/.cache/firmware_fingerprint
-#      so only new releases are downloaded next time. --versions all: ours and CE, and which is closer.
+#      so only new releases are downloaded next time. --versions all: upstream and CE, and which is closer.
 #
 # Note: two unrelated Arduino ESP32 builds share thousands of framework strings, so only the project's
 # own texts count as evidence, never framework or library strings.
@@ -56,11 +56,11 @@ CREDITS = ["PD2EMC", "PD8JO", "pd8jo.nl", "einstein.amsterdam"]
 # Markers of copies we have already seen (evidence/), to recognise the same source again.
 KNOWN_COPIES = [
     ("fpvgame.online",   "eBay/JumboSpot seller: footer link and test DMR server (2026-12)"),
-    ("by JumboSpot",     "eBay/JumboSpot seller: footer copyright replacing ours"),
+    ("by JumboSpot",     "eBay/JumboSpot seller: footer copyright replacing the upstream one"),
     ("[DMR-TEST]",       "eBay/JumboSpot seller: DMR test transmission at every boot"),
     ("3.3.3-cn",         "eBay/JumboSpot seller: Arduino core from Espressif's China mirror"),
     ("esp32_mmdvm_hotspot-tft", "eBay/JumboSpot seller: build folder F:\\esp32_mmdvm\\esp32_mmdvm_hotspot-tft"),
-    ("ESP-DMR-HOTSPOT",  "TNYSPOT (user 'mz'): separate project, not ours - for reference"),
+    ("ESP-DMR-HOTSPOT",  "TNYSPOT (user 'mz'): separate project, not upstream - for reference"),
     ("User-Agent: esp32-mmdvm-hotspot-ce", "Community Edition (Fernando's fork, credits kept) - not a copy"),
 ]
 
@@ -85,8 +85,8 @@ FINGERPRINTS = [
     ("strong", "ESP32 MMDVM Web Server - Modular RTOS", "boot banner"),
     ("strong", "E4:B3:23:F1:42:B4",                "default ESP-NOW receiver MAC (config.h)"),
     ("strong", "dmr-database.github.io",           "author's DMR Database link"),
-    ("strong", "factory-setup.bin",                "OTA / factory file name on our GitHub"),
-    ("strong", "bootlogos.zip",                    "boot logo pack on our GitHub"),
+    ("strong", "factory-setup.bin",                "OTA / factory file name on the upstream GitHub"),
+    ("strong", "bootlogos.zip",                    "boot logo pack on the upstream GitHub"),
     ("weak",   "version_beta.txt",                 "OTA beta version file name"),
     ("weak",   "footer-links",                     "web footer CSS class"),
     ("weak",   "PD2EMC",                           "author callsign"),
@@ -305,14 +305,63 @@ def reference_overlap(ref_strings, strings):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Who built this ESP32 firmware, and does it contain our code?")
-    ap.add_argument("file", help="firmware image or flash dump (.bin)")
-    ap.add_argument("--reference", help="our own firmware.bin (file or http(s) link), to compare distinctive strings")
-    ap.add_argument("--versions", nargs="?", const="ours", choices=["ours", "ce", "all"],
-                    help="which release it was made from: ours (every firmware/update.bin in git, the default), "
-                         "ce (every Community Edition GitHub release) or all (both)")
-    ap.add_argument("--top", type=int, default=15, help="how many items per list (default 15)")
-    ap.add_argument("--force", action="store_true", help="analyse the file even if it is not ESP32 firmware")
+    ap = argparse.ArgumentParser(
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="""\
+Who built this ESP32 firmware, and does it contain the code of ESP32 MMDVM Hotspot?
+
+"Upstream" below means the original project: ESP32 MMDVM Hotspot by PD2EMC / PD8JO
+(github.com/javastraat/esp32_mmdvm_hotspot). The Community Edition (CE) is a fork of it
+(github.com/fernandofatech/esp32-mmdvm-hotspot-ce).
+
+Reads the file only and changes nothing. It reports:
+  1. Builder traces: user names and project folders that the compiler leaves in the
+     file (C:\\Users\\<name>\\..., /home/<name>/...), toolchain, sketch build date.
+  2. Identity: version strings, URLs, e-mail addresses, web pages, IP addresses.
+  3. Upstream fingerprints: texts only upstream firmware has, and whether the author credits
+     (PD2EMC, PD8JO, pd8jo.nl, einstein.amsterdam) are still there.
+  4. Known copies: markers of copies seen before, and of the Community Edition.
+  5. Log tags: every "[Tag]" log prefix in the file.
+  6. --reference: how many of the texts of one upstream build are in the file.
+  7. --versions: which upstream release, or which CE release, it was made from.
+  Result: one conclusion with the reasons in plain words.""",
+        epilog="""\
+results:
+  UPSTREAM BUILD                     upstream markers and all credits present
+  COMMUNITY EDITION (CE) BUILD       the CE fork: based on upstream, credits present
+  COPY OF UPSTREAM FIRMWARE          upstream code, with markers of a known copy
+  COPY OF UPSTREAM FIRMWARE - CREDITS REMOVED
+                                     upstream code without (all) author credits
+  UNCLEAR                            a few matches; compare with --reference or --versions
+  NOT UPSTREAM CODE                  none of the texts only upstream firmware has
+
+examples:
+  %(prog)s suspect.bin
+  %(prog)s suspect.bin --versions all
+  %(prog)s suspect.bin --reference .pio/build/eth-elite/firmware.bin
+  %(prog)s suspect.bin --reference https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update.bin
+
+the file can be:
+  an app image (firmware.bin, update.bin, *-app.bin), a factory image, or a full flash
+  dump read from a device:  esptool.py --port PORT read_flash 0 ALL dump.bin
+
+notes:
+  --versions upstream needs git and this script inside a clone of the upstream repository
+  (it reads every firmware/update.bin ever committed, about 30 seconds).
+  --versions ce needs internet: the first run downloads one app image per CE release
+  (about 140 MB) to ~/.cache/firmware_fingerprint; later runs only fetch new releases.
+  Only the project's own texts count as evidence: two unrelated ESP32 builds share
+  thousands of framework strings.""")
+    ap.add_argument("file", help="the firmware or flash dump to check (.bin)")
+    ap.add_argument("--reference", metavar="FILE_OR_URL",
+                    help="an upstream build (a file or an http(s) link): how many of its own texts are in the file")
+    ap.add_argument("--versions", nargs="?", const="upstream", choices=["upstream", "ce", "all"],
+                    help="which release the file was made from: upstream (every firmware/update.bin in git; "
+                         "the default when no value is given), ce (every Community Edition GitHub release) "
+                         "or all (both, and which one is closer)")
+    ap.add_argument("--top", type=int, default=15, metavar="N", help="how many items per list (default 15)")
+    ap.add_argument("--force", action="store_true",
+                    help="check the file even if it does not look like ESP32 firmware")
     args = ap.parse_args()
 
     data = open(args.file, "rb").read()
@@ -345,7 +394,7 @@ def main():
         print(f"  {title}: " + (", ".join(items) if items else "none"))
     print()
 
-    print("== 3. Our fingerprints ==")
+    print("== 3. Upstream fingerprints ==")
     blob = "\n".join(strings)
     strong = weak = 0
     found = []
@@ -358,16 +407,16 @@ def main():
             found.append((kind, text, what))
         print(f"  {'FOUND' if n else '  -  '}  {kind:6}  {text:{width}} {n:3}x  {what}")
     if strong >= 3:
-        verdict = "CONTAINS OUR CODE (several project-only strings found)"
+        verdict = "CONTAINS UPSTREAM CODE (several project-only strings found)"
     elif strong or weak >= 3:
         verdict = "SOME MATCHES - look closer (compare with --reference)"
     else:
-        verdict = "NO MATCHES - no sign of our code"
+        verdict = "NO MATCHES - no sign of upstream code"
     print(f"\n  Verdict: {verdict} (strong {strong}, weak {weak})")
     missing = [c for c in CREDITS if c not in blob]
     if strong >= 3 and missing:
         kept = [c for c in CREDITS if c not in missing]
-        print(f"  Credits: MISSING {', '.join(missing)} - our code without (all) author credits"
+        print(f"  Credits: MISSING {', '.join(missing)} - upstream code without (all) author credits"
               + (f"; still there: {', '.join(kept)}" if kept else ""))
     elif strong >= 3:
         print("  Credits: present")
@@ -397,14 +446,14 @@ def main():
     if ref:
         our_tags = {m.group(1) for x in ref for m in [tag_rx.match(x)] if m}
         extra = [t for t, _ in tags.most_common() if t not in our_tags]
-        print("  Not in our build (added by them): " + (", ".join(f"[{t}]" for t in extra[:40]) or "none"))
+        print("  Not in the upstream build (added by them): " + (", ".join(f"[{t}]" for t in extra[:40]) or "none"))
     print()
 
     pct = None
     if ref:
         ours, shared = reference_overlap(ref, strings)
         pct = 100.0 * len(shared) / len(ours) if ours else 0.0
-        print("== 6. Compared with our build ==")
+        print("== 6. Compared with the upstream build ==")
         print(f"  {len(shared)} of {len(ours)} distinctive strings of {args.reference} are in the file ({pct:.1f} %)")
         for s in shared[:args.top]:
             print("    " + s[:110])
@@ -413,14 +462,14 @@ def main():
     best = {}
     if args.versions:
         theirs = {x for x in strings if distinctive(x)}
-        if args.versions in ("ours", "all"):
-            print("== 7. Which of our releases is closest ==")
+        if args.versions in ("upstream", "all"):
+            print("== 7. Which upstream release is closest ==")
             print("  (comparing with every firmware/update.bin in git, this takes about half a minute)", flush=True)
             res = our_versions(theirs)
             if res is None:
-                print("  git not available, or the script is not inside our repository")
+                print("  git not available, or the script is not inside the upstream repository")
             else:
-                best["ours"] = print_versions(res, "of our", "committed")
+                best["upstream"] = print_versions(res, "upstream", "committed")
             print()
         if args.versions in ("ce", "all"):
             print("== 7b. Which Community Edition (CE) release is closest ==")
@@ -431,40 +480,40 @@ def main():
             print()
 
     print_result(strong, weak, found, missing, hits, users, projects, urls, tags, pct, built, best)
-    if strong >= 3 and (missing or any("not ours" not in w and "not a copy" not in w for _, w, _ in hits)) \
+    if strong >= 3 and (missing or any("not upstream" not in w and "not a copy" not in w for _, w, _ in hits)) \
             and not args.versions:
-        print("  Tip: add --versions all to see which of our (or the Community Edition's) releases it was made from.\n")
+        print("  Tip: add --versions all to see which upstream (or Community Edition) release it was made from.\n")
 
 
 def print_result(strong, weak, found, missing, hits, users, projects, urls, tags, pct, built=None, best=None):
     """Summary at the bottom: the conclusion and, in plain words, why.
-    best: {'ours' or 'ce': (similarity, tied versions)} from --versions."""
+    best: {'upstream' or 'ce': (similarity, tied versions)} from --versions."""
     why = []
     strong_found = [(t, w) for k, t, w in found if k == "strong"]
     if strong_found:
         names = "; ".join(f"{w} ({t})" for t, w in strong_found[:6])
         more = f" and {len(strong_found) - 6} more" if len(strong_found) > 6 else ""
-        why.append(f"{len(strong_found)} strings that only our firmware contains: {names}{more}.")
+        why.append(f"{len(strong_found)} strings that only upstream firmware contains: {names}{more}.")
     if any("javastraat" in u and re.search(r"version|update|firmware", u) for u in urls):
-        why.append("It fetches its updates from our GitHub repository (javastraat/esp32_mmdvm_hotspot).")
+        why.append("It fetches its updates from the upstream GitHub repository (javastraat/esp32_mmdvm_hotspot).")
     if strong >= 3 and missing:
         kept = [c for c in CREDITS if c not in missing]
-        why.append(f"Author credits are missing ({', '.join(missing)}), although the rest of our web pages "
+        why.append(f"Author credits are missing ({', '.join(missing)}), although the rest of the upstream web pages "
                    "is there: the credits were removed"
                    + (f" (only {', '.join(kept)} is still there)." if kept else "."))
-    copies = [(t, w) for t, w, _ in hits if "not ours" not in w and "not a copy" not in w]
+    copies = [(t, w) for t, w, _ in hits if "not upstream" not in w and "not a copy" not in w]
     if copies:
         why.append("It matches a copy we have seen before: " + "; ".join(f"{t} ({w})" for t, w in copies) + ".")
     ourname = [p for p in projects if "esp32_mmdvm" in p.lower()]
     if ourname:
-        why.append(f"It was built from a folder named after our project: {', '.join(ourname)}.")
+        why.append(f"It was built from a folder named after the upstream project: {', '.join(ourname)}.")
     if users:
         why.append("Built on a computer with user name(s): " + ", ".join(users) + ".")
     if built and strong >= 3:
         why.append(f"It was compiled on {built[0]}.")
     found_best = {k: v for k, v in (best or {}).items() if v and v[0] >= 0.2}
     if found_best and strong >= 3:
-        names = {"ours": "our", "ce": "the Community Edition (CE)"}
+        names = {"upstream": "the upstream", "ce": "the Community Edition (CE)"}
         src = max(found_best, key=lambda k: found_best[k][0])
         sim, tied = found_best[src]
         which = f"release {tied[0]}" if len(tied) == 1 else f"releases {tied[0]} to {tied[-1]} (same texts)"
@@ -474,23 +523,23 @@ def print_result(strong, weak, found, missing, hits, users, projects, urls, tags
             o = other[0]
             why.append(f"It is less like {names[o]} releases (best {100 * found_best[o][0]:.0f} %).")
     if pct is not None:
-        why.append(f"{pct:.0f} % of the distinctive texts of our build (log lines, web page code, API routes) "
+        why.append(f"{pct:.0f} % of the distinctive texts of the upstream build (log lines, web page code, API routes) "
                    "are in it word for word.")
 
     own_build = strong >= 3 and not missing and not copies
-    ce_closer = (("ce" in found_best and found_best["ce"][0] > (found_best.get("ours") or (0,))[0])
-                 or ("ours" not in found_best and any(t.endswith("hotspot-ce") for t, _, _ in hits)))
+    ce_closer = (("ce" in found_best and found_best["ce"][0] > (found_best.get("upstream") or (0,))[0])
+                 or ("upstream" not in found_best and any(t.endswith("hotspot-ce") for t, _, _ in hits)))
     if own_build and ce_closer:
-        result = "COMMUNITY EDITION (CE) BUILD - based on our code, credits present"
+        result = "COMMUNITY EDITION (CE) BUILD - based on upstream, credits present"
     elif own_build:
-        result = "LOOKS LIKE OUR OWN BUILD - all markers and credits present, no known copy markers"
+        result = "UPSTREAM BUILD - all markers and credits present, no known copy markers"
     elif strong >= 3:
-        result = "COPY OF OUR FIRMWARE" + (" - CREDITS REMOVED" if missing else "")
+        result = "COPY OF UPSTREAM FIRMWARE" + (" - CREDITS REMOVED" if missing else "")
     elif strong or weak >= 3:
         result = "UNCLEAR - a few matches; compare with --reference before drawing a conclusion"
     else:
-        result = "NOT OUR CODE"
-        why.insert(0, "None of the strings that only our firmware contains are in it"
+        result = "NOT UPSTREAM CODE"
+        why.insert(0, "None of the strings that only upstream firmware contains are in it"
                    + (f" ({weak} common log names match, which other MMDVM projects use too)." if weak else "."))
         if pct is not None:
             why.append("Its log tags are its own: " + ", ".join(f"[{t}]" for t, _ in tags.most_common(8)) + ".")
