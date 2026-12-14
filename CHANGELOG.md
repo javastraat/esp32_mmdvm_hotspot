@@ -6,6 +6,11 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-14
 
+- **TFT call screen: country borders and the caller's country lit up**: the world map on the 1.9"
+  screen shows soft country borders, and the whole country of the station on the air is filled in the
+  call colour (orange network, green RF, dim amber for the last heard) instead of only a dot. Very
+  small countries keep the orange dot. 2.6 KB more flash, no RAM. From fernandofatech's Community
+  Edition (CE commit 228da23), all credit to him.
 - **Live View: light map in light mode**: with the light theme the world map is light too (light
   blue sea, off-white land, thin dark borders) instead of a dark block on a white page. The dark
   theme keeps the dark map. Switches at once with the theme button.

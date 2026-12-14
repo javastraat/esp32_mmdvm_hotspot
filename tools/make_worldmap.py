@@ -7,12 +7,15 @@
 #   - src/display/worldmap_data.h for the TFT call screen: a 1-bit world map (equirectangular,
 #     land = 1) rasterised from Natural Earth land polygons, and a country table (country name,
 #     as used by the DMR user database / web flags, -> label point)
+#     and which country each land pixel belongs to (run-length encoded, ~2.6 KB), so the call screen
+#     can draw soft borders and light up the country of the station on the air. From fernandofatech's
+#     Community Edition fork (CE commit 228da23), all credit to him.
 #   - src/web/include/worldmap_svg.h for the web Live View: one SVG path per country (ISO alpha-2
 #     -> path), resolution-independent (vs. the TFT's small fixed-size bitmap). Drawing every
 #     country's path together is both the land fill and the borders (a shared edge between two
 #     countries reads as a line) - and lets one specific country be redrawn on top, highlighted,
-#     while a call is in progress. Web-only: the TFT's screen is too small for border/highlight
-#     detail to read. Technique from fernandofatech's Community Edition fork
+#     while a call is in progress (the TFT does the same with its country pixels, see above).
+#     Technique from fernandofatech's Community Edition fork
 #     (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), credited here and in live.h.
 #   - images/worldmap_hd.json.gz: the same per-country paths from the sharper 50m dataset (coastlines
 #     and borders are quite blocky at the 110m resolution once auto-zoom focuses on one country) -
@@ -91,6 +94,52 @@ def rasterise(land_path):
             for col in range(max(0, int(a + 0.5)), min(MAP_W, int(b + 0.5))):
                 grid[row][col] = 1
     return grid
+
+
+def rasterise_countries(countries_path, land):
+    """Country of every land pixel: the country polygon under the pixel centre; land pixels that no
+    polygon covers (the land and country outlines differ a little) take the nearest country."""
+    isos, grid = [], [[0] * MAP_W for _ in range(MAP_H)]
+    for feature in json.load(open(countries_path))["features"]:
+        p = feature["properties"]
+        iso = p.get("ISO_A2_EH")
+        if not iso or iso == "-99" or iso == "AQ":
+            continue
+        edges = []
+        for ring in rings(feature["geometry"]):
+            pts = [((lon + 180.0) / 360.0 * MAP_W, (LAT_TOP - lat) / (LAT_TOP - LAT_BOTTOM) * MAP_H)
+                   for lon, lat in ring]
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+                if y1 != y2:
+                    edges.append((x1, y1, x2, y2))
+        if iso not in isos:
+            isos.append(iso)
+        cid = isos.index(iso) + 1
+        for row in range(MAP_H):
+            yc = row + 0.5
+            xs = sorted(x1 + (yc - y1) / (y2 - y1) * (x2 - x1)
+                        for x1, y1, x2, y2 in edges if (y1 <= yc < y2) or (y2 <= yc < y1))
+            for a, b in zip(xs[0::2], xs[1::2]):
+                for col in range(max(0, int(a + 0.5)), min(MAP_W, int(b + 0.5))):
+                    if land[row][col]:
+                        grid[row][col] = cid
+    todo = [(r, c) for r in range(MAP_H) for c in range(MAP_W) if land[r][c] and not grid[r][c]]
+    while todo:                                        # grow the countries into the uncovered land pixels
+        nxt = []
+        for r, c in todo:
+            near = [grid[r + dr][(c + dc) % MAP_W] for dr, dc in ((0, -1), (0, 1), (-1, 0), (1, 0))
+                    if 0 <= r + dr < MAP_H and grid[r + dr][(c + dc) % MAP_W]]
+            (grid[r].__setitem__(c, near[0]) if near else nxt.append((r, c)))
+        if len(nxt) == len(todo):
+            break                                      # islands with no country at all stay plain land
+        todo = nxt
+    used = sorted({v for row in grid for v in row if v})
+    remap = {old: i + 1 for i, old in enumerate(used)}
+    grid = [[remap.get(v, 0) if v else 0 for v in row] for row in grid]
+    stray = [(r, c) for r, c in todo]                  # land with no country: id 255 (plain land)
+    for r, c in stray:
+        grid[r][c] = 255
+    return [isos[old - 1] for old in used], grid
 
 
 def svg_country_paths(countries_path):
@@ -199,6 +248,45 @@ def main():
             bs.append(f"0x{v:02X}")
         out.append("  " + ",".join(bs) + ",\n")
     out.append("};\n\n")
+    cisos, cgrid = rasterise_countries(sys.argv[2], grid)
+    # Countries smaller than a pixel (Belgium, Luxembourg, Malta...) get the land pixel under their label
+    # point, taken from a neighbour that keeps at least 4, so they can still light up
+    count = {}
+    for row in cgrid:
+        for v in row:
+            count[v] = count.get(v, 0) + 1
+    for iso in sorted({i for _, i in names}):
+        if iso in cisos and count.get(cisos.index(iso) + 1) or iso not in pos:
+            continue
+        lat, lon = pos[iso]
+        c, r = int((lon + 180.0) / 360.0 * MAP_W), int((LAT_TOP - lat) / (LAT_TOP - LAT_BOTTOM) * MAP_H)
+        if not (0 <= r < MAP_H and 0 <= c < MAP_W) or not grid[r][c]:
+            continue
+        owner = cgrid[r][c]
+        if owner == 255 or count.get(owner, 0) < 4 or len(cisos) >= 254:
+            continue
+        if iso not in cisos:
+            cisos.append(iso)
+        cgrid[r][c] = cisos.index(iso) + 1
+        count[owner] -= 1
+        count[cgrid[r][c]] = 1
+    rle = []
+    for row in cgrid:
+        col = 0
+        while col < MAP_W:
+            v, n = row[col], 1
+            while col + n < MAP_W and row[col + n] == v and n < 255:
+                n += 1
+            rle += [n, v]
+            col += n
+    out.append("// Country of each pixel, row by row, as [run length][country] pairs: 0 = sea, 1..N =\n"
+               "// WORLDMAP_CISO[country - 1], 255 = land of no country. Draws the borders and lights up a country.\n")
+    out.append(f"#define WORLDMAP_NCOUNTRY {len(cisos)}\n")
+    out.append(f"static const char WORLDMAP_CISO[{len(cisos)}][3] = {{" + ",".join(f'"{i}"' for i in cisos) + "};\n")
+    out.append(f"static const uint8_t WORLDMAP_CRLE[{len(rle)}] = {{\n")
+    for i in range(0, len(rle), 32):
+        out.append("  " + ",".join(str(v) for v in rle[i:i + 32]) + ",\n")
+    out.append("};\n\n")
     out.append("// Country name (case-insensitive, sorted for binary search) -> label point, tenths of a degree\n")
     out.append("struct WorldmapCountry { const char *name; const char iso[3]; int16_t lat10; int16_t lon10; };\n")
     out.append(f"static const WorldmapCountry WORLDMAP_COUNTRIES[{len(entries)}] = {{\n")
@@ -222,6 +310,7 @@ def main():
     land = sum(map(sum, grid))
     print(f"map {MAP_W}x{MAP_H}: {land} land pixels ({100 * land / (MAP_W * MAP_H):.0f}%), "
           f"{row_bytes * MAP_H} bytes")
+    print(f"country pixels: {len(cisos)} countries, {len(rle)} bytes run-length encoded")
     print(f"countries: {len(entries)} names, ISO codes without position: {missing or 'none'}")
     print(f"written: {OUT}")
     print(f"hi-res extra: {len(hd_paths)} paths, {len(hd_json)} bytes raw, "
