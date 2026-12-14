@@ -6,6 +6,9 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-14
 
+- **Live View: country borders visible again**: the border lines were 0.15 screen pixel wide and quite
+  transparent, so the map looked like one landmass. Now 0.7 pixel and a bit stronger, in the dark and
+  the light theme; they stay thin when the map zooms in.
 - **TFT call screen: country borders and the caller's country lit up**: the world map on the 1.9"
   screen shows soft country borders, and the whole country of the station on the air is filled in the
   call colour (orange network, green RF, dim amber for the last heard) instead of only a dot. Very

@@ -56,7 +56,7 @@ String getLivePageHTML()
   // CSS beats the SVG's own fill/stroke attributes, so the theme button switches it at once. Orange
   // (caller) and green (own position, RF) stay; the travelling packet dot is dark here, white would vanish.
   html += ":root:not([data-theme='dark']) #live-map{background:#d6e6f0}";
-  html += ":root:not([data-theme='dark']) #live-land{fill:#f5f2ea;stroke:rgba(40,55,70,0.35)}";
+  html += ":root:not([data-theme='dark']) #live-land{fill:#f5f2ea;stroke:rgba(40,55,70,0.5)}";
   html += ":root:not([data-theme='dark']) #live-pkt[data-live='1']{fill:#2c3e50}";
   html += ":root:not([data-theme='dark']) #live-pkt[data-live='0']{fill:#8a6a3a}";
   html += ".live-fs-btn{background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-primary);border-radius:6px;padding:4px 10px;cursor:pointer}";
@@ -104,7 +104,7 @@ String getLivePageHTML()
   html += "<div class='live-body'>";
   html += "<div class='live-map-card'>";
   html += "<svg id='live-map' viewBox='" + String(WORLDMAP_SVG_VIEWBOX) + "' preserveAspectRatio='xMidYMid meet'>";
-  html += "<path id='live-land' fill='#2d4b5a' fill-rule='evenodd' stroke='rgba(255,255,255,0.22)' stroke-width='0.15' vector-effect='non-scaling-stroke'/>";
+  html += "<path id='live-land' fill='#2d4b5a' fill-rule='evenodd' stroke='rgba(255,255,255,0.35)' stroke-width='0.7' vector-effect='non-scaling-stroke'/>";
   html += "<path id='live-hl' fill-rule='evenodd' stroke-width='1.4' vector-effect='non-scaling-stroke' style='opacity:0;transition:opacity 0.8s'/>";
   // Up to 3 persistent segments (a dateline-crossing arc needs more than one) - kept as the same
   // elements across polls (only their 'd' is updated, never recreated), so the traveling "packet"
