@@ -16,6 +16,10 @@ for what's actually running, and the Firmware page for an update check.
   time sync now pauses while the network is down (`[NTP Task] Network down, time sync paused`) and the
   NTP task does that first lookup itself before it starts the time sync again
   (`Network back, time sync restarted`).
+- **Main page shows which hotspot it is**: the heading and the browser tab show the callsign, the
+  ESSID and the Location from the Hotspot page ("PD2EMC (15) - Shack") instead of the callsign and
+  the hostname, which is esp32-mmdvm on every hotspot. No number with ESSID 0; no Location when it's
+  empty. The Location is also what the DMR master shows for the hotspot.
 
 ## 2026-12-13
 

@@ -27,15 +27,31 @@
 String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
 {
   extern String userCallsign;
-  extern String mdnsHostname;
+  extern String hotspotLocation;
+  extern uint8_t userDmrSsid;
   extern bool modePocsagEnabled;
   extern bool dapnetEnabled;
   extern bool modeDmrEnabled, modeDstarEnabled, modeYsfEnabled;
   extern bool modeP25Enabled, modeNxdnEnabled, modeM17Enabled;
   bool anyVoiceModeEnabled = modeDmrEnabled || modeDstarEnabled || modeYsfEnabled || modeP25Enabled || modeNxdnEnabled || modeM17Enabled;
+  // Which hotspot this is: "PD2EMC (15) - Shack". ESSID only when set, Location only when filled in
+  // (the Location also goes to the DMR master at login)
+  String station = userCallsign;
+  if (userDmrSsid > 0) station += " (" + String(userDmrSsid) + ")";
+  String loc = hotspotLocation;
+  loc.trim();
+  if (loc.length()) station += " - " + loc;
+  String stationJs;                                      // the same text for a JS '...' string
+  for (size_t i = 0; i < station.length(); i++) {
+    char c = station[i];
+    if (c == '\\' || c == '\'') { stationJs += '\\'; stationJs += c; }
+    else if (c == '<') stationJs += "\\x3c";
+    else if ((uint8_t)c >= 0x20) stationJs += c;
+  }
+
   HtmlOut html;
   html.reserve(59000);
-  html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>" + userCallsign + " - " + mdnsHostname + "</title>";
+  html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>" + htmlEscape(station) + "</title>";
 
   // Add shared styles
   html += getSharedStyles();
@@ -55,7 +71,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
 
   html += "<div class='container'>";
   html += "<div class='hero'>";
-  html += "<h1>" + userCallsign + " - " + mdnsHostname + "</h1>";
+  html += "<h1>" + htmlEscape(station) + "</h1>";
 
   // Page for N0CALL with no callsign set up yet
   if (userCallsign == "N0CALL") {
@@ -482,8 +498,8 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += getCountryFlagJS();
   html += "var onairCallsign = '';";
   html += "var onairStart = 0;";
-  html += "var titleBase = '" + mdnsHostname + "';";
-  html += "var titleIdle = '" + userCallsign + " - " + mdnsHostname + "';";
+  html += "var titleBase = '" + stationJs + "';";
+  html += "var titleIdle = titleBase;";
 
   // Live On Air timer (ticks every second)
   html += "function fmtSec(s) { return Math.floor(s/60)+':'+(s%60<10?'0':'')+s%60; }";
