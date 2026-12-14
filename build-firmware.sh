@@ -54,10 +54,11 @@ BINARY_NAME="esp32_mmdvm_hotspot.ino.bin"
 # pinned commit. Keep UM_COMMIT the same as the UniversalMesh line in lib_deps in platformio.ini (the
 # PlatformIO builds fetch it themselves). Override the folder with UM_CACHE_DIR=...
 UM_REPO="https://github.com/johestephan/UniversalMesh.git"
-UM_COMMIT="4759453b43d00e79f516a9b5613650576045a10a"
+UM_COMMIT="8e3d31837f503649f163efac66b692a867d46a57"
 UM_CACHE_DIR="${UM_CACHE_DIR:-$HOME/.cache/esp32_mmdvm_hotspot/UniversalMesh}"
 # UM_DEBUG_MODE=0: UniversalMesh v2 prints debug output to Serial by default (our log console)
-UM_BUILD_FLAGS="-DUM_DEBUG_MODE=0"
+# UM_NO_USER_CONFIG: UniversalMesh does not auto-include a user config, so it never picks up our include/config.h
+UM_BUILD_FLAGS="-DUM_DEBUG_MODE=0 -DUM_NO_USER_CONFIG"
 
 # Function to print colored output
 print_info() {

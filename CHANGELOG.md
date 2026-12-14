@@ -20,6 +20,10 @@ for what's actually running, and the Firmware page for an update check.
   ESSID and the Location from the Hotspot page ("PD2EMC (15) - Shack") instead of the callsign and
   the hostname, which is esp32-mmdvm on every hotspot. No number with ESSID 0; no Location when it's
   empty. The Location is also what the DMR master shows for the hotspot.
+- **UniversalMesh updated** (PD8JO, commit 8e3d318): the library now has an opt-out for its
+  automatic config include, which the firmware uses instead of its own build workaround. No change on
+  the air or in the firmware size. Also in this version, for the UniversalMesh gateway: the status
+  display switches off after 60 s and the button wakes it (our pull request, merged by PD8JO).
 
 ## 2026-12-13
 
