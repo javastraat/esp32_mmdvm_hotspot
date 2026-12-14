@@ -4,6 +4,66 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-14
+
+- **Crash after boot or a reconnect fixed** (found and fixed by fernandofatech in his Community
+  Edition fork, CE commit f78a48a, all credit to him): the hotspot could restart with
+  `assert failed: sys_untimeout ... Required to lock TCPIP core functionality!`. The Arduino host name
+  lookup clears the DNS cache from the wrong task on its first call after the network comes up (at
+  boot or after an outage), and when the time sync (NTP) was looking up its server at that moment,
+  the network stack stopped the hotspot. YSF / C4FM, D-Star, M17, DAPNET and the talkgroup reflector
+  links now look up their servers the safe way. For the other connections (MQTT, update check), the
+  time sync now pauses while the network is down (`[NTP Task] Network down, time sync paused`) and the
+  NTP task does that first lookup itself before it starts the time sync again
+  (`Network back, time sync restarted`).
+
+## 2026-12-13
+
+- **D-Star mode** (ported from fernandofatech's Community Edition fork, all credit to him): D-Star
+  is a working mode instead of "soon", with DCS / XRF / XLX reflector links, the reflector list (on the
+  Server Lists page as "D-Star reflectors", refreshed every 7 days when the radio is quiet) and a D-Star page.
+  Linking to DCS and XRF and hearing calls from a reflector were tested by Fernando; calls from a
+  D-Star radio, UR commands and the echo test not yet. Not on the TFT menu yet.
+- **Modes switch without reboots**: every voice mode page (DMR, YSF / C4FM, D-Star, M17, P25, NXDN)
+  has the same bar at the top: "Make <mode> active", or "<mode> is active" with a green / orange / red
+  dot, its state and "Turn off". "Back to DMR" and the reboot buttons are gone.
+- **DMR: saving the network applies at once** (idea from fernandofatech's CE fork): the hotspot logs
+  out of the old master, sends the new frequency, power and colour code to the modem and logs in on
+  the new master, without a restart.
+- **DMR: "WRONG PASSWORD" on screen** (from fernandofatech's CE fork) on the TFT, the OLED and the
+  main page when the master refuses the hotspot password. The log says at which login step the
+  master said no and what that usually means (unknown ID, wrong password, ID already connected).
+- **DMR: fewer silent modems on busy talkgroups**: after a call with "TX buffer full" drops, the
+  end of the transmission came while the modem still had a full queue, and the next call stayed
+  silent until the stall reset. The hotspot now ends the transmission only when the modem has
+  played its queue out (at most 5 s). The stall reset also works when the modem takes nothing from
+  the very start of a call.
+- **POCSAG and DAPNET without reboots**: switching POCSAG on or off and saving the POCSAG or DAPNET
+  settings take effect at once. Pages now wait for every mode, as MMDVMHost does: no mode
+  transmitting, your radio not transmitting, then 3 s after network traffic / 10 s after RF.
+- **Firmware update banner on every page**: when a newer release is out (switch on the Firmware
+  page, on by default; closing it is remembered per release). The check runs once after boot and
+  then every 6 / 12 / 24 h (setting), only when the radio and the web pages are quiet, and tries
+  twice more when GitHub gives no answer (retry idea from fernandofatech's CE fork). The Firmware
+  page shows the result in place, no reload.
+- **Web: inline dialogs** instead of browser popups (mode bar, SD card format, battery calibration).
+- **SD card page: format the card** (FAT32, also above 32 GB, and cards the hotspot can't read,
+  such as a Raspberry Pi card), confirmed by typing FORMAT.
+- **Hardware page: OLED type numbers** as in Pi-Star / MMDVMHost ("Type 3 / 4 - SSD1306",
+  "Type 6 - SH1106"), so Pi-Star users recognise the setting (asked by BI7JTA).
+- **Web pages say "YSF / C4FM"**, so owners of a Yaesu radio find the mode.
+- **Home page**: the callsign opens its QRZ.com page.
+- **Live View**: talkgroup and distance with the caller, more room for the map, and closer zoom
+  when the caller is from your own country.
+- **UniversalMesh** (by PD8JO): the web pages say UniversalMesh instead of ESP-NOW. The library is
+  now v2 from PD8JO's repository, fetched at build time. Hotspots register with their Wijk as
+  callsign[-SSID] with the station location. The Mesh Status shows the coordinator (green dot when
+  found), the Wijk, where a receiver's DMR comes from, and TX / RX / relayed counts.
+- **More free memory**: about 270 KB less flash (built without C++ exception tables, from
+  fernandofatech's CE fork), app icons 18 KB smaller (CE), and almost 6 KB more free internal RAM: the
+  call history (CE), D-Star buffers, boot logo and POCSAG / DAPNET history now live in PSRAM, or only
+  while needed.
+
 ## 2026-12-12
 
 - **Web flasher: ETH-Elite installs boot again**: since the bigger NVS of 2026-12-08 the ETH-Elite
