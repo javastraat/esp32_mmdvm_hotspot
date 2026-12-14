@@ -25,6 +25,7 @@
  */
 
 #include "include/config.h"
+#include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/system/system_logger.h"
 #include "src/mmdvm/mmdvm_dapnet.h"
 #include <time.h>
@@ -274,7 +275,7 @@ void dapnetTask(void* parameter)
 
         // ── TCP connect ─────────────────────────────────────────────────────
         IPAddress serverIP;
-        if (!WiFi.hostByName(dapnetServer.c_str(), serverIP)) {
+        if (!netHostByName(dapnetServer.c_str(), serverIP)) {
             addLogMessage("[DAPNET Task] DNS resolve failed for " + dapnetServer + ", retry in 30s");
             publishMqtt(mqttDapnetTaskTopic.c_str(),
                         "{\"event\":\"dns_failed\",\"server\":\"" + dapnetServer + "\"}");

@@ -14,6 +14,7 @@
  * Ported from fernandofatech's Community Edition fork (9a98529), all credit to him.
  */
 #include "src/mmdvm/tgrefl_link.h"
+#include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/mmdvm/tgrefl_logic.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_eth.h"
@@ -214,7 +215,7 @@ void TgReflLink::loop(unsigned long now) {
       if (!netUp()) { m_state = TG_LINK_WAIT_NET; break; }
       if (m_lastDnsMs && now - m_lastDnsMs < 30000) break;
       m_lastDnsMs = now;
-      if (!m_ip.fromString(s.reflHost) && !WiFi.hostByName(s.reflHost, m_ip)) {
+      if (!m_ip.fromString(s.reflHost) && !netHostByName(s.reflHost, m_ip)) {
         if (m_state != TG_LINK_DNS_FAIL) addLogMessage(String("[") + m_cfg.tag + "] Cannot resolve " + s.reflHost);
         m_state = TG_LINK_DNS_FAIL;
         break;

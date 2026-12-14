@@ -24,6 +24,7 @@
  *   data packet without callsigns (the source comes from the frame), CLOSE to leave.
  */
 #include "src/mmdvm/mmdvm_ysf.h"
+#include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/ysf_codec.h"
@@ -647,7 +648,7 @@ static void ysfLoop(unsigned long now) {
       if (!netUp()) { linkState = YSF_LINK_WAIT_NET; break; }
       if (lastDnsTryMs && now - lastDnsTryMs < 30000) break;
       lastDnsTryMs = now;
-      if (!reflIp.fromString(ysfSettings.reflHost) && !WiFi.hostByName(ysfSettings.reflHost, reflIp)) {
+      if (!reflIp.fromString(ysfSettings.reflHost) && !netHostByName(ysfSettings.reflHost, reflIp)) {
         if (linkState != YSF_LINK_DNS_FAIL) addLogMessage(String("[YSF] Cannot resolve ") + ysfSettings.reflHost);
         linkState = YSF_LINK_DNS_FAIL;
         break;

@@ -27,6 +27,7 @@
  *   test ("       E": what you said is played back when you unkey).
  */
 #include "src/mmdvm/mmdvm_dstar.h"
+#include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/dstar_codec.h"
@@ -880,7 +881,7 @@ static void linkLoop(unsigned long now) {
         proto = DSP_DEXTRA;
         memcpy(protoRefl, r->name, 7);
       }
-      if (!reflIp.fromString(reflHost) && !WiFi.hostByName(reflHost, reflIp)) {
+      if (!reflIp.fromString(reflHost) && !netHostByName(reflHost, reflIp)) {
         if (linkState != DSL_DNS_FAIL) addLogMessage(String("[D-Star] Cannot resolve ") + reflHost);
         linkState = DSL_DNS_FAIL;
         break;

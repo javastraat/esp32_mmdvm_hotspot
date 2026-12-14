@@ -28,6 +28,7 @@
  * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce, commits 082e0e7..c89eb91): all credit to him.
  */
 #include "src/mmdvm/mmdvm_m17.h"
+#include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/mmdvm/mmdvm_mode.h"
 
 #include "src/mmdvm/mmdvm_dmr.h"
@@ -675,7 +676,7 @@ static void linkLoop(unsigned long now) {
         reflPort = r->port;
       }
       waitListMs = 0;
-      if (!reflIp.fromString(reflHost) && !WiFi.hostByName(reflHost, reflIp)) {
+      if (!reflIp.fromString(reflHost) && !netHostByName(reflHost, reflIp)) {
         if (linkState != M7L_NO_ANSWER) addLogMessage(String("[M17] Cannot resolve ") + reflHost);
         linkState = M7L_NO_ANSWER;
         break;
