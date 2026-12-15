@@ -241,9 +241,10 @@ String getSharedStyles() {
   css += "<script>";
   css += "function updateThemeButton() {";
   css += "  var currentTheme = document.documentElement.getAttribute('data-theme') || 'light';";
-  css += "  var themeButton = document.querySelector('.theme-toggle');";
-  css += "  if (themeButton) {";
-  css += "    themeButton.textContent = currentTheme === 'dark' ? '☀️' : '🌙';";
+  // the theme button's own icon: the top bar has more round buttons (player, logout) with the same class
+  css += "  var themeIcon = document.getElementById('themeIcon');";
+  css += "  if (themeIcon) {";
+  css += "    themeIcon.textContent = currentTheme === 'dark' ? '☀️' : '🌙';";
   css += "  }";
   css += "}";
   css += "var savedTheme = localStorage.getItem('theme') || 'light';";

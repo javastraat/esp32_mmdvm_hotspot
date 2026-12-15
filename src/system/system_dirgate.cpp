@@ -39,7 +39,8 @@ static const unsigned long RETRY_MS[] = {10UL * 60000, 30UL * 60000, 60UL * 6000
 
 static const char *const NAMES[DIRL_COUNT] = {"DMR masters", "BrandMeister talkgroups", "XLX reflectors",
                                               "YSF reflectors", "FCS rooms", "M17 reflectors",
-                                              "P25 reflectors", "NXDN reflectors", "D-Star reflectors"};
+                                              "P25 reflectors", "NXDN reflectors", "D-Star reflectors",
+                                              "Web player decoder"};
 
 struct GateSlot {
   uint8_t fails;

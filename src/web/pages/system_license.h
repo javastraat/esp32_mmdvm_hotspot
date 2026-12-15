@@ -151,7 +151,13 @@ String getSystemLicensePageHTML()
   html += "<li><strong>Arduino core for ESP32 / ESP-IDF</strong> &mdash; LGPL-2.1 / Apache-2.0; <strong>FreeRTOS</strong> &mdash; MIT; ";
   html += "<strong>Adafruit GFX / SSD1306</strong> &mdash; BSD; <strong>ArduinoJson</strong>, <strong>PubSubClient</strong>, <strong>miniz</strong> &mdash; MIT; ";
   html += "<strong>Sqlite3Esp32</strong> &mdash; Apache-2.0; <strong>SQLite</strong> &mdash; public domain; <strong>mbedTLS</strong> &mdash; Apache-2.0</li>";
+  html += "<li><strong>Codec 2</strong> (David Rowe and contributors, Perens LLC) &mdash; LGPL-2.1, with <strong>Kiss FFT</strong> "
+          "(Mark Borgerding) &mdash; BSD-3-Clause: the voice decoder of the web player, loaded by the browser, built with "
+          "<strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0). Source: ";
+  html += "<a href='https://github.com/drowe67/codec2' target='_blank'>github.com/drowe67/codec2</a></li>";
   html += "</ul>";
+  html += "<p>Web pages also use: <strong>BrandMeister Hoseline</strong> (link to listen to a BrandMeister talkgroup) and the idea of "
+          "the M17 Project's <strong>M17Web</strong> listener (raw voice decoded in the browser) &mdash; no code from them.</p>";
   html += "<p>Details: THIRD_PARTY_NOTICES.md in the <a href='" ORIGIN_URL "' target='_blank'>project repository</a>.</p>";
   html += "</div>";
 

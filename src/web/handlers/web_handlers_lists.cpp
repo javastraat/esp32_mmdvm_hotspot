@@ -32,6 +32,7 @@
 #include "src/system/system_m17dir.h"
 #include "src/system/system_p25nxdndir.h"
 #include "src/system/system_dstardir.h"
+#include "src/system/player_decoder.h"
 
 struct ListState { int count; uint32_t epoch; const char *state; int http; };
 
@@ -100,6 +101,13 @@ static ListState listState(DirList l) {
       s.http = dstarDirHttpCode();
       break;
     }
+    case DIRL_PLAYER: {                          // the web player's Codec 2 decoder: one file
+      s.count = playerDecoderReady() ? 1 : 0;
+      s.epoch = playerDecoderSavedEpoch();
+      s.state = stateName(playerDecoderState());
+      s.http = playerDecoderHttpCode();
+      break;
+    }
     default:
       break;
   }
@@ -117,6 +125,7 @@ static void refresh(DirList l) {
     case DIRL_P25:     refDirRefresh(RFD_P25); break;
     case DIRL_NXDN:    refDirRefresh(RFD_NXDN); break;
     case DIRL_DSTAR:   dstarDirRefresh(); break;
+    case DIRL_PLAYER:  playerDecoderRefresh(); break;
     default: break;
   }
 }

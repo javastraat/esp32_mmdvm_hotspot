@@ -326,7 +326,7 @@ function pollLive(){
     var hoseTg = (!empty && d.bm && (!cur.mode || cur.mode==='dmr') && cur.group) ? Number(cur.tg) : 0;
     if(hoseTg > 90){
       var hoseUrl='https://hose.brandmeister.network/?subscribe='+hoseTg;
-      if(hoseEl.getAttribute('href')!==hoseUrl){ hoseEl.setAttribute('href',hoseUrl); hoseEl.innerHTML='&#128266; Listen to TG '+hoseTg+' on Hoseline'; }
+      if(hoseEl.getAttribute('href')!==hoseUrl){ hoseEl.setAttribute('href',hoseUrl); hoseEl.innerHTML='&#128266; Listen to TG '+hoseTg+' on Hoseline'; hoseEl.title='BrandMeister Hoseline (hose.brandmeister.network), by the BrandMeister network'; }
       hoseEl.style.display='inline-block';
     } else hoseEl.style.display='none';
     var callerLat = (!empty && cur.lat!==undefined) ? cur.lat : null;

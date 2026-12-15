@@ -133,6 +133,9 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   
   nav += "</div>";
   
+  // Web player (/player) in its own small window; the same window is reused from every page
+  nav += "<button class='theme-toggle' onclick=\"window.open('/player','hsplayer','width=440,height=470')\" "
+         "title='Player: listen in the browser'>&#128266;</button>";
   // Theme toggle button
   nav += "<button class='theme-toggle' onclick='toggleTheme()' title='Toggle Dark/Light Mode'>";
   nav += "<span id='themeIcon'>&#127769;</span>";  // Moon emoji

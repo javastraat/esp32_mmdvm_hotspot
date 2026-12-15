@@ -60,6 +60,28 @@ ESP-NOW mesh networking library (v2, pinned to commit 0f2081c).
 - License: MIT
 - Source: https://github.com/lipis/flag-icons (v7.6.0)
 
+### Codec 2 speech decoder for the web player — `tools/codec2-wasm/dist/codec2.js` (built by `tools/codec2-wasm/build.sh`)
+
+The web player (`/player`) loads this file from this repository (via jsDelivr) to turn M17 voice into
+sound in the browser. It is not part of the firmware.
+
+- Codec 2 — Copyright (C) David Rowe and the Codec 2 contributors; Copyright (C) 2010 Perens LLC (Bruce Perens)
+  - License: GNU LGPL 2.1 (`tools/codec2-wasm/dist/COPYING`)
+  - Source: https://github.com/drowe67/codec2 (version 1.3.0, unchanged); rebuild or replace it with
+    `tools/codec2-wasm/build.sh`
+- Kiss FFT (part of Codec 2) — Copyright (c) 2003-2010 Mark Borgerding — BSD-3-Clause
+- Built with Emscripten (MIT / University of Illinois NCSA); its runtime, musl libc (MIT), dlmalloc
+  (public domain) and LLVM compiler-rt (Apache-2.0 with LLVM Exceptions) are inside the file
+- All notices and licence texts: `tools/codec2-wasm/dist/NOTICE.md` and `tools/codec2-wasm/dist/licenses/`
+
+## Online services and ideas used by the web pages (no code from them)
+
+- **BrandMeister Hoseline** (https://hose.brandmeister.network, BrandMeister network): Live View links to it
+  to listen to the current BrandMeister talkgroup. The audio is theirs; this project only opens the page.
+- **M17Web** (M17 Project, https://m17project.org/2025/03/08/m17web-listen-to-m17-reflector-traffic-in-your-browser/):
+  the web player uses the same idea — the hotspot hands the raw Codec 2 voice to the browser, which
+  decodes it with WebAssembly. Built independently, no code copied.
+
 ## Loaded by the web flasher page (not stored in this repository)
 
 `docs/index.html` loads **ESP Web Tools** (ESPHome project, https://github.com/esphome/esp-web-tools, Apache-2.0)

@@ -26,6 +26,9 @@
 #include <PubSubClient.h>
 #include "src/web/pages/main.h"
 #include "src/web/pages/live.h"
+#include "src/web/pages/player.h"
+#include "src/system/voice_tap.h"
+#include "src/system/player_decoder.h"
 #include "src/web/pages/system_login.h"
 #include "src/web/pages/mode_dmr.h"
 #include "src/web/pages/mode_dstar.h"
@@ -407,6 +410,20 @@ void webServerTask(void *parameter) {
   });
   server.on("/", handleRoot);
   server.on("/live", handleLive);
+  // Web player: the voice frames of the current call, decoded and played in the browser (voice_tap.h)
+  server.on("/player", HTTP_GET, []() { requestCount++; sendPage(getPlayerPageHTML); });
+  // The player's Codec 2 decoder from LittleFS; not here (yet): 404, the player takes GitHub and the
+  // hotspot fetches its own copy in the background (player_decoder.h)
+  server.on("/player/codec2.js", HTTP_GET, []() {
+    if (playerDecoderServe()) return;
+    playerDecoderRequest();
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(404, "text/plain", "Decoder not on this hotspot yet");
+  });
+  server.on("/api/voice", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", voiceTapJson((uint32_t)strtoul(server.arg("since").c_str(), nullptr, 10)));
+  });
   // Live View map + script: cached by the browser for good, the page links them with ?v=<hash of
   // the content>, so a changed map/script gets a new URL. Idea from fernandofatech's CE fork.
   server.on("/js/worldmap.js", HTTP_GET, []() {
@@ -669,6 +686,8 @@ void webServerTask(void *parameter) {
     processTgDirectory();
     // XLX reflector list (DMR network XLX), same reason
     processXlxDirectory();
+    // Web player's voice decoder into LittleFS, asked for by the player, same reason
+    processPlayerDecoder();
 
     // Process captive portal DNS queries while AP is active
     if (softAPActive)
