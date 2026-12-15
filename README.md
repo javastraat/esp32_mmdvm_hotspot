@@ -356,7 +356,7 @@ Every `#include` uses a path from the repository root (for example `"src/system/
 - **Keep the credits:** PD2EMC & PD8JO must stay credited, and modified versions are shared under the same license, with source.
 - **No commercial use without our written consent.** This includes selling the software, and selling hotspots or other hardware with it installed, by any manufacturer, seller or distributor, in any country or marketplace.
 
-Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard, the Codec 2 voice decoder of the web player and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard, the Codec 2 and IMBE voice decoders of the web player and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 For commercial licensing, contact the authors.
 

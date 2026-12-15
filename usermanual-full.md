@@ -293,6 +293,45 @@ Use this card to troubleshoot service connectivity and automate system events.
 - If your browser can reach GitHub, a sharper map is loaded in the background (nothing is stored on the hotspot).
 - Thanks to Fernando (Community Edition) for the country highlight, zoom, traveling dot and caching ideas.
 
+#### Listen on Hoseline (DMR on BrandMeister)
+**Where:** Live View, under the route in the caller card, while a DMR talkgroup call is on.
+**What it does:** opens the **BrandMeister Hoseline** for that talkgroup in a new tab, so you can listen in the browser. BrandMeister decodes the voice on its own servers; the hotspot only opens the page.
+**Good to know:**
+- Only shown when the hotspot is connected to BrandMeister, for group calls, and for talkgroups above 90 (Hoseline does not offer the lower ones).
+- A UniversalMesh node gets its DMR traffic over the mesh, not from BrandMeister itself. The hotspot that sends the traffic tells the mesh which DMR network it uses, so the link (and the BrandMeister talkgroup names) also show on the nodes.
+- Thanks to the BrandMeister network for Hoseline.
+
+---
+
+### Web player
+**Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
+**What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
+- **Modes:** **M17** (Codec 2, both voice types) and **P25** (IMBE). Other modes follow later.
+- Calls from a reflector and from your own radio are both played.
+- **Encrypted calls stay silent** (P25): the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through.
+- The card shows the caller, flag, name, city and mode/talkgroup (the same data as Live View), with **ON AIR** while a call is on.
+
+**How to use it:**
+1. Log in to the hotspot (the player uses your login).
+2. Click **🔊**, then the green **Play** button. The button turns red: click it again to stop.
+3. Use the slider for the volume. **Auto volume** (on by default, remembered by your browser) brings soft and loud stations to the same comfortable level.
+
+**Good to know:**
+- The sound is about half a second behind the call: the player keeps a small cushion against WiFi hiccups.
+- It plays only the current call of the active mode on this hotspot. It is not a scanner for a whole network.
+- While no player is open, the hotspot does nothing extra. When a player asks, the hotspot keeps the last voice frames for it in PSRAM (up to 20 KB, about 10 s of P25), only while a player keeps asking.
+- **The voice decoder** (`voice.js`, about 168 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
+  - The browser loads it from GitHub and hands its copy over to the hotspot (needs internet on the computer, works even during a busy call).
+  - The hotspot downloads it from GitHub itself when the radio is quiet. It is listed on the **Server Lists** page as **Web player decoder**, with a Refresh button.
+  If you delete the `/player` folder, it comes back the next time someone presses Play. With no room in LittleFS, the player keeps loading the decoder from GitHub.
+- **No sound?** Check that the mode is M17 or P25 (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
+
+**Thanks:**
+- **Codec 2** (M17 voice) by David Rowe and the Codec 2 contributors (LGPL-2.1), with Kiss FFT by Mark Borgerding.
+- **RadioFoundry**'s IMBE decoder (P25 voice) by The RadioFoundry Authors, maintainers Spencer Fowler N4NQV and Alan Barrow KM4BA (MIT), with parts from **mbelib** (ISC).
+- The **M17 Project**'s M17Web listener, for the idea of decoding the voice in the browser.
+- All licences and notices: the **License** page and `THIRD_PARTY_NOTICES.md` in the project repository.
+
 ---
 
 ## 6. System Info Page (Detailed)

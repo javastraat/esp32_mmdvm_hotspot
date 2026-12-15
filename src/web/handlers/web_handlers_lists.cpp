@@ -101,7 +101,7 @@ static ListState listState(DirList l) {
       s.http = dstarDirHttpCode();
       break;
     }
-    case DIRL_PLAYER: {                          // the web player's Codec 2 decoder: one file
+    case DIRL_PLAYER: {                          // the web player's voice decoders (Codec 2 + IMBE): one file
       s.count = playerDecoderReady() ? 1 : 0;
       s.epoch = playerDecoderSavedEpoch();
       s.state = stateName(playerDecoderState());

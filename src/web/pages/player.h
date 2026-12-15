@@ -14,10 +14,11 @@
  * A small page meant for its own window (the 🔊 button in the top bar opens it as a popup), so it keeps playing while
  * other pages are used. The hotspot only hands over the coded voice frames (/api/voice, see
  * src/system/voice_tap.h); the browser decodes them and plays the sound:
- *   - M17: Codec 2 (3200 and 1600), decoder = the official Codec 2 library (LGPL-2.1) compiled to
- *     WebAssembly, see tools/codec2-wasm/. Loaded from the project's GitHub (jsDelivr), not from the
- *     hotspot's flash. Codec 2 (C) David Rowe and contributors, Perens LLC; Kiss FFT (C) Mark Borgerding
- *     (BSD-3-Clause); notices in tools/codec2-wasm/dist/NOTICE.md and THIRD_PARTY_NOTICES.md.
+ *   - M17: Codec 2 (3200 and 1600), the official Codec 2 library (LGPL-2.1). Codec 2 (C) David Rowe and
+ *     contributors, Perens LLC; Kiss FFT (C) Mark Borgerding (BSD-3-Clause).
+ *   - P25: IMBE, RadioFoundry's decoder (core/mbe, (C) The RadioFoundry Authors, MIT; parts from mbelib, ISC).
+ *   Both are in one file, voice.js (WebAssembly, tools/voice-wasm/): from the hotspot's LittleFS, else from the
+ *   project's GitHub (jsDelivr). Notices in tools/voice-wasm/dist/NOTICE.md and THIRD_PARTY_NOTICES.md.
  *   - Same approach as the M17 Project's M17Web browser listener (no code from it).
  * Other modes plug in later: a decoder per codec number (VoiceCodec in voice_tap.h).
  * Caller, flag and mode come from /api/dmr-activity, the same data as Live View.
@@ -85,21 +86,23 @@ String getPlayerPageHTML()
   html += "</div>";
 
   html += "<div class='pl-note'>Plays the call that goes through this hotspot right now, in the browser. "
-          "Now: <b>M17</b>. Other modes follow. The sound is about half a second behind.</div>";
+          "Now: <b>M17</b> and <b>P25</b>. Other modes follow. The sound is about half a second behind.</div>";
   html += "</div>";
 
   html += "<script>";
   html += getCountryFlagJS();
-  html += "var C2_VERSION='" PLAYER_DECODER_VERSION "';";
+  html += "var DEC_VERSION='" PLAYER_DECODER_VERSION "';";
   html += R"JS(
-// Codec 2 decoder (WebAssembly). Tried in this order: localStorage 'codec2Url' (testing), the copy on this
-// hotspot (LittleFS; when it has none yet it fetches one in the background), the project's GitHub.
-var C2_URLS=[localStorage.getItem('codec2Url'),
-  '/player/codec2.js?v='+C2_VERSION,
-  'https://cdn.jsdelivr.net/gh/javastraat/esp32_mmdvm_hotspot@main/tools/codec2-wasm/dist/codec2.js'].filter(Boolean);
-var c2From='';
+// Voice decoders (WebAssembly: Codec 2 + IMBE). Tried in this order: localStorage 'voiceUrl' (testing), the
+// copy on this hotspot (LittleFS; when it has none yet it fetches one in the background), the project's GitHub.
+var DEC_URLS=[localStorage.getItem('voiceUrl'),
+  '/player/voice.js?v='+DEC_VERSION,
+  'https://cdn.jsdelivr.net/gh/javastraat/esp32_mmdvm_hotspot@main/tools/voice-wasm/dist/voice.js'].filter(Boolean);
+var decFrom='';
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
-var c2=null, c2State={}, c2In=0, c2Out=0;
+var CODEC_IMBE=3;                 // P25: 11 bytes -> 160 samples (20 ms)
+var dec=null, c2State={}, c2In=0, c2Out=0, imbeLastMs=0;
+var PIECE=320;                    // samples per piece handed to the sound card (40 ms, what the auto volume expects)
 var ctx=null, gain=null, playAt=0, playing=false, seq=0, polling=false, lastFrameMs=0, vol=1;
 var PREBUFFER=0.35;               // seconds of sound kept ahead: covers the 250 ms between polls
 
@@ -129,10 +132,10 @@ function plStatus(t){ document.getElementById('pl-status').textContent=t; }
 
 function loadScript(i){
   return new Promise(function(ok,fail){
-    if(i>=C2_URLS.length){ fail(new Error('decoder not found')); return; }
-    var s=document.createElement('script'); s.src=C2_URLS[i];
+    if(i>=DEC_URLS.length){ fail(new Error('decoder not found')); return; }
+    var s=document.createElement('script'); s.src=DEC_URLS[i];
     s.onload=function(){                           // loaded, but is it the decoder? (e.g. a login page)
-      if(typeof Codec2Module==='function'){ c2From=C2_URLS[i]; ok(); } else loadScript(i+1).then(ok,fail);
+      if(typeof VoiceModule==='function'){ decFrom=DEC_URLS[i]; ok(); } else loadScript(i+1).then(ok,fail);
     };
     s.onerror=function(){ loadScript(i+1).then(ok,fail); };
     document.head.appendChild(s);
@@ -140,10 +143,10 @@ function loadScript(i){
 }
 
 function loadDecoder(){
-  if(c2) return Promise.resolve();
+  if(dec) return Promise.resolve();
   plStatus('Loading the decoder...');
-  return loadScript(0).then(function(){ return Codec2Module(); }).then(function(m){
-    c2=m; c2In=m._malloc(16); c2Out=m._malloc(320*2);
+  return loadScript(0).then(function(){ return VoiceModule(); }).then(function(m){
+    dec=m; c2In=m._malloc(16); c2Out=m._malloc(320*2);
   });
 }
 
@@ -154,27 +157,42 @@ function handOver(url){
   fetch(url).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){
     return new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob();
   }).then(function(gz){
-    var fd=new FormData(); fd.append('file',gz,'codec2.js.gz');
-    return fetch('/api/player/decoder?v='+encodeURIComponent(C2_VERSION),{method:'POST',body:fd});
+    var fd=new FormData(); fd.append('file',gz,'voice.js.gz');
+    return fetch('/api/player/decoder?v='+encodeURIComponent(DEC_VERSION),{method:'POST',body:fd});
   }).then(function(r){ return r.text().then(function(t){ console.log('Decoder handed to the hotspot: '+t); }); })
     .catch(function(){});
 }
 
 function c2For(codec){
   var mode=C2_MODE[codec]; if(mode===undefined) return 0;
-  if(!c2State[codec]) c2State[codec]=c2._codec2_create(mode);
+  if(!c2State[codec]) c2State[codec]=dec._codec2_create(mode);
   return c2State[codec];
+}
+
+// P25: one IMBE frame (11 bytes hex) -> 160 samples. The decoder predicts from the frame before, so it starts
+// afresh with each call (a second without P25 frames).
+function decodeImbe(hex){
+  if(hex.length!==22) return null;
+  if(Date.now()-imbeLastMs>1000) dec._imbe_reset();
+  imbeLastMs=Date.now();
+  var p=dec._imbe_in();
+  for(var i=0;i<11;i++) dec.HEAPU8[p+i]=parseInt(hex.substr(i*2,2),16);
+  dec._imbe_decode(0);                              // 0: the network carries no FEC error count
+  var ns=dec._imbe_samples(), pcm=new Int16Array(dec.HEAPU8.buffer,dec._imbe_out(),ns), out=new Float32Array(ns);
+  for(var j=0;j<ns;j++) out[j]=pcm[j]/32768;
+  return out;
 }
 
 // one frame (hex) -> Float32 samples at 8 kHz
 function decode(codec,hex){
+  if(codec===CODEC_IMBE) return decodeImbe(hex);
   var st=c2For(codec); if(!st) return null;
-  var nb=c2._codec2_bytes_per_frame(st), ns=c2._codec2_samples_per_frame(st);
+  var nb=dec._codec2_bytes_per_frame(st), ns=dec._codec2_samples_per_frame(st);
   var bytes=hex.length/2, n=Math.floor(bytes/nb), out=new Float32Array(n*ns);
   for(var k=0;k<n;k++){
-    for(var i=0;i<nb;i++) c2.HEAPU8[c2In+i]=parseInt(hex.substr((k*nb+i)*2,2),16);
-    c2._codec2_decode(st,c2Out,c2In);
-    var pcm=new Int16Array(c2.HEAPU8.buffer,c2Out,ns);
+    for(var i=0;i<nb;i++) dec.HEAPU8[c2In+i]=parseInt(hex.substr((k*nb+i)*2,2),16);
+    dec._codec2_decode(st,c2Out,c2In);
+    var pcm=new Int16Array(dec.HEAPU8.buffer,c2Out,ns);
     for(var j=0;j<ns;j++) out[k*ns+j]=pcm[j]/32768;
   }
   return out;
@@ -201,8 +219,11 @@ function poll(){
   }).then(function(d){
     if(d.err){ plStatus('Hotspot: '+d.err); }
     if(seq && d.seq<seq) seq=0;                    // the hotspot restarted
-    var got=0;
-    (d.f||[]).forEach(function(f){ var s=decode(f[1],f[2]); if(s){ schedule(s); got++; } });
+    // Decoded sound is played in 40 ms pieces (two P25 frames, one M17 frame); the rest of an answer goes as it is
+    var got=0, acc=[], accN=0;
+    function flush(){ if(!accN) return; var p=new Float32Array(accN), o=0; acc.forEach(function(a){ p.set(a,o); o+=a.length; }); schedule(p); acc=[]; accN=0; }
+    (d.f||[]).forEach(function(f){ var s=decode(f[1],f[2]); if(s){ acc.push(s); accN+=s.length; got++; if(accN>=PIECE) flush(); } });
+    flush();
     if(got){ lastFrameMs=Date.now(); plStatus('Playing'); }
     else if(Date.now()-lastFrameMs>1500){ document.getElementById('pl-level').style.width='0'; plStatus('Listening - no sound to play right now'); }
     seq=d.seq;
@@ -228,15 +249,15 @@ function plToggle(){
   playAt=0; seq=0; playing=true; btn.classList.add('on'); btn.innerHTML='&#9632;';
   loadDecoder().then(function(){
       plStatus('Listening'); if(!polling) poll();
-      console.log('Codec 2 decoder from '+c2From);
+      console.log('Voice decoders from '+decFrom);
       // The hotspot has no copy (never had one, or /player was deleted): hand over the one we have,
       // usually from the browser's own cache, so nothing comes from the internet. Not a test build.
-      if(c2From===C2_URLS[C2_URLS.length-1] || c2From===C2_URLS[C2_URLS.length-2]){
+      if(decFrom===DEC_URLS[DEC_URLS.length-1] || decFrom===DEC_URLS[DEC_URLS.length-2]){
         fetch('/api/player/decoder-status',{cache:'no-store'}).then(function(r){ return r.json(); })
-          .then(function(st){ if(!st.ready && st.room) handOver(c2From); }).catch(function(){});
+          .then(function(st){ if(!st.ready && st.room) handOver(decFrom); }).catch(function(){});
       }
     })
-    .catch(function(){ plStop('Could not load the voice decoder (codec2.js): no internet, or it is not on GitHub yet'); });
+    .catch(function(){ plStop('Could not load the voice decoder (voice.js): no internet, or it is not on GitHub yet'); });
 }
 
 function plVolume(v){ vol=v/100; if(gain) gain.gain.value=vol; }
@@ -254,7 +275,7 @@ function info(){
     document.getElementById('pl-flag').innerHTML=countryFlag(cur.country||'');
     document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
     var route=mode!=='dmr' ? mode.toUpperCase()+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));
-    if(live && playing && mode!=='m17') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
+    if(live && playing && mode!=='m17' && mode!=='p25') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
     document.getElementById('pl-route').textContent=route;
   }).catch(function(){}).then(function(){ setTimeout(info,1000); });
 }

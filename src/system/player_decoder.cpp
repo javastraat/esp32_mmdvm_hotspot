@@ -21,11 +21,13 @@
 #include <WiFiClientSecure.h>
 #include <time.h>
 
-static const char *PD_URL  = "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/main/tools/codec2-wasm/dist/codec2.js.gz";
+static const char *PD_URL  = "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/main/tools/voice-wasm/dist/voice.js.gz";
 static const char *PD_DIR  = "/player";
-static const char *PD_FILE = "/player/codec2.js.gz";
-static const char *PD_TMP  = "/player/codec2.tmp";
-static const char *PD_VER  = "/player/codec2.ver";       // "<version>\n<epoch>\n"
+static const char *PD_FILE = "/player/voice.js.gz";
+static const char *PD_TMP  = "/player/voice.tmp";
+static const char *PD_VER  = "/player/voice.ver";        // "<version>\n<epoch>\n"
+// The Codec 2-only decoder of the firmware before P25 came to the player: replaced by voice.js, removed
+static const char *const PD_OLD[] = {"/player/codec2.js.gz", "/player/codec2.ver", "/player/codec2.tmp"};
 static const size_t PD_SIZE_GUESS = 200 * 1024;         // when the server sends no length
 static const size_t PD_MARGIN     = 64 * 1024;          // LittleFS keeps this much free after the download
 static const size_t PD_MAX        = 1024 * 1024;        // never more than this (a wrong URL / page)
@@ -40,6 +42,12 @@ static uint32_t savedEpoch = 0;
 static unsigned long checkedMs = 0;
 
 static void checkCopy() {
+  static bool oldGone = false;
+  if (!oldGone) {
+    oldGone = true;
+    for (const char *o : PD_OLD)
+      if (LittleFS.exists(o)) { LittleFS.remove(o); if (strstr(o, ".gz")) addLogMessage("[Player] Old Codec 2 decoder removed from LittleFS (now voice.js: M17 + P25)"); }
+  }
   // A copy found stays found; "none" is looked at again after 5 s (a copy put there by the file manager
   // or a restore is noticed without a restart)
   if (checked && (ready || millis() - checkedMs < 5000)) return;

@@ -412,9 +412,9 @@ void webServerTask(void *parameter) {
   server.on("/live", handleLive);
   // Web player: the voice frames of the current call, decoded and played in the browser (voice_tap.h)
   server.on("/player", HTTP_GET, []() { requestCount++; sendPage(getPlayerPageHTML); });
-  // The player's Codec 2 decoder from LittleFS; not here (yet): 404, the player takes GitHub and the
-  // hotspot fetches its own copy in the background (player_decoder.h)
-  server.on("/player/codec2.js", HTTP_GET, []() {
+  // The player's voice decoders (Codec 2 + IMBE) from LittleFS; not here (yet): 404, the player takes GitHub
+  // and the hotspot fetches its own copy in the background (player_decoder.h)
+  server.on("/player/voice.js", HTTP_GET, []() {
     if (playerDecoderServe()) return;
     playerDecoderRequest();
     server.sendHeader("Cache-Control", "no-store");

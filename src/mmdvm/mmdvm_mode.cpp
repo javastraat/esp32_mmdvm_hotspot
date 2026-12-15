@@ -462,7 +462,9 @@ static void modeCoreTask(void *) {
         readModem(ops);
         paceTx(ops, now);
       }
-      if (ops->loop) ops->loop(now);
+      // A fresh time: readModem() just set the mode's rfLastMs to millis(), and an older now would make
+      // now - rfLastMs wrap around to a huge number (the radio call "timed out" after every frame)
+      if (ops->loop) ops->loop(millis());
       if (!uartBusy) paceTx(ops, millis());         // frames the loop just queued go out at once
       // The modem busy flags carry the historic DMR names: CW ID, POCSAG and the power profile read
       // them for every mode

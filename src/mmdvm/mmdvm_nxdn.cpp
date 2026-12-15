@@ -277,12 +277,14 @@ static void nxdnStop() {
 }
 
 static void nxdnLoop(unsigned long now) {
-  nxdnLink.loop(now);
+  // The timeouts come before nxdnLink.loop(): the packets it reads set netLastMs to a later millis() than now,
+  // and now - netLastMs would then wrap around to a huge number and end the call after every packet.
   // RF timeout: no frame for 500 ms (a frame lasts 80 ms) = the radio stopped without a trailer
   if (rfActive && now - rfLastMs > 500) { sendTrailer(); rfEnd("no trailer"); }
   // Network watchdog: 3 s without a packet ends the call (reflectors far away deliver in bursts; the
   // normal end is the TX_REL frame, this only catches a lost one)
   if (netActive && now - netLastMs > 3000) netEnd("timeout");
+  nxdnLink.loop(now);
 }
 
 static void nxdnOnModemFrame(uint8_t cmd, const uint8_t *data, uint8_t len) {

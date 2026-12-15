@@ -101,6 +101,12 @@ All pins are configurable via the web interface.
 
 #### Live View Page
 - **Live View** (navigation bar, next to Home): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, fullscreen for a TV or tablet. Works on every board. Map and script are cached by the browser.
+- **Listen on Hoseline:** during a DMR group call on BrandMeister (talkgroups above 90), a link under the caller opens the BrandMeister Hoseline for that talkgroup in a new tab. Also on UniversalMesh nodes. Thanks to the BrandMeister network.
+
+#### Web Player
+- **🔊 button** in the top bar of every page (or `/player`): opens a small player window that plays the current call through this hotspot in your browser. **M17** and **P25** for now; encrypted calls stay silent. Press Play, set the volume; **Auto volume** evens out soft and loud stations. The sound is about half a second behind.
+- The voice decoder (`voice.js`) is kept on the hotspot in LittleFS (`/player/voice.js.gz`): handed over by the browser the first time, or downloaded from GitHub when the radio is quiet (Server Lists page, "Web player decoder").
+- Thanks to Codec 2 (David Rowe and contributors), RadioFoundry's IMBE decoder (The RadioFoundry Authors, with parts from mbelib) and the M17 Project's M17Web idea. Licences: the License page and `THIRD_PARTY_NOTICES.md`.
 
 #### POCSAG/DAPNET Page Cards
 - **POCSAG Queue:** Messages queued for RF transmission, with RIC and type.

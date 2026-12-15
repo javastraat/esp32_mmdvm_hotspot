@@ -60,19 +60,30 @@ ESP-NOW mesh networking library (v2, pinned to commit 0f2081c).
 - License: MIT
 - Source: https://github.com/lipis/flag-icons (v7.6.0)
 
-### Codec 2 speech decoder for the web player — `tools/codec2-wasm/dist/codec2.js` (built by `tools/codec2-wasm/build.sh`)
+### Voice decoders for the web player — `tools/voice-wasm/dist/voice.js` (built by `tools/voice-wasm/build.sh`)
 
-The web player (`/player`) loads this file from this repository (via jsDelivr) to turn M17 voice into
-sound in the browser. It is not part of the firmware.
+The web player (`/player`) uses this file to turn M17 and P25 voice into sound in the browser. The hotspot
+keeps a copy in LittleFS, otherwise the browser loads it from this repository (via jsDelivr). It is not part of
+the firmware.
 
-- Codec 2 — Copyright (C) David Rowe and the Codec 2 contributors; Copyright (C) 2010 Perens LLC (Bruce Perens)
-  - License: GNU LGPL 2.1 (`tools/codec2-wasm/dist/COPYING`)
+- Codec 2 (M17) — Copyright (C) David Rowe and the Codec 2 contributors; Copyright (C) 2010 Perens LLC (Bruce Perens)
+  - License: GNU LGPL 2.1 (`tools/voice-wasm/dist/COPYING`)
   - Source: https://github.com/drowe67/codec2 (version 1.3.0, unchanged); rebuild or replace it with
-    `tools/codec2-wasm/build.sh`
+    `tools/voice-wasm/build.sh`
 - Kiss FFT (part of Codec 2) — Copyright (c) 2003-2010 Mark Borgerding — BSD-3-Clause
+- IMBE decoder (P25) — RadioFoundry `core/mbe`, Copyright (c) 2026 The RadioFoundry Authors (maintainers
+  Spencer Fowler N4NQV and Alan Barrow KM4BA)
+  - License: MIT (`tools/voice-wasm/dist/licenses/RADIOFOUNDRY-MIT.txt`)
+  - Source: https://github.com/radiofoundry/radiofoundry (commit 59fa5a1, unchanged); our glue:
+    `tools/voice-wasm/imbe_glue.c`
+- mbelib (part of the IMBE decoder: the dequantizer and its tables, ported to integers by RadioFoundry) —
+  Copyright (C) 2010 mbelib Author — ISC (`tools/voice-wasm/dist/licenses/MBELIB-ISC.txt`)
 - Built with Emscripten (MIT / University of Illinois NCSA); its runtime, musl libc (MIT), dlmalloc
   (public domain) and LLVM compiler-rt (Apache-2.0 with LLVM Exceptions) are inside the file
-- All notices and licence texts: `tools/codec2-wasm/dist/NOTICE.md` and `tools/codec2-wasm/dist/licenses/`
+- All notices and licence texts: `tools/voice-wasm/dist/NOTICE.md` and `tools/voice-wasm/dist/licenses/`
+
+The older Codec 2-only file `tools/codec2-wasm/dist/codec2.js` (same Codec 2, Kiss FFT and Emscripten parts and
+licences, notices in `tools/codec2-wasm/dist/`) stays for firmware from before P25 came to the player.
 
 ## Online services and ideas used by the web pages (no code from them)
 

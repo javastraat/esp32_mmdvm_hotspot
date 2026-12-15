@@ -35,6 +35,27 @@ for what's actually running, and the Firmware page for an update check.
 - **Login page shows which hotspot it is**: the heading and the browser tab show the callsign and
   the Location from the Hotspot page ("PD2EMC - Mobile"), so with more hotspots you can see which one
   you're logging in to. No Location when it's empty.
+- **Web player: P25 too**: the player now also plays P25 calls (IMBE voice), from a reflector and from
+  the radio, with the caller and the talkgroup on its card. Encrypted calls stay silent: the first
+  quarter of a second of every call waits until the hotspot knows whether it is encrypted, so not even
+  a burst of noise comes through. The decoder is RadioFoundry's IMBE decoder (MIT, with parts from
+  mbelib, ISC), all credit to The RadioFoundry Authors. The hotspot keeps up to 10 s of voice for the
+  player in PSRAM (20 KB, only while a player is open), 5 s on boards without PSRAM.
+- **One decoder file for the player**: the Codec 2 decoder (M17) and the IMBE decoder (P25) are now one
+  file, `voice.js` (168 KB gzipped, only 9 KB more than Codec 2 alone), stored in LittleFS as
+  `/player/voice.js.gz`. A hotspot with the old Codec 2 copy removes it and gets `voice.js` the same
+  ways as before (handed over by the player, or from GitHub when the radio is quiet). The old
+  `tools/codec2-wasm` file stays on GitHub for hotspots with the 2026-12-15 firmware. Credits on the
+  License page and in `THIRD_PARTY_NOTICES.md`, licences next to the file in `tools/voice-wasm/dist`.
+- **P25 and NXDN: calls from a reflector no longer cut into pieces**: the network watchdog ("3 s
+  without a packet") compared the time from before reading the packets with the time stored while
+  reading them, which made it go off after almost every packet. A call from the reflector became a row
+  of short calls, with an end-of-call to the radio in between. The watchdog now runs before the packets
+  are read, as in the other modes. The same bug is in the Community Edition.
+- **All modes: calls from the radio no longer cut off by mistake**: the same timing mistake in the
+  part that feeds the modes their modem frames could end a call from the radio ("no EOT", "no
+  terminator") whenever reading the modem took into the next millisecond. The modes now get the time
+  after the modem was read.
 
 ## 2026-12-14
 
