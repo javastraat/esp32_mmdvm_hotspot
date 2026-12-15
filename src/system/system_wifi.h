@@ -74,5 +74,7 @@ enum WifiSwitchState : uint8_t { WIFI_SWITCH_IDLE, WIFI_SWITCH_REQUESTED, WIFI_S
 bool            wifiRequestSwitch(int slot);
 WifiSwitchState wifiSwitchState();
 void            wifiSwitchClear();   // back to idle after the result was reported
+// A try or switch is waiting or running: the screen leaves the Wi-Fi driver alone until it is done
+bool            wifiConnectBusy();
 
 #endif // SYSTEM_WIFI_H

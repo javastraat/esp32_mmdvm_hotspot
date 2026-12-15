@@ -1353,18 +1353,34 @@ static String wifiShownName(int slot) {
 }
 
 static uint8_t wifiScanRetries = 0;
+static bool wifiScanDeferred = false;        // asked for while a chosen network was being joined
 
+// A network chosen here (or by Improv) is being joined: no scan and no hold now, they would disturb
+// that connect from this task. The scan starts when the WiFi task is done (wifiPollScan).
 static void wifiStartScan() {
   memset(wifiRssi, 0, sizeof(wifiRssi));
-  wifiScanHold(15000);                       // no connection attempt while scanning: it aborts the scan
   wifiScanRetries = 0;
+  wifiScanDeferred = wifiConnectBusy();
+  if (wifiScanDeferred) { wifiScanning = true; return; }
+  wifiScanHold(15000);                       // no connection attempt while scanning: it aborts the scan
   wifiScanning = WiFi.scanNetworks(true /* async */, false) == WIFI_SCAN_RUNNING;
 }
 
 static bool wifiPollScan() {                 // true when results arrived
   if (!wifiScanning) return false;
+  if (wifiScanDeferred) {
+    if (wifiConnectBusy()) return false;
+    uint8_t retries = wifiScanRetries;
+    wifiStartScan();
+    wifiScanRetries = retries;
+    return false;
+  }
   int n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING) return false;
+  if (n < 0 && wifiConnectBusy()) {          // a chosen network stopped the scan: search again after it
+    wifiScanDeferred = true;
+    return false;
+  }
   if (n < 0 && wifiScanRetries < 2) {        // failed (a connection attempt got in the way): again
     wifiScanRetries++;
     wifiScanHold(15000);

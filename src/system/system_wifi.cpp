@@ -156,6 +156,20 @@ void wifiSwitchClear()
 
 static bool switchRequested() { return switchState.load() == WIFI_SWITCH_REQUESTED; }
 
+bool wifiConnectBusy()
+{
+  uint8_t t = tryState.load(), w = switchState.load();
+  return t == WIFI_TRY_REQUESTED || t == WIFI_TRY_BUSY || w == WIFI_SWITCH_REQUESTED || w == WIFI_SWITCH_BUSY;
+}
+
+// A network was chosen while a scan still runs (the TFT Wi-Fi page starts one when it opens): let it
+// finish before WiFi.begin(), so scan and connect never drive the Wi-Fi driver at the same time.
+static void waitForScan()
+{
+  for (int i = 0; i < 60 && WiFi.scanComplete() == WIFI_SCAN_RUNNING; i++)
+    vTaskDelay(pdMS_TO_TICKS(100));
+}
+
 /*
  * Add fallback DNS server (called after DHCP completes)
  */
@@ -251,6 +265,9 @@ bool wifiScanHeld() { return scanHoldUntil && (long)(scanHoldUntil - millis()) >
 void wifiScanHold(uint32_t ms)
 {
   if (!ms) { scanHoldUntil = 0; return; }
+  // A network chosen on the screen / Improv is being joined: that connect goes first, a hold would
+  // make it give up (tryConnectSlot) and a disconnect from this task would cut it off
+  if (wifiConnectBusy()) return;
   scanHoldUntil = (millis() + ms) | 1;
   // Not connected: a connection attempt may be running, and it would abort the scan
   if (WiFi.status() != WL_CONNECTED) WiFi.disconnect(false, false);
@@ -413,6 +430,7 @@ static void handleTryRequest()
   publishMqtt(mqttWifiTaskTopic.c_str(), "{\"event\":\"improv_connecting\",\"ssid\":\"" + ssid + "\"}");
   if (!softAPActive)
     WiFi.mode(WIFI_STA);
+  waitForScan();
   WiFi.disconnect();
   beginStation(ssid.c_str(), pass.c_str());
 
@@ -452,8 +470,19 @@ static void handleSwitchRequest()
   switchState.store(WIFI_SWITCH_BUSY);
   int slot = switchSlot;
   addLogMessage("[WiFi Task] Switching to slot " + String(slot) + " (TFT menu)");
+  waitForScan();
   bool ok = tryConnectSlot(slot);
-  if (ok) onWiFiConnected();
+  if (ok)
+  {
+    // From the setup AP (no saved network worked): close it the same way as a try does, before
+    // mDNS is started for the station - it still ran on the AP, and the mode change took it away
+    if (softAPActive)
+    {
+      stopSoftAP();
+      MDNS.end();
+    }
+    onWiFiConnected();
+  }
   else addLogMessage("[WiFi Task] Switch to slot " + String(slot) + " failed, keeping the old connection");
   switchState.store(ok ? WIFI_SWITCH_OK : WIFI_SWITCH_FAILED);
 }

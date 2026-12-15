@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-15
 
+- **TFT Wi-Fi screen: picking a saved network without Wi-Fi rebooted the hotspot**: a tester's
+  hotspot had no Wi-Fi ("DMR connecting", setup network MMDVM-Setup running); choosing a saved
+  network in the menu restarted it. Two things went wrong together. The screen's network search
+  and the connect to the chosen network used the Wi-Fi driver at the same time from two tasks
+  (the search could even disconnect in the middle of the connect). Now a chosen network goes
+  first: the connect waits for a running search to end, and a search asked for during the connect
+  starts after it. And when the switch came from the setup network, it was closed with mDNS still
+  running on it; it is now closed the same way as when a typed network connects (mDNS stopped,
+  then started again for the home network).
 - **Live View: "Listen on Hoseline" link**: when the hotspot is on BrandMeister and a DMR talkgroup
   is active, Live View shows a link that opens the BrandMeister Hoseline for that talkgroup, so you
   can listen in the browser. Only for talkgroups above 90 (Hoseline refuses the lower ones). A
