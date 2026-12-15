@@ -23,10 +23,18 @@
 
 String getLoginPageHTML() {
   extern String userCallsign;
+  extern String hotspotLocation;
+  // Which hotspot asks for the login: "PD2EMC - Mobile" (callsign + Location, as on Home but without the
+  // ESSID). The Location is public anyway (it also goes to the DMR network).
+  String station = userCallsign.length() ? userCallsign : String("ESP32 MMDVM Hotspot");
+  String loc = hotspotLocation;
+  loc.trim();
+  if (loc.length()) station += " - " + loc;
+  station = htmlEscape(station);
   HtmlOut html;
   html.reserve(4000);
   html = "<!DOCTYPE html><html><head><meta charset='UTF-8'>";
-  html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Login</title>";
+  html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Login - " + station + "</title>";
   html += getSharedStyles();
   html += "<style>";
   html += "body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:var(--bg-color)}";
@@ -35,7 +43,7 @@ String getLoginPageHTML() {
   html += "#login-error{color:#dc3545;font-size:0.9em;margin-bottom:10px;display:none;text-align:center}";
   html += "</style></head><body>";
   html += "<div class='modal-box login-box'>";
-  html += "<h4>&#128274; " + (userCallsign.length() ? userCallsign : String("ESP32 MMDVM Hotspot")) + "</h4>";
+  html += "<h4>&#128274; " + station + "</h4>";
   html += "<div id='login-error'></div>";
   html += "<input type='text' id='login-user' placeholder='Username' autocomplete='username' autocapitalize='off'>";
   html += "<input type='password' id='login-pass' placeholder='Password' autocomplete='current-password'>";
