@@ -1,0 +1,125 @@
+PD2EMC: CQ CQ CQ, this is Papa Delta Two Echo Mike Charlie, calling through my ESP32 MMDVM hotspot. Anybody around for a chat? Over.
+*pause*
+PD8JO: Papa Delta Two Echo Mike Charlie, this is Papa Delta Eight Juliet Oscar. Good afternoon! Loud and clear on your little ESP32 box. Over.
+*pause*
+PD2EMC: Good afternoon Juliet Oscar! Shall we do it properly today? A little podcast over the air, and tell everyone listening what this ESP32 MMDVM hotspot is and how it all started? Over.
+*pause*
+PD8JO: Let's do it. So for everyone who just tuned in: a hotspot connects your digital radio to the internet. Usually that's a Raspberry Pi with Pi-Star and a modem board on top. We do the same with one small ESP32 chip. Over.
+*pause*
+PD2EMC: That's right. No Raspberry Pi, no Linux, no SD card that wears out. The ESP32 talks to the same MMDVM modem board you know from Pi-Star, the JumboSPOT, and the firmware does the rest: the network, the modem, and a complete web interface. Over.
+*pause*
+PD8JO: And it all started quite small, didn't it? Over.
+*pause*
+PD2EMC: Very small. At the end of November last year it was an ESP32 on the bench, an MMDVM hat next to it, and six wires in between. The first goal was simple: get a DMR call from my radio to BrandMeister and back. When that worked, I was hooked. Over.
+*pause*
+PD8JO: I remember those first calls. And then you found better hardware. Over.
+*pause*
+PD2EMC: Yes, the ETH-Elite board. An ESP32-S3 with sixteen megabytes of flash, extra memory, real Ethernet and a micro SD slot. With a JumboSPOT on top and a tiny OLED screen it became a real hotspot. The SD card holds the whole DMR user database, so you see the name and country of every caller. Over.
+*pause*
+PD8JO: And that's still our reference board today. Over.
+*pause*
+PD2EMC: It is. But then something happened that we did not expect. M0FXB of HamTech made videos about ESP32 MMDVM hotspots, and it simply blew up. Suddenly hams everywhere wanted one. Over.
+*pause*
+PD8JO: The questions came in from all over the world. How do I build it, where do I buy it, which board do I need. Over.
+*pause*
+PD2EMC: And soon after that, ready-made devices with a nice colour screen showed up for sale, running our software. Nobody had asked us. And when owners pressed the update button, they got our OLED firmware, and their screen went dark. Over.
+*pause*
+PD8JO: Not the nicest part of the story. But we didn't leave those hams in the dark, did we? Over.
+*pause*
+PD2EMC: No, they are fellow hams. So we made a separate build for that colour screen, with the right knob, modem and screen pins, and a web flasher. You plug in the device, open the page in Chrome or Edge, and the firmware goes on. No tools needed. The door is still open for the maker to talk to us. Over.
+*pause*
+PD8JO: That web flasher turned out to be a gift for everyone. You can flash every board from the browser now. Over.
+*pause*
+PD2EMC: Exactly. And people build them themselves too. The ETH-Elite with a JumboSPOT, the LilyGO T-Display-S3 with its colour screen, and even a plain ESP32-S3 devkit with a modem board, the same kind of board M0FXB uses himself. Over.
+*pause*
+PD8JO: Let's talk about what it can do now, because the list got long. Over.
+*pause*
+PD2EMC: It did! DMR on BrandMeister, TGIF, FreeDMR and more, and XLX reflectors. Then D-Star, System Fusion, M17, NXDN and P25. And POCSAG paging with DAPNET. One voice mode at a time, and you switch without a reboot. Over.
+*pause*
+PD8JO: And it boots in seconds, not in a minute. That still makes me smile every time. Over.
+*pause*
+PD2EMC: The web pages are my favourite part. Live View shows a world map with the caller's country lit up and a little dot travelling from them to you. On the colour screen you see the same map, right on the hotspot. Over.
+*pause*
+PD8JO: And for DMR on BrandMeister there's a link right under the caller, that opens the BrandMeister Hoseline for that talkgroup. One click and you listen along. Over.
+*pause*
+PD2EMC: On the colour screen boards you don't even need the web page. Turn the knob, press, and you pick a mode, a talkgroup or a reflector right on the hotspot itself. Over.
+*pause*
+PD8JO: And updates are easy too. Over.
+*pause*
+PD2EMC: Very easy. The firmware page checks for a new version, and after you log in a banner tells you when there is one. One click and it updates itself. Stable for most people, beta for the brave. Over.
+*pause*
+PD8JO: And for the people who like to tinker, there's MQTT, so your hotspot can talk to your home automation, and WireGuard, so you can reach your hotspot safely from anywhere. Over.
+*pause*
+PD2EMC: And DMR got a lot of love too: text messages and GPS both ways, bit error rate and packet loss for every call, and a buffer that keeps the audio smooth when the internet hiccups. Over.
+*pause*
+PD8JO: And paging? Over.
+*pause*
+PD2EMC: POCSAG works too. Messages from DAPNET, or sent from the web page to a callsign, go out to your pager. And it waits politely until no voice call is on the air. Over.
+*pause*
+PD8JO: And now there's something new: you can listen in the browser. Over.
+*pause*
+PD2EMC: Yes, the web player. Press the speaker button at the top of the page and it plays the call that goes through your hotspot, right in your browser. M17 and P25 for now. In fact, what you hear right now went through that player. Over.
+*pause*
+PD8JO: For M17 it uses Codec 2 by David Rowe, and for P25 the IMBE decoder of the RadioFoundry project. Open source, and we credit them everywhere. Over.
+*pause*
+PD2EMC: That matters to us. If you use someone's work, you say thank you, in the code, on the license page, and here on the air. Thank you all. Over.
+*pause*
+PD8JO: And then there's my little baby, UniversalMesh. Over.
+*pause*
+PD2EMC: Tell them about it, it's your work. Over.
+*pause*
+PD8JO: UniversalMesh lets ESP32 boards talk to each other directly over the air, without a router and without the internet. One hotspot connected to the network can share DMR and paging messages with other hotspots in the neighbourhood. Every packet is signed, so nobody can fake one. Over.
+*pause*
+PD2EMC: And the hotspots on the mesh even know which DMR network the sender uses, so they show the BrandMeister talkgroup names too. I love that. Over.
+*pause*
+PD8JO: And now it's not just the two of us any more. Have you seen what's happening with the Community Edition? Over.
+*pause*
+PD2EMC: I have! Fernando from Brazil runs it. It's a fork of our firmware, and the nice thing is, it works both ways. D-Star, M17, NXDN and P25 came from his edition into ours, and System Fusion came in as his pull request. And a lot of our work went into his. Over.
+*pause*
+PD8JO: He even found a nasty crash after a network reconnect, fixed it, and we took that fix over too. Everyone gets the credit for their own work. That's how open source should go. Over.
+*pause*
+PD2EMC: Exactly. And it goes further: the Community Edition has open hardware now. Four board designs in KiCad, from a small pocket version to a big one, ready to order from a PCB maker. The first pocket boards are being ordered for testing. Over.
+*pause*
+PD8JO: So soon you can build your own hotspot from scratch: the board, the firmware, everything open. Over.
+*pause*
+PD2EMC: And the testers are the heroes of this project. People flash beta builds, send logs and screenshots, and tell us when something breaks. Without them we would never find half the bugs. Over.
+*pause*
+PD8JO: Speaking of bugs, we found a sneaky one just today, didn't we? Over.
+*pause*
+PD2EMC: We did! While testing the P25 player we saw calls from a reflector being cut into small pieces. A timer looked at the clock in the wrong order. Fixed now, for P25, NXDN and the radio side of every mode. That's the nice thing about building new things: you find old problems. Over.
+*pause*
+PD8JO: And the login page now shows which hotspot it is, callsign and location. Handy with a few on the bench. Over.
+*pause*
+PD2EMC: Small things, but they make it nicer every day. Over.
+*pause*
+PD8JO: Now, a word about the licence, because people ask. Over.
+*pause*
+PD2EMC: It's simple. The firmware is free for every licensed radio amateur. Build it, use it, share it with your club. Selling it in a product needs our written consent first. We made it for the hobby, not for someone else's shop. Over.
+*pause*
+PD8JO: And we're happy to talk with anyone who wants to do it the right way. Over.
+*pause*
+PD2EMC: Always. So, what's coming next? Over.
+*pause*
+PD8JO: You tell me, you never stop. Over.
+*pause*
+PD2EMC: Ha! The web player will learn more modes. D-Star and the wide mode of System Fusion are next. And for DMR we asked the maker of an open DMR voice codec for permission. If he says yes, you can listen to DMR in your browser too. Over.
+*pause*
+PD8JO: And a new radio is on its way to your shack, I heard. Over.
+*pause*
+PD2EMC: Yes, a DM-32. Then I can test D-Star, P25 and NXDN on the air with a real radio, not only through reflectors. Over.
+*pause*
+PD8JO: And setting up a new hotspot for the first time? Over.
+*pause*
+PD2EMC: It starts its own WiFi network. Connect with your phone, fill in your WiFi, callsign and DMR ID, and you're on the air in a few minutes. Over.
+*pause*
+PD8JO: Sounds like the next months won't be quiet either. Where can people find it all? Over.
+*pause*
+PD2EMC: Search for ESP32 MMDVM hotspot on GitHub, by javastraat. The web flasher is there, the hardware guide, the manual, and the changelog of everything we did. And if you have a question or an idea, open an issue. We read them all. Over.
+*pause*
+PD8JO: That's the idea. A cheap, open hotspot for every licensed ham, and a community around the world that keeps making it better. Over.
+*pause*
+PD2EMC: Well said, Juliet Oscar. Thanks to M0FXB for putting it on the map, to Fernando and the Community Edition, to everyone whose code we stand on, and to all the testers. Over.
+*pause*
+PD8JO: Thank you all from me too. I have to go and solder some more boards now. Thanks for the QSO, seventy-three, Papa Delta Eight Juliet Oscar, clear.
+*pause*
+PD2EMC: Seventy-three, and thanks to everyone who helps and tests. See you on the air, hi hi, I mean hear you on the air. Papa Delta Two Echo Mike Charlie, clear.
