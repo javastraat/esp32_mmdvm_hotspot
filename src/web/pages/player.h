@@ -147,6 +147,19 @@ function loadDecoder(){
   });
 }
 
+// The hotspot has no copy: hand it the file we loaded (gzipped by the browser), so next time it comes from
+// the hotspot. url comes from the browser cache. Quietly skipped when the browser cannot compress.
+function handOver(url){
+  if(typeof CompressionStream!=='function') return;
+  fetch(url).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){
+    return new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  }).then(function(gz){
+    var fd=new FormData(); fd.append('file',gz,'codec2.js.gz');
+    return fetch('/api/player/decoder?v='+encodeURIComponent(C2_VERSION),{method:'POST',body:fd});
+  }).then(function(r){ return r.text().then(function(t){ console.log('Decoder handed to the hotspot: '+t); }); })
+    .catch(function(){});
+}
+
 function c2For(codec){
   var mode=C2_MODE[codec]; if(mode===undefined) return 0;
   if(!c2State[codec]) c2State[codec]=c2._codec2_create(mode);
@@ -216,6 +229,12 @@ function plToggle(){
   loadDecoder().then(function(){
       plStatus('Listening'); if(!polling) poll();
       console.log('Codec 2 decoder from '+c2From);
+      // The hotspot has no copy (never had one, or /player was deleted): hand over the one we have,
+      // usually from the browser's own cache, so nothing comes from the internet. Not a test build.
+      if(c2From===C2_URLS[C2_URLS.length-1] || c2From===C2_URLS[C2_URLS.length-2]){
+        fetch('/api/player/decoder-status',{cache:'no-store'}).then(function(r){ return r.json(); })
+          .then(function(st){ if(!st.ready && st.room) handOver(c2From); }).catch(function(){});
+      }
     })
     .catch(function(){ plStop('Could not load the voice decoder (codec2.js): no internet, or it is not on GitHub yet'); });
 }

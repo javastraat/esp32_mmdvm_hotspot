@@ -33,6 +33,7 @@ static const size_t PD_MAX        = 1024 * 1024;        // never more than this 
 static volatile int state = 0;                          // 0 none, 1 downloading, 2 ready, 3 failed
 static volatile int lastHttp = 0;
 static volatile bool wantLoad = false;
+static bool forceLoad = false;                          // Server Lists "Refresh": download even with a copy
 static bool checked = false;                            // the version file was read since boot
 static bool ready = false;
 static uint32_t savedEpoch = 0;
@@ -45,6 +46,7 @@ static void checkCopy() {
   checked = true;
   checkedMs = millis();
   ready = false;
+  if (state == 2) state = 0;                            // was here: until found again, none
   if (!LittleFS.exists(PD_FILE) || !LittleFS.exists(PD_VER)) return;
   File v = LittleFS.open(PD_VER, "r");
   if (!v) return;
@@ -57,7 +59,11 @@ static void checkCopy() {
   else if (state == 2) state = 0;                       // a copy of another version: none (yet)
 }
 
-bool playerDecoderReady() { checkCopy(); return ready; }
+bool playerDecoderReady() {
+  if (ready && !LittleFS.exists(PD_FILE)) checked = false;   // deleted (file manager, format): look again
+  checkCopy();
+  return ready;
+}
 
 void playerDecoderRequest() {
   if (playerDecoderReady() || state == 1) return;
@@ -67,6 +73,7 @@ void playerDecoderRequest() {
 
 void playerDecoderRefresh() {
   dirGateClearWait(DIRL_PLAYER);
+  forceLoad = true;
   wantLoad = true;
 }
 
@@ -85,6 +92,28 @@ bool playerDecoderServe() {
   return true;
 }
 
+// PD_TMP is complete and checked: make it the copy
+static bool install(size_t bytes, const char *how) {
+  LittleFS.remove(PD_FILE);
+  if (!LittleFS.rename(PD_TMP, PD_FILE)) { LittleFS.remove(PD_TMP); return false; }
+  time_t now = time(nullptr);
+  savedEpoch = now > 1700000000 ? (uint32_t)now : 0;
+  File v = LittleFS.open(PD_VER, "w");
+  if (v) { v.print(PLAYER_DECODER_VERSION "\n" + String(savedEpoch) + "\n"); v.close(); }
+  addLogMessage("[Player] Decoder " PLAYER_DECODER_VERSION " saved in LittleFS (" + String(bytes / 1024) + " KB, " + how + ")");
+  if (!forceLoad) { wantLoad = false; dirGateCancel(DIRL_PLAYER); }   // a queued GitHub download is not needed now
+  checked = false;
+  checkCopy();
+  return true;
+}
+
+// Free LittleFS space for a new copy (the old copy counts as free: it is replaced)
+static size_t freeForCopy() {
+  size_t freeBytes = LittleFS.totalBytes() - LittleFS.usedBytes();
+  if (LittleFS.exists(PD_FILE)) { File o = LittleFS.open(PD_FILE, "r"); if (o) { freeBytes += o.size(); o.close(); } }
+  return freeBytes;
+}
+
 static bool download() {
   WiFiClientSecure client;
   client.setInsecure();                                 // public, read-only file of this project
@@ -101,8 +130,7 @@ static bool download() {
   }
   int total = http.getSize();
   size_t need = (total > 0 ? (size_t)total : PD_SIZE_GUESS) + PD_MARGIN;
-  size_t freeBytes = LittleFS.totalBytes() - LittleFS.usedBytes();
-  if (LittleFS.exists(PD_FILE)) { File o = LittleFS.open(PD_FILE, "r"); if (o) { freeBytes += o.size(); o.close(); } }
+  size_t freeBytes = freeForCopy();
   if (total > (int)PD_MAX || freeBytes < need) {
     http.end();
     addLogMessage("[Player] Not enough space in LittleFS for the decoder (" + String(freeBytes / 1024) + " KB free, " +
@@ -135,24 +163,78 @@ static bool download() {
     addLogMessage("[Player] Decoder download incomplete (" + String(got) + " bytes), the player uses GitHub");
     return false;
   }
-  LittleFS.remove(PD_FILE);
-  if (!LittleFS.rename(PD_TMP, PD_FILE)) { LittleFS.remove(PD_TMP); return false; }
-  time_t now = time(nullptr);
-  savedEpoch = now > 1700000000 ? (uint32_t)now : 0;
-  File v = LittleFS.open(PD_VER, "w");
-  if (v) { v.print(PLAYER_DECODER_VERSION "\n" + String(savedEpoch) + "\n"); v.close(); }
-  addLogMessage("[Player] Decoder " PLAYER_DECODER_VERSION " saved in LittleFS (" + String(got / 1024) + " KB)");
-  return true;
+  return install(got, "downloaded from GitHub");
 }
 
 void processPlayerDecoder() {
   if (!wantLoad) return;
   wantLoad = false;
+  if (playerDecoderReady() && !forceLoad) { dirGateCancel(DIRL_PLAYER); return; }   // a player handed its copy over
   if (!dirGateOpen(DIRL_PLAYER)) { wantLoad = true; return; }   // radio busy / low RAM: ask again later
+  forceLoad = false;
   state = 1;
   bool ok = download();
   dirGateDone(DIRL_PLAYER, ok);
   checked = false;
   checkCopy();
   if (!ready) state = 3;
+}
+
+// ---- The player hands over its copy ---------------------------------------------------------------
+// The player loaded the decoder from GitHub (the hotspot had none): it sends that file, gzipped by the
+// browser, as a form upload to /api/player/decoder?v=<version>. A plain upload over the LAN needs no TLS
+// and little RAM, so it is fine during a call (the GitHub download above waits for a quiet radio, which a
+// busy talkgroup may not give for hours). Checked like the download: this firmware's version, gzip,
+// at most 1 MB, LittleFS keeps 64 KB free. Login needed, like every /api/ route.
+static File upFile;
+static size_t upBytes = 0;
+static size_t upFree = 0;                               // free space at the start (the copy being written uses it)
+static bool upOk = false;
+static String upError;
+
+void playerDecoderUpload() {
+  HTTPUpload &up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    upBytes = 0;
+    upOk = true;
+    upError = "";
+    if (server.arg("v") != PLAYER_DECODER_VERSION) { upOk = false; upError = "other decoder version"; return; }
+    if (playerDecoderReady()) { upOk = false; upError = "already here"; return; }
+    upFree = freeForCopy();
+    if (upFree < PD_SIZE_GUESS + PD_MARGIN) { upOk = false; upError = "not enough space in LittleFS"; return; }
+    if (!LittleFS.exists(PD_DIR)) LittleFS.mkdir(PD_DIR);
+    upFile = LittleFS.open(PD_TMP, "w");
+    if (!upFile) { upOk = false; upError = "cannot write LittleFS"; }
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (!upOk) return;
+    if (upBytes == 0 && (up.currentSize < 2 || up.buf[0] != 0x1f || up.buf[1] != 0x8b)) { upOk = false; upError = "not gzip"; }
+    else if (upBytes + up.currentSize > PD_MAX || upBytes + up.currentSize + PD_MARGIN > upFree) { upOk = false; upError = "too big"; }
+    else if (upFile.write(up.buf, up.currentSize) != up.currentSize) { upOk = false; upError = "write error"; }
+    else upBytes += up.currentSize;
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (upFile) upFile.close();
+    if (up.status == UPLOAD_FILE_ABORTED) { upOk = false; upError = "upload aborted"; }
+    if (!upOk || upBytes == 0) LittleFS.remove(PD_TMP);
+  }
+}
+
+// GET /api/player/decoder-status: the player asks at every Play whether to hand over its copy
+// ({"ready":false,"room":true} = please send it). Not here: the GitHub download is queued as a backup.
+void playerDecoderStatus() {
+  bool ready = playerDecoderReady();
+  bool room = ready || freeForCopy() >= PD_SIZE_GUESS + PD_MARGIN;
+  if (!ready) playerDecoderRequest();
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", String("{\"ready\":") + (ready ? "true" : "false") + ",\"room\":" +
+              (room ? "true" : "false") + ",\"v\":\"" PLAYER_DECODER_VERSION "\"}");
+}
+
+void playerDecoderUploadDone() {
+  if (upOk && upBytes > 0 && install(upBytes, "from the player")) {
+    server.send(200, "text/plain", "OK");
+    return;
+  }
+  if (upError != "already here")
+    addLogMessage("[Player] Decoder from the player not kept: " + (upError.length() ? upError : String("empty")));
+  server.send(upError == "already here" ? 200 : 400, "text/plain", upError.length() ? upError : String("empty"));
 }

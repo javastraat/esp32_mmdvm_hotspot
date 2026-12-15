@@ -13,7 +13,10 @@
  *
  * The player (/player) first asks the hotspot for /player/codec2.js. When the hotspot has no copy yet (or
  * one of another version), it answers 404, the player takes the file from GitHub (jsDelivr) so the sound
- * starts at once, and the hotspot downloads its own copy in the background: through the list download
+ * starts at once, and then sends that file to the hotspot (a LAN upload, fine during a call). At every
+ * Play the player also asks /api/player/decoder-status and hands over the copy it has (often from its own
+ * cache) when the hotspot has none, e.g. after /player was deleted. As a backup
+ * the hotspot also downloads its own copy in the background: through the list download
  * gate (system_dirgate.h: only while the radio is quiet), gzipped (~156 KB), and only when LittleFS has
  * room for it with a margin. No room or no internet: the player keeps using GitHub.
  * The copy is served gzipped (the browser unpacks it), so it costs no RAM.
@@ -36,3 +39,7 @@ bool     playerDecoderServe();          // /player/codec2.js: sends the file, fa
 int      playerDecoderState();          // 0 none, 1 downloading, 2 ready, 3 failed
 uint32_t playerDecoderSavedEpoch();     // when the copy was downloaded (0 = unknown)
 int      playerDecoderHttpCode();
+// POST /api/player/decoder?v=<version> (form upload): the player hands over the copy it loaded from GitHub
+void     playerDecoderUpload();         // upload chunks
+void     playerDecoderUploadDone();     // the answer
+void     playerDecoderStatus();         // GET /api/player/decoder-status: {"ready":..,"room":..,"v":".."}

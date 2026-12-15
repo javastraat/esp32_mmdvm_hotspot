@@ -202,6 +202,10 @@ void dirGateClearWait(DirList l) {
   if (l < DIRL_COUNT) slots[l].fails = 0;
 }
 
+void dirGateCancel(DirList l) {
+  if (l < DIRL_COUNT) { slots[l].waiting = false; slots[l].waitLogged = false; }
+}
+
 DirGateInfo dirGateInfo(DirList l) {
   DirGateInfo i = {};
   if (l >= DIRL_COUNT) return i;

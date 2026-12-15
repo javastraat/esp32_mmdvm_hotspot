@@ -420,6 +420,8 @@ void webServerTask(void *parameter) {
     server.sendHeader("Cache-Control", "no-store");
     server.send(404, "text/plain", "Decoder not on this hotspot yet");
   });
+  server.on("/api/player/decoder", HTTP_POST, playerDecoderUploadDone, playerDecoderUpload);
+  server.on("/api/player/decoder-status", HTTP_GET, playerDecoderStatus);
   server.on("/api/voice", HTTP_GET, []() {
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", voiceTapJson((uint32_t)strtoul(server.arg("since").c_str(), nullptr, 10)));
