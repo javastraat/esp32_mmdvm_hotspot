@@ -62,7 +62,7 @@ ESP-NOW mesh networking library (v2, pinned to commit 0f2081c).
 
 ### Voice decoders for the web player — `tools/voice-wasm/dist/voice.js` (built by `tools/voice-wasm/build.sh`)
 
-The web player (`/player`) uses this file to turn M17 and P25 voice into sound in the browser. The hotspot
+The web player (`/player`) uses this file to turn M17, P25 and D-Star voice into sound in the browser. The hotspot
 keeps a copy in LittleFS, otherwise the browser loads it from this repository (via jsDelivr). It is not part of
 the firmware.
 
@@ -76,7 +76,10 @@ the firmware.
   - License: MIT (`tools/voice-wasm/dist/licenses/RADIOFOUNDRY-MIT.txt`)
   - Source: https://github.com/radiofoundry/radiofoundry (commit 59fa5a1, unchanged); our glue:
     `tools/voice-wasm/imbe_glue.c`
-- mbelib (part of the IMBE decoder: the dequantizer and its tables, ported to integers by RadioFoundry) —
+- D-Star decoder (2400 bit/s MBE) — RadioFoundry `core/mbe/mbe2400*` and `core/fec/golay.c`, same authors,
+  licence and commit, unchanged; our glue: `tools/voice-wasm/dstar_glue.c`
+- mbelib (part of the IMBE decoder: the dequantizer and its tables; and the codebooks of the D-Star decoder; ported
+  to integers by RadioFoundry) —
   Copyright (C) 2010 mbelib Author — ISC (`tools/voice-wasm/dist/licenses/MBELIB-ISC.txt`)
 - Built with Emscripten (MIT / University of Illinois NCSA); its runtime, musl libc (MIT), dlmalloc
   (public domain) and LLVM compiler-rt (Apache-2.0 with LLVM Exceptions) are inside the file

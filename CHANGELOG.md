@@ -56,6 +56,23 @@ for what's actually running, and the Firmware page for an update check.
   part that feeds the modes their modem frames could end a call from the radio ("no EOT", "no
   terminator") whenever reading the modem took into the next millisecond. The modes now get the time
   after the modem was read.
+- **Web player: D-Star too**: the player now also plays D-Star calls, from a reflector and from the
+  radio. The decoder is RadioFoundry's 2400 bit/s MBE decoder (MIT, codebooks from mbelib, ISC), all
+  credit to The RadioFoundry Authors; it is in the same `voice.js` (now 173 KB gzipped, 5 KB more).
+  Hotspots fetch the new file by themselves (decoder version "voice-2"). D-Star radios use DVSI's
+  chip; this is an open decoder for the same voice frames.
+- **D-Star: link to a reflector that is not in the list**: the D-Star page has an **Own host** field
+  next to **Link to**, for your own XLX or a test reflector. The name decides the protocol (XRF =
+  DExtra, DCS / XLX = DCS, standard ports). The host is saved with the reflector, so the hotspot links
+  it again after a restart; linking a reflector from the list or Unlink takes it away. Also in the API:
+  `/api/dstar-link` with `host`.
+- **Manual and README up to date for all voice modes**: the manual still said D-Star, P25 and NXDN
+  were "not implemented yet". It now has sections for the D-Star, P25 / NXDN and M17 pages (with
+  credit to Fernando's Community Edition), the TFT **Mode** menu lists all modes, and the README lists
+  the web player and its page.
+- **Test audio**: a podcast QSO of PD2EMC and PD8JO, cut into its overs for M17, P25 and D-Star
+  (`test-audio/`), and a small test reflector (`tools/test-reflector/qso_reflector.py`) that plays it to
+  a hotspot, so you can hear the web player, or your radio, without anyone on the air.
 
 ## 2026-12-14
 

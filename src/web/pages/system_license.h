@@ -154,10 +154,10 @@ String getSystemLicensePageHTML()
   html += "<li><strong>Codec 2</strong> (David Rowe and contributors, Perens LLC) &mdash; LGPL-2.1, with <strong>Kiss FFT</strong> "
           "(Mark Borgerding) &mdash; BSD-3-Clause: the M17 voice decoder of the web player. Source: ";
   html += "<a href='https://github.com/drowe67/codec2' target='_blank'>github.com/drowe67/codec2</a></li>";
-  html += "<li><strong>RadioFoundry</strong> IMBE decoder (The RadioFoundry Authors, maintainers N4NQV and KM4BA) &mdash; MIT, "
-          "with parts from <strong>mbelib</strong> (mbelib Author) &mdash; ISC: the P25 voice decoder of the web player. Source: ";
+  html += "<li><strong>RadioFoundry</strong> IMBE and 2400 bit/s MBE decoders (The RadioFoundry Authors, maintainers N4NQV and KM4BA) &mdash; MIT, "
+          "with parts from <strong>mbelib</strong> (mbelib Author) &mdash; ISC: the P25 and D-Star voice decoders of the web player. Source: ";
   html += "<a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a>. "
-          "Both decoders run in the browser, built with <strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, "
+          "All decoders run in the browser, built with <strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, "
           "dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0).</li>";
   html += "</ul>";
   html += "<p>Web pages also use: <strong>BrandMeister Hoseline</strong> (link to listen to a BrandMeister talkgroup) and the idea of "

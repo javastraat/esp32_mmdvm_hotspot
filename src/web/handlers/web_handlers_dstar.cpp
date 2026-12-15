@@ -98,7 +98,10 @@ void registerDstarRoutes() {
     String name = server.arg("name");
     char mod = argModule("module", 0);
     if (!mod) { server.send(400, "text/plain", "ERROR: module A-Z"); return; }
-    if (!dstarRequestLink(name.c_str(), mod)) { server.send(400, "text/plain", "ERROR: reflector name (XLX123, DCS001, XRF012)"); return; }
+    String host = server.arg("host");               // optional: own host, for a reflector not in the list (saved)
+    host.trim();
+    if (host.length() > 39) { server.send(400, "text/plain", "ERROR: host too long"); return; }
+    if (!dstarRequestLink(name.c_str(), mod, host.c_str())) { server.send(400, "text/plain", "ERROR: reflector name (XLX123, DCS001, XRF012)"); return; }
     String n = name;
     n.toUpperCase();
     server.send(200, "text/plain", "Linking to " + n + " " + mod);

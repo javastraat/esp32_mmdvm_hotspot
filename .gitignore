@@ -56,3 +56,6 @@ todo.md
 include/version.h.bak
 # Build time stamp, written before each build (src/system/build_info.h)
 src/system/build_stamp.h
+
+# Python cache
+__pycache__/

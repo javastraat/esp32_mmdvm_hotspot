@@ -66,6 +66,8 @@ String getModeDstarPageHTML()
 <div class='card'>
 <h3>Reflector</h3>
 <div class='metric'><span class='metric-label'>Link to:</span><input id='d-name' type='text' maxlength='6' placeholder='XLX123' style='width:7em'> <select id='d-mod'></select> <button class='btn btn-success' type='button' style='padding:2px 10px' onclick='dsLinkTyped()'>Link</button></div>
+<div class='metric'><span class='metric-label'>Own host (optional):</span><input id='d-host' type='text' maxlength='39' placeholder='IP or host name' style='width:12em'></div>
+<p style='font-size:0.85em;opacity:0.8;margin-top:0;'>For a reflector that is not in the list (your own XLX, a test reflector): its name (XRF = DExtra, DCS / XLX = DCS, standard ports) and its host. Saved with the reflector. Leave the host empty to use the list.</p>
 <div class='metric'><input id='d-q' type='text' placeholder='Search name or host' style='width:100%' oninput='dsFilter()'></div>
 <div class='metric'><span class='metric-label'>Type:</span><select id='d-proto' onchange='dsFilter()'><option value='*'>All</option><option value='DCS'>DCS / XLX</option><option value='DExtra'>XRF (DExtra)</option></select></div>
 <div class='metric'><span class='metric-label'>Favourites only:</span><label class='switch'><input type='checkbox' id='d-favonly' onchange='dsFilter()'><span class='slider'></span></label></div>
@@ -101,8 +103,8 @@ function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'applic
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function dsMod(){return document.getElementById('d-mod').value;}
 function dsUnlink(){post('/api/dstar-unlink').then(function(){setTimeout(dsStatus,800);});}
-function dsLink(n){post('/api/dstar-link','name='+encodeURIComponent(n)+'&module='+dsMod()).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(dsStatus,1500);});}
-function dsLinkTyped(){var n=document.getElementById('d-name').value.trim();if(!n){showAlert('Enter a reflector name, e.g. XLX123');return;}dsLink(n);}
+function dsLink(n,host){post('/api/dstar-link','name='+encodeURIComponent(n)+'&module='+dsMod()+(host?'&host='+encodeURIComponent(host):'')).then(function(r){return r.text();}).then(function(t){showAlert(t);setTimeout(dsStatus,1500);});}
+function dsLinkTyped(){var n=document.getElementById('d-name').value.trim();if(!n){showAlert('Enter a reflector name, e.g. XLX123');return;}dsLink(n,document.getElementById('d-host').value.trim());}
 function dsFav(n,el){post('/api/dstar-fav','name='+n+'&module='+dsMod()).then(function(r){return r.json();}).then(function(j){
   var k=n+dsMod(),i=dFavs.indexOf(k);if(j.fav&&i<0)dFavs.push(k);if(!j.fav&&i>=0)dFavs.splice(i,1);dsFilter();});}
 function isFav(n){for(var i=0;i<dFavs.length;i++)if(dFavs[i].slice(0,6)===n)return dFavs[i].slice(6);return '';}
@@ -127,9 +129,11 @@ function dsLoadList(off){
     if(j.next>0)dsLoadList(j.next);else st.textContent='';
   }).catch(function(){setTimeout(function(){dsLoadList(off);},5000);});
 }
+var dsHostSet=false;           // fill the own host fields once, from the saved link
 function dsStatus(){
   fetch('/api/dstar-status').then(function(r){return r.json();}).then(function(d){
-    document.getElementById('d-refl').textContent=d.reflector?d.reflector+' '+d.reflector_module+(d.protocol?' ('+d.protocol+')':''):'-';
+    document.getElementById('d-refl').textContent=d.reflector?d.reflector+' '+d.reflector_module+(d.protocol?' ('+d.protocol+')':'')+(d.own_host?' at '+d.own_host+' (own host)':''):'-';
+    if(!dsHostSet){dsHostSet=true;if(d.own_host){document.getElementById('d-host').value=d.own_host;document.getElementById('d-name').value=d.reflector;}}
     document.getElementById('d-state').textContent=d.state;
     var cs=(d.callsign+'       ').slice(0,7);
     document.getElementById('d-rpt1').textContent=d.callsign?cs+d.module:'-';

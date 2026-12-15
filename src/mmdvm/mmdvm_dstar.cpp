@@ -36,6 +36,7 @@
 #include "src/system/system_dstardir.h"
 #include "src/system/system_ysfdir.h"           // radioid.net name lookup by callsign (shared with YSF)
 #include "src/system/system_eth.h"
+#include "src/system/voice_tap.h"
 #include "src/services/service_mqtt.h"
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -52,7 +53,7 @@ static const uint8_t CMD_DSTAR_DATA = 0x11;
 static const uint8_t CMD_DSTAR_LOST = 0x12;
 static const uint8_t CMD_DSTAR_EOT = 0x13;
 
-DStarSettings dstarSettings = {'B', "INFO", "", 'C', 0, true, true};
+DStarSettings dstarSettings = {'B', "INFO", "", 'C', "", 0, true, true};
 char dstarFavorites[DSTAR_MAX_FAVORITES][8];
 int dstarFavoriteCount = 0;
 DStarStats dstarStats;
@@ -103,6 +104,7 @@ void dstarLoadSettings() {
   if (dstarNormaliseReflector(r.c_str(), n)) strlcpy(dstarSettings.reflName, n, sizeof(dstarSettings.reflName));
   else dstarSettings.reflName[0] = 0;
   dstarSettings.reflModule = upperLetter(p.getUChar("rmod", 'C'), 'C');
+  strlcpy(dstarSettings.host, p.getString("host", "").c_str(), sizeof(dstarSettings.host));
   dstarSettings.txLevel = p.getUChar("txl", 0);
   dstarSettings.autoLink = p.getBool("autolink", true);
   dstarSettings.replies = p.getBool("replies", true);
@@ -117,6 +119,7 @@ void dstarSaveSettings() {
   p.putString("suffix", dstarSettings.suffix);
   p.putString("refl", dstarSettings.reflName);
   p.putUChar("rmod", (uint8_t)dstarSettings.reflModule);
+  p.putString("host", dstarSettings.host);
   p.putUChar("txl", dstarSettings.txLevel);
   p.putBool("autolink", dstarSettings.autoLink);
   p.putBool("replies", dstarSettings.replies);
@@ -158,8 +161,9 @@ static portMUX_TYPE reqMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool reqLink = false, reqUnlink = false;
 static char reqName[7];
 static char reqModule = 0;
+static char reqHost[40];
 
-bool dstarRequestLink(const char *name, char module) {
+bool dstarRequestLink(const char *name, char module, const char *host) {
   char n[7];
   if (!dstarNormaliseReflector(name, n)) return false;
   module = upperLetter(module, 0);
@@ -167,6 +171,7 @@ bool dstarRequestLink(const char *name, char module) {
   portENTER_CRITICAL(&reqMux);
   memcpy(reqName, n, 7);
   reqModule = module;
+  strlcpy(reqHost, host ? host : "", sizeof(reqHost));
   reqUnlink = false;
   reqLink = true;
   portEXIT_CRITICAL(&reqMux);
@@ -674,6 +679,7 @@ static void onRfData(const uint8_t *data, uint8_t len) {
     if (echoBuf) memcpy(echoBuf + echoFrames++ * DSTAR_FRAME_LEN, data, DSTAR_FRAME_LEN);
   }
   sendRfFrameToNet(data, false);
+  voiceTapDstar(data);                             // web player (/player)
   rfFrames++;
   if (rfFrames % 25 == 0) {
     String cmd = urLabel(rfCmd);
@@ -744,6 +750,7 @@ static void netFrame(const DStarNetFrame &f) {
   memcpy(fr, f.frame, DSTAR_FRAME_LEN);
   if (f.seq == 0) memcpy(fr + DSTAR_AMBE_LEN, DSTAR_SYNC, 3);   // regenerate the sync, as MMDVMHost does
   enqueueCmd(CMD_DSTAR_DATA, fr, DSTAR_FRAME_LEN);
+  voiceTapDstar(fr);                               // web player (/player)
   if (netText.add(f.seq, f.frame + DSTAR_AMBE_LEN)) setShownText(netText.text);
   netLastSeq = f.seq;
   netExpect = (f.seq + 1) % 21;
@@ -839,6 +846,7 @@ static void handleRequests() {
     reqUnlink = false;
     dropLink(true);
     dstarSettings.reflName[0] = 0;
+    dstarSettings.host[0] = 0;
     dstarSaveSettings();
   }
   if (reqLink) {
@@ -847,12 +855,13 @@ static void handleRequests() {
     char name[7];
     memcpy(name, reqName, 7);
     char mod = reqModule;
+    strlcpy(dstarSettings.host, reqHost, sizeof(dstarSettings.host));
     portEXIT_CRITICAL(&reqMux);
     dropLink(true);
     memcpy(dstarSettings.reflName, name, 7);
     dstarSettings.reflModule = mod;
     dstarSaveSettings();
-    addLogMessage(String("[D-Star] Linking to ") + name + " " + mod);
+    addLogMessage(String("[D-Star] Linking to ") + name + " " + mod + (dstarSettings.host[0] ? String(" at ") + dstarSettings.host : String("")));
     startLink();
   }
 }
@@ -865,7 +874,15 @@ static void linkLoop(unsigned long now) {
       if (!netUp()) { linkState = DSL_WAIT_NET; break; }
       if (lastTryMs && now - lastTryMs < (linkState == DSL_WAIT_LIST ? 2000UL : 30000UL)) break;
       lastTryMs = now;
-      const DStarReflector *r = dstarDirFind(dstarSettings.reflName);
+      DStarReflector own;                          // own host saved with the reflector: no list needed
+      const DStarReflector *r = nullptr;
+      if (dstarSettings.host[0]) {
+        memcpy(own.name, dstarSettings.reflName, 7);
+        own.name[7] = 0;
+        strlcpy(own.host, dstarSettings.host, sizeof(own.host));
+        own.proto = proto;
+        r = &own;
+      } else r = dstarDirFind(dstarSettings.reflName);
       if (!r) {
         DStarDirState st = dstarDirState();
         if (st == DSD_READY) { linkState = DSL_NOT_FOUND; addLogMessage(String("[D-Star] ") + dstarSettings.reflName + " is not in the reflector list"); break; }
@@ -998,7 +1015,7 @@ String dstarStatusJson() {
   DStarProto p = dstarReflectorProto(dstarSettings.reflName);
   String j = "{\"reflector\":\"" + jsonEsc(dstarSettings.reflName) + "\",\"reflector_module\":\"" + rmod +
              "\",\"protocol\":\"" + (dstarSettings.reflName[0] ? dstarProtoName(linkState == DSL_LINKED ? proto : p) : "") +
-             "\",\"host\":\"" + jsonEsc(reflHost) + "\",\"state\":\"" + dstarLinkStateName(linkState) +
+             "\",\"host\":\"" + jsonEsc(reflHost) + "\",\"own_host\":\"" + jsonEsc(dstarSettings.host) + "\",\"state\":\"" + dstarLinkStateName(linkState) +
              "\",\"linked\":" + (dstarLinked() ? "true" : "false") + ",\"callsign\":\"" + jsonEsc(myCall) +
              "\",\"module\":\"" + mod + "\",\"rf\":" + (rfActive ? "true" : "false") +
              ",\"net\":" + (netActive ? "true" : "false") + ",\"text\":\"" + jsonEsc(dstarCallText().c_str()) +

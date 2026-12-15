@@ -23,11 +23,17 @@ its own license. Their copyright notices must be kept with every copy.
 - Source: https://github.com/radiofoundry/radiofoundry, `core/mbe/` (commit 59fa5a156ec6c90590c719e1ed4d9cff326d6f4b),
   unchanged; our own glue is [`../imbe_glue.c`](../imbe_glue.c)
 
-## mbelib — part of the IMBE decoder
+## D-Star decoder — the 2400 bit/s MBE codec (RadioFoundry `core/mbe/mbe2400*`, `core/fec/golay.c`)
+
+- Copyright (c) 2026 The RadioFoundry Authors, as above
+- License: MIT, full text in [`licenses/RADIOFOUNDRY-MIT.txt`](licenses/RADIOFOUNDRY-MIT.txt)
+- Source: the same commit, unchanged; our own glue is [`../dstar_glue.c`](../dstar_glue.c)
+
+## mbelib — part of the IMBE and D-Star decoders
 
 - Copyright (C) 2010 mbelib Author
 - The dequantizer of the full-rate voice decoder and its tables come from mbelib 1.3.0, ported to integers by
-  RadioFoundry (`imbe_dec.c`, `imbe_tab.c`)
+  RadioFoundry (`imbe_dec.c`, `imbe_tab.c`); the D-Star decoder's codebooks too (`mbe2400_tab.c`)
 - License: ISC, full text in [`licenses/MBELIB-ISC.txt`](licenses/MBELIB-ISC.txt)
 
 ## Emscripten — the compiler that turned the decoders into WebAssembly (@EMVER@)

@@ -34,6 +34,7 @@ struct DStarSettings {
   char    suffix[5];                 // MY suffix of the hotspot's own replies on the radio ("" = none)
   char    reflName[7];               // "DCS001", "XLX123", "XRF012"; "" = none
   char    reflModule;                // 'A'..'Z'
+  char    host[40];                  // own host for reflName (not in the list: test or private reflector); "" = list
   uint8_t txLevel;                   // 0 = the global TX level of Modem Settings
   bool    autoLink;                  // link the saved reflector when D-Star becomes active
   bool    replies;                   // answer UR commands with a short transmission (text on the radio)
@@ -51,7 +52,8 @@ bool dstarToggleFavorite(const char *name, char module);   // returns true when 
 
 // ---- Requests (any task; the core task carries them out) ----
 // Link a reflector + module and save it as the one to use. False when the name is not a reflector name.
-bool dstarRequestLink(const char *name, char module);
+// host: own host (saved with the reflector), nullptr or "" = take it from the reflector list
+bool dstarRequestLink(const char *name, char module, const char *host = nullptr);
 void dstarRequestUnlink();           // unlink and forget the reflector
 
 // ---- State ----

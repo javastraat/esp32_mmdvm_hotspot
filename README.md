@@ -32,7 +32,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **M17** | ✅ New | M17 reflectors, from fernandofatech's Community Edition fork |
 | **NXDN** | ✅ New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
 | **P25** | ✅ New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
-| **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
+| **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
 
 One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
@@ -54,7 +54,9 @@ One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN or P25), switche
 - YSF (System Fusion) reflectors: public list with search, by country and favourites (web and TFT menu), relink after a network problem
 - FCS rooms in YSF mode (the other Fusion network): room list with search and favourites on the web page
 - M17, NXDN and P25 reflectors, each with a public list, search and favourites on its web page
-- D-Star: DCS, XRF (DExtra) and XLX reflectors with a reflector list, UR commands (link / unlink from the radio) and an echo test
+- D-Star: DCS, XRF (DExtra) and XLX reflectors with a reflector list or your own host, UR commands (link / unlink from the radio) and an echo test
+- **Web player**: listen to the current M17, P25 or D-Star call in the browser (🔊 button in the top bar); the hotspot hands over the coded voice, the browser decodes it (Codec 2, and RadioFoundry's IMBE and D-Star decoders). Encrypted P25 calls stay silent. For DMR on BrandMeister, Live View links to BrandMeister Hoseline
+- Test reflector and test audio (`tools/test-reflector`, `test-audio`): play a recorded QSO to a hotspot over M17, P25 or D-Star, to hear the web player or your radio without anyone on the air
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client; POCSAG and DAPNET switch on and off without a reboot, and a page waits until the other modes are quiet
 - HamPager: send paging messages to a callsign from the web page
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
@@ -212,10 +214,11 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | Page | URL | Description |
 |------|-----|-------------|
 | Home | `/` | On Air, last 15 calls, modes and services, live display, first-time setup |
-| Live View | `/live` | World map with the caller, distance and recent callers, full-screen |
+| Live View | `/live` | World map with the caller, distance and recent callers, full-screen, Hoseline link (BrandMeister) |
+| Web player | `/player` | Plays the current M17, P25 or D-Star call in the browser (🔊 button in the top bar) |
 | Setup Wizard | `/setup` | Step-by-step first setup |
 | DMR | `/mode-dmr` | Network (BrandMeister and others) and hotspot password, talkgroups, BrandMeister talkgroup list, XLX reflector, test transmission, mode bar |
-| D-Star | `/mode-dstar` | Reflector (DCS / XRF / XLX) and module, reflector list, mode bar |
+| D-Star | `/mode-dstar` | Reflector (DCS / XRF / XLX) and module, reflector list, own host, mode bar |
 | YSF / C4FM | `/mode-ysf` | YSF reflectors and FCS rooms, public lists with search and favourites, mode bar |
 | M17 | `/mode-m17` | M17 reflector and module, public list with search and favourites, mode bar |
 | NXDN | `/mode-nxdn` | NXDN reflector (= talkgroup), public list, mode bar |
@@ -356,7 +359,7 @@ Every `#include` uses a path from the repository root (for example `"src/system/
 - **Keep the credits:** PD2EMC & PD8JO must stay credited, and modified versions are shared under the same license, with source.
 - **No commercial use without our written consent.** This includes selling the software, and selling hotspots or other hardware with it installed, by any manufacturer, seller or distributor, in any country or marketplace.
 
-Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard, the Codec 2 and IMBE voice decoders of the web player and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Full terms: [LICENSE](LICENSE). Third-party components (MMDVM modem firmware, WireGuard, the Codec 2, IMBE and D-Star voice decoders of the web player and others) keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 For commercial licensing, contact the authors.
 

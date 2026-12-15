@@ -4,8 +4,8 @@
 #
 #   - Codec 2 (M17): (c) David Rowe and contributors, LGPL-2.1 - https://github.com/drowe67/codec2
 #     Only the speech codec is built (no FreeDV modems).
-#   - IMBE (P25): RadioFoundry core/mbe, (c) The RadioFoundry Authors, MIT, with parts from mbelib (ISC)
-#     https://github.com/radiofoundry/radiofoundry
+#   - IMBE (P25) and the 2400 bit/s MBE codec (D-Star): RadioFoundry core/mbe + core/fec/golay.c,
+#     (c) The RadioFoundry Authors, MIT, with parts from mbelib (ISC) - https://github.com/radiofoundry/radiofoundry
 #
 # The player loads dist/voice.js from the hotspot (LittleFS), else from this repository (jsDelivr).
 # It is not part of the firmware. (tools/codec2-wasm/ is the older Codec 2-only file, kept for
@@ -46,13 +46,16 @@ emcc -O3 -DNDEBUG -I"$S" -I"$N" -I"$N/codec2" -c \
   "$N/src/codebook.c" "$N/src/codebookd.c" "$N/src/codebookjmv.c" "$N/src/codebookge.c" \
   "$N/src/codebooknewamp1.c" "$N/src/codebooknewamp1_energy.c"
 mv ./*.o "$WORK/o/"
-emcc -O3 -DNDEBUG -I"$M" -I"$WORK/rf/core" -c \
-  "$HERE/imbe_glue.c" "$M/imbe_dec.c" "$M/imbe_tab.c" "$M/mbe_synth.c" "$M/mbe_tab.c" "$M/mbe_dsp.c" "$M/mbe_q.c"
-for f in imbe_glue imbe_dec imbe_tab mbe_synth mbe_tab mbe_dsp mbe_q; do mv "$f.o" "$WORK/o/rf_$f.o"; done
+# CONFIG_MBE2400=1: the synthesis options the 2400 front end sets (IMBE does not set them, so P25 plays as before)
+emcc -O3 -DNDEBUG -DCONFIG_MBE2400=1 -I"$M" -I"$WORK/rf/core" -c \
+  "$HERE/imbe_glue.c" "$M/imbe_dec.c" "$M/imbe_tab.c" "$M/mbe_synth.c" "$M/mbe_tab.c" "$M/mbe_dsp.c" "$M/mbe_q.c" \
+  "$HERE/dstar_glue.c" "$M/mbe2400.c" "$M/mbe2400_frame.c" "$M/mbe2400_tab.c" "$WORK/rf/core/fec/golay.c"
+for f in imbe_glue imbe_dec imbe_tab mbe_synth mbe_tab mbe_dsp mbe_q dstar_glue mbe2400 mbe2400_frame mbe2400_tab golay; do
+  mv "$f.o" "$WORK/o/rf_$f.o"; done
 emcc -O3 "$WORK"/o/*.o \
   -sMODULARIZE=1 -sEXPORT_NAME=VoiceModule -sSINGLE_FILE=1 -sENVIRONMENT=web \
   -sALLOW_MEMORY_GROWTH=0 -sINITIAL_MEMORY=4194304 -sFILESYSTEM=0 \
-  -sEXPORTED_FUNCTIONS='["_codec2_create","_codec2_destroy","_codec2_decode","_codec2_samples_per_frame","_codec2_bytes_per_frame","_malloc","_free","_imbe_reset","_imbe_in","_imbe_out","_imbe_samples","_imbe_decode"]' \
+  -sEXPORTED_FUNCTIONS='["_codec2_create","_codec2_destroy","_codec2_decode","_codec2_samples_per_frame","_codec2_bytes_per_frame","_malloc","_free","_imbe_reset","_imbe_in","_imbe_out","_imbe_samples","_imbe_decode","_dstar_reset","_dstar_in","_dstar_out","_dstar_decode"]' \
   -sEXPORTED_RUNTIME_METHODS='["HEAPU8","HEAP16"]' \
   -o "$HERE/dist/voice.js"
 
@@ -60,7 +63,7 @@ emcc -O3 "$WORK"/o/*.o \
 { printf '/* Voice decoders of the ESP32 MMDVM Hotspot web player, compiled to WebAssembly with Emscripten.\n'
   printf ' * Codec 2 %s (M17): (C) David Rowe and contributors, (C) Perens LLC - GNU LGPL 2.1 - https://github.com/drowe67/codec2\n' "$CODEC2_TAG"
   printf ' * Kiss FFT: (C) 2003-2010 Mark Borgerding - BSD-3-Clause\n'
-  printf ' * IMBE decoder (P25): RadioFoundry core/mbe, (C) 2026 The RadioFoundry Authors - MIT - https://github.com/radiofoundry/radiofoundry\n'
+  printf ' * IMBE decoder (P25) and 2400 bit/s MBE decoder (D-Star): RadioFoundry core/mbe, (C) 2026 The RadioFoundry Authors - MIT - https://github.com/radiofoundry/radiofoundry\n'
   printf ' *   with parts from mbelib, (C) 2010 mbelib Author - ISC\n'
   printf ' * Emscripten runtime (MIT/NCSA), musl libc (MIT), dlmalloc (public domain), LLVM compiler-rt (Apache-2.0 WITH LLVM-exception)\n'
   printf ' * Licences and source: NOTICE.md next to this file, https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/tools/voice-wasm */\n'

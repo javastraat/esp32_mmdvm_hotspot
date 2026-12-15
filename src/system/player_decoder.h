@@ -17,12 +17,12 @@
  * Play the player also asks /api/player/decoder-status and hands over the copy it has (often from its own
  * cache) when the hotspot has none, e.g. after /player was deleted. As a backup
  * the hotspot also downloads its own copy in the background: through the list download
- * gate (system_dirgate.h: only while the radio is quiet), gzipped (~164 KB), and only when LittleFS has
+ * gate (system_dirgate.h: only while the radio is quiet), gzipped (~170 KB), and only when LittleFS has
  * room for it with a margin. No room or no internet: the player keeps using GitHub.
  * The copy is served gzipped (the browser unpacks it), so it costs no RAM.
  *
  * Third-party: Codec 2 (David Rowe and contributors, LGPL-2.1), Kiss FFT (Mark Borgerding, BSD-3-Clause),
- * RadioFoundry's IMBE decoder (The RadioFoundry Authors, MIT; parts from mbelib, ISC), Emscripten runtime -
+ * RadioFoundry's IMBE and D-Star decoders (The RadioFoundry Authors, MIT; parts from mbelib, ISC), Emscripten runtime -
  * see tools/voice-wasm/dist/NOTICE.md and THIRD_PARTY_NOTICES.md.
  */
 #pragma once
@@ -30,7 +30,7 @@
 
 // The decoder that belongs to this firmware. Raise it when tools/voice-wasm/dist/ is rebuilt: every
 // hotspot then fetches the new file the next time someone opens the player.
-#define PLAYER_DECODER_VERSION "voice-1"
+#define PLAYER_DECODER_VERSION "voice-2"
 
 bool     playerDecoderReady();          // the right version is in LittleFS
 void     playerDecoderRequest();        // the player asked: download when missing or outdated

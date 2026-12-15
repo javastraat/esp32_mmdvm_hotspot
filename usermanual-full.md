@@ -15,7 +15,7 @@ This manual provides a complete guide to every feature, page, card, and configur
 8. System Status Page (Detailed)
 9. System Files Page (Detailed)
 10. Serial Monitor Page (Detailed)
-11. Mode Pages (DMR, POCSAG, DAPNET, P25, D-Star, YSF, NXDN) (Detailed)
+11. Mode Pages (DMR, YSF, D-Star, P25, NXDN, M17, POCSAG, DAPNET) (Detailed)
 12. Service Pages (WiFi, Firmware, Admin, MQTT, WireGuard, SD Card) (Detailed)
 13. TFT Boards: Screen and Knob
 14. Configuration & Setup
@@ -306,7 +306,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **M17** (Codec 2, both voice types) and **P25** (IMBE). Other modes follow later.
+- **Modes:** **M17** (Codec 2, both voice types), **P25** (IMBE) and **D-Star**. Other modes follow later.
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent** (P25): the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through.
 - The card shows the caller, flag, name, city and mode/talkgroup (the same data as Live View), with **ON AIR** while a call is on.
@@ -320,15 +320,15 @@ Use this card to troubleshoot service connectivity and automate system events.
 - The sound is about half a second behind the call: the player keeps a small cushion against WiFi hiccups.
 - It plays only the current call of the active mode on this hotspot. It is not a scanner for a whole network.
 - While no player is open, the hotspot does nothing extra. When a player asks, the hotspot keeps the last voice frames for it in PSRAM (up to 20 KB, about 10 s of P25), only while a player keeps asking.
-- **The voice decoder** (`voice.js`, about 168 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
+- **The voice decoder** (`voice.js`, about 173 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
   - The browser loads it from GitHub and hands its copy over to the hotspot (needs internet on the computer, works even during a busy call).
   - The hotspot downloads it from GitHub itself when the radio is quiet. It is listed on the **Server Lists** page as **Web player decoder**, with a Refresh button.
   If you delete the `/player` folder, it comes back the next time someone presses Play. With no room in LittleFS, the player keeps loading the decoder from GitHub.
-- **No sound?** Check that the mode is M17 or P25 (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
+- **No sound?** Check that the mode is M17, P25 or D-Star (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
 
 **Thanks:**
 - **Codec 2** (M17 voice) by David Rowe and the Codec 2 contributors (LGPL-2.1), with Kiss FFT by Mark Borgerding.
-- **RadioFoundry**'s IMBE decoder (P25 voice) by The RadioFoundry Authors, maintainers Spencer Fowler N4NQV and Alan Barrow KM4BA (MIT), with parts from **mbelib** (ISC).
+- **RadioFoundry**'s IMBE decoder (P25 voice) and 2400 bit/s decoder (D-Star voice) by The RadioFoundry Authors, maintainers Spencer Fowler N4NQV and Alan Barrow KM4BA (MIT), with parts from **mbelib** (ISC).
 - The **M17 Project**'s M17Web listener, for the idea of decoding the voice in the browser.
 - All licences and notices: the **License** page and `THIRD_PARTY_NOTICES.md` in the project repository.
 
@@ -969,7 +969,7 @@ You change UART wiring; update RX/TX pins and use Reconnect to restore logging.
 
 ---
 
-## 11. Mode Pages (DMR, POCSAG, DAPNET, P25, D-Star, YSF, NXDN) (Detailed)
+## 11. Mode Pages (DMR, YSF, D-Star, P25, NXDN, M17, POCSAG, DAPNET) (Detailed)
 
 ### Mode Pages Overview
 Each Mode Page is dedicated to a specific digital voice or paging mode. Use them to:
@@ -1084,8 +1084,8 @@ You change DMR frequency; update the field and click Save to apply.
 
 ---
 
-#### One voice mode at a time (DMR or YSF)
-The hotspot runs **one voice mode at a time**: DMR (default) or YSF (System Fusion). Switch on the Home page mode selector, the YSF page, or on TFT boards the knob menu (**Mode**). Switching needs no reboot: the old mode leaves its network and the new one connects; DMR reconnects as soon as you switch back. D-Star, P25 and NXDN are not implemented yet. (Multi-mode core and YSF: pull request #12 from Fernando.)
+#### One voice mode at a time
+The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (System Fusion), **D-Star**, **P25**, **NXDN** or **M17**. Switch on the Home page mode selector, on the mode's own page (**Make active**), or on TFT boards in the knob menu (**Mode**). Switching needs no reboot: the old mode leaves its network and the new one connects; DMR reconnects as soon as you switch back, and YSF, D-Star, P25, NXDN and M17 link their saved reflector or talkgroup when they become active (setting **Link the saved … at start**). (Multi-mode core and YSF: pull request #12 from Fernando; the D-Star, P25, NXDN and M17 modes and pages come from his Community Edition, all credit to him.)
 
 #### YSF Page
 **Purpose:** make YSF the active mode, pick a reflector, YSF settings, link state and last callers.
@@ -1093,6 +1093,38 @@ The hotspot runs **one voice mode at a time**: DMR (default) or YSF (System Fusi
 1. Choose a reflector: from the list, by search, by country, from your favourites, or type a host by hand.
 2. Link. The status shows the reflector and the link state; the hotspot relinks by itself after a network problem.
 3. Mark reflectors you use often as favourites (also used by the TFT menu **YSF reflectors**).
+
+#### D-Star Page
+**Purpose:** make D-Star the active mode, link a DCS, XLX or XRF reflector and module, D-Star settings, link state and last callers.
+**Step-by-Step Usage:**
+1. Choose a reflector from the list (search, type DCS / XLX or XRF, favourites only), or type its name in **Link to** (for example `XLX123`) and pick the module (A-Z).
+2. Click **Link**. The status shows the reflector, the protocol (XLX reflectors are linked over DCS, XRF over DExtra) and the link state.
+3. A reflector that is not in the list (your own XLX, a test reflector): type its name, its module and its address in **Own host**, then **Link**. The name decides the protocol (XRF = DExtra port 30001, DCS / XLX = DCS port 30051). The own host is saved with the reflector, so the hotspot links it again after a restart; linking a reflector from the list, or **Unlink reflector**, takes it away.
+4. Set your radio: RPT1 = your callsign with the hotspot module (shown as **Hotspot (RPT1)**, module B by default), RPT2 = your callsign with G (**Gateway (RPT2)**), UR = CQCQCQ.
+**Commands from the radio** (in the UR field, the way ircDDBGateway takes them): `XLX123BL` links XLX123 module B, `       U` unlinks, `       I` reports the link, `       E` is an echo test (what you said comes back when you unkey). With **Reply on the radio after UR commands** on, the hotspot answers with a short transmission that shows text on the radio.
+**Settings:** hotspot module, suffix of the replies, TX level (0 = the global level), and **Link the saved reflector at start**.
+**Good to know:** REF reflectors (DPlus) need a registered gateway and are not supported; most of them can also be reached through an XLX or DCS reflector. The reflector list comes from Pi-Star's host files and is refreshed when it is a week old. The slow data text of a call (20 characters) is shown in the status and on the display.
+(From Fernando's Community Edition, all credit to him.)
+
+#### P25 and NXDN Pages
+**Purpose:** make P25 or NXDN the active mode and link a talkgroup. On P25 and NXDN reflectors the number of the reflector is the talkgroup.
+**Step-by-Step Usage:**
+1. Pick a talkgroup from the list (search, favourites only), type its number, or type a host and port by hand (P25 port 41000, NXDN port 41400).
+2. Click **Link**. The status shows the talkgroup, the link state and the last callers.
+3. Set the code of your radio: **NAC** for P25 (3 hex digits, default 293; F7E receives any NAC), **RAN** for NXDN (0-63, default 1).
+**Settings:** gateway callsign, **Follow the talkgroup of the radio** (a call from the radio to another talkgroup of the list links that talkgroup; TG 9999 unlinks), hang time, TX level, **Link the saved talkgroup at start**.
+(Ported from Fernando's Community Edition, all credit to him.)
+
+#### M17 Page
+**Purpose:** make M17 the active mode, link an M17 reflector and module, parrot test, M17 settings, link state and last callers.
+**Step-by-Step Usage:**
+1. Pick a reflector from the list (or search), or type a name, host and port by hand (for a reflector that is not in the list), and choose the module.
+2. Click **Link**. The status shows the reflector, the link state and the packets in and out.
+3. **Parrot test**: a 3 second test call to the parrot and back, to check that your link works both ways.
+**Settings:** hotspot suffix, TX level (0 = global), **Link the saved reflector at start**.
+(Ported from Fernando's Community Edition, all credit to him.)
+
+**Listening in the browser:** for D-Star, P25 and M17 the web player (🔊 button, see **Web player** above) plays the current call through your computer.
 
 ---
 
@@ -1342,7 +1374,7 @@ Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the ri
 |---|---|
 | **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
 | **Battery: …** | Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
-| **Mode: …** | The active voice mode: **DMR**, **YSF** or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). D-Star, P25 and NXDN are shown greyed out: coming later. |
+| **Mode: …** | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17** or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
 | **YSF reflectors** | Pick a YSF reflector: **Favourites**, **By country**, **All reflectors (by name)**, add/remove the linked one as a favourite, or **Unlink**. In a list: turn to choose, push = link, hold = back. The label shows the linked reflector. |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |

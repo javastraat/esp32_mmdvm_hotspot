@@ -93,6 +93,8 @@ static void p25Voice(const uint8_t *imbe) {
   else if (p25Clear < 0 && p25Hold && p25HoldN < P25_HOLD) memcpy((*p25Hold)[p25HoldN++], imbe, P25_IMBE_BYTES);
 }
 
+void voiceTapDstar(const uint8_t *frame) { voiceTapFrame(VOICE_DSTAR, frame, 9); }
+
 void voiceTapP25Record(const uint8_t *rec, int len) {
   if (!vtWanted() || len < 1) return;
   uint8_t t = rec[0];
