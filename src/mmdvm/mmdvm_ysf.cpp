@@ -34,6 +34,7 @@
 #include "src/system/system_ysfdir.h"
 #include "src/system/system_fcsdir.h"
 #include "src/system/system_eth.h"
+#include "src/system/voice_tap.h"
 #include "src/services/service_mqtt.h"
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -489,6 +490,7 @@ static void onRfFrame(const uint8_t *data, uint8_t len) {
   }
 
   sendFrameToNet(frame, fi == YSF_FI_TERMINATOR);
+  voiceTapYsf(frame);                               // web player (/player)
   if (rfFrames % 5 == 0) showCall(rfSrc, false, false);
   if (fi == YSF_FI_TERMINATOR) rfEnd("terminator");
 }
@@ -515,6 +517,7 @@ static void netForward(const uint8_t *frame, unsigned long now) {
   uint8_t out[1 + YSF_FRAME_BYTES];
   out[0] = 0x00;
   memcpy(out + 1, frame, YSF_FRAME_BYTES);
+  voiceTapYsf(frame);                               // web player (/player)
   ysfPrepareNetFrame(out + 1, ysfSettings.lowDev);
   mmdvmTxEnqueue(out, sizeof(out));
   if (netFrames % 5 == 0) showCall(netSrc, true, false);

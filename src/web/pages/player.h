@@ -17,6 +17,7 @@
  *   - M17: Codec 2 (3200 and 1600), the official Codec 2 library (LGPL-2.1). Codec 2 (C) David Rowe and
  *     contributors, Perens LLC; Kiss FFT (C) Mark Borgerding (BSD-3-Clause).
  *   - P25: IMBE, RadioFoundry's decoder (core/mbe, (C) The RadioFoundry Authors, MIT; parts from mbelib, ISC).
+ *   - YSF wide mode (VW): IMBE, the same decoder as P25 (the hotspot takes the frames out of the YSF frames).
  *   - D-Star: RadioFoundry's 2400 bit/s MBE decoder (core/mbe/mbe2400 + core/fec/golay, same authors and licences).
  *   All are in one file, voice.js (WebAssembly, tools/voice-wasm/): from the hotspot's LittleFS, else from the
  *   project's GitHub (jsDelivr). Notices in tools/voice-wasm/dist/NOTICE.md and THIRD_PARTY_NOTICES.md.
@@ -87,7 +88,7 @@ String getPlayerPageHTML()
   html += "</div>";
 
   html += "<div class='pl-note'>Plays the call that goes through this hotspot right now, in the browser. "
-          "Now: <b>M17</b>, <b>P25</b> and <b>D-Star</b>. Other modes follow. The sound is about half a second behind.</div>";
+          "Now: <b>M17</b>, <b>P25</b>, <b>D-Star</b> and <b>YSF</b> wide mode (VW). Other modes follow. The sound is about half a second behind.</div>";
   html += "</div>";
 
   html += "<script>";
@@ -291,7 +292,9 @@ function info(){
     document.getElementById('pl-flag').innerHTML=countryFlag(cur.country||'');
     document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
     var route=mode!=='dmr' ? mode.toUpperCase()+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));
-    if(live && playing && mode!=='m17' && mode!=='p25' && mode!=='dstar') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
+    if(live && playing && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
+    // YSF: wide mode (VW) plays, the normal DN mode not yet: no frames for 3 s during a live call means DN
+    if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000) route+='  ·  no sound for YSF DN yet (only VW)';
     document.getElementById('pl-route').textContent=route;
   }).catch(function(){}).then(function(){ setTimeout(info,1000); });
 }

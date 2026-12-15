@@ -44,5 +44,9 @@ void voiceTapP25Ldu(const uint8_t *frame, bool ldu2, uint8_t algId);
 // D-Star (network and radio): a 12 byte voice frame; its first 9 bytes are the voice, the slow data is left out
 void voiceTapDstar(const uint8_t *frame);
 
+// YSF (network and radio): a 120-byte frame; only voice FR ("wide", VW) frames carry voice the player can
+// decode (IMBE, as P25). V/D mode 1 and 2 (DN, AMBE+2) are left out.
+void voiceTapYsf(const uint8_t *frame);
+
 // /api/voice?since=N: {"seq":<last>,"f":[[seq,codec,"hex"],...]}. since=0: only the current seq.
 String voiceTapJson(uint32_t since);

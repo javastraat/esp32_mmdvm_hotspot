@@ -306,7 +306,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **M17** (Codec 2, both voice types), **P25** (IMBE) and **D-Star**. Other modes follow later.
+- **Modes:** **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not yet: YSF in its normal **DN** mode, DMR and NXDN (they use AMBE+2, a codec with no open decoder we may use yet). The player says "no sound for … yet" for those.
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent** (P25): the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through.
 - The card shows the caller, flag, name, city and mode/talkgroup (the same data as Live View), with **ON AIR** while a call is on.
@@ -324,11 +324,11 @@ Use this card to troubleshoot service connectivity and automate system events.
   - The browser loads it from GitHub and hands its copy over to the hotspot (needs internet on the computer, works even during a busy call).
   - The hotspot downloads it from GitHub itself when the radio is quiet. It is listed on the **Server Lists** page as **Web player decoder**, with a Refresh button.
   If you delete the `/player` folder, it comes back the next time someone presses Play. With no room in LittleFS, the player keeps loading the decoder from GitHub.
-- **No sound?** Check that the mode is M17, P25 or D-Star (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
+- **No sound?** Check that the mode is M17, P25, D-Star or YSF in VW (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
 
 **Thanks:**
 - **Codec 2** (M17 voice) by David Rowe and the Codec 2 contributors (LGPL-2.1), with Kiss FFT by Mark Borgerding.
-- **RadioFoundry**'s IMBE decoder (P25 voice) and 2400 bit/s decoder (D-Star voice) by The RadioFoundry Authors, maintainers Spencer Fowler N4NQV and Alan Barrow KM4BA (MIT), with parts from **mbelib** (ISC).
+- **RadioFoundry**'s IMBE decoder (P25 and YSF wide mode voice) and 2400 bit/s decoder (D-Star voice) by The RadioFoundry Authors, maintainers Spencer Fowler N4NQV and Alan Barrow KM4BA (MIT), with parts from **mbelib** (ISC).
 - The **M17 Project**'s M17Web listener, for the idea of decoding the voice in the browser.
 - All licences and notices: the **License** page and `THIRD_PARTY_NOTICES.md` in the project repository.
 

@@ -62,7 +62,7 @@ ESP-NOW mesh networking library (v2, pinned to commit 0f2081c).
 
 ### Voice decoders for the web player — `tools/voice-wasm/dist/voice.js` (built by `tools/voice-wasm/build.sh`)
 
-The web player (`/player`) uses this file to turn M17, P25 and D-Star voice into sound in the browser. The hotspot
+The web player (`/player`) uses this file to turn M17, P25, D-Star and YSF wide mode (VW) voice into sound in the browser. The hotspot
 keeps a copy in LittleFS, otherwise the browser loads it from this repository (via jsDelivr). It is not part of
 the firmware.
 

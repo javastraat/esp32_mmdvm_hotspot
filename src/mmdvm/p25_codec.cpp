@@ -497,8 +497,12 @@ static void imbeWhiten(bool *bit, uint32_t c0) {
 
 int p25ImbeDecode(const uint8_t *frame, int n, uint8_t imbe[P25_IMBE_BYTES]) {
   if (n < 0 || n > 8) return 0;
-  uint8_t temp[18];
+  uint8_t temp[P25_IMBE_RAW_BYTES];
   p25Extract(frame, temp, IMBE_RANGES[n][0], IMBE_RANGES[n][1]);
+  return p25ImbeRawDecode(temp, imbe);
+}
+
+int p25ImbeRawDecode(const uint8_t temp[P25_IMBE_RAW_BYTES], uint8_t imbe[P25_IMBE_BYTES]) {
   bool bit[144];
   for (int i = 0; i < 144; i++) bit[i] = getBit(temp, imbeInterleave(i));
   int errs = 0;
@@ -530,6 +534,12 @@ int p25ImbeDecode(const uint8_t *frame, int n, uint8_t imbe[P25_IMBE_BYTES]) {
 
 void p25ImbeEncode(uint8_t *frame, int n, const uint8_t imbe[P25_IMBE_BYTES]) {
   if (n < 0 || n > 8) return;
+  uint8_t temp[P25_IMBE_RAW_BYTES];
+  p25ImbeRawEncode(imbe, temp);
+  p25Insert(temp, frame, IMBE_RANGES[n][0], IMBE_RANGES[n][1]);
+}
+
+void p25ImbeRawEncode(const uint8_t imbe[P25_IMBE_BYTES], uint8_t temp[P25_IMBE_RAW_BYTES]) {
   bool bit[144];
   uint16_t c[4];
   for (int k = 0; k < 4; k++) {
@@ -545,10 +555,8 @@ void p25ImbeEncode(uint8_t *frame, int n, const uint8_t imbe[P25_IMBE_BYTES]) {
   }
   for (int j = 0; j < 7; j++) bit[137 + j] = getBit(imbe, 81 + j);
   imbeWhiten(bit, c[0]);
-  uint8_t temp[18];
-  memset(temp, 0, sizeof(temp));
+  memset(temp, 0, P25_IMBE_RAW_BYTES);
   for (int i = 0; i < 144; i++) setBit(temp, imbeInterleave(i), bit[i]);
-  p25Insert(temp, frame, IMBE_RANGES[n][0], IMBE_RANGES[n][1]);
 }
 
 // ---------------------------------------------------------------------------------------------

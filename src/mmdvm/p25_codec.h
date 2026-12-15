@@ -48,6 +48,7 @@ static const int P25_TERMLC_BYTES = 54;       // 432 bits
 static const int P25_SYNC_BYTES = 6;
 static const int P25_LDU_MS = 180;            // one LDU on air
 static const int P25_IMBE_BYTES = 11;         // 88 bits
+static const int P25_IMBE_RAW_BYTES = 18;     // 144 bits with FEC, interleaved and whitened, as on air
 static const int P25_POLL_LEN = 11;
 static const uint16_t P25_NAC_ANY = 0xF7E;    // "receive any NAC"
 static const uint16_t P25_DEFAULT_NAC = 0x293;
@@ -112,6 +113,10 @@ void p25LsdEncode(uint8_t *frame, uint8_t lsd1, uint8_t lsd2);
 // number of corrected bits.
 int  p25ImbeDecode(const uint8_t *frame, int n, uint8_t imbe[P25_IMBE_BYTES]);
 void p25ImbeEncode(uint8_t *frame, int n, const uint8_t imbe[P25_IMBE_BYTES]);
+// The same for the 144 bits of one IMBE frame on their own (YSF wide mode carries them like this, as
+// MMDVMHost's CAMBEFEC::regenerateIMBE takes them from P25 and YSF alike)
+int  p25ImbeRawDecode(const uint8_t raw[P25_IMBE_RAW_BYTES], uint8_t imbe[P25_IMBE_BYTES]);
+void p25ImbeRawEncode(const uint8_t imbe[P25_IMBE_BYTES], uint8_t raw[P25_IMBE_RAW_BYTES]);
 
 // ---- Network records ----
 // Length of a record by its first byte (0 = not a voice record)

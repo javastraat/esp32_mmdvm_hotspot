@@ -155,7 +155,7 @@ String getSystemLicensePageHTML()
           "(Mark Borgerding) &mdash; BSD-3-Clause: the M17 voice decoder of the web player. Source: ";
   html += "<a href='https://github.com/drowe67/codec2' target='_blank'>github.com/drowe67/codec2</a></li>";
   html += "<li><strong>RadioFoundry</strong> IMBE and 2400 bit/s MBE decoders (The RadioFoundry Authors, maintainers N4NQV and KM4BA) &mdash; MIT, "
-          "with parts from <strong>mbelib</strong> (mbelib Author) &mdash; ISC: the P25 and D-Star voice decoders of the web player. Source: ";
+          "with parts from <strong>mbelib</strong> (mbelib Author) &mdash; ISC: the P25, YSF wide mode and D-Star voice decoders of the web player. Source: ";
   html += "<a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a>. "
           "All decoders run in the browser, built with <strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, "
           "dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0).</li>";

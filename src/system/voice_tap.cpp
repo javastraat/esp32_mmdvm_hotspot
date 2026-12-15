@@ -15,6 +15,7 @@
 #include "src/system/voice_tap.h"
 #include "src/mmdvm/m17_codec.h"
 #include "src/mmdvm/p25_codec.h"
+#include "src/mmdvm/ysf_codec.h"
 #include <esp_heap_caps.h>
 
 // Frames kept: with PSRAM 512 (10 s of P25 at 20 ms a frame, 20 s of M17; 20 KB), without 128 (5 KB internal
@@ -91,6 +92,19 @@ static void p25Known(bool clear) {
 static void p25Voice(const uint8_t *imbe) {
   if (p25Clear > 0) voiceTapFrame(VOICE_IMBE, imbe, P25_IMBE_BYTES);
   else if (p25Clear < 0 && p25Hold && p25HoldN < P25_HOLD) memcpy((*p25Hold)[p25HoldN++], imbe, P25_IMBE_BYTES);
+}
+
+void voiceTapYsf(const uint8_t *frame) {
+  if (!vtWanted()) return;                        // no player: not even the FICH is decoded
+  YsfFich f;
+  if (!ysfFichDecode(frame, f) || f.fi() != YSF_FI_COMMS || f.dt() != YSF_DT_VOICE_FR) return;
+  int at[5];
+  int n = ysfVoiceFrSlots(f, at);
+  for (int i = 0; i < n; i++) {
+    uint8_t imbe[P25_IMBE_BYTES];
+    p25ImbeRawDecode(frame + at[i], imbe);
+    voiceTapFrame(VOICE_IMBE, imbe, P25_IMBE_BYTES);
+  }
 }
 
 void voiceTapDstar(const uint8_t *frame) { voiceTapFrame(VOICE_DSTAR, frame, 9); }

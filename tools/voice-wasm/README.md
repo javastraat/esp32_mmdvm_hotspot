@@ -8,7 +8,7 @@ this repository.
 | Mode | Codec | Decoder | License |
 |---|---|---|---|
 | M17 | Codec 2 3200 and 1600 | [Codec 2](https://github.com/drowe67/codec2) 1.3.0 by David Rowe and contributors, unchanged | GNU LGPL 2.1 |
-| P25 (and later YSF wide mode) | IMBE (7200 x 4400) | [RadioFoundry](https://github.com/radiofoundry/radiofoundry) `core/mbe` by The RadioFoundry Authors, unchanged, with parts from mbelib | MIT (mbelib parts: ISC) |
+| P25 and YSF wide mode (VW: the hotspot takes the IMBE frames out of the YSF frames) | IMBE (7200 x 4400) | [RadioFoundry](https://github.com/radiofoundry/radiofoundry) `core/mbe` by The RadioFoundry Authors, unchanged, with parts from mbelib | MIT (mbelib parts: ISC) |
 | D-Star | 2400 bit/s MBE (3600 x 2400, the 9 voice bytes as on air) | RadioFoundry `core/mbe/mbe2400*` + `core/fec/golay.c`, unchanged, codebooks from mbelib | MIT (mbelib parts: ISC) |
 
 - Sources: codec2 commit `78bad410515690eac071865dd564f1cf1c44f8db`; RadioFoundry commit

@@ -70,9 +70,16 @@ for what's actually running, and the Firmware page for an update check.
   were "not implemented yet". It now has sections for the D-Star, P25 / NXDN and M17 pages (with
   credit to Fernando's Community Edition), the TFT **Mode** menu lists all modes, and the README lists
   the web player and its page.
-- **Test audio**: a podcast QSO of PD2EMC and PD8JO, cut into its overs for M17, P25 and D-Star
+- **Test audio**: a podcast QSO of PD2EMC and PD8JO, cut into its overs for M17, P25, D-Star and YSF
   (`test-audio/`), and a small test reflector (`tools/test-reflector/qso_reflector.py`) that plays it to
-  a hotspot, so you can hear the web player, or your radio, without anyone on the air.
+  a hotspot, so you can hear the web player, or your radio, without anyone on the air. It keeps up
+  when the hotspot restarts during a QSO, and for YSF it can record what your own radio sends.
+- **Web player: YSF wide mode (VW) too**: YSF calls in wide mode (VW, "voice full rate") carry IMBE,
+  the same voice as P25, so the player plays them with the decoder it already has (no new file). The
+  hotspot takes the five IMBE frames out of every YSF frame, from the reflector and from the radio.
+  Heard with a real Yaesu both ways. YSF in its normal DN mode uses AMBE+2 (like DMR and NXDN) and has
+  no sound yet: the player says so during such a call. The YSF test QSO is built the way a Yaesu sends
+  VW (copied from a real call: a radio ignored frames built differently).
 
 ## 2026-12-14
 

@@ -100,6 +100,15 @@ void ysfCsdEncode(uint8_t *frame, int half, const uint8_t in20[20]);
 // V/D mode 2 data channel: 10 bytes (one callsign field), de-whitened
 bool ysfVd2Decode(const uint8_t *frame, uint8_t out10[10]);
 void ysfVd2Encode(uint8_t *frame, const uint8_t in10[10]);
+// Voice FR mode, first frame after the header (FN 0 FT 1): 20 bytes in the first 45 of the payload (one
+// piece, not spread between the voice parts), de-whitened (YSFPayload::processVoiceFRModeData)
+bool ysfVwDchDecode(const uint8_t *frame, uint8_t out20[20]);
+void ysfVwDchEncode(uint8_t *frame, const uint8_t in20[20]);
+
+// Voice FR mode ("wide", DT = YSF_DT_VOICE_FR): the payload carries 144-bit IMBE frames (as P25, see
+// p25ImbeRawDecode) of 18 bytes. Gives their offsets in the 120-byte frame and how many (2 or 5): the first
+// frame after the header (FN 0, FT 1) has the data channel in front and only two, as MMDVMHost reads it.
+int ysfVoiceFrSlots(const YsfFich &fich, int offsets[5]);
 
 // ---- Callsigns ----
 // "n0call" -> "N0CALL    " (upper case, padded with spaces, cut at 10)

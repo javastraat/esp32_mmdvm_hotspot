@@ -8,6 +8,7 @@ project root), cut into its 65 overs.
 | `podcast-pauses.mp3` | The whole QSO with 1.5 s between the overs. Listen to this to check where each over starts and ends. |
 | `m17/NN_CALL.bit` | Each over as Codec 2 3200 (M17), 8 bytes per 20 ms |
 | `p25/NN_CALL.imbe` | Each over as IMBE (P25), 11 bytes per 20 ms |
+| `ysf/NN_CALL.ysf` | Each over as a YSF wide mode (VW) call: whole 120-byte frames, header to terminator, built like a Yaesu radio sends VW (`tools/test-reflector/make_ysf_vw.cpp`, from the P25 overs) |
 | `dstar/NN_CALL.ambe` | Each over as D-Star voice (2400 bit/s MBE, coded with RadioFoundry's encoder), 9 bytes per 20 ms |
 
 `NN` is the order, `CALL` the callsign that speaks the over.
@@ -20,14 +21,16 @@ project folder (download or `git clone` it), and the hotspot on the same network
 1. **Find your computer's IP address** (for example `192.168.1.20`).
    Mac: System Settings → Network. Windows: `ipconfig`. Linux: `ip addr`.
 2. **Start the test reflector.** Open a terminal in the project folder and type one of the commands
-   below (M17, P25 or D-Star). It says `waiting for the hotspot`. If your computer asks to allow incoming network
+   below (M17, P25, D-Star or YSF). It says `waiting for the hotspot`. If your computer asks to allow incoming network
    connections for Python, allow it.
-3. **Link the hotspot to your computer.** In the hotspot's web page, switch to the same mode (M17, P25 or
-   D-Star) and link to your computer's IP address as shown below. The terminal says `linked`.
+3. **Link the hotspot to your computer.** In the hotspot's web page, switch to the same mode (M17, P25,
+   D-Star or YSF) and link to your computer's IP address as shown below. The terminal says `linked`.
 4. **Listen.** 5 seconds later the QSO starts:
    - **On your radio:** the hotspot sends every over out over its modem, like any reflector call. Set the
      radio to the hotspot's frequency, in the same mode (M17 with the hotspot's CAN, P25 with its NAC and
-     talkgroup 10, D-Star in DV mode with the hotspot's callsign + module as RPT1).
+     talkgroup 10, D-Star in DV mode with the hotspot's callsign + module as RPT1,
+     YSF in AMS or VW with DG-ID 00. Check that the radio is on simplex: a repeater shift makes it send on another
+     frequency).
    - **In the browser:** open `/player` on the hotspot (for example `http://192.168.1.50/player`).
 5. **Stop** with Ctrl-C in the terminal, then link the hotspot back to your normal reflector.
 
@@ -49,6 +52,15 @@ python3 tools/test-reflector/qso_reflector.py p25 test-audio/p25 --tg 10 --id PD
 ```
 Link: talkgroup `10`, host = your computer's IP, port `41000`. Add `--enc` to send the calls as encrypted:
 the player must then stay silent.
+
+YSF (wide mode, VW):
+
+```
+python3 tools/test-reflector/qso_reflector.py ysf test-audio/ysf
+```
+Link on the YSF page: a host typed by hand, your computer's IP, port `42000`. Listen with the radio in AMS (or VW),
+DG-ID 00. `--record FILE --no-play` makes the test reflector record what your own radio sends instead (how the YSF
+files were checked against a real Yaesu).
 
 D-Star (DExtra, like an XRF reflector):
 

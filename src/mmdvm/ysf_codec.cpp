@@ -233,10 +233,12 @@ void ysfFichEncode(const YsfFich &fich, uint8_t *frame) {
 // Data channel. blockBytes = 9 (CSD, 20 data bytes) or 5 (V/D mode 2, 10 data bytes); `offset` =
 // where the first block starts inside the payload (0, or 9 for CSD2). Blocks repeat every 18 bytes.
 // ---------------------------------------------------------------------------------------------
-static bool dchDecode(const uint8_t *frame, int offset, int blockBytes, uint8_t *out, int dataBytes) {
+// stride: where the five blocks of the data channel sit (18 = between the voice parts, as in V/D mode;
+// blockBytes = in one piece, as in voice FR mode)
+static bool dchDecode(const uint8_t *frame, int offset, int blockBytes, uint8_t *out, int dataBytes, int stride = 18) {
   const uint8_t *p = frame + YSF_PAYLOAD_OFFSET + offset;
   uint8_t dch[45];
-  for (int i = 0; i < 5; i++) memcpy(dch + i * blockBytes, p + i * 18, blockBytes);
+  for (int i = 0; i < 5; i++) memcpy(dch + i * blockBytes, p + i * stride, blockBytes);
   int pairs = blockBytes * 20;                       // 9 -> 180, 5 -> 100 dibits
   uint8_t s0[CONV_MAX_STEPS], s1[CONV_MAX_STEPS];
   for (int i = 0; i < pairs; i++) {
@@ -251,7 +253,7 @@ static bool dchDecode(const uint8_t *frame, int offset, int blockBytes, uint8_t 
   return true;
 }
 
-static void dchEncode(uint8_t *frame, int offset, int blockBytes, const uint8_t *in, int dataBytes) {
+static void dchEncode(uint8_t *frame, int offset, int blockBytes, const uint8_t *in, int dataBytes, int stride = 18) {
   uint8_t raw[23] = {0};
   for (int i = 0; i < dataBytes; i++) raw[i] = in[i] ^ WHITENING[i];
   ysfCrcAdd(raw, dataBytes + 2);                     // + one zero byte: tail bits for the encoder
@@ -265,13 +267,25 @@ static void dchEncode(uint8_t *frame, int offset, int blockBytes, const uint8_t 
     setBit(dch, n + 1, getBit(conv, 2 * i + 1));
   }
   uint8_t *p = frame + YSF_PAYLOAD_OFFSET + offset;
-  for (int i = 0; i < 5; i++) memcpy(p + i * 18, dch + i * blockBytes, blockBytes);
+  for (int i = 0; i < 5; i++) memcpy(p + i * stride, dch + i * blockBytes, blockBytes);
 }
 
 bool ysfCsdDecode(const uint8_t *frame, int half, uint8_t out20[20]) { return dchDecode(frame, half ? 9 : 0, 9, out20, 20); }
 void ysfCsdEncode(uint8_t *frame, int half, const uint8_t in20[20]) { dchEncode(frame, half ? 9 : 0, 9, in20, 20); }
 bool ysfVd2Decode(const uint8_t *frame, uint8_t out10[10]) { return dchDecode(frame, 0, 5, out10, 10); }
 void ysfVd2Encode(uint8_t *frame, const uint8_t in10[10]) { dchEncode(frame, 0, 5, in10, 10); }
+bool ysfVwDchDecode(const uint8_t *frame, uint8_t out20[20]) { return dchDecode(frame, 0, 9, out20, 20, 9); }
+void ysfVwDchEncode(uint8_t *frame, const uint8_t in20[20]) { dchEncode(frame, 0, 9, in20, 20, 9); }
+
+int ysfVoiceFrSlots(const YsfFich &fich, int offsets[5]) {
+  if (fich.fn() == 0 && fich.ft() == 1) {          // YSFPayload::processVoiceFRModeAudio2
+    offsets[0] = YSF_PAYLOAD_OFFSET + 54;
+    offsets[1] = YSF_PAYLOAD_OFFSET + 72;
+    return 2;
+  }
+  for (int i = 0; i < 5; i++) offsets[i] = YSF_PAYLOAD_OFFSET + 18 * i;   // processVoiceFRModeAudio5
+  return 5;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Callsigns
