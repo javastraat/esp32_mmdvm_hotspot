@@ -4,6 +4,38 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-15
+
+- **Live View: "Listen on Hoseline" link**: when the hotspot is on BrandMeister and a DMR talkgroup
+  is active, Live View shows a link that opens the BrandMeister Hoseline for that talkgroup, so you
+  can listen in the browser. Only for talkgroups above 90 (Hoseline refuses the lower ones). A
+  UniversalMesh node gets the DMR traffic over the mesh, not from BrandMeister itself, so the sending
+  hotspot now tells the mesh which DMR network it uses (`[MESH] DMR network of the sender: ...`); the
+  link then shows on the mesh nodes too. Hoseline is a service of the BrandMeister network.
+- **Web player: listen to M17 calls in the browser**: a round 🔊 button in the top bar, next to the
+  theme button, opens the player in its own small window. It plays the M17 calls the hotspot hears,
+  from the radio and from the reflector, with the Codec 2 voice decoder running in the browser (both
+  M17 voice types, 3200 and 1600). The page asks the hotspot for new voice frames 4 times a second, no
+  extra server needed. The hotspot only keeps voice frames while a player is open; the buffer (4 KB
+  PSRAM) is made the first time a player asks. "Auto volume" (on by default) brings quiet and loud
+  stations to the same level. Built so other modes can be added later. Same idea as the M17 Project's
+  M17Web.
+- **Web player decoder kept on the hotspot**: the voice decoder (156 KB) is stored in LittleFS
+  (`/player`), so the browser doesn't need the internet for it. A hotspot that doesn't have it gets it
+  two ways: the player hands over its own copy at Play, or the hotspot downloads it from GitHub when
+  the radio is quiet (Server Lists page, "Web player decoder"). The hand-over matters on a busy
+  talkgroup, where the radio is never 5 s quiet for a download. Delete `/player` and it comes back the
+  next time someone presses Play. Without room in LittleFS the player loads the decoder from GitHub.
+- **Credits for the web player**: Codec 2 by David Rowe and contributors (LGPL-2.1), Kiss FFT by Mark
+  Borgerding (BSD-3-Clause) and Emscripten, which compiles them for the browser, are credited in
+  `THIRD_PARTY_NOTICES.md`, on the License page and in the README, with their licences next to the
+  decoder in `tools/codec2-wasm/dist`. BrandMeister Hoseline and M17Web are thanked for the ideas.
+- **Theme button no longer replaces the player icon**: switching the theme turned the 🔊 button into
+  a second sun.
+- **Login page shows which hotspot it is**: the heading and the browser tab show the callsign and
+  the Location from the Hotspot page ("PD2EMC - Mobile"), so with more hotspots you can see which one
+  you're logging in to. No Location when it's empty.
+
 ## 2026-12-14
 
 - **Live View: country borders visible again**: the border lines were 0.15 screen pixel wide and quite
