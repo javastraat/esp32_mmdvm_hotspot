@@ -426,6 +426,8 @@ String getDmrActivityJson() {
   json += ",\"elapsed\":" + String(dmrTxUserActive ? (millis() - dmrCallStartMillis) / 1000UL : 0UL);
   json += ",\"ownLat\":" + (haveOwn ? String(ownLat, 4) : String("null"));
   json += ",\"ownLon\":" + (haveOwn ? String(ownLon, 4) : String("null"));
+  bool onBM = dmrNetworkIsBrandMeister();           // also used for the talkgroup names below
+  json += ",\"bm\":" + String(onBM ? "true" : "false");   // Live View: "Listen on Hoseline" link
   json += ",\"current\":{";
   json += "\"callsign\":\"" + dmrJsonEscape(dmrTxUserCallsign) + "\"";
   json += ",\"id\":\"" + dmrJsonEscape(dmrTxUserId) + "\"";
@@ -442,7 +444,7 @@ String getDmrActivityJson() {
   json += ",\"mode\":\"" + String(mmdvmModeKey(dmrCallMode)) + "\"";
   json += ",\"dest\":\"" + dmrJsonEscape(dmrCallDest) + "\"";
   json += "},\"history\":[";
-  bool tgNames = dmrNetworkIsBrandMeister();        // names from the BrandMeister talkgroup list
+  bool tgNames = onBM;                              // names from the BrandMeister talkgroup list
   if (tgNames) tgDirLoadCache();                    // the cached list only: downloads are for the DMR / Server Lists page
   for (int i = 0; i < dmrCallHistoryCount; i++) {
     int idx = (dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE;

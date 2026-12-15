@@ -30,8 +30,10 @@ bool           dmrHostDirLoaded();                  // true = the downloaded lis
 // The servers for the web form, grouped by network: the downloaded list, or the built-in one
 const BMServer *dmrServerList(int &count);
 const BMServer *dmrServerFind(const String &host);  // nullptr = not in the list (a custom server)
-// The DMR network is a BrandMeister master (not XLX, not the ESP-NOW relay): BrandMeister talkgroup
-// names apply (system_tgdir.h). Web server task.
+// Name of the DMR network ("BrandMeister", "TGIF", ...): the server's list group, or on a UniversalMesh
+// node the network its sender reported. "" = unknown (XLX, a custom server, sender not heard yet).
+String         dmrNetworkName();
+// The DMR network is BrandMeister: BrandMeister talkgroup names and the Hoseline link apply (system_tgdir.h).
 bool           dmrNetworkIsBrandMeister();
 
 void           processDmrHostDirectory();           // web server task

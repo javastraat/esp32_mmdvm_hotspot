@@ -73,6 +73,8 @@ void espnowSendPocsagPacket(uint32_t ric, uint8_t functional, const String& mess
 // Relay node: send a DMRD packet of the user's RF call back to the sender (forwards it to BrandMeister)
 void espnowSendDmrUplink(const uint8_t* dmrdPacket, uint8_t len);
 bool espnowUplinkReady();
+// Relay node: DMR network of the sender ("BrandMeister", "TGIF", ...), "" = not told (yet)
+const char* espnowDmrNetworkName();
 
 #endif  // ESPNOW_SENDER
 

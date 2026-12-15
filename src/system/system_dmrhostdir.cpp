@@ -17,6 +17,7 @@
 #include "src/system/system_logger.h"
 #include "src/system/system_dirgate.h"
 #include "src/system/system_eth.h"
+#include "src/services/system_espnow.h"   // espnowDmrNetworkName(): the network of a UniversalMesh sender
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -89,17 +90,26 @@ const BMServer *dmrServerFind(const String &host) {
   return findKnownServer(host);                    // a built-in one that is not in the file
 }
 
-bool dmrNetworkIsBrandMeister() {
+String dmrNetworkName() {
   extern String dmrServer;
   extern bool dmrServerEspNow;
   extern bool dmrXlxActive();
-  if (dmrServerEspNow || dmrXlxActive()) return false;
+  if (dmrServerEspNow) {
+#if ESPNOW_SENDER
+    return espnowDmrNetworkName();                  // told by the sender at the start of every call
+#else
+    return "";
+#endif
+  }
+  if (dmrXlxActive()) return "";
   const BMServer *s = dmrServerFind(dmrServer);
-  if (s) return !strcmp(s->network, "BrandMeister");
+  if (s) return s->network;
   String h = dmrServer;
   h.toLowerCase();
-  return h.indexOf("brandmeister") >= 0;
+  return h.indexOf("brandmeister") >= 0 ? "BrandMeister" : "";
 }
+
+bool dmrNetworkIsBrandMeister() { return dmrNetworkName() == "BrandMeister"; }
 
 // ---- building the list ---------------------------------------------------------------------------
 static void freeData(DmrHostDirData *d) {

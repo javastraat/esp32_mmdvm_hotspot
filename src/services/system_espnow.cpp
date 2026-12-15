@@ -32,6 +32,8 @@
  *   MESH_APP_DMR_UP    (0x03): raw DMRD bytes of a node's RF call (node → sender → BrandMeister)
  *   MESH_APP_HEARTBEAT (0x05): byte[0]=0x01
  *   MESH_APP_ANNOUNCE  (0x06): node name string
+ *   MESH_APP_DMR_NET   (0x07): sender's DMR network name ("BrandMeister", "TGIF", ... or "?" = unknown),
+ *                              sent before the first frame of every call
  */
 
 #include "src/services/system_espnow.h"
@@ -45,6 +47,7 @@
 #include "src/system/system_logger.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_wifi.h"
+#include "src/system/system_dmrhostdir.h"   // dmrNetworkName(): told to the nodes at every call
 
 extern String   userCallsign;
 extern uint8_t  userDmrSsid;
@@ -114,6 +117,7 @@ void initEspNowDiscovery() {
 #define MESH_APP_DMR_UP     0x03   // node RF → sender (uplink)
 #define MESH_APP_HEARTBEAT  0x05
 #define MESH_APP_ANNOUNCE   0x06
+#define MESH_APP_DMR_NET    0x07   // sender → nodes: name of its DMR network ("BrandMeister", "TGIF", ...)
 
 // POCSAG JSON payload: {"ric":<uint32>,"func":<uint8>,"msg":"<string>"}
 // Message capped at POCSAG_MSG_MAX_LEN before serialization.
@@ -137,6 +141,11 @@ static uint32_t _coordinatorLastSeen = 0;
 static uint8_t  _dmrFromMac[6]   = {};
 static uint32_t _dmrFromRptId    = 0;
 static uint32_t _dmrFromLastSeen = 0;   // 0 = nothing received yet
+// Receiver: the DMR network of the sender (MESH_APP_DMR_NET, sent at the start of every call), so a node
+// knows BrandMeister talkgroup names and the Hoseline link apply. Empty = unknown (older sender, XLX, ...)
+static char     _dmrNetName[24]  = {};
+// Sender: stream ID of the last call forwarded, to send the network name once per call
+static uint32_t _dmrLastStreamId = 0;
 
 QueueHandle_t espnowDmrNetQueue  = nullptr;
 QueueHandle_t espnowPocsagQueue  = nullptr;
@@ -192,6 +201,23 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
     if (pkt.len > 60) pkt.len = 60;
     memcpy(pkt.data, packet->payload, pkt.len);
     xQueueSend(espnowDmrNetQueue, &pkt, 0);
+  }
+
+  // 0x07 → the sender's DMR network name (printable text, max 23 chars)
+  else if (packet->appId == MESH_APP_DMR_NET) {
+    if (!dmrServerEspNow) return;
+    char name[sizeof(_dmrNetName)] = {};
+    int len = packet->payloadLen < (int)sizeof(name) - 1 ? packet->payloadLen : (int)sizeof(name) - 1;
+    for (int i = 0; i < len; i++) {
+      char c = (char)packet->payload[i];
+      if (c < 0x20 || c > 0x7E) return;            // not text: ignore the packet
+      name[i] = c;
+    }
+    if (!strcmp(name, "?")) name[0] = 0;            // the sender does not know its network
+    if (strcmp(name, _dmrNetName) != 0) {
+      memcpy(_dmrNetName, name, sizeof(_dmrNetName));
+      addLogMessage(String("[MESH] DMR network of the sender: ") + (name[0] ? name : "unknown"));
+    }
   }
 
   // 0x03 → DMR uplink: a relay node's RF call, forwarded to BrandMeister by the sender
@@ -334,10 +360,24 @@ void initEspNow() {
 void espnowSendDmrNetPacket(const uint8_t* dmrdPacket, uint8_t len) {
   if (!_meshReady || !espnowSenderEnabled) return;
   if (len > 60) len = 60;
-  // appId 0x02 Raw Hex: raw DMRD bytes
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  // A new call (DMRD bytes 16-19 = stream ID): first tell the nodes which network it comes from
+  if (len >= 20) {
+    uint32_t sid = ((uint32_t)dmrdPacket[16] << 24) | ((uint32_t)dmrdPacket[17] << 16) |
+                   ((uint32_t)dmrdPacket[18] << 8)  |  (uint32_t)dmrdPacket[19];
+    if (sid != _dmrLastStreamId) {
+      _dmrLastStreamId = sid;
+      String net = dmrNetworkName();
+      if (!net.length()) net = "?";                 // unknown (XLX, custom server): never an empty payload
+      if (net.length() > sizeof(_dmrNetName) - 1) net = net.substring(0, sizeof(_dmrNetName) - 1);
+      meshObj->send(broadcast, MESH_TYPE_DATA, MESH_APP_DMR_NET, (const uint8_t*)net.c_str(), net.length(), espnowDmrHops);
+    }
+  }
+  // appId 0x02 Raw Hex: raw DMRD bytes
   meshObj->send(broadcast, MESH_TYPE_DATA, MESH_APP_RAW, dmrdPacket, len, espnowDmrHops);
 }
+
+const char* espnowDmrNetworkName() { return _dmrNetName; }
 
 void espnowSendDmrUplink(const uint8_t* dmrdPacket, uint8_t len) {
   if (!_meshReady || !dmrServerEspNow) return;
