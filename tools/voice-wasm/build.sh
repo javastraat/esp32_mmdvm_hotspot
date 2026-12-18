@@ -108,4 +108,7 @@ cp "$EM/system/lib/compiler-rt/LICENSE.TXT" "$HERE/dist/licenses/COMPILER-RT-Apa
 EMVER="$(emcc --version | head -1 | sed 's/.*) //')"
 sed -e "s/@EMVER@/$EMVER/" "$HERE/NOTICE.template.md" > "$HERE/dist/NOTICE.md"
 
+# jsDelivr (the player's GitHub source) caches the main branch for up to 12 hours: after pushing a new voice.js,
+# purge its copy so players get the new file at once (the player also skips an outdated copy by itself)
+echo "After the push: curl -s https://purge.jsdelivr.net/gh/javastraat/esp32_mmdvm_hotspot@main/tools/voice-wasm/dist/voice.js"
 echo "Built $HERE/dist/voice.js ($(wc -c < "$HERE/dist/voice.js") bytes): codec2 $CODEC2_TAG + RadioFoundry ${RF_COMMIT:0:7} + dmr-vocoder ${VOC_COMMIT:0:7}"

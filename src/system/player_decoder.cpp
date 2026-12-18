@@ -194,6 +194,8 @@ void processPlayerDecoder() {
 // and little RAM, so it is fine during a call (the GitHub download above waits for a quiet radio, which a
 // busy talkgroup may not give for hours). Checked like the download: this firmware's version, gzip,
 // at most 1 MB, LittleFS keeps 64 KB free. Login needed, like every /api/ route.
+// &replace=1: the player found this hotspot's copy incomplete (a stale GitHub cache handed over an older file under
+// this version): the new one replaces it.
 static File upFile;
 static size_t upBytes = 0;
 static size_t upFree = 0;                               // free space at the start (the copy being written uses it)
@@ -207,7 +209,7 @@ void playerDecoderUpload() {
     upOk = true;
     upError = "";
     if (server.arg("v") != PLAYER_DECODER_VERSION) { upOk = false; upError = "other decoder version"; return; }
-    if (playerDecoderReady()) { upOk = false; upError = "already here"; return; }
+    if (playerDecoderReady() && server.arg("replace") != "1") { upOk = false; upError = "already here"; return; }
     upFree = freeForCopy();
     if (upFree < PD_SIZE_GUESS + PD_MARGIN) { upOk = false; upError = "not enough space in LittleFS"; return; }
     if (!LittleFS.exists(PD_DIR)) LittleFS.mkdir(PD_DIR);

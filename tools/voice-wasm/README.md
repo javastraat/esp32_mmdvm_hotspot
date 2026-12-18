@@ -29,7 +29,10 @@ this repository.
   licences: [`dist/NOTICE.md`](dist/NOTICE.md), [`dist/COPYING`](dist/COPYING) and
   [`dist/licenses/`](dist/licenses/). The credits are also at the top of `voice.js` itself.
 - Built with [`build.sh`](build.sh) (needs git, cmake and Emscripten). After a rebuild, raise
-  `PLAYER_DECODER_VERSION` in `src/system/player_decoder.h` so the hotspots fetch the new file. To test your
+  `PLAYER_DECODER_VERSION` in `src/system/player_decoder.h` so the hotspots fetch the new file. After pushing it,
+  purge jsDelivr's copy (`build.sh` prints the command): jsDelivr caches the main branch for up to 12 hours. The
+  player checks that a voice.js has every decoder its firmware needs; an older one is skipped (the next source is
+  tried) and never handed over to the hotspot, and a complete one replaces an incomplete copy on the hotspot. To test your
   own build, point the player at it in the browser console:
   `localStorage.setItem('voiceUrl', 'http://.../voice.js')` (remove it with `localStorage.removeItem('voiceUrl')`).
 - Checked: Codec 2 3200 against the official `c2dec` on the `hts1a` sample, within 2 of 32768; 1600 same

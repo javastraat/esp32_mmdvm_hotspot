@@ -3,7 +3,7 @@
 # Copyright (c) 2025-2026 PD2EMC and PD8JO
 # Amateur Radio Non-Commercial License, see LICENSE in the project root.
 """
-A tiny M17, P25, D-Star or YSF reflector on your computer that plays a recorded QSO to a hotspot, so the web player
+A tiny M17, P25, D-Star, YSF or DMR reflector on your computer that plays a recorded QSO to a hotspot, so the web player
 (/player) can be tested without a radio and without a real reflector. Nothing goes to the internet: the
 hotspot links to this computer and gets the overs one by one, each as its own call from its own callsign.
 (The hotspot does send them out over its modem, like every reflector call.)
@@ -11,8 +11,10 @@ hotspot links to this computer and gets the overs one by one, each as its own ca
 The overs are files in a folder, played in name order: NN_CALLSIGN.bit (M17: Codec 2 3200, 8 bytes per
 20 ms, as c2enc writes them), NN_CALLSIGN.imbe (P25: 11 bytes per 20 ms, the 88 IMBE bits) or NN_CALLSIGN.ambe
 (D-Star: 9 bytes per 20 ms, the voice part of a D-Star frame as on air) or NN_CALLSIGN.ysf (YSF: whole
-120-byte frames of 100 ms, header to terminator; test-audio/ysf is wide mode, made by make_ysf_vw.cpp).
-test-audio/m17, test-audio/p25 and test-audio/dstar hold the podcast QSO of PD2EMC and PD8JO.
+120-byte frames of 100 ms, header to terminator; test-audio/ysf is wide mode, made by make_ysf_vw.cpp) or
+NN_CALLSIGN.dmr (DMR: 33-byte bursts of 60 ms, voice LC header, voice bursts A..F, terminator; made by
+make_dmr_voice.cpp, the DMR ID and talkgroup are inside the bursts).
+test-audio/m17, p25, dstar, ysf and dmr hold the podcast QSO of PD2EMC and PD8JO.
 
 M17:  python3 tools/test-reflector/qso_reflector.py m17 test-audio/m17
       then link the hotspot (M17 page, or the API): reflector M17-TST, module C, host <this computer>, port 17000
@@ -23,12 +25,16 @@ YSF:  python3 tools/test-reflector/qso_reflector.py ysf test-audio/ysf
       then link the hotspot (YSF page): a host typed by hand, <this computer>, port 42000
 D-Star: python3 tools/test-reflector/qso_reflector.py dstar test-audio/dstar
       then link the hotspot (D-Star page): Link to XRFTST, module C, Own host <this computer> (DExtra, UDP 30001)
+DMR:  python3 tools/test-reflector/qso_reflector.py dmr test-audio/dmr --tg 9 --id PD2EMC=2041152 --id PD8JO=2040186
+      then on the DMR page: server <this computer>, port 62031 (Homebrew/MMDVM, any password). --slot 1 or 2
+      (default 2). --tg and --id only fill the DMRD packet: keep them equal to what the files carry.
 
 Options: --pause S (between overs, default 1.5), --again S (before the QSO starts over, default 15),
---minutes M (stop after, default 30), --enc (P25 only: mark the calls encrypted; the player must stay silent),
+--minutes M (stop after, default 30), --slot (DMR, default 2), --enc (P25 only: mark the calls encrypted; the player must stay silent),
 --record FILE (YSF only: save the frames of your own radio's calls, as the hotspot forwards them), --no-play (only
 link and record).
-Protocol as the hotspot speaks it: src/mmdvm/m17_codec.h, src/mmdvm/p25_codec.cpp, src/mmdvm/dstar_codec.h.
+Protocol as the hotspot speaks it: src/mmdvm/m17_codec.h, src/mmdvm/p25_codec.cpp, src/mmdvm/dstar_codec.h,
+src/mmdvm/mmdvm_dmr.cpp (DMR login and DMRD).
 """
 import argparse, os, random, socket, sys, time
 
@@ -174,13 +180,41 @@ def ysf_send_call(sock, addr, src, data):
     return len(frames)
 
 
+# ---- DMR (Homebrew / MMDVM master) -----------------------------------------------------------------
+DMR_DT_HEADER, DMR_DT_TERMINATOR = 1, 2
+
+
+def dmr_send_call(sock, addr, rpt_id, src, tg, slot, data):
+    """One DMRD packet per 33-byte burst, one burst per 60 ms: the header, the voice bursts A..F, the terminator."""
+    bursts = [data[i:i + 33] for i in range(0, len(data) - 32, 33)]
+    stream = random.getrandbits(32).to_bytes(4, "big")
+    head = src.to_bytes(3, "big") + tg.to_bytes(3, "big") + rpt_id
+    slot_bit = 0x80 if slot == 2 else 0                  # bit 6 = 0: group call
+    t0 = time.monotonic()
+    for n, b in enumerate(bursts):
+        if n == 0:
+            flags = 0x20 | DMR_DT_HEADER                   # data sync, voice LC header
+        elif n == len(bursts) - 1:
+            flags = 0x20 | DMR_DT_TERMINATOR               # data sync, terminator with LC
+        elif (n - 1) % 6 == 0:
+            flags = 0x10                                   # voice sync: burst A
+        else:
+            flags = (n - 1) % 6                            # voice B..F (1..5)
+        sock.sendto(b"DMRD" + bytes([n & 0xFF]) + head + bytes([slot_bit | flags]) + stream + b + b"\x00\x00", addr)
+        wait = t0 + (n + 1) * 0.060 - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+    return len(bursts)
+
+
 # ---- main ------------------------------------------------------------------------------------------
 def main():
-    ap = argparse.ArgumentParser(description="Play a recorded QSO to a hotspot as an M17 or P25 test reflector.")
-    ap.add_argument("mode", choices=["m17", "p25", "dstar", "ysf"])
+    ap = argparse.ArgumentParser(description="Play a recorded QSO to a hotspot as an M17, P25, D-Star, YSF or DMR test reflector.")
+    ap.add_argument("mode", choices=["m17", "p25", "dstar", "ysf", "dmr"])
     ap.add_argument("folder")
-    ap.add_argument("--tg", type=int, default=10, help="P25 talkgroup (default 10)")
-    ap.add_argument("--id", action="append", default=[], help="P25: CALLSIGN=DMRID for every callsign")
+    ap.add_argument("--tg", type=int, help="P25 / DMR talkgroup (default 10 for P25, 9 for DMR)")
+    ap.add_argument("--slot", type=int, choices=[1, 2], default=2, help="DMR timeslot (default 2)")
+    ap.add_argument("--id", action="append", default=[], help="P25 / DMR: CALLSIGN=DMRID for every callsign")
     ap.add_argument("--pause", type=float, default=1.5)
     ap.add_argument("--again", type=float, default=15.0)
     ap.add_argument("--minutes", type=float, default=30.0)
@@ -189,27 +223,29 @@ def main():
     ap.add_argument("--record", help="YSF: save what the hotspot sends (your radio's calls) as 120-byte frames "
                                      "in this file, to see how a real radio builds them")
     a = ap.parse_args()
+    if a.tg is None:
+        a.tg = 9 if a.mode == "dmr" else 10
 
-    ext = {"m17": ".bit", "p25": ".imbe", "dstar": ".ambe", "ysf": ".ysf"}[a.mode]
+    ext = {"m17": ".bit", "p25": ".imbe", "dstar": ".ambe", "ysf": ".ysf", "dmr": ".dmr"}[a.mode]
     ids = dict(x.upper().split("=", 1) for x in a.id)
     overs = []
     for name in sorted(os.listdir(a.folder)):
         if not name.endswith(ext):
             continue
         call = name[:-len(ext)].split("_", 1)[-1].upper()
-        if a.mode == "p25" and call not in ids:
-            sys.exit(f"P25 needs a DMR ID for {call}: add --id {call}=<DMR ID>")
+        if a.mode in ("p25", "dmr") and call not in ids:
+            sys.exit(f"{a.mode.upper()} needs a DMR ID for {call}: add --id {call}=<DMR ID>")
         with open(os.path.join(a.folder, name), "rb") as f:
             overs.append((call, f.read()))
     if not overs:
         sys.exit(f"no *{ext} files in {a.folder}")
 
-    port = {"m17": 17000, "p25": 41000, "dstar": 30001, "ysf": 42000}[a.mode]
+    port = {"m17": 17000, "p25": 41000, "dstar": 30001, "ysf": 42000, "dmr": 62031}[a.mode]
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("0.0.0.0", port))
     s.settimeout(0.2)
     print(f"[{a.mode}] {len(overs)} overs, waiting for the hotspot on UDP {port}", flush=True)
-    st = {"client": None, "next_call": 0.0, "module": "C"}
+    st = {"client": None, "next_call": 0.0, "module": "C", "rpt": bytes(4)}
     end = time.monotonic() + a.minutes * 60
 
     def linked(addr, text):
@@ -246,6 +282,21 @@ def main():
                 f.write(data[35:155])
             if data[34] & 1:
                 print(f"[ysf] recorded a call from {data[14:24].decode(errors='replace').strip()}", flush=True)
+        elif a.mode == "dmr" and data[:4] == b"RPTL" and len(data) >= 8:   # login: answer with a salt
+            st["rpt"] = data[4:8]
+            s.sendto(b"RPTACK" + random.getrandbits(32).to_bytes(4, "big"), addr)
+        elif a.mode == "dmr" and data[:4] == b"RPTK" and len(data) >= 8:   # auth: any password is fine
+            s.sendto(b"RPTACK" + data[4:8], addr)
+        elif a.mode == "dmr" and data[:5] == b"RPTCL":
+            s.sendto(b"MSTCL" + st["rpt"], addr)
+            unlinked()
+        elif a.mode == "dmr" and data[:4] == b"RPTC" and len(data) >= 8:   # config: logged in
+            s.sendto(b"RPTACK" + data[4:8], addr)
+            cs = data[8:16].decode(errors="replace").strip()
+            linked(addr, f" {cs} (ID {int.from_bytes(data[4:8], 'big')})")
+        elif a.mode == "dmr" and data[:7] == b"RPTPING":
+            s.sendto(b"MSTPONG" + data[7:11], addr)
+            linked(addr, "")
         elif a.mode == "dstar" and len(data) == 11:
             if data[9:10] == b" ":                             # module ' ' = unlink
                 unlinked()
@@ -294,10 +345,12 @@ def main():
                     n = ysf_send_call(s, c, call, data)
                 elif a.mode == "dstar":
                     n = dstar_send_call(s, c, call, st["module"], data)
+                elif a.mode == "dmr":
+                    n = dmr_send_call(s, c, st["rpt"], int(ids[call]), a.tg, a.slot, data)
                 else:
                     n = p25_send_call(s, c, int(ids[call]), a.tg, data, 0xAA if a.enc else 0x80)
                 keepalive()
-                print(f"[{a.mode}] over {k + 1}/{len(overs)} {call}: {n * {'m17': 40, 'ysf': 100}.get(a.mode, 20) / 1000:.1f} s",
+                print(f"[{a.mode}] over {k + 1}/{len(overs)} {call}: {n * {'m17': 40, 'ysf': 100, 'dmr': 60}.get(a.mode, 20) / 1000:.1f} s",
                       flush=True)
                 time.sleep(a.pause)
             last_ping = time.monotonic()

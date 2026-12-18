@@ -10,6 +10,7 @@ project root), cut into its 65 overs.
 | `p25/NN_CALL.imbe` | Each over as IMBE (P25), 11 bytes per 20 ms |
 | `ysf/NN_CALL.ysf` | Each over as a YSF wide mode (VW) call: whole 120-byte frames, header to terminator, built like a Yaesu radio sends VW (`tools/test-reflector/make_ysf_vw.cpp`, from the P25 overs) |
 | `dstar/NN_CALL.ambe` | Each over as D-Star voice (2400 bit/s MBE, coded with RadioFoundry's encoder), 9 bytes per 20 ms |
+| `dmr/NN_CALL.dmr` | Each over as a DMR group call on TG 9: whole 33-byte bursts of 60 ms (voice LC header, voice bursts A..F with the embedded LC, terminator), built with the hotspot's own DMR code (`tools/test-reflector/make_dmr_voice.cpp`). The voice is AMBE+2, coded with the encoder of VA3BPF's [dmr-vocoder](https://github.com/va3bpf/dmr-vocoder) (see below). PD2EMC = 2041152, PD8JO = 2040186 |
 
 `NN` is the order, `CALL` the callsign that speaks the over.
 
@@ -21,15 +22,16 @@ project folder (download or `git clone` it), and the hotspot on the same network
 1. **Find your computer's IP address** (for example `192.168.1.20`).
    Mac: System Settings → Network. Windows: `ipconfig`. Linux: `ip addr`.
 2. **Start the test reflector.** Open a terminal in the project folder and type one of the commands
-   below (M17, P25, D-Star or YSF). It says `waiting for the hotspot`. If your computer asks to allow incoming network
+   below (M17, P25, D-Star, YSF or DMR). It says `waiting for the hotspot`. If your computer asks to allow incoming network
    connections for Python, allow it.
 3. **Link the hotspot to your computer.** In the hotspot's web page, switch to the same mode (M17, P25,
-   D-Star or YSF) and link to your computer's IP address as shown below. The terminal says `linked`.
+   D-Star, YSF or DMR) and link to your computer's IP address as shown below. The terminal says `linked`.
 4. **Listen.** 5 seconds later the QSO starts:
    - **On your radio:** the hotspot sends every over out over its modem, like any reflector call. Set the
      radio to the hotspot's frequency, in the same mode (M17 with the hotspot's CAN, P25 with its NAC and
      talkgroup 10, D-Star in DV mode with the hotspot's callsign + module as RPT1,
-     YSF in AMS or VW with DG-ID 00. Check that the radio is on simplex: a repeater shift makes it send on another
+     YSF in AMS or VW with DG-ID 00, DMR on the hotspot's colour code and timeslot 2 with TG 9 in the RX group
+     list. Check that the radio is on simplex: a repeater shift makes it send on another
      frequency).
    - **In the browser:** open `/player` on the hotspot (for example `http://192.168.1.50/player`).
 5. **Stop** with Ctrl-C in the terminal, then link the hotspot back to your normal reflector.
@@ -71,6 +73,25 @@ Link on the D-Star page: **Link to** `XRFTST`, module `C`, **Own host** = your c
 (XRFTST is not a real reflector, so nothing else can answer. Don't use a real name like XRF999: the own host
 wins, but the name shows in the logs and on the radio.) The own host is saved with the reflector; linking a
 reflector from the list, or Unlink, takes it away again.
+
+DMR (Homebrew / MMDVM, like a BrandMeister master):
+
+```
+python3 tools/test-reflector/qso_reflector.py dmr test-audio/dmr --tg 9 --id PD2EMC=2041152 --id PD8JO=2040186
+```
+On the DMR page, **first note your BrandMeister server, port and password**: you need them to go back. Then set
+the server to your computer's IP, port `62031`, any password, and save. The calls come on timeslot 2
+(`--slot 1` for TS1). Afterwards put the BrandMeister server, port and password back.
+
+The DMR voice was coded with VA3BPF's encoder (from dmr-vocoder, `c/test/ambe_cli.c`), the bursts built with the
+hotspot's code. To make them again: build both, then per over (`NN_CALL.raw` = 8 kHz 16-bit mono PCM of the over):
+
+```
+ambe_cli enc NN_CALL.raw NN_CALL.ambe
+make_dmr_voice make NN_CALL.ambe <DMR ID> 9 test-audio/dmr/NN_CALL.dmr
+```
+(Build lines in `tools/test-reflector/make_dmr_voice.cpp` and dmr-vocoder's `c/build.sh`.
+`make_dmr_voice check` reads a file back as the web player does.)
 
 Each over arrives as its own call. The QSO starts 5 s after the hotspot links and repeats every 15 s
 (`--again`), for 30 minutes (`--minutes`). Stop with Ctrl-C, then link the hotspot back to its normal reflector.

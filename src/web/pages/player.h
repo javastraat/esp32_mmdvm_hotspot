@@ -107,8 +107,15 @@ String getPlayerPageHTML()
 // copy on this hotspot (LittleFS; when it has none yet it fetches one in the background), the project's GitHub.
 var DEC_URLS=[localStorage.getItem('voiceUrl'),
   '/player/voice.js?v='+DEC_VERSION,
-  'https://cdn.jsdelivr.net/gh/javastraat/esp32_mmdvm_hotspot@main/tools/voice-wasm/dist/voice.js'].filter(Boolean);
+  // ?v=: the browser keeps jsDelivr's file for hours; a new decoder version must not get the cached older one
+  'https://cdn.jsdelivr.net/gh/javastraat/esp32_mmdvm_hotspot@main/tools/voice-wasm/dist/voice.js?v='+DEC_VERSION].filter(Boolean);
 var decFrom='';
+// What this firmware's voice.js must have. A copy without them is older than DEC_VERSION (GitHub's CDN may serve the
+// old file for hours after a release, and a player may have handed that over to the hotspot): then the next source
+// is tried, and a complete one replaces the hotspot's copy.
+var DEC_NEED=['_codec2_create','_imbe_decode','_dstar_decode','_ambe_decode'];
+var decOld=false, hotspotOld=false;
+function decComplete(m){ return DEC_NEED.every(function(f){ return typeof m[f]==='function'; }); }
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
 var CODEC_IMBE=3;                 // P25: 11 bytes -> 160 samples (20 ms)
 var CODEC_DSTAR=4;                // D-Star: 9 bytes -> 160 samples (20 ms)
@@ -145,32 +152,48 @@ function plStatus(t){ document.getElementById('pl-status').textContent=t; }
 function loadScript(i){
   return new Promise(function(ok,fail){
     if(i>=DEC_URLS.length){ fail(new Error('decoder not found')); return; }
+    window.VoiceModule=undefined;
     var s=document.createElement('script'); s.src=DEC_URLS[i];
     s.onload=function(){                           // loaded, but is it the decoder? (e.g. a login page)
-      if(typeof VoiceModule==='function'){ decFrom=DEC_URLS[i]; ok(); } else loadScript(i+1).then(ok,fail);
+      if(typeof VoiceModule==='function'){ decFrom=DEC_URLS[i]; ok(i); } else loadScript(i+1).then(ok,fail);
     };
     s.onerror=function(){ loadScript(i+1).then(ok,fail); };
     document.head.appendChild(s);
   });
 }
 
+// From source i on: the first complete decoder; an incomplete one only when nothing better comes (it still plays
+// the modes it has)
+function loadFrom(i){
+  return loadScript(i).then(function(at){
+    return VoiceModule().then(function(m){
+      if(decComplete(m) || at+1>=DEC_URLS.length) return m;
+      if(DEC_URLS[at].indexOf('/player/')===0) hotspotOld=true;
+      console.log('Voice decoders from '+DEC_URLS[at]+' are older than '+DEC_VERSION+', trying the next source');
+      var from=decFrom;
+      return loadFrom(at+1).then(function(m2){ if(decComplete(m2)) return m2; decFrom=from; return m; },
+                                 function(){ decFrom=from; return m; });
+    });
+  });
+}
+
 function loadDecoder(){
   if(dec) return Promise.resolve();
   plStatus('Loading the decoder...');
-  return loadScript(0).then(function(){ return VoiceModule(); }).then(function(m){
-    dec=m; c2In=m._malloc(16); c2Out=m._malloc(320*2);
+  return loadFrom(0).then(function(m){
+    dec=m; decOld=!decComplete(m); c2In=m._malloc(16); c2Out=m._malloc(320*2);
   });
 }
 
 // The hotspot has no copy: hand it the file we loaded (gzipped by the browser), so next time it comes from
 // the hotspot. url comes from the browser cache. Quietly skipped when the browser cannot compress.
-function handOver(url){
+function handOver(url,replace){
   if(typeof CompressionStream!=='function') return;
   fetch(url).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){
     return new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob();
   }).then(function(gz){
     var fd=new FormData(); fd.append('file',gz,'voice.js.gz');
-    return fetch('/api/player/decoder?v='+encodeURIComponent(DEC_VERSION),{method:'POST',body:fd});
+    return fetch('/api/player/decoder?v='+encodeURIComponent(DEC_VERSION)+(replace?'&replace=1':''),{method:'POST',body:fd});
   }).then(function(r){ return r.text().then(function(t){ console.log('Decoder handed to the hotspot: '+t); }); })
     .catch(function(){});
 }
@@ -291,13 +314,18 @@ function plToggle(){
   gain=ctx.createGain(); gain.gain.value=vol; gain.connect(ctx.destination);
   playAt=0; seq=0; playing=true; btn.classList.add('on'); btn.innerHTML='&#9632;';
   loadDecoder().then(function(){
-      plStatus('Listening'); if(!polling) poll();
-      console.log('Voice decoders from '+decFrom);
-      // The hotspot has no copy (never had one, or /player was deleted): hand over the one we have,
-      // usually from the browser's own cache, so nothing comes from the internet. Not a test build.
-      if(decFrom===DEC_URLS[DEC_URLS.length-1] || decFrom===DEC_URLS[DEC_URLS.length-2]){
+      plStatus(decOld ? 'Listening - the voice decoder is older than this firmware (no DMR yet); try again later' : 'Listening');
+      if(!polling) poll();
+      console.log('Voice decoders from '+decFrom+(decOld?' (older than '+DEC_VERSION+')':''));
+      // The hotspot has no copy (never had one, or /player was deleted), or an incomplete one: hand over the one
+      // we have, usually from the browser's own cache, so nothing comes from the internet. Never an incomplete
+      // one, and not a test build.
+      if(!decOld && decFrom.indexOf('/player/')!==0 && decFrom!==localStorage.getItem('voiceUrl')){
         fetch('/api/player/decoder-status',{cache:'no-store'}).then(function(r){ return r.json(); })
-          .then(function(st){ if(!st.ready && st.room) handOver(decFrom); }).catch(function(){});
+          .then(function(st){
+            if(hotspotOld) handOver(decFrom,true);
+            else if(!st.ready && st.room) handOver(decFrom,false);
+          }).catch(function(){});
       }
     })
     .catch(function(){ plStop('Could not load the voice decoder (voice.js): no internet, or it is not on GitHub yet'); });
@@ -319,8 +347,9 @@ function info(){
     document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
     var route=mode!=='dmr' ? mode.toUpperCase()+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));
     if(live && playing && mode!=='dmr' && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
-    // DMR: encrypted calls are left out by the hotspot
-    if(live && playing && mode==='dmr' && Date.now()-lastFrameMs>3000) route+='  ·  no sound (encrypted call?)';
+    // DMR: encrypted calls are left out by the hotspot; an old voice.js has no DMR decoder
+    if(live && playing && mode==='dmr' && decOld) route+='  ·  no sound: the voice decoder is not updated yet';
+    else if(live && playing && mode==='dmr' && Date.now()-lastFrameMs>3000) route+='  ·  no sound (encrypted call?)';
     // YSF: wide mode (VW) plays, the normal DN mode not yet: no frames for 3 s during a live call means DN
     if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000) route+='  ·  no sound for YSF DN yet (only VW)';
     document.getElementById('pl-route').textContent=route;
