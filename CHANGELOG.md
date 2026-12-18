@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web player: NXDN too**: NXDN carries AMBE+2 as well, in the same 72-bit frame layout as DMR. The hotspot
+  takes the voice out of every NXDN frame (from the reflector and from the radio) and hands it to the
+  player in that layout, so VA3BPF's decoder plays it; no new `voice.js`. Calls whose VCALL header says
+  encrypted (cipher type) are left out. The NXDN frame code used for it (`nxdn_codec`, including the
+  AMBE+2 re-coding) is **fernandofatech's**, from his Community Edition fork.
+- **Test QSO for NXDN**: `test-audio/nxdn`, the podcast QSO as NXDN calls on TG 10 (made-up IDs 65001 and
+  65002), from the same AMBE+2 frames as the DMR test; `qso_reflector.py nxdn` plays them as an
+  NXDNReflector (UDP 41400). Builder: `tools/test-reflector/make_nxdn_voice.cpp`.
+
 - **Web player: YSF normal mode (DN) too**: DN carries the same AMBE+2 voice as DMR, only with other error
   correction around it. The hotspot takes the 5 voice frames out of each DN frame and re-packs them as DMR
   frames, so the player's DMR decoder (VA3BPF's) plays them; no new `voice.js`. The conversion is

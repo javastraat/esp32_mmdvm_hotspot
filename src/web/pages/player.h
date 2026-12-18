@@ -20,6 +20,7 @@
  *   - YSF wide mode (VW): IMBE, the same decoder as P25 (the hotspot takes the frames out of the YSF frames).
  *   - YSF normal mode (DN): AMBE+2; the hotspot re-packs the frames as DMR frames (fernandofatech's ysf2dmr_codec),
  *     so the DMR decoder plays them.
+ *   - NXDN: AMBE+2; the hotspot re-codes the frames into the 72-bit air form, the same layout as DMR.
  *   - D-Star: RadioFoundry's 2400 bit/s MBE decoder (core/mbe/mbe2400 + core/fec/golay, same authors and licences).
  *   - DMR: AMBE+2, VA3BPF's dmr-vocoder (Junqiang Shi VA3BPF / BG8AM, made for OpenDMR; BSD with a non-commercial
  *     clause, decoder ported from mbelib, ISC). Used with his written permission for amateur radio:
@@ -119,7 +120,7 @@ function decComplete(m){ return DEC_NEED.every(function(f){ return typeof m[f]==
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
 var CODEC_IMBE=3;                 // P25: 11 bytes -> 160 samples (20 ms)
 var CODEC_DSTAR=4;                // D-Star: 9 bytes -> 160 samples (20 ms)
-var CODEC_AMBE2=5;                // DMR / YSF DN: AMBE+2 frames of 9 bytes (DMR 3, YSF DN 3 + 2) -> 160 samples each
+var CODEC_AMBE2=5;                // DMR / YSF DN / NXDN: AMBE+2 frames of 9 bytes (DMR 3, YSF DN 3 + 2, NXDN 2) -> 160 samples each
 var dec=null, c2State={}, c2In=0, c2Out=0, imbeLastMs=0, dstarLastMs=0, ambeLastMs=0;
 var PIECE=320;                    // samples per piece handed to the sound card (40 ms, what the auto volume expects)
 var ctx=null, gain=null, playAt=0, playing=false, seq=0, polling=false, lastFrameMs=0, vol=1;
@@ -347,10 +348,10 @@ function info(){
     document.getElementById('pl-flag').innerHTML=countryFlag(cur.country||'');
     document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
     var route=mode!=='dmr' ? mode.toUpperCase()+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));
-    if(live && playing && mode!=='dmr' && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
-    // DMR: encrypted calls are left out by the hotspot; an old voice.js has no DMR decoder
-    if(live && playing && mode==='dmr' && decOld) route+='  ·  no sound: the voice decoder is not updated yet';
-    else if(live && playing && mode==='dmr' && Date.now()-lastFrameMs>3000) route+='  ·  no sound (encrypted call?)';
+    if(live && playing && mode!=='dmr' && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf' && mode!=='nxdn') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
+    // DMR / NXDN: encrypted calls are left out by the hotspot; an old voice.js has no AMBE+2 decoder
+    if(live && playing && (mode==='dmr' || mode==='nxdn') && decOld) route+='  ·  no sound: the voice decoder is not updated yet';
+    else if(live && playing && (mode==='dmr' || mode==='nxdn') && Date.now()-lastFrameMs>3000) route+='  ·  no sound (encrypted call?)';
     // YSF: DN and VW play; no frames for 3 s during a live call means data or V/D mode 1 (or an old voice.js for DN)
     if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000)
       route+=decOld ? '  ·  no sound: the voice decoder is not updated yet' : '  ·  no sound (YSF data or V/D mode 1?)';

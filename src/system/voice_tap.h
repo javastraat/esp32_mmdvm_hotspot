@@ -27,7 +27,7 @@ enum VoiceCodec : uint8_t {
   VOICE_IMBE     = 3,    // IMBE 7200x4400: 11 bytes (88 bits after FEC) = 20 ms (P25: nine per LDU)
   VOICE_DSTAR    = 4,    // D-Star 3600x2400: 9 bytes (72 bits with FEC, as on air) = 20 ms
   VOICE_AMBE2    = 5,    // DMR AMBE+2 3600x2450: 9 bytes a frame (72 bits with FEC, MSB first, 20 ms); DMR 27 bytes
-                         // = the 3 frames of a voice burst, YSF DN 27 + 18 bytes = the 5 frames of a YSF frame
+                         // = the 3 frames of a voice burst, YSF DN 27 + 18 bytes = the 5 frames of a YSF frame, NXDN 18 bytes = half a frame
 };
 
 // One coded voice frame (any task). len <= 32.
@@ -55,6 +55,11 @@ void voiceTapDmr(uint8_t slot, bool voice, bool lcHeader, const uint8_t *burst);
 // frames, re-packed as DMR frames (VOICE_AMBE2, 27 + 18 bytes) with fernandofatech's ysf2dmr_codec. V/D mode 1 is
 // left out.
 void voiceTapYsf(const uint8_t *frame);
+
+// NXDN (network and radio): the 33 bytes of the network form of every frame of a call. Voice gives its AMBE+2
+// frames, re-coded into the 72-bit air (= DMR) layout (VOICE_AMBE2, 18 bytes = 2 frames); calls whose VCALL header
+// says encrypted are left out.
+void voiceTapNxdn(const uint8_t *net33);
 
 // /api/voice?since=N: {"seq":<last>,"f":[[seq,codec,"hex"],...]}. since=0: only the current seq.
 String voiceTapJson(uint32_t since);

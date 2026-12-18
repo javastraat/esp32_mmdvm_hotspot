@@ -18,6 +18,7 @@
 #include "src/mmdvm/ysf_codec.h"
 #include "src/mmdvm/ysf2dmr_codec.h"   // YSF DN: the AMBE+2 frames re-packed as DMR frames (fernandofatech)
 #include "src/mmdvm/dmr_lc.h"
+#include "src/mmdvm/nxdn_codec.h"
 #include <esp_heap_caps.h>
 
 // Frames kept: with PSRAM 512 (10 s of P25 at 20 ms a frame, 20 s of M17; 20 KB), without 128 (5 KB internal
@@ -119,6 +120,39 @@ void voiceTapYsf(const uint8_t *frame) {
     uint8_t imbe[P25_IMBE_BYTES];
     p25ImbeRawDecode(frame + at[i], imbe);
     voiceTapFrame(VOICE_IMBE, imbe, P25_IMBE_BYTES);
+  }
+}
+
+// NXDN: the 33-byte network form (LICH, SACCH, two halves of 14 bytes). A voice half holds two 49-bit AMBE+2 frames;
+// re-coded into the 72-bit air form, which is the DMR frame layout, they play with the DMR decoder. The header's
+// VCALL tells whether the call is encrypted (cipher type, top 2 bits of byte 7): those calls are left out.
+static bool nxdnEncrypted = false;
+static unsigned long nxdnHeaderMs = 0, nxdnVoiceMs = 0;
+
+void voiceTapNxdn(const uint8_t *net) {
+  if (!vtWanted()) return;
+  uint8_t usc = nxdnLichUsc(net[0]), option = nxdnLichOption(net[0]);
+  if (usc == NXDN_USC_SACCH_NS) {                 // header or trailer: a FACCH1 with the layer 3 message
+    if ((net[5] & 0x3F) == NXDN_MSG_VCALL) {
+      nxdnEncrypted = (net[5 + 7] >> 6) != 0;
+      nxdnHeaderMs = millis();
+    }
+    return;
+  }
+  if (usc != NXDN_USC_SACCH_SS) return;          // data, idle
+  unsigned long now = millis();
+  // a call that starts without a header (late entry) is taken as clear: an earlier call's flag does not stay
+  if (now - nxdnVoiceMs > 1000 && now - nxdnHeaderMs > 1000) nxdnEncrypted = false;
+  nxdnVoiceMs = now;
+  if (nxdnEncrypted) return;
+  uint8_t air[18];
+  if (option == NXDN_STEAL_NONE || option == NXDN_STEAL_FACCH1_2) {    // first half is voice
+    nxdnAmbeEncode(net + 5, air);
+    voiceTapFrame(VOICE_AMBE2, air, sizeof air);
+  }
+  if (option == NXDN_STEAL_NONE || option == NXDN_STEAL_FACCH1_1) {    // second half is voice
+    nxdnAmbeEncode(net + 19, air);
+    voiceTapFrame(VOICE_AMBE2, air, sizeof air);
   }
 }
 

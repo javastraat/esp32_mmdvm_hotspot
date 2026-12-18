@@ -25,6 +25,7 @@
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/nxdn_codec.h"
 #include "src/system/system_logger.h"
+#include "src/system/voice_tap.h"            // web player (/player)
 #include "src/system/system_activity.h"
 #include "src/system/system_p25nxdndir.h"
 
@@ -160,6 +161,8 @@ static void onRfFrame(const uint8_t *data, uint8_t len) {
   uint8_t net[NXDN_NET_DATA], net2[NXDN_NET_DATA];
   unsigned long now = millis();
   NxdnRfCall::Result r = rfCall.process(frame, ran(), net, net2);
+  if (r == NxdnRfCall::HEADER || r == NxdnRfCall::VOICE || r == NxdnRfCall::TRAILER) voiceTapNxdn(net);   // web player
+  else if (r == NxdnRfCall::LATE_HEADER) { voiceTapNxdn(net); voiceTapNxdn(net2); }
   switch (r) {
     case NxdnRfCall::NONE:
       return;
@@ -225,6 +228,7 @@ static void onNetData(const uint8_t *pkt, int len) {
   unsigned long now = millis();
   dmrLastNetRxMs = now;
   if (rfActive) { nxdnLink.stats.rfDropsNet++; return; }
+  voiceTapNxdn(p.data);                             // web player (/player)
   uint8_t frame[NXDN_FRAME_BYTES], hdr[NXDN_FRAME_BYTES];
   bool hdrMade = false, end = false;
   if (!netCall.process(p.data, ran(), frame, hdr, hdrMade, end)) return;

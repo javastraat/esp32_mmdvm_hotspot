@@ -3,7 +3,7 @@
 # Copyright (c) 2025-2026 PD2EMC and PD8JO
 # Amateur Radio Non-Commercial License, see LICENSE in the project root.
 """
-A tiny M17, P25, D-Star, YSF or DMR reflector on your computer that plays a recorded QSO to a hotspot, so the web player
+A tiny M17, P25, D-Star, YSF, DMR or NXDN reflector on your computer that plays a recorded QSO to a hotspot, so the web player
 (/player) can be tested without a radio and without a real reflector. Nothing goes to the internet: the
 hotspot links to this computer and gets the overs one by one, each as its own call from its own callsign.
 (The hotspot does send them out over its modem, like every reflector call.)
@@ -14,8 +14,9 @@ The overs are files in a folder, played in name order: NN_CALLSIGN.bit (M17: Cod
 120-byte frames of 100 ms, header to terminator; test-audio/ysf is wide mode, made by make_ysf_vw.cpp,
 test-audio/ysf-dn normal mode, made by make_ysf_dn.cpp) or
 NN_CALLSIGN.dmr (DMR: 33-byte bursts of 60 ms, voice LC header, voice bursts A..F, terminator; made by
-make_dmr_voice.cpp, the DMR ID and talkgroup are inside the bursts).
-test-audio/m17, p25, dstar, ysf and dmr hold the podcast QSO of PD2EMC and PD8JO.
+make_dmr_voice.cpp, the DMR ID and talkgroup are inside the bursts) or NN_CALLSIGN.nxdn (NXDN: the 33 bytes of an
+NXDND packet per 80 ms, header (VCALL), voice, trailer (TX_REL); made by make_nxdn_voice.cpp).
+test-audio/m17, p25, dstar, ysf, ysf-dn, dmr and nxdn hold the podcast QSO of PD2EMC and PD8JO.
 
 M17:  python3 tools/test-reflector/qso_reflector.py m17 test-audio/m17
       then link the hotspot (M17 page, or the API): reflector M17-TST, module C, host <this computer>, port 17000
@@ -29,6 +30,9 @@ D-Star: python3 tools/test-reflector/qso_reflector.py dstar test-audio/dstar
 DMR:  python3 tools/test-reflector/qso_reflector.py dmr test-audio/dmr --tg 9 --id PD2EMC=2041152 --id PD8JO=2040186
       then on the DMR page: server <this computer>, port 62031 (Homebrew/MMDVM, any password). --slot 1 or 2
       (default 2). --tg and --id only fill the DMRD packet: keep them equal to what the files carry.
+NXDN: python3 tools/test-reflector/qso_reflector.py nxdn test-audio/nxdn --id PD2EMC=65001 --id PD8JO=65002
+      then link the hotspot (NXDN page): talkgroup 10, host <this computer>, port 41400. The packets go to the
+      talkgroup the hotspot polls with; the IDs are made up (NXDN has 16-bit IDs, not DMR IDs).
 
 Options: --pause S (between overs, default 1.5), --again S (before the QSO starts over, default 15),
 --minutes M (stop after, default 30), --slot (DMR, default 2), --enc (P25 only: mark the calls encrypted; the player must stay silent),
@@ -208,14 +212,28 @@ def dmr_send_call(sock, addr, rpt_id, src, tg, slot, data):
     return len(bursts)
 
 
+# ---- NXDN (NXDNReflector) -----------------------------------------------------------------------------
+def nxdn_send_call(sock, addr, src, tg, data):
+    """One NXDND packet per 33-byte record, one per 80 ms: the header (VCALL), the voice, the trailer (TX_REL)."""
+    recs = [data[i:i + 33] for i in range(0, len(data) - 32, 33)]
+    t0 = time.monotonic()
+    for n, r in enumerate(recs):
+        flags = 0x01 | (0x04 if n == 0 else 0) | (0x08 if n == len(recs) - 1 else 0)   # group, header, trailer
+        sock.sendto(b"NXDND" + src.to_bytes(2, "big") + tg.to_bytes(2, "big") + bytes([flags]) + r, addr)
+        wait = t0 + (n + 1) * 0.080 - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+    return len(recs)
+
+
 # ---- main ------------------------------------------------------------------------------------------
 def main():
-    ap = argparse.ArgumentParser(description="Play a recorded QSO to a hotspot as an M17, P25, D-Star, YSF or DMR test reflector.")
-    ap.add_argument("mode", choices=["m17", "p25", "dstar", "ysf", "dmr"])
+    ap = argparse.ArgumentParser(description="Play a recorded QSO to a hotspot as an M17, P25, D-Star, YSF, DMR or NXDN test reflector.")
+    ap.add_argument("mode", choices=["m17", "p25", "dstar", "ysf", "dmr", "nxdn"])
     ap.add_argument("folder")
     ap.add_argument("--tg", type=int, help="P25 / DMR talkgroup (default 10 for P25, 9 for DMR)")
     ap.add_argument("--slot", type=int, choices=[1, 2], default=2, help="DMR timeslot (default 2)")
-    ap.add_argument("--id", action="append", default=[], help="P25 / DMR: CALLSIGN=DMRID for every callsign")
+    ap.add_argument("--id", action="append", default=[], help="P25 / DMR / NXDN: CALLSIGN=ID for every callsign")
     ap.add_argument("--pause", type=float, default=1.5)
     ap.add_argument("--again", type=float, default=15.0)
     ap.add_argument("--minutes", type=float, default=30.0)
@@ -227,26 +245,26 @@ def main():
     if a.tg is None:
         a.tg = 9 if a.mode == "dmr" else 10
 
-    ext = {"m17": ".bit", "p25": ".imbe", "dstar": ".ambe", "ysf": ".ysf", "dmr": ".dmr"}[a.mode]
+    ext = {"m17": ".bit", "p25": ".imbe", "dstar": ".ambe", "ysf": ".ysf", "dmr": ".dmr", "nxdn": ".nxdn"}[a.mode]
     ids = dict(x.upper().split("=", 1) for x in a.id)
     overs = []
     for name in sorted(os.listdir(a.folder)):
         if not name.endswith(ext):
             continue
         call = name[:-len(ext)].split("_", 1)[-1].upper()
-        if a.mode in ("p25", "dmr") and call not in ids:
-            sys.exit(f"{a.mode.upper()} needs a DMR ID for {call}: add --id {call}=<DMR ID>")
+        if a.mode in ("p25", "dmr", "nxdn") and call not in ids:
+            sys.exit(f"{a.mode.upper()} needs an ID for {call}: add --id {call}=<ID>")
         with open(os.path.join(a.folder, name), "rb") as f:
             overs.append((call, f.read()))
     if not overs:
         sys.exit(f"no *{ext} files in {a.folder}")
 
-    port = {"m17": 17000, "p25": 41000, "dstar": 30001, "ysf": 42000, "dmr": 62031}[a.mode]
+    port = {"m17": 17000, "p25": 41000, "dstar": 30001, "ysf": 42000, "dmr": 62031, "nxdn": 41400}[a.mode]
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(("0.0.0.0", port))
     s.settimeout(0.2)
     print(f"[{a.mode}] {len(overs)} overs, waiting for the hotspot on UDP {port}", flush=True)
-    st = {"client": None, "next_call": 0.0, "module": "C", "rpt": bytes(4)}
+    st = {"client": None, "next_call": 0.0, "module": "C", "rpt": bytes(4), "tg": 10}
     end = time.monotonic() + a.minutes * 60
 
     def linked(addr, text):
@@ -298,6 +316,12 @@ def main():
         elif a.mode == "dmr" and data[:7] == b"RPTPING":
             s.sendto(b"MSTPONG" + data[7:11], addr)
             linked(addr, "")
+        elif a.mode == "nxdn" and data[:5] == b"NXDNP" and len(data) >= 17:   # poll: echo it
+            s.sendto(data[:17], addr)
+            st["tg"] = int.from_bytes(data[15:17], "big")
+            linked(addr, f" {data[5:15].decode(errors='replace').strip()} (TG {st['tg']})")
+        elif a.mode == "nxdn" and data[:5] == b"NXDNU":
+            unlinked()
         elif a.mode == "dstar" and len(data) == 11:
             if data[9:10] == b" ":                             # module ' ' = unlink
                 unlinked()
@@ -348,10 +372,12 @@ def main():
                     n = dstar_send_call(s, c, call, st["module"], data)
                 elif a.mode == "dmr":
                     n = dmr_send_call(s, c, st["rpt"], int(ids[call]), a.tg, a.slot, data)
+                elif a.mode == "nxdn":
+                    n = nxdn_send_call(s, c, int(ids[call]), st["tg"], data)
                 else:
                     n = p25_send_call(s, c, int(ids[call]), a.tg, data, 0xAA if a.enc else 0x80)
                 keepalive()
-                print(f"[{a.mode}] over {k + 1}/{len(overs)} {call}: {n * {'m17': 40, 'ysf': 100, 'dmr': 60}.get(a.mode, 20) / 1000:.1f} s",
+                print(f"[{a.mode}] over {k + 1}/{len(overs)} {call}: {n * {'m17': 40, 'ysf': 100, 'dmr': 60, 'nxdn': 80}.get(a.mode, 20) / 1000:.1f} s",
                       flush=True)
                 time.sleep(a.pause)
             last_ping = time.monotonic()

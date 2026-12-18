@@ -111,7 +111,7 @@ All pins are configurable via the web interface.
 - **Listen on Hoseline:** during a DMR group call on BrandMeister (talkgroups above 90), a link under the caller opens the BrandMeister Hoseline for that talkgroup in a new tab. Also on UniversalMesh nodes. Thanks to the BrandMeister network.
 
 #### Web Player
-- **🔊 button** in the top bar of every page (or `/player`): opens a small player window that plays the current call through this hotspot in your browser. **DMR**, **M17**, **P25**, **D-Star** and **YSF** (DN and VW) for now (not NXDN yet); encrypted calls stay silent. Press Play, set the volume; **Auto volume** evens out soft and loud stations. The sound is about half a second behind.
+- **🔊 button** in the top bar of every page (or `/player`): opens a small player window that plays the current call through this hotspot in your browser. **DMR**, **M17**, **P25**, **D-Star**, **YSF** (DN and VW) and **NXDN**; encrypted calls stay silent. Press Play, set the volume; **Auto volume** evens out soft and loud stations. The sound is about half a second behind.
 - The voice decoder (`voice.js`) is kept on the hotspot in LittleFS (`/player/voice.js.gz`): handed over by the browser the first time, or downloaded from GitHub when the radio is quiet (Server Lists page, "Web player decoder").
 - Thanks to Junqiang Shi VA3BPF for the DMR decoder (dmr-vocoder, from OpenDMR, used with his permission for amateur radio: https://github.com/va3bpf/OpenDMR/issues/572), to Codec 2 (David Rowe and contributors), RadioFoundry's IMBE and D-Star decoders (The RadioFoundry Authors, with parts from mbelib) and the M17 Project's M17Web idea. Licences: the License page and `THIRD_PARTY_NOTICES.md`.
 
