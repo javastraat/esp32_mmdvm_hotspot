@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ESP32 MMDVM Hotspot - Web Flasher</title>
-<meta name="description" content="Install the official ESP32 MMDVM Hotspot firmware (DMR, POCSAG) from your browser: ETH-Elite, 1.9 inch TFT hotspot and LilyGO T-Display-S3.">
-<meta name="theme-color" content="#0a7d3c">
+<meta name="description" content="Install the official ESP32 MMDVM Hotspot firmware (DMR, D-Star, YSF / C4FM, M17, NXDN, P25, POCSAG and cross modes) from your browser: ETH-Elite, 1.9 inch TFT hotspot and LilyGO T-Display-S3.">
+<meta name="theme-color" content="#333333">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ESP32 MMDVM Hotspot - Web Flasher">
@@ -14,36 +14,72 @@
 <meta property="og:url" content="https://javastraat.github.io/esp32_mmdvm_hotspot/">
 <meta name="twitter:card" content="summary">
 <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<script>
+  // Theme as on the hotspot (light / dark): the choice from the button, else the computer's own setting.
+  (function () {
+    var t = localStorage.getItem('theme');
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 <style>
-  :root { color-scheme: light dark; --accent: #0a7d3c; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; line-height: 1.55; }
+  /* The hotspot's own colours (src/web/include/styles.h) */
+  :root { color-scheme: light; --bg: #f0f0f0; --card: #ffffff; --text: #333; --muted: #6c757d; --border: #dee2e6;
+          --bar: #333; --bar-text: #f2f2f2; --bar-hover: #555; --link: #007bff; --link-hover: #0056b3;
+          --code: #e9ecef; --warn-bg: #fff3cd; --warn-border: #ffc107; --info-bg: #e7f3ff; --info-border: #007bff;
+          --accent: #28a745; --esp-tools-button-color: #28a745; --esp-tools-button-text-color: #fff; }
+  [data-theme='dark'] { color-scheme: dark; --bg: #1a1a1a; --card: #2d2d2d; --text: #ffffff; --muted: #adb5bd; --border: #555;
+          --bar: #000; --bar-text: #f2f2f2; --bar-hover: #444; --link: #4da6ff; --link-hover: #66b3ff;
+          --code: #3a3a3a; --warn-bg: #3d3115; --warn-border: #d9a400; --info-bg: #1e3a5f; --info-border: #4da6ff; }
+  html { background: var(--bg); }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; padding: 0; line-height: 1.55;
+         background: var(--bg); color: var(--text); transition: background-color .3s, color .3s; }
+  a { color: var(--link); }
+  a:hover { color: var(--link-hover); }
+  .topbar { position: sticky; top: 0; z-index: 10; background: var(--bar); color: var(--bar-text); display: flex;
+            align-items: center; gap: 10px; padding: 8px 16px; }
+  .topbar img { width: 30px; height: 30px; }
+  .topbar span { font-weight: bold; flex: 1; }
+  #theme-btn { background: transparent; border: 1px solid var(--bar-hover); color: var(--bar-text); border-radius: 50%;
+               width: 38px; height: 38px; font-size: 1.1em; cursor: pointer; }
+  #theme-btn:hover { background: var(--bar-hover); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
   header { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; }
   header img { width: 110px; height: 110px; flex: none; }
   h1 { margin: 0 0 4px; }
-  .sub { margin: 0; opacity: .75; }
-  .by { margin: 6px 0 0; font-size: .9em; opacity: .75; }
+  .sub { margin: 0; color: var(--muted); }
+  .by { margin: 6px 0 0; font-size: .9em; color: var(--muted); }
   @media (max-width: 520px) { header { flex-direction: column; text-align: center; } }
-  .card { border: 1px solid rgba(128,128,128,.4); border-radius: 12px; padding: 16px 20px; margin: 20px 0; }
-  .warn { border-color: #d98e00; background: rgba(217,142,0,.1); }
-  .info { border-color: #2a7fd4; background: rgba(42,127,212,.1); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; margin: 20px 0;
+          box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .warn { border-color: var(--warn-border); background: var(--warn-bg); }
+  .info { border-color: var(--info-border); background: var(--info-bg); }
   .info p { margin: 8px 0 0; }
   esp-web-install-button button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; font-size: 1.05em; cursor: pointer; }
   esp-web-install-button button:hover { filter: brightness(1.1); }
   ol li, ul li { margin: 6px 0; }
-  code { background: rgba(128,128,128,.2); padding: 1px 5px; border-radius: 4px; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
   [hidden] { display: none !important; }
-  select { font-size: 1em; padding: 8px; max-width: 100%; }
-  footer { margin-top: 36px; font-size: .9em; opacity: .75; }
+  select { font-size: 1em; padding: 8px; max-width: 100%; background: var(--card); color: var(--text);
+           border: 1px solid var(--border); border-radius: 6px; }
+  footer { margin-top: 36px; font-size: .9em; color: var(--muted); }
 </style>
 </head>
 <body>
 
+<div class="topbar">
+  <img src="logo.png" alt="" width="30" height="30">
+  <span>ESP32 MMDVM Hotspot &middot; Web Flasher</span>
+  <button id="theme-btn" onclick="toggleTheme()" title="Light / dark"></button>
+</div>
+
+<main>
 <header>
   <img src="logo.png" alt="ESP32 MMDVM Hotspot logo" width="110" height="110">
   <div>
     <h1>ESP32 MMDVM Hotspot</h1>
     <p class="sub">Web flasher for the official firmware: ETH-Elite (OLED), 1.9" TFT hotspot and LilyGO T-Display-S3</p>
-    <p class="by">DMR &middot; POCSAG &middot; DAPNET &mdash; by PD2EMC &amp; PD8JO</p>
+    <p class="by">DMR &middot; D-Star &middot; YSF / C4FM &middot; M17 &middot; NXDN &middot; P25 &middot; POCSAG / DAPNET &middot; cross modes &middot; web player &middot; UniversalMesh &mdash; by PD2EMC &amp; PD8JO</p>
   </div>
 </header>
 
@@ -116,12 +152,12 @@
   <h2>2. First setup</h2>
   <ol>
     <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
-    <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
+    <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. Or use <strong>Settings &rarr; Setup Wizard</strong>, which walks you through the basics. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
     <li class="board-tft19"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match this board. You can check that the board preset says <strong>1.9" TFT hotspot (commercial board)</strong>.</li>
     <li class="board-tdisplay"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>LilyGO T-Display-S3 + JumboSPOT</strong> and click Save (this board has no built-in modem, so the pins depend on how you wired yours).</li>
     <li class="board-eth"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
     <li class="board-s3oled"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>ESP32-S3 DevKit + MMDVM Hotspot (OLED)</strong> and click Save.</li>
-    <li><strong>Modes &rarr; DMR Mode</strong>: tick <strong>Enable DMR</strong>, check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>), then save.</li>
+    <li><strong>Modes &rarr; DMR Mode</strong>: check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>) and save, then click <strong>Make active</strong> in the mode bar at the top of the page. The other modes (D-Star, YSF / C4FM, M17, NXDN, P25) and the cross modes are switched on the same way, one at a time, without a reboot.</li>
     <li><strong>Last:</strong> <strong>Network &rarr; WiFi Config</strong>: add your home WiFi and click <strong>Save All &amp; Reboot</strong>. The hotspot leaves the <code>MMDVM-Setup</code> network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <code>http://esp32-mmdvm.local</code> (or the IP address shown on the device screen). If it cannot join your WiFi, <code>MMDVM-Setup</code> comes back after a few attempts.</li>
   </ol>
   <p class="board-tft19">If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
@@ -152,6 +188,7 @@
   The firmware and its web pages use work of many others:
   <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/THIRD_PARTY_NOTICES.md">third-party software and credits</a>.
 </footer>
+</main>
 
 <script>
   var BOARD_MANIFEST = {
@@ -173,6 +210,28 @@
     document.getElementById('installer').setAttribute('manifest', BOARD_MANIFEST[v]);
   }
   pickBoard(document.getElementById('board').value);
+
+  // Light / dark, as on the hotspot: the button's choice is remembered; without one the page follows the computer
+  function showThemeBtn() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var b = document.getElementById('theme-btn');
+    b.innerHTML = dark ? '&#9728;&#65039;' : '&#127769;';
+    b.title = dark ? 'Light mode' : 'Dark mode';
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#000000' : '#333333');
+  }
+  function toggleTheme() {
+    var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('theme', t);
+    showThemeBtn();
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+    var t = localStorage.getItem('theme');
+    if (t === 'light' || t === 'dark') return;          // chosen by hand: keep it
+    document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+    showThemeBtn();
+  });
+  showThemeBtn();
 </script>
 
 </body>
