@@ -134,6 +134,10 @@ var decFrom='';
 var DEC_NEED=['_codec2_create','_codec2_encode','_imbe_decode','_dstar_decode','_ambe_decode'];
 var decOld=false, hotspotOld=false;
 function decComplete(m){ return DEC_NEED.every(function(f){ return typeof m[f]==='function'; }); }
+// Listening needs only the decoders: a voice.js without the Codec 2 encoder (voice-3) still plays every mode, only the
+// talk button needs the encoder (it says so itself). decOld is about listening, so it does not claim "no sound" then.
+var PLAY_NEED=['_codec2_create','_imbe_decode','_dstar_decode','_ambe_decode'];
+function decPlays(m){ return PLAY_NEED.every(function(f){ return typeof m[f]==='function'; }); }
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
 var CODEC_IMBE=3;                 // P25: 11 bytes -> 160 samples (20 ms)
 var CODEC_DSTAR=4;                // D-Star: 9 bytes -> 160 samples (20 ms)
@@ -199,7 +203,7 @@ function loadDecoder(){
   if(dec) return Promise.resolve();
   plStatus('Loading the decoder...');
   return loadFrom(0).then(function(m){
-    dec=m; decOld=!decComplete(m); c2In=m._malloc(16); c2Out=m._malloc(320*2);
+    dec=m; decOld=!decPlays(m); c2In=m._malloc(16); c2Out=m._malloc(320*2);
   });
 }
 
@@ -335,11 +339,11 @@ function plToggle(){
   loadDecoder().then(function(){
       plStatus(decOld ? 'Listening - the voice decoder is older than this firmware (no DMR yet); try again later' : 'Listening');
       if(!polling) poll();
-      console.log('Voice decoders from '+decFrom+(decOld?' (older than '+DEC_VERSION+')':''));
+      console.log('Voice decoders from '+decFrom+(decComplete(dec)?'':' (older than '+DEC_VERSION+')'));
       // The hotspot has no copy (never had one, or /player was deleted), or an incomplete one: hand over the one
       // we have, usually from the browser's own cache, so nothing comes from the internet. Never an incomplete
       // one, and not a test build.
-      if(!decOld && decFrom.indexOf('/player/')!==0 && decFrom!==localStorage.getItem('voiceUrl')){
+      if(decComplete(dec) && decFrom.indexOf('/player/')!==0 && decFrom!==localStorage.getItem('voiceUrl')){
         fetch('/api/player/decoder-status',{cache:'no-store'}).then(function(r){ return r.json(); })
           .then(function(st){
             if(hotspotOld) handOver(decFrom,true);

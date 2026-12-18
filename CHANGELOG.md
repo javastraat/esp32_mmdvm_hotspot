@@ -6,6 +6,11 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web player: no false "decoder not updated" with an older voice.js**: since the talk button, a `voice.js`
+  without the Codec 2 encoder (voice-3, e.g. still in jsDelivr's cache for some hours after a release) counted as
+  old, and the player said "no sound: the voice decoder is not updated yet" during DMR calls, although that file
+  plays every mode. Listening now only needs the decoders; only the talk button needs the encoder and says so. The
+  player still looks for the newest copy first and only hands a complete one over to the hotspot.
 - **Web player: DMR no longer choppy when network packets are lost**: the radio got a silence frame for every lost
   voice packet, the player did not, so a lost packet was a skip (60 ms of speech gone, the next word too early). At a
   few % loss (seen from the mesh) that sounded choppy. The player now gets the same silence frames as the radio.
