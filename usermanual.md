@@ -106,12 +106,17 @@ All pins are configurable via the web interface.
 - **M17:** link a reflector and module (list, search, or a host by hand), parrot test.
 - D-Star, P25, NXDN and M17 come from Fernando's Community Edition, all credit to him.
 
+#### Cross Modes (menu Cross Modes)
+- A radio in one mode talks on a network of another, both ways, without a vocoder (DN, DMR and NXDN carry the same AMBE+2 voice: only the error correction is re-packed). Each is a mode of its own, made active with the bar at the top of its page.
+- **C4FM > DMR:** a Yaesu in DN (not VW) on a DMR talkgroup, through your DMR network login. Pick the talkgroup by number or from the BrandMeister list; the hotspot links it at once. Calls on the talkgroup come back to the Yaesu with the DMR station's callsign. From Fernando's Community Edition, all credit to him.
+- **DMR > YSF:** your DMR radio on a YSF reflector or FCS room (the YSF page's reflector; the list is on this page too). Call any talkgroup on TS2: it goes to the reflector with your callsign. The reflector comes back on the talkgroup you called last (TG 9 until then): put it in your radio's RX group list. No DMR network login while it runs. Only DN callers on the reflector can be heard; VW / FR callers are counted and named on the page.
+
 #### Live View Page
 - **Live View** (navigation bar, next to Home): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, fullscreen for a TV or tablet. Works on every board. Map and script are cached by the browser.
 - **Listen on Hoseline:** during a DMR group call on BrandMeister (talkgroups above 90), a link under the caller opens the BrandMeister Hoseline for that talkgroup in a new tab. Also on UniversalMesh nodes. Thanks to the BrandMeister network.
 
 #### Web Player
-- **🔊 button** in the top bar of every page (or `/player`): opens a small player window that plays the current call through this hotspot in your browser. **DMR**, **M17**, **P25**, **D-Star**, **YSF** (DN and VW) and **NXDN**; encrypted calls stay silent. Press Play, set the volume; **Auto volume** evens out soft and loud stations. The sound is about half a second behind.
+- **🔊 button** in the top bar of every page (or `/player`): opens a small player window that plays the current call through this hotspot in your browser. **DMR**, **M17**, **P25**, **D-Star**, **YSF** (DN and VW), **NXDN** and the cross modes; encrypted calls stay silent. Press Play, set the volume; **Auto volume** evens out soft and loud stations. The sound is about half a second behind.
 - The voice decoder (`voice.js`) is kept on the hotspot in LittleFS (`/player/voice.js.gz`): handed over by the browser the first time, or downloaded from GitHub when the radio is quiet (Server Lists page, "Web player decoder").
 - Thanks to Junqiang Shi VA3BPF for the AMBE+2 decoder for DMR, YSF DN and NXDN (dmr-vocoder, from OpenDMR, used with his permission for amateur radio: https://github.com/va3bpf/OpenDMR/issues/572), to Codec 2 (David Rowe and contributors), RadioFoundry's IMBE and D-Star decoders (The RadioFoundry Authors, with parts from mbelib), fernandofatech's C4FM/DMR conversion and NXDN code and the M17 Project's M17Web idea. Licences: the License page and `THIRD_PARTY_NOTICES.md`.
 

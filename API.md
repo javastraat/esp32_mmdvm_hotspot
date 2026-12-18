@@ -139,6 +139,18 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 - **Description:** Disconnect the dynamic talkgroups: the DMR task sends a call to 4000 to the master (private call on BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Refused while the radio is transmitting or when not logged in (see the log).
 - **Response:** Plain text: `Disconnect (4000) queued. ...` or `DMR mode is off`.
 
+### GET `/api/ysf2dmr-status`
+C4FM > DMR cross mode: talkgroup, DMR network, radio / network active, counters, last note.
+
+### POST `/api/ysf2dmr-tg`
+- **Request:** Form param `tg` (1-16776415, not 4000 or 9990). Saved; linked at once when the mode is active.
+
+### GET `/api/dmr2ysf-status`
+DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on, radio / reflector active, current caller, counters, last note.
+
+### POST `/api/dmr2ysf-tg`
+- **Request:** Form param `tg`: the talkgroup the radio hears the reflector on (saved). The reflector itself: `/api/ysf-link` (as the YSF page). Make a cross mode active: `POST /api/mode-select` with `mode=ysf2dmr` or `mode=dmr2ysf`.
+
 ### POST `/api/dmr-single?on=0|1`
 - **Description:** One talkgroup at a time: when the radio calls a different talkgroup, the old ones are dropped (4000) after that call and the new one is linked again. Saved (NVS `dmr_single`), off by default.
 - **Response:** JSON: `{"on":true}`

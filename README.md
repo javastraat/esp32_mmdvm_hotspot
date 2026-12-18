@@ -32,9 +32,11 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **M17** | ✅ New | M17 reflectors, from fernandofatech's Community Edition fork |
 | **NXDN** | ✅ New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
 | **P25** | ✅ New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
+| **C4FM > DMR** (cross mode) | ✅ New | A Yaesu in DN on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. From fernandofatech's Community Edition fork. Not yet tested on the air. |
+| **DMR > YSF** (cross mode) | ✅ New | A DMR radio on a YSF reflector or FCS room, both ways; only DN callers can be heard (VW needs a vocoder). Built on fernandofatech's C4FM/DMR conversion. Not yet tested on the air. |
 | **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
 
-One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN or P25), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
+One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR or DMR > YSF), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
 
 ## Features
@@ -42,6 +44,7 @@ One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN or P25), switche
 ### Radio & Protocols
 
 - One voice mode at a time, DMR, D-Star, YSF, M17, NXDN or P25, switched without a reboot (the mode bar on each mode page, the home page or the TFT menu)
+- Cross modes (menu **Cross Modes**), without a vocoder: **C4FM > DMR** (a Yaesu in DN on a DMR talkgroup) and **DMR > YSF** (a DMR radio on a YSF reflector), both ways
 - DMR on BrandMeister, TGIF, FreeDMR, ADN Systems, SystemX, DMR+ or an XLX reflector (pick it by number and module, with a searchable reflector list): network→RF and RF→network, group/private call flag, CW ID, DMR test transmission
 - DMR server list downloaded from pistar.uk (cached in LittleFS, refreshed weekly) with a built-in list as fallback; picking a server fills in its port and public password
 - DMR call history with BER (AMBE bit errors, as MMDVMHost) and packet loss for network calls; the BER of your own radio also goes to the network
@@ -224,6 +227,8 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | M17 | `/mode-m17` | M17 reflector and module, public list with search and favourites, mode bar |
 | NXDN | `/mode-nxdn` | NXDN reflector (= talkgroup), public list, mode bar |
 | P25 | `/mode-p25` | P25 reflector (= talkgroup), public list, mode bar |
+| C4FM > DMR | `/mode-ysf2dmr` | Cross mode: DMR talkgroup (number or the BrandMeister list), state and counters, mode bar |
+| DMR > YSF | `/mode-dmr2ysf` | Cross mode: YSF reflector (the YSF page's list), the talkgroup the radio hears it on, state and counters, mode bar |
 | POCSAG | `/mode-pocsag` | Frequency, queue, RIC, whitelist/blacklist, send a page |
 | WiFi Config | `/system-wifi` | 6 stored networks, setup access point, WiFi scan |
 | Network Config | `/system-network` | Hostname and network, time zone, web login (on/off, port, password), Ethernet |

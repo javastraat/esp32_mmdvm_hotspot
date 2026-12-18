@@ -306,7 +306,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **DMR**, **YSF normal mode (DN)** and **NXDN** (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
+- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR and DMR > YSF (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
 - **DMR:** both time slots, one call at a time (the first slot with voice, until it has been quiet for a second).
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent**: P25 - the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through. DMR - a call whose header has the privacy bit set is left out (the player shows "no sound (encrypted call?)"). NXDN - the same for a call whose header (VCALL) gives a cipher type.
@@ -1128,6 +1128,26 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 (Ported from Fernando's Community Edition, all credit to him.)
 
 **Listening in the browser:** for D-Star, P25, M17, YSF and NXDN the web player (🔊 button, see **Web player** above) plays the current call through your computer.
+
+#### Cross Modes (menu Cross Modes)
+**Purpose:** a radio in one mode talks on a network of another mode, both ways. No vocoder is needed because YSF normal mode (DN), DMR and NXDN carry the same AMBE+2 voice; only the error correction around it is re-packed. Each cross mode is a mode of its own: make it active with the bar at the top of its page, as any other mode.
+
+**C4FM > DMR** (`/mode-ysf2dmr`, from Fernando's Community Edition, all credit to him)
+1. Set the Yaesu to the hotspot frequency, digital mode **DN** (not VW), DG-ID 00.
+2. Pick the DMR talkgroup: type the number, or press **Use** in the BrandMeister talkgroup list. Make **C4FM > DMR** active.
+3. Talk: the call goes to the talkgroup on TS2 with your DMR ID. Calls on the talkgroup come back to the Yaesu with the DMR station's callsign.
+- It uses your DMR network login (not DMR from the UniversalMesh). While the mode is off the page says **Standby** for the DMR network.
+- TX level, hang time and low deviation are the YSF page's. A radio in VW / FR or V/D mode 1 is not sent on: the page and the log say "set the radio to DN".
+
+**DMR > YSF** (`/mode-dmr2ysf`)
+1. Pick a YSF reflector on the page (the same list as the YSF page: search, country, favourites, a host by hand; FCS rooms on the YSF page). Make **DMR > YSF** active.
+2. Call any talkgroup on **TS2** with your DMR radio: the call goes to the reflector with your callsign.
+3. The reflector comes back on the talkgroup you called last (**TG 9** until then, or set it on the page): put that talkgroup in your radio's RX group list.
+- A YSF caller shows on your radio with their DMR ID when radioid.net knows the callsign (from their second call on), else with the hotspot's ID; the Talker Alias shows the callsign and name.
+- Only callers in **DN** can be heard. Callers in VW / FR need a vocoder: they are counted and the page names the last one.
+- No DMR network login while it runs; a switch back to DMR logs in again.
+
+**Listening in the browser:** the web player plays both cross modes, both ways.
 
 ---
 

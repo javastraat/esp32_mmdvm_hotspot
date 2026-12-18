@@ -6,6 +6,10 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Cross mode pages: the lists of the single mode pages**: DMR > YSF has the reflector list as on the YSF page
+  (whole list, country, favourites, a host by hand); C4FM > DMR has the BrandMeister talkgroup list of the DMR
+  page (search, region, names) with a **Use** button. C4FM > DMR says *Standby* for the DMR network while the
+  mode is off (it said "Not connected"). README, both manuals and `API.md` describe the cross modes.
 - **DMR > YSF, the second cross mode**: your DMR radio on a YSF reflector (or FCS room), both ways. Page
   *Cross Modes > DMR > YSF* (`/mode-dmr2ysf`): the mode bar, state and counters, a reflector search (the same
   reflector as the YSF page) and the talkgroup the radio hears the reflector on. You call any talkgroup on TS2:
