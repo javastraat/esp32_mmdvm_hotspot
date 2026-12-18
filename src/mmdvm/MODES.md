@@ -22,6 +22,8 @@ Files:
 | `mmdvm_m17.h/.cpp` | M17: RF side, mrefd reflector protocol, parrot test, activity, statistics (from the CE fork) |
 | `m17_codec.h/.cpp` | Pure M17 codec (no Arduino): CRC, base-40 callsigns, LSF / stream / EOT frames, Viterbi, LICH, mrefd packets |
 | `../system/system_m17dir.*` | M17 reflector list (pistar.uk `M17_Hosts.txt` into PSRAM, LittleFS cache) |
+| `mmdvm_ysf2dmr.h/.cpp` | Cross mode C4FM > DMR: the modem runs YSF, the network is the DMR task's login (from fernandofatech's Community Edition fork) |
+| `ysf2dmr_codec.h/.cpp` | Pure AMBE+2 re-packing between YSF V/D mode 2 and DMR bursts, and the two streams of the cross mode (fernandofatech) |
 
 ## Mode ids
 
@@ -30,6 +32,9 @@ Files:
 in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`). `MMDVM_MODE_M17 7` is MMDVM_HS
 `STATE_M17`: enable bit `0x40` in `SET_CONFIG`, but `0x80` in byte 3 of the `GET_STATUS` reply
 (`mmdvmStatusModeBit()`). DMR, YSF, M17, NXDN and P25 are implemented in this firmware; the flags of the other modes are left as the user set them.
+`MMDVM_MODE_YSF2DMR 6` (key `ysf2dmr`, name "C4FM > DMR") is a cross mode, never sent to the modem:
+`mmdvmModemMode()` maps it to the mode the modem really runs (YSF), and `SET_CONFIG` / `SET_MODE` / the
+legacy `modeYsfEnabled` flag use that. Its bit in the masks of implemented modes is `0x100`, above the byte.
 
 ## Who owns what
 
@@ -38,6 +43,7 @@ in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`). `MMDVM
 * **DMR** keeps its own task. When `mmdvmActiveMode != DMR` the DMR task *parks*: it ends any call,
   sends `RPTCL` to the master, clears its queue, shows "Standby" and sets `dmrParked = true`. It does not
   touch the serial port while parked. When DMR becomes active again it reconnects from scratch.
+  Exception: with C4FM > DMR active it keeps its login and runs network-only (see the C4FM > DMR notes).
 * **Every other mode** is a table of hooks (`MmdvmModeOps`) run by the "Mode Core" task. All hooks run in
   that one task, so a mode needs no locks for its own state.
 * POCSAG and CW ID borrow the serial port with `pocsagTxInProgress`, as before. The core stops reading
@@ -163,3 +169,29 @@ CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up
 * Parrot test: 75 frames of silence (3 s) to `#PARROT`; a network stream within 20 s counts as returned.
 * Codec helpers are pure C++ in `m17_codec.cpp`, tested on the host against MMDVMHost vectors
   (`test/test_m17.cpp` in the CE repository; it passes against this tree too).
+
+## C4FM > DMR notes (cross mode)
+
+* Why no vocoder: YSF V/D mode 2 (DN) carries the same AMBE+2 3600x2450 speech frames as DMR, only with
+  another FEC and interleaving. Each 49 bit frame is decoded on one side and encoded on the other
+  (`ysf2dmr_codec.cpp`, five frames per YSF frame, three per DMR burst). VW / FR (IMBE) and V/D mode 1 are
+  a different vocoder: they are dropped and the screen, the log and the web page say "set the radio to DN".
+* Network: the **DMR task's login**. With the cross mode active `mmdvmDmrNetworkWanted()` is true and
+  the DMR task runs network-only (`DMR_RUN_NET_ONLY`): login, keepalive, reconnect, link / unlink and the
+  hotspot's short calls, but no modem. Two FreeRTOS queues carry DMRD packets between the tasks; the
+  cross mode paces its bursts (one per 60 ms) before handing them over. Switching between DMR and the
+  cross mode keeps the login; any other mode logs out as before.
+* One talkgroup at a time (`x_tg` in NVS namespace `xmode`), TS2, group calls, source = the hotspot's DMR
+  ID. It is linked with a short call (`dmrRequestLinkTg()`) when the mode starts, after each new login and
+  when it changes.
+  Network calls to other destinations are ignored (`other_tg`).
+* RF to network: voice LC header x3, bursts A-F with the embedded LC, the last superframe filled with
+  silence, terminator with LC. Network to RF: YSF header, VD2 frames FN 0-6 (DCH: destination, source,
+  "TG n"), terminator; the source is the DMR station's callsign from the ID lookup, or its ID.
+* The flow follows G4KLX / CA6JAU YSF2DMR (MMDVM_CM); the code is new (MMDVM_CM is GPL-2.0-or-later). Its
+  bit layout was checked against MMDVM_CM, whose output gave the test vectors in `test/test_ysf2dmr.cpp`
+  of the CE fork (120 checks, they pass on this copy too).
+* The web player hears both directions: the DN frames from the radio (`voiceTapYsf`) and the DMR bursts
+  from the network (`voiceTapDmr`).
+* Written by Fernando (fernandofatech) for his Community Edition fork (5637ebf, fixes up to 9414ad6),
+  ported here with thanks.

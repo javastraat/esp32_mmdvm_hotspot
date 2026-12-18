@@ -26,6 +26,7 @@
 #include "src/mmdvm/mmdvm_dstar.h"
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
+#include "src/mmdvm/mmdvm_ysf2dmr.h"
 #include "src/system/system_modem.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_power.h"
@@ -89,8 +90,8 @@ bool mmdvmModeImplemented(uint8_t mode) {
   return o && o->implemented && o->implemented();
 }
 
-uint8_t mmdvmImplementedMask() {
-  uint8_t m = 0;
+uint16_t mmdvmImplementedMask() {
+  uint16_t m = 0;
   for (uint8_t i = 1; i < MMDVM_MODE_COUNT; i++) if (mmdvmModeImplemented(i)) m |= mmdvmModeBit(i);
   return m;
 }
@@ -104,6 +105,7 @@ static void registerBuiltinModes() {
   dstarRegisterMode();              // ported from fernandofatech's CE fork
   p25RegisterMode();                // ported from fernandofatech's CE fork
   nxdnRegisterMode();               // ported from fernandofatech's CE fork
+  ysf2dmrRegisterMode();            // C4FM > DMR cross mode, ported from fernandofatech's CE fork
   // Next modes plug in here (see MODES.md)
 }
 
@@ -112,7 +114,8 @@ static void registerBuiltinModes() {
 // the core runs are touched: the flags of modes without an implementation stay as the user set them.
 static void syncLegacyFlags(uint8_t mode) {
   modeDmrEnabled = mode == MMDVM_MODE_DMR;
-  if (mmdvmModeImplemented(MMDVM_MODE_YSF)) modeYsfEnabled = mode == MMDVM_MODE_YSF;
+  if (mmdvmModeImplemented(MMDVM_MODE_YSF))
+    modeYsfEnabled = mode == MMDVM_MODE_YSF || mode == MMDVM_MODE_YSF2DMR;   // the modem runs YSF for C4FM > DMR
   if (mmdvmModeImplemented(MMDVM_MODE_DSTAR)) modeDstarEnabled = mode == MMDVM_MODE_DSTAR;
   if (mmdvmModeImplemented(MMDVM_MODE_P25)) modeP25Enabled = mode == MMDVM_MODE_P25;
   if (mmdvmModeImplemented(MMDVM_MODE_NXDN)) modeNxdnEnabled = mode == MMDVM_MODE_NXDN;
@@ -351,14 +354,14 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
   sendMMDVMCommand(CMD_SET_CONFIG, cfg, (uint8_t)n);
   bool ack = waitForModemAck(1000);
   vTaskDelay(30 / portTICK_PERIOD_MS);
-  uint8_t st = mode;                               // MMDVM_MODE_NONE = modem idle
+  uint8_t st = mmdvmModemMode(mode);               // MMDVM_MODE_NONE = modem idle; cross modes: the modem's mode
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
   sendMMDVMCommand(CMD_SET_MODE, &st, 1);
   bool ack2 = waitForModemAck(500);
   bool ok = true;
   if (verify && modemPresent && mode != MMDVM_MODE_NONE) {
     int modes = readStatusModes(500);
-    if (modes >= 0 && !(modes & mmdvmStatusModeBit(mode))) {
+    if (modes >= 0 && !(modes & mmdvmStatusModeBit(mmdvmModemMode(mode)))) {
       snprintf(mmdvmCoreStats.lastSwitchError, sizeof(mmdvmCoreStats.lastSwitchError), "the modem firmware has no %s", mmdvmModeName(mode));
       ok = false;
     }
@@ -367,6 +370,18 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
   addLogMessage(String("[MODE] Modem set to ") + mmdvmModeName(mode) + " (config " + (ack ? "ACK" : "no ACK") +
                 ", mode " + (ack2 ? "ACK" : "no ACK") + (ok ? String("") : String(", ") + mmdvmCoreStats.lastSwitchError) + ")");
   return ok;
+}
+
+// The switch in progress (for mmdvmDmrNetworkWanted). From fernandofatech's CE fork.
+static volatile uint8_t switchFrom = 0xFF, switchTo = 0xFF;
+
+bool mmdvmDmrNetworkWanted() {
+  if (mmdvmActiveMode == MMDVM_MODE_YSF2DMR) return true;
+  if (!switching) return false;
+  uint8_t f = switchFrom, t = switchTo;
+  // into or out of C4FM > DMR: the login stays until the switch is over (the last bursts and the
+  // terminator of a call still go out; DMR afterwards keeps it, any other mode logs out then)
+  return t == MMDVM_MODE_YSF2DMR || f == MMDVM_MODE_YSF2DMR;
 }
 
 bool mmdvmModemReinit() {
@@ -406,6 +421,8 @@ static void startMode(uint8_t mode) {
 static void doSwitch(uint8_t to) {
   uint8_t from = mmdvmActiveMode;
   if (to == from) return;
+  switchFrom = from;
+  switchTo = to;
   switching = true;
   mmdvmCoreStats.lastSwitchError[0] = 0;
   addLogMessage(String("[MODE] Switching ") + mmdvmModeName(from) + " -> " + mmdvmModeName(to));
@@ -492,7 +509,8 @@ String mmdvmModeStatusJson() {
   j += ",\"error\":\"";
   j += mmdvmCoreStats.lastSwitchError;
   j += "\",\"modes\":[";
-  static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR, MMDVM_MODE_M17};
+  static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR, MMDVM_MODE_M17,
+                                  MMDVM_MODE_YSF2DMR};
   for (size_t i = 0; i < sizeof(ORDER); i++) {
     if (i) j += ',';
     j += "{\"key\":\"";

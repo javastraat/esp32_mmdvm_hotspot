@@ -59,7 +59,7 @@ void mmdvmRegisterMode(const MmdvmModeOps *ops);  // call from the mode's regist
 const MmdvmModeOps *mmdvmModeOps(uint8_t mode);   // nullptr for DMR / unknown
 
 bool    mmdvmModeImplemented(uint8_t mode);       // DMR always; others from ops.implemented()
-uint8_t mmdvmImplementedMask();                   // mmdvmModeBit() of every implemented mode
+uint16_t mmdvmImplementedMask();                  // mmdvmModeBit() of every implemented mode
 
 // Boot: call right after loadSettings(). Reads the saved mode, picks the one to start and sets the
 // old modeXxxEnabled flags to match (so setupMMDVM(), CW ID and POCSAG keep the right enable bits).
@@ -74,6 +74,10 @@ void mmdvmReapplyConfig();                        // send SET_CONFIG again (a mo
 // Reset the modem's radio chip the way a mode switch does (SET_CONFIG + SET_MODE of the active mode),
 // right now, from the calling task. Used by the DMR task when the modem stops playing out frames.
 bool mmdvmModemReinit();
+// The DMR task keeps its network login although DMR is not the active mode: C4FM > DMR is active (it
+// uses that login), or a switch into or out of C4FM > DMR is running (no logout / login in between).
+// From fernandofatech's CE fork (5637ebf).
+bool mmdvmDmrNetworkWanted();
 // The DMR network settings changed the frequency / power / colour code: the next modem config sends
 // SET_FREQ first. With another mode active the core does that now; DMR does it in its reconnect.
 void mmdvmRadioSettingsChanged();

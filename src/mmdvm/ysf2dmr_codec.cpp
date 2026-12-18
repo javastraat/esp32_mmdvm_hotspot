@@ -10,10 +10,11 @@
 
 /*
  * ysf2dmr_codec.cpp - C4FM V/D mode 2 <-> DMR voice re-encoding (see ysf2dmr_codec.h). No Arduino code.
- * By Fernando (fernandofatech), from his CE fork (commit 5637ebf); the stream part is left out.
+ * By Fernando (fernandofatech), from his CE fork (commit 5637ebf).
  */
 #include "src/mmdvm/ysf2dmr_codec.h"
 #include "src/mmdvm/ysf_codec.h"
+#include "src/mmdvm/dmr_encode.h"
 #include <string.h>
 
 // ---- bits, MSB first --------------------------------------------------------------------------
@@ -199,4 +200,64 @@ void ysf2dmrBuildVoice(uint8_t frame[120], uint8_t fn, const char *src, const ch
   }
   ysfVd2Encode(frame, dch);
   ysfDnPutVoice(frame, vch);
+}
+
+// ---- Streams -----------------------------------------------------------------------------------------------
+void Ysf2DmrUp::start(uint32_t src, uint32_t dst, uint8_t cc) {
+  fifo.clear();
+  n = 0;
+  colorCode = cc;
+  dmrBuildEmbeddedLc(src, dst, true, emb);
+}
+
+int Ysf2DmrUp::putFrame(const uint8_t frame[120]) {
+  uint8_t vch[YSF_DN_VOICE_PER_FRAME][YSF_VCH_BYTES];
+  ysfDnGetVoice(frame, vch);
+  int votes = 0;
+  for (int j = 0; j < YSF_DN_VOICE_PER_FRAME; j++) {
+    Ambe49 f;
+    votes += ysfVchDecode(vch[j], f);
+    fifo.push(f);                                   // full = 0.6 s behind: the frame is lost
+  }
+  return votes;
+}
+
+bool Ysf2DmrUp::nextBurst(uint8_t burst[33], uint8_t &flags, bool flush) {
+  if (fifo.count < DMR_VOICE_PER_BURST && !(flush && (fifo.count > 0 || n != 0))) return false;
+  uint8_t voice[DMR_VOICE_PER_BURST * DMR_AMBE_BYTES];
+  Ambe49 silence = ambeSilence();
+  for (int k = 0; k < DMR_VOICE_PER_BURST; k++) {
+    Ambe49 f;
+    if (!fifo.pop(f)) f = silence;
+    dmrAmbeEncode(f, voice + k * DMR_AMBE_BYTES);
+  }
+  dmrBuildVoiceBurstWith(n, colorCode, emb, voice, burst);
+  flags = n == 0 ? 0x10 : n;
+  n = (uint8_t)((n + 1) % 6);
+  return true;
+}
+
+int Dmr2YsfDown::putBurst(const uint8_t burst[33]) {
+  uint8_t ambe[DMR_VOICE_PER_BURST][DMR_AMBE_BYTES];
+  dmrBurstGetVoice(burst, ambe);
+  int bad = 0;
+  for (int k = 0; k < DMR_VOICE_PER_BURST; k++) {
+    Ambe49 f;
+    if (!dmrAmbeDecode(ambe[k], f)) bad++;
+    fifo.push(f);
+  }
+  return bad;
+}
+
+bool Dmr2YsfDown::nextFrame(uint8_t vch[YSF_DN_VOICE_PER_FRAME][YSF_VCH_BYTES], uint8_t &fnOut, bool flush) {
+  if (fifo.count < YSF_DN_VOICE_PER_FRAME && !(flush && fifo.count > 0)) return false;
+  Ambe49 silence = ambeSilence();
+  for (int j = 0; j < YSF_DN_VOICE_PER_FRAME; j++) {
+    Ambe49 f;
+    if (!fifo.pop(f)) f = silence;
+    ysfVchEncode(f, vch[j]);
+  }
+  fnOut = fn;
+  fn = (uint8_t)((fn + 1) % (YSF2DMR_FRAME_TOTAL + 1));
+  return true;
 }

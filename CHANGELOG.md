@@ -6,6 +6,17 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **C4FM > DMR, a new mode in the Modes menu**: a Yaesu C4FM radio in DN talks on a DMR talkgroup, both ways,
+  through the DMR network login the hotspot already has. Your call goes to the talkgroup with your DMR ID;
+  DMR calls on that talkgroup come back to the radio with the caller's callsign. No vocoder: DN and DMR carry
+  the same AMBE+2 voice, only the error correction is re-packed (VW / FR and V/D mode 1 are refused with
+  "set the radio to DN"). Page *Modes > C4FM > DMR* (`/mode-ysf2dmr`): the mode bar, the talkgroup, state
+  and counters. Also on the dashboard and the TFT mode screen. While it runs, the DMR task keeps its login
+  and only leaves the modem; switching between DMR and C4FM > DMR keeps the login. The web player hears both
+  directions. The cross mode (`mmdvm_ysf2dmr`, the streams in `ysf2dmr_codec`, `dmrBuildVoiceBurstWith`, the
+  network-only DMR state and the page) is **fernandofatech's**, from his Community Edition fork (5637ebf, with
+  his fixes up to 9414ad6); his 120 host checks pass on our copy. New here: the hotspot links the talkgroup
+  with a short call (`dmrRequestLinkTg`), and the page uses our mode bar.
 - **UniversalMesh page: on/off, status, forward**: the first card is now the UniversalMesh on/off switch (it was
   called "Forward BrandMeister to the mesh", but on its own it forwarded nothing: it puts the hotspot in the mesh).
   It shows on and locked while DMR or POCSAG takes its traffic from the mesh. The third card, *Forward to the

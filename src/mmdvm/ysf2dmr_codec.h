@@ -13,9 +13,9 @@
  *
  * Written by Fernando (fernandofatech) for his CE fork of this firmware
  * (https://github.com/fernandofatech/esp32-mmdvm-hotspot-ce, src/mmdvm/ysf2dmr_codec.*, commit 5637ebf,
- * "C4FM radio on DMR talkgroups"), copied here with thanks. This copy has the conversion of one 20 ms frame
- * and the YSF V/D mode 2 frame building; his C4FM > DMR bridge (the speech FIFO and the Ysf2DmrUp /
- * Dmr2YsfDown streams) is not part of it. Used by the web player (voice_tap.cpp: DN voice re-packed as DMR
+ * "C4FM radio on DMR talkgroups"), copied here with thanks: the conversion of one 20 ms frame, the YSF
+ * V/D mode 2 frame building, and the speech FIFO with the Ysf2DmrUp / Dmr2YsfDown streams of his C4FM > DMR
+ * cross mode (mmdvm_ysf2dmr.cpp). Also used by the web player (voice_tap.cpp: DN voice re-packed as DMR
  * AMBE+2 frames) and by tools/test-reflector/make_ysf_dn.cpp (the DN test calls).
  *
  * Pure C++ (no Arduino). His host tests (test/test_ysf2dmr.cpp in the CE fork) check it against YSF2DMR.
@@ -99,3 +99,53 @@ void ysf2dmrBuildHeader(uint8_t frame120[120], bool terminator, const char *src,
 void ysf2dmrBuildVoice(uint8_t frame120[120], uint8_t fn, const char *src, const char *dst, const char *down,
                        const uint8_t vch[YSF_DN_VOICE_PER_FRAME][YSF_VCH_BYTES], bool lowDeviation);
 static const uint8_t YSF2DMR_FRAME_TOTAL = 6;   // FN 0..6
+
+// ---- FIFO of speech frames between the two rates (5 per 100 ms <-> 3 per 60 ms) ----
+struct AmbeFifo {
+  static const int CAP = 32;
+  Ambe49 f[CAP];
+  int head = 0, count = 0;
+  void clear() { head = count = 0; }
+  bool push(const Ambe49 &v) {
+    if (count == CAP) return false;
+    f[(head + count) % CAP] = v;
+    count++;
+    return true;
+  }
+  bool pop(Ambe49 &v) {
+    if (!count) return false;
+    v = f[head];
+    head = (head + 1) % CAP;
+    count--;
+    return true;
+  }
+};
+// The silence frame as an Ambe49 (decoded once)
+Ambe49 ambeSilence();
+
+// ---- Streams (host tested end to end) ----
+// RF -> network: YSF V/D mode 2 frames in, DMR voice bursts A-F out (embedded LC for src -> TG)
+struct Ysf2DmrUp {
+  AmbeFifo fifo;
+  uint8_t n = 0;                 // next burst of the superframe: 0 = A (voice sync) .. 5 = F
+  uint8_t colorCode = 1;
+  bool emb[128];
+  void start(uint32_t src, uint32_t dst, uint8_t cc);
+  int  putFrame(const uint8_t frame120[120]);   // the 5 speech frames into the FIFO; returns majority votes used
+  // Next burst when 3 speech frames are waiting. flush = the call ends: pad with silence and then finish
+  // the superframe with silent bursts (so the terminator follows an F). flags = DMRD frame type bits
+  // (0x10 for A, 1-5 for B-F). False = nothing to send now.
+  bool nextBurst(uint8_t burst33[33], uint8_t &flags, bool flush);
+};
+// Network -> RF: DMR voice bursts in, the 5 VCH of each YSF V/D mode 2 frame out (FN 0..6)
+struct Dmr2YsfDown {
+  AmbeFifo fifo;
+  uint8_t fn = 0;
+  void start() { fifo.clear(); fn = 0; }
+  int  putBurst(const uint8_t burst33[33]);       // returns how many AMBE frames failed the Golay check
+  bool nextFrame(uint8_t vch[YSF_DN_VOICE_PER_FRAME][YSF_VCH_BYTES], uint8_t &fnOut, bool flush);
+};
+
+// ---- Small pure helpers of the bridge (host tested) ----
+// Talkgroup range accepted for the bridge (1..16776415, not the control IDs 4000 and 9990)
+inline bool ysf2dmrValidTg(uint32_t tg) { return tg >= 1 && tg <= 16776415 && tg != 4000 && tg != 9990; }

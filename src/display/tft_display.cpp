@@ -1807,7 +1807,8 @@ static int modeChoiceCount = 0;
 
 // Shown in this fixed order, implemented or not - "coming soon" modes stay visible (greyed, not
 // selectable) so people know more is on the way, instead of just disappearing from the list.
-static const uint8_t MODE_ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_DSTAR, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_M17};
+static const uint8_t MODE_ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_DSTAR, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_M17,
+                                     MMDVM_MODE_YSF2DMR};
 
 static void modeBuild() {
   modeChoiceCount = 0;
@@ -1820,6 +1821,7 @@ static void modeBuild() {
 static bool modeActiveConnected() {
   if (mmdvmActiveMode == MMDVM_MODE_DMR) return dmrLoggedIn || dmrServerEspNow;
   if (mmdvmActiveMode == MMDVM_MODE_YSF) return ysfLinked();
+  if (mmdvmActiveMode == MMDVM_MODE_YSF2DMR) return dmrLoggedIn;
   return true;
 }
 

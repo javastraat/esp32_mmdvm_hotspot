@@ -77,6 +77,9 @@ extern volatile bool dmrTestTxRequested;
 // Disconnect talkgroups: the DMR task sends a call to 4000 to the master (private call on
 // BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Safe to call from any task (web, menu).
 void dmrRequestUnlink();
+// Link a talkgroup from the hotspot: a short key-up to it on TS2 (one TG at a time when "one talkgroup at a
+// time" is on). Safe to call from any task; the DMR task sends it. Used by C4FM > DMR.
+void dmrRequestLinkTg(uint32_t tg);
 // New network settings: log out (RPTCL), new radio settings to the modem, log in on the new master.
 // Safe from any task; done by the DMR task. From fernandofatech's CE fork (idea).
 void dmrRequestReconnect();

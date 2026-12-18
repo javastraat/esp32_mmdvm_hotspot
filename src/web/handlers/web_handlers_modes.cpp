@@ -38,6 +38,7 @@
 #include "src/mmdvm/mmdvm_m17.h"
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
+#include "src/mmdvm/mmdvm_ysf2dmr.h"
 
 static String esc(const char *s) {
   String o;
@@ -180,6 +181,14 @@ void registerModeRoutes() {
           TgReflLink &l = mode == MMDVM_MODE_P25 ? p25Link : nxdnLink;
           if (!l.s.reflId) state = "no talkgroup linked";
           else { state = String(l.linked() ? "linked to TG " : String(tgLinkStateName(l.state())) + ": TG ") + String(l.s.reflId); if (l.linked()) level = "ok"; }
+          break;
+        }
+        case MMDVM_MODE_YSF2DMR: {
+          extern bool dmrServerEspNow;
+          if (dmrServerEspNow)           { state = "needs a direct DMR network login"; level = "bad"; }
+          else if (!ysf2dmrTg)           state = "no talkgroup chosen";
+          else if (dmrLoggedIn)          { state = "TG " + String(ysf2dmrTg) + " on the DMR network"; level = "ok"; }
+          else                           state = "TG " + String(ysf2dmrTg) + ", connecting to the DMR network...";
           break;
         }
         default:

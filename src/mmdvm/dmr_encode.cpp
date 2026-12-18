@@ -154,9 +154,14 @@ static uint16_t embCodeword(uint8_t colorCode, uint8_t lcss) {
 static const uint8_t AMBE_SILENCE[9] = {0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B};
 
 void dmrBuildVoiceBurst(uint8_t n, uint8_t colorCode, const bool emb[128], uint8_t burst[33]) {
+  dmrBuildVoiceBurstWith(n, colorCode, emb, nullptr, burst);
+}
+
+// From fernandofatech's CE fork (5637ebf, C4FM > DMR)
+void dmrBuildVoiceBurstWith(uint8_t n, uint8_t colorCode, const bool emb[128], const uint8_t *voice27, uint8_t burst[33]) {
   memset(burst, 0, 33);
   for (int i = 0; i < 216; i++) {
-    bool v = (AMBE_SILENCE[(i / 8) % 9] >> (7 - (i % 8))) & 1;
+    bool v = voice27 ? (voice27[i / 8] >> (7 - (i % 8))) & 1 : (AMBE_SILENCE[(i / 8) % 9] >> (7 - (i % 8))) & 1;
     setBit(burst, i < 108 ? i : i + 48, v);
   }
   if (n == 0) {                                    // frame A: voice sync
