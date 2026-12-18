@@ -1973,6 +1973,12 @@ static DmrRun dmrParkStep()
   bool listPause = dmrPauseForLists && !dmrServerEspNow;
   if (dmrLocal()) {                               // DMR > YSF / NXDN: the radio side, no network login
     if (dmrParked || !dmrStandby) {               // just switched here, or booted in that mode
+      // Coming from a logged in DMR: close that session, so the master drops it at once instead of after its
+      // timeout (and stops sending talkgroup traffic here). From fernandofatech's (PU2TQF) CE fork.
+      if (!dmrServerEspNow && dmrLoggedIn) {
+        sendRptcl();
+        addLogMessage("[DMR] Network session closed (RPTCL): " + String(mmdvmModeName(mmdvmActiveMode)) + " is active");
+      }
       dmrParked = false;
       dmrParkedForLists = false;
       dmrLoggedIn = false;

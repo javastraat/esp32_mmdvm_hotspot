@@ -6,6 +6,10 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **DMR > YSF / DMR > NXDN: the DMR session is closed when you switch**: going from a logged in DMR to one of
+  these cross modes now sends RPTCL, as every other mode switch already did, so the master drops the old
+  session at once instead of after its timeout (and stops sending talkgroup traffic to the hotspot meanwhile).
+  From fernandofatech's (PU2TQF) CE fork.
 - **Live View: the Hoseline link is gone**: the 🔊 button in the top bar plays the current call in the
   browser in every mode (DMR included, also from the mesh), so the "Listen to TG n on Hoseline" link under
   the caller was not needed anymore. `/api/dmr-activity` no longer sends the `bm` field it used.
