@@ -6,6 +6,20 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web player: YSF normal mode (DN) too**: DN carries the same AMBE+2 voice as DMR, only with other error
+  correction around it. The hotspot takes the 5 voice frames out of each DN frame and re-packs them as DMR
+  frames, so the player's DMR decoder (VA3BPF's) plays them; no new `voice.js`. The conversion is
+  **fernandofatech's** (`src/mmdvm/ysf2dmr_codec.*`, from his Community Edition fork, where it drives his
+  C4FM > DMR cross mode), copied with thanks: only the voice conversion, not his bridge. His host tests
+  (golden values from YSF2DMR) pass on the copy.
+- **Test QSO for DMR and YSF DN**: `test-audio/dmr` (DMR group calls on TG 9) and `test-audio/ysf-dn` (DN
+  calls), the podcast QSO coded as AMBE+2 with VA3BPF's encoder. `qso_reflector.py dmr` is a small Homebrew
+  master (UDP 62031) for the DMR files; the DN files go through `qso_reflector.py ysf` like the VW ones.
+  Builders: `tools/test-reflector/make_dmr_voice.cpp`, `make_ysf_dn.cpp`.
+- **Web player: an outdated voice decoder is replaced by itself**: when the copy on the hotspot lacks a
+  decoder, the player loads the complete one from GitHub (with the decoder version in the link, so the
+  browser can't keep an old cached copy) and replaces the hotspot's copy.
+
 - **Web player: DMR too**: the player now also plays DMR calls, from the network (BrandMeister, TGIF,
   XLX, ...) and from the radio, on both time slots (one call at a time: the first slot with voice, until it
   has been quiet for a second). Encrypted calls (privacy bit in the call's header) are left out. The

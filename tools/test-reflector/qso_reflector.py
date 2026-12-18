@@ -11,7 +11,8 @@ hotspot links to this computer and gets the overs one by one, each as its own ca
 The overs are files in a folder, played in name order: NN_CALLSIGN.bit (M17: Codec 2 3200, 8 bytes per
 20 ms, as c2enc writes them), NN_CALLSIGN.imbe (P25: 11 bytes per 20 ms, the 88 IMBE bits) or NN_CALLSIGN.ambe
 (D-Star: 9 bytes per 20 ms, the voice part of a D-Star frame as on air) or NN_CALLSIGN.ysf (YSF: whole
-120-byte frames of 100 ms, header to terminator; test-audio/ysf is wide mode, made by make_ysf_vw.cpp) or
+120-byte frames of 100 ms, header to terminator; test-audio/ysf is wide mode, made by make_ysf_vw.cpp,
+test-audio/ysf-dn normal mode, made by make_ysf_dn.cpp) or
 NN_CALLSIGN.dmr (DMR: 33-byte bursts of 60 ms, voice LC header, voice bursts A..F, terminator; made by
 make_dmr_voice.cpp, the DMR ID and talkgroup are inside the bursts).
 test-audio/m17, p25, dstar, ysf and dmr hold the podcast QSO of PD2EMC and PD8JO.

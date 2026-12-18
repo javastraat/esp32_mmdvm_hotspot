@@ -26,8 +26,8 @@ enum VoiceCodec : uint8_t {
   VOICE_C2_1600  = 2,    // Codec 2 1600: 8 bytes = 40 ms (M17 voice+data: one per frame)
   VOICE_IMBE     = 3,    // IMBE 7200x4400: 11 bytes (88 bits after FEC) = 20 ms (P25: nine per LDU)
   VOICE_DSTAR    = 4,    // D-Star 3600x2400: 9 bytes (72 bits with FEC, as on air) = 20 ms
-  VOICE_AMBE2    = 5,    // DMR AMBE+2 3600x2450: 27 bytes = the 3 frames of a voice burst (9 bytes each, 72 bits
-                         // with FEC, MSB first) = 60 ms
+  VOICE_AMBE2    = 5,    // DMR AMBE+2 3600x2450: 9 bytes a frame (72 bits with FEC, MSB first, 20 ms); DMR 27 bytes
+                         // = the 3 frames of a voice burst, YSF DN 27 + 18 bytes = the 5 frames of a YSF frame
 };
 
 // One coded voice frame (any task). len <= 32.
@@ -51,8 +51,9 @@ void voiceTapDstar(const uint8_t *frame);
 // One slot at a time: the first one with voice, until it has been quiet for a second.
 void voiceTapDmr(uint8_t slot, bool voice, bool lcHeader, const uint8_t *burst);
 
-// YSF (network and radio): a 120-byte frame; only voice FR ("wide", VW) frames carry voice the player can
-// decode (IMBE, as P25). V/D mode 1 and 2 (DN, AMBE+2) are left out.
+// YSF (network and radio): a 120-byte frame. Voice FR ("wide", VW): IMBE, as P25. V/D mode 2 (DN): its 5 AMBE+2
+// frames, re-packed as DMR frames (VOICE_AMBE2, 27 + 18 bytes) with fernandofatech's ysf2dmr_codec. V/D mode 1 is
+// left out.
 void voiceTapYsf(const uint8_t *frame);
 
 // /api/voice?since=N: {"seq":<last>,"f":[[seq,codec,"hex"],...]}. since=0: only the current seq.

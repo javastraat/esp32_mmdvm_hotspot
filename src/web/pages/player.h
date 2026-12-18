@@ -18,6 +18,8 @@
  *     contributors, Perens LLC; Kiss FFT (C) Mark Borgerding (BSD-3-Clause).
  *   - P25: IMBE, RadioFoundry's decoder (core/mbe, (C) The RadioFoundry Authors, MIT; parts from mbelib, ISC).
  *   - YSF wide mode (VW): IMBE, the same decoder as P25 (the hotspot takes the frames out of the YSF frames).
+ *   - YSF normal mode (DN): AMBE+2; the hotspot re-packs the frames as DMR frames (fernandofatech's ysf2dmr_codec),
+ *     so the DMR decoder plays them.
  *   - D-Star: RadioFoundry's 2400 bit/s MBE decoder (core/mbe/mbe2400 + core/fec/golay, same authors and licences).
  *   - DMR: AMBE+2, VA3BPF's dmr-vocoder (Junqiang Shi VA3BPF / BG8AM, made for OpenDMR; BSD with a non-commercial
  *     clause, decoder ported from mbelib, ISC). Used with his written permission for amateur radio:
@@ -57,7 +59,7 @@ String getPlayerPageHTML()
   html += "#pl-flag{font-size:2.6em;line-height:1}";
   html += "#pl-call{font-size:1.7em;font-weight:bold;color:var(--text-primary)}";
   html += "#pl-sub{color:var(--text-secondary);font-size:0.95em;margin-top:2px}";
-  html += "#pl-route{color:var(--text-secondary);font-size:0.9em;margin-top:6px}";
+  html += "#pl-route{color:var(--text-secondary);font-size:0.9em;margin-top:6px;min-height:1.2em}";
   html += ".pl-controls{display:flex;align-items:center;gap:14px}";
   html += "#pl-play{width:64px;height:64px;border-radius:50%;border:none;font-size:1.6em;cursor:pointer;background:#28a745;color:#fff;flex:none}";
   html += "#pl-play.on{background:#dc3545}";
@@ -67,7 +69,8 @@ String getPlayerPageHTML()
   html += "#pl-level{height:100%;width:0;background:#28a745;transition:width 0.1s}";
   html += ".pl-agc{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:0.85em;color:var(--text-secondary);cursor:pointer}";
   html += "#pl-status{font-size:0.85em;color:var(--text-secondary);margin-top:10px;min-height:1.2em}";
-  html += ".pl-note{font-size:0.8em;color:var(--text-secondary);line-height:1.4}";
+  html += ".pl-note{font-size:0.75em;color:var(--text-secondary);line-height:1.4;text-align:center}"
+          ".pl-note a{color:inherit;text-decoration:underline}";
   html += "</style>";
   html += "<script>document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'light');</script>";
   html += "</head><body>";
@@ -91,12 +94,9 @@ String getPlayerPageHTML()
   html += "<div id='pl-status'>Press play to listen</div>";
   html += "</div>";
 
-  html += "<div class='pl-note'>Plays the call that goes through this hotspot right now, in the browser. "
-          "Now: <b>DMR</b>, <b>M17</b>, <b>P25</b>, <b>D-Star</b> and <b>YSF</b> wide mode (VW). YSF normal mode (DN) and NXDN follow. "
-          "The sound is about half a second behind. "
-          "DMR decoder: <a href='https://github.com/va3bpf/dmr-vocoder' target='_blank' rel='noopener'>dmr-vocoder</a> "
-          "by Junqiang Shi VA3BPF (<a href='https://github.com/va3bpf/OpenDMR' target='_blank' rel='noopener'>OpenDMR</a>), "
-          "used with his kind permission for amateur radio.</div>";
+  html += "<div class='pl-note'>&frac12; s behind &middot; AMBE+2: "
+          "<a href='https://github.com/va3bpf/dmr-vocoder' target='_blank' rel='noopener'>dmr-vocoder</a> by VA3BPF "
+          "(<a href='https://github.com/va3bpf/OpenDMR' target='_blank' rel='noopener'>OpenDMR</a>), with permission</div>";
   html += "</div>";
 
   html += "<script>";
@@ -119,7 +119,7 @@ function decComplete(m){ return DEC_NEED.every(function(f){ return typeof m[f]==
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
 var CODEC_IMBE=3;                 // P25: 11 bytes -> 160 samples (20 ms)
 var CODEC_DSTAR=4;                // D-Star: 9 bytes -> 160 samples (20 ms)
-var CODEC_AMBE2=5;                // DMR: 27 bytes = 3 AMBE+2 frames of 9 bytes -> 480 samples (60 ms)
+var CODEC_AMBE2=5;                // DMR / YSF DN: AMBE+2 frames of 9 bytes (DMR 3, YSF DN 3 + 2) -> 160 samples each
 var dec=null, c2State={}, c2In=0, c2Out=0, imbeLastMs=0, dstarLastMs=0, ambeLastMs=0;
 var PIECE=320;                    // samples per piece handed to the sound card (40 ms, what the auto volume expects)
 var ctx=null, gain=null, playAt=0, playing=false, seq=0, polling=false, lastFrameMs=0, vol=1;
@@ -231,14 +231,15 @@ function decodeDstar(hex){
   return out;
 }
 
-// DMR: the three AMBE+2 frames of a voice burst (27 bytes hex) -> 480 samples. VA3BPF's decoder; afresh with
-// each call (a second without DMR voice)
+// DMR / YSF DN: AMBE+2 frames of 9 bytes (a DMR voice burst has 3) -> 160 samples each. VA3BPF's decoder; afresh
+// with each call (a second without AMBE+2 voice)
 function decodeAmbe(hex){
-  if(hex.length!==54 || !dec._ambe_decode) return null;   // an older voice.js has no DMR
+  var n=hex.length/18;
+  if(!n || n!==Math.floor(n) || !dec._ambe_decode) return null;   // an older voice.js has no AMBE+2
   if(Date.now()-ambeLastMs>1000) dec._ambe_reset();
   ambeLastMs=Date.now();
-  var out=new Float32Array(480), p=dec._ambe_in();
-  for(var k=0;k<3;k++){
+  var out=new Float32Array(n*160), p=dec._ambe_in();
+  for(var k=0;k<n;k++){
     for(var i=0;i<9;i++) dec.HEAPU8[p+i]=parseInt(hex.substr((k*9+i)*2,2),16);
     dec._ambe_decode();
     var pcm=new Int16Array(dec.HEAPU8.buffer,dec._ambe_out(),160);
@@ -350,17 +351,23 @@ function info(){
     // DMR: encrypted calls are left out by the hotspot; an old voice.js has no DMR decoder
     if(live && playing && mode==='dmr' && decOld) route+='  ·  no sound: the voice decoder is not updated yet';
     else if(live && playing && mode==='dmr' && Date.now()-lastFrameMs>3000) route+='  ·  no sound (encrypted call?)';
-    // YSF: wide mode (VW) plays, the normal DN mode not yet: no frames for 3 s during a live call means DN
-    if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000) route+='  ·  no sound for YSF DN yet (only VW)';
+    // YSF: DN and VW play; no frames for 3 s during a live call means data or V/D mode 1 (or an old voice.js for DN)
+    if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000)
+      route+=decOld ? '  ·  no sound: the voice decoder is not updated yet' : '  ·  no sound (YSF data or V/D mode 1?)';
     document.getElementById('pl-route').textContent=route;
+    if(!plFitted){ plFitted=true; setTimeout(plFit,50); }
   }).catch(function(){}).then(function(){ setTimeout(info,1000); });
 }
 document.getElementById('pl-agc').checked=agcOn;
-// The window opened from the top bar: make it exactly as tall as the player (browsers allow this for a popup)
-window.addEventListener('load',function(){
-  var dh=document.documentElement.scrollHeight-window.innerHeight;
+// The window opened from the top bar: make it exactly as tall as the player (browsers allow this for a popup).
+// Measured on the player itself (the page's own height is never less than the window, so it could only grow),
+// at load and again once the first call info is shown (it can add a line).
+function plFit(){
+  var dh=Math.ceil(document.querySelector('.pl-wrap').getBoundingClientRect().bottom)-window.innerHeight;
   if(window.opener && Math.abs(dh)>4){ try{ window.resizeBy(0,dh); }catch(e){} }
-});
+}
+var plFitted=false;
+window.addEventListener('load',plFit);
 info();
 )JS";
   html += "</script>";

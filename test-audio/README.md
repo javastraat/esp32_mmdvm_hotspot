@@ -10,6 +10,7 @@ project root), cut into its 65 overs.
 | `p25/NN_CALL.imbe` | Each over as IMBE (P25), 11 bytes per 20 ms |
 | `ysf/NN_CALL.ysf` | Each over as a YSF wide mode (VW) call: whole 120-byte frames, header to terminator, built like a Yaesu radio sends VW (`tools/test-reflector/make_ysf_vw.cpp`, from the P25 overs) |
 | `dstar/NN_CALL.ambe` | Each over as D-Star voice (2400 bit/s MBE, coded with RadioFoundry's encoder), 9 bytes per 20 ms |
+| `ysf-dn/NN_CALL.ysf` | Each over as a YSF normal mode (DN, V/D mode 2) call: whole 120-byte frames, header to terminator, the AMBE+2 frames of the DMR overs put into DN frames with fernandofatech's `ysf2dmr_codec` (`tools/test-reflector/make_ysf_dn.cpp`) |
 | `dmr/NN_CALL.dmr` | Each over as a DMR group call on TG 9: whole 33-byte bursts of 60 ms (voice LC header, voice bursts A..F with the embedded LC, terminator), built with the hotspot's own DMR code (`tools/test-reflector/make_dmr_voice.cpp`). The voice is AMBE+2, coded with the encoder of VA3BPF's [dmr-vocoder](https://github.com/va3bpf/dmr-vocoder) (see below). PD2EMC = 2041152, PD8JO = 2040186 |
 
 `NN` is the order, `CALL` the callsign that speaks the over.
@@ -74,6 +75,13 @@ Link on the D-Star page: **Link to** `XRFTST`, module `C`, **Own host** = your c
 wins, but the name shows in the logs and on the radio.) The own host is saved with the reflector; linking a
 reflector from the list, or Unlink, takes it away again.
 
+YSF normal mode (DN): the same, with the DN folder:
+
+```
+python3 tools/test-reflector/qso_reflector.py ysf test-audio/ysf-dn
+```
+Listen with the radio in AMS (or DN), DG-ID 00.
+
 DMR (Homebrew / MMDVM, like a BrandMeister master):
 
 ```
@@ -89,9 +97,10 @@ hotspot's code. To make them again: build both, then per over (`NN_CALL.raw` = 8
 ```
 ambe_cli enc NN_CALL.raw NN_CALL.ambe
 make_dmr_voice make NN_CALL.ambe <DMR ID> 9 test-audio/dmr/NN_CALL.dmr
+make_ysf_dn make NN_CALL.ambe CALL test-audio/ysf-dn/NN_CALL.ysf
 ```
-(Build lines in `tools/test-reflector/make_dmr_voice.cpp` and dmr-vocoder's `c/build.sh`.
-`make_dmr_voice check` reads a file back as the web player does.)
+(Build lines in `tools/test-reflector/make_dmr_voice.cpp`, `make_ysf_dn.cpp` and dmr-vocoder's `c/build.sh`.
+`check` reads a file back as the web player does.)
 
 Each over arrives as its own call. The QSO starts 5 s after the hotspot links and repeats every 15 s
 (`--again`), for 30 minutes (`--minutes`). Stop with Ctrl-C, then link the hotspot back to its normal reflector.

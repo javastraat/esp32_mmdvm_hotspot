@@ -55,9 +55,9 @@ One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN or P25), switche
 - FCS rooms in YSF mode (the other Fusion network): room list with search and favourites on the web page
 - M17, NXDN and P25 reflectors, each with a public list, search and favourites on its web page
 - D-Star: DCS, XRF (DExtra) and XLX reflectors with a reflector list or your own host, UR commands (link / unlink from the radio) and an echo test
-- **Web player**: listen to the current DMR, M17, P25, D-Star or YSF wide mode (VW) call in the browser (🔊 button in the top bar); the hotspot hands over the coded voice, the browser decodes it (Codec 2, RadioFoundry's IMBE and D-Star decoders, and for DMR the AMBE+2 decoder from [VA3BPF's dmr-vocoder](https://github.com/va3bpf/dmr-vocoder), made for [OpenDMR](https://github.com/va3bpf/OpenDMR) and used with his kind permission, see [the permission](https://github.com/va3bpf/OpenDMR/issues/572)). Encrypted DMR and P25 calls stay silent. For DMR on BrandMeister, Live View also links to BrandMeister Hoseline
+- **Web player**: listen to the current DMR, M17, P25, D-Star or YSF (DN and VW) call in the browser (🔊 button in the top bar); the hotspot hands over the coded voice, the browser decodes it (Codec 2, RadioFoundry's IMBE and D-Star decoders, and for DMR and YSF DN the AMBE+2 decoder from [VA3BPF's dmr-vocoder](https://github.com/va3bpf/dmr-vocoder), made for [OpenDMR](https://github.com/va3bpf/OpenDMR) and used with his kind permission, see [the permission](https://github.com/va3bpf/OpenDMR/issues/572); YSF DN voice is re-packed for it with fernandofatech's C4FM/DMR converter). Encrypted DMR and P25 calls stay silent. For DMR on BrandMeister, Live View also links to BrandMeister Hoseline
   - *The DMR decoder is free for radio amateurs. Selling hardware with this firmware on it needs VA3BPF's own written permission for his part, on top of ours; it grants no patent rights (AMBE+2 is DVSI's). See `THIRD_PARTY_NOTICES.md`.*
-- Test reflector and test audio (`tools/test-reflector`, `test-audio`): play a recorded QSO to a hotspot over M17, P25, D-Star or YSF (VW), to hear the web player or your radio without anyone on the air
+- Test reflector and test audio (`tools/test-reflector`, `test-audio`): play a recorded QSO to a hotspot over M17, P25, D-Star, YSF (DN or VW) or DMR, to hear the web player or your radio without anyone on the air
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client; POCSAG and DAPNET switch on and off without a reboot, and a page waits until the other modes are quiet
 - HamPager: send paging messages to a callsign from the web page
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
@@ -216,7 +216,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 |------|-----|-------------|
 | Home | `/` | On Air, last 15 calls, modes and services, live display, first-time setup |
 | Live View | `/live` | World map with the caller, distance and recent callers, full-screen, Hoseline link (BrandMeister) |
-| Web player | `/player` | Plays the current M17, P25, D-Star or YSF wide mode (VW) call in the browser (🔊 button in the top bar) |
+| Web player | `/player` | Plays the current DMR, M17, P25, D-Star or YSF (DN and VW) call in the browser (🔊 button in the top bar) |
 | Setup Wizard | `/setup` | Step-by-step first setup |
 | DMR | `/mode-dmr` | Network (BrandMeister and others) and hotspot password, talkgroups, BrandMeister talkgroup list, XLX reflector, test transmission, mode bar |
 | D-Star | `/mode-dstar` | Reflector (DCS / XRF / XLX) and module, reflector list, own host, mode bar |

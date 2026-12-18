@@ -16,6 +16,7 @@
 #include "src/mmdvm/m17_codec.h"
 #include "src/mmdvm/p25_codec.h"
 #include "src/mmdvm/ysf_codec.h"
+#include "src/mmdvm/ysf2dmr_codec.h"   // YSF DN: the AMBE+2 frames re-packed as DMR frames (fernandofatech)
 #include "src/mmdvm/dmr_lc.h"
 #include <esp_heap_caps.h>
 
@@ -98,7 +99,20 @@ static void p25Voice(const uint8_t *imbe) {
 void voiceTapYsf(const uint8_t *frame) {
   if (!vtWanted()) return;                        // no player: not even the FICH is decoded
   YsfFich f;
-  if (!ysfFichDecode(frame, f) || f.fi() != YSF_FI_COMMS || f.dt() != YSF_DT_VOICE_FR) return;
+  if (!ysfFichDecode(frame, f) || f.fi() != YSF_FI_COMMS) return;
+  if (f.dt() == YSF_DT_VD2) {                     // DN: 5 AMBE+2 frames, given to the player as DMR frames
+    uint8_t vch[YSF_DN_VOICE_PER_FRAME][YSF_VCH_BYTES], out[YSF_DN_VOICE_PER_FRAME * DMR_AMBE_BYTES];
+    ysfDnGetVoice(frame, vch);
+    for (int j = 0; j < YSF_DN_VOICE_PER_FRAME; j++) {
+      Ambe49 a;
+      ysfVchDecode(vch[j], a);
+      dmrAmbeEncode(a, out + j * DMR_AMBE_BYTES);
+    }
+    voiceTapFrame(VOICE_AMBE2, out, 3 * DMR_AMBE_BYTES);                        // a ring slot holds 32 bytes:
+    voiceTapFrame(VOICE_AMBE2, out + 3 * DMR_AMBE_BYTES, 2 * DMR_AMBE_BYTES);   // 3 frames, then 2
+    return;
+  }
+  if (f.dt() != YSF_DT_VOICE_FR) return;
   int at[5];
   int n = ysfVoiceFrSlots(f, at);
   for (int i = 0; i < n; i++) {
