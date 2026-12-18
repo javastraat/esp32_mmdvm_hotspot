@@ -382,6 +382,11 @@ void webServerTask(void *parameter) {
     vTaskDelay(1000 / portTICK_PERIOD_MS);
   }
   addLogMessage("[WebServer Task] Network available - starting server");
+  // The routes below (about 300) each leave a few small objects on the heap: handler, URI copy, callback.
+  // All are under the 128-byte PSRAM threshold (system_tls_psram.cpp), so together they took about 44 KB
+  // of internal RAM, which left the Wi-Fi driver too little (pages hung, mesh on). They are only read
+  // when a request comes in, so while they are made, small allocations go to PSRAM too.
+  if (psramFound()) heap_caps_malloc_extmem_enable(16);
 
 
   server.on("/favicon.ico", []()
@@ -678,6 +683,7 @@ void webServerTask(void *parameter) {
 
   server.onNotFound(handleNotFound);
   server.begin(webServerPort);
+  if (psramFound()) heap_caps_malloc_extmem_enable(128);   // back to the normal threshold
   addLogMessage("[WebServer Task] Server started on port " + String(webServerPort));
   while (true)
   {

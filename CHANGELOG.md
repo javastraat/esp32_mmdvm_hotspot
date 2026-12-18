@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web pages hung, with the mesh on**: the web server's routes (now about 300) each leave a few small
+  objects on the heap. All were under the 128-byte PSRAM threshold, so together they took about 44 KB of
+  internal RAM. With the UniversalMesh on, the Wi-Fi driver then had nothing left (internal RAM at 6-8 KB,
+  failed Wi-Fi buffers many times a second): pages loaded slowly or not at all, and lists waited for "low
+  memory". On boards with PSRAM the routes now go to PSRAM: on the test board internal RAM stays at 48 KB
+  (lowest 37 KB) with the mesh on, with no failed allocations.
 - **Lists no longer wait forever on a busy frequency**: a list download waits for the radio to be quiet for
   5 s. With a talkgroup relayed nearly nonstop that never happened, and the NXDN page stayed at "Loading the
   reflector list...". Now, on boards with PSRAM, a list that waited 60 s for a quiet radio downloads anyway
