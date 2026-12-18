@@ -1423,6 +1423,9 @@ void displayFirmwareUpdateProgress()
 
 void displayRebootMessage()
 {
+  // Also called from the web and OTA tasks (/flash-firmware, ArduinoOTA): on a board without the OLED (the TFT
+  // boards) `display` is never made, and the reboot after a firmware upload ended in a panic instead
+  if (!display) return;
   oledClear();
   display->setTextSize(2);
   display->setTextColor(SSD1306_WHITE);
