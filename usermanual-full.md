@@ -336,6 +336,7 @@ and the hotspot sends it to the reflector as a call from your callsign. Let go t
   - The hotspot downloads it from GitHub itself when the radio is quiet. It is listed on the **Server Lists** page as **Web player decoder**, with a Refresh button.
   If you delete the `/player` folder, it comes back the next time someone presses Play. With no room in LittleFS, the player keeps loading the decoder from GitHub.
 - **No sound?** Check that the mode is DMR, M17, P25, D-Star, YSF or NXDN, that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
+- **Listen in VLC:** `tools/hotspot-listen` in the repository is a small Node.js script that plays the same sound as a WAV stream: `node hotspot-listen.js <hotspot address> --user admin --pass <password>`, then in VLC *Media → Open Network Stream* → `http://localhost:8000/`. Logging in this way logs the browser out (the hotspot has one login). See its README for the options.
 
 **Thanks:**
 - **Junqiang Shi, VA3BPF / BG8AM**, for **dmr-vocoder**, his own AMBE+2-compatible vocoder written for **OpenDMR** (https://github.com/va3bpf/OpenDMR): the DMR, YSF DN and NXDN voice of the player. Used with his written permission for amateur radio (https://github.com/va3bpf/OpenDMR/issues/572). Selling hardware with this firmware on it needs his separate permission for his part; no patent rights are granted (AMBE+2 is DVSI's).

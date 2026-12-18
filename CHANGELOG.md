@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Listen in VLC: `tools/hotspot-listen`**: a small Node.js script (Node 18+, nothing to install) that does what
+  the web player does on a computer: it polls the hotspot, decodes with the same `voice.js`, and serves the sound as
+  a WAV stream on `http://localhost:8000/` for VLC (Media > Open Network Stream) or any other player, or writes it
+  to stdout (`--stdout | vlc -`). Silence between calls keeps the stream running. `--lan` lets other devices on the
+  network listen too (a phone with VLC). Logs in with `--user` / `--pass` (this logs the browser out, the hotspot
+  has one login) or uses the browser's session cookie (`--cookie`). The AMBE+2 decoder (DMR, YSF DN, NXDN) is
+  VA3BPF's: amateur radio use only.
 - **Web player: sound presets, and the caller on the lock screen**:
   - **Sound** next to Auto volume: *Flat* (as before), *Radio voice* (300-3000 Hz: less hum and less of the
     codecs' hiss) or *Clear* (a little more presence around 2 kHz, good with earbuds). Remembered in the browser.
