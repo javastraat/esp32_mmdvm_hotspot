@@ -100,11 +100,11 @@ function xSetTg(tg){
 function xStatus(){
   fetch('/api/ysf2dmr-status').then(function(r){return r.json();}).then(function(x){
     document.getElementById('x-tg').textContent=x.tg?('TG '+x.tg):'none chosen yet';
-    document.getElementById('x-net').textContent=x.network?'Connected':x.active?'Not connected':'Standby (logs in when this mode is active)';
+    document.getElementById('x-net').textContent=x.mesh?'Not possible: DMR comes from the UniversalMesh':x.network?'Connected':x.active?'Not connected':'Standby (logs in when this mode is active)';
     document.getElementById('x-now').textContent=x.rf?'radio talking (C4FM > DMR)':x.net?'DMR call to the radio (DMR > C4FM)':'idle';
     document.getElementById('x-calls').textContent=x.rf_calls+' / '+x.net_calls;
     document.getElementById('x-notdn').textContent=x.not_dn;
-    document.getElementById('x-note').textContent=x.notice||'-';
+    document.getElementById('x-note').textContent=x.notice||(x.mesh?'This mode needs a direct DMR network login: set BrandMeister (or another master) instead of the UniversalMesh on the DMR page':'-');
   }).catch(function(){});
 }
 var tgT=0,tgGroupsDone=false;

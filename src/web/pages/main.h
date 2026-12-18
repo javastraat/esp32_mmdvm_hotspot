@@ -745,7 +745,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "  fetch('/api/mode-status').then(function(r){return r.json();}).then(function(d){";
   html += "    var pocsag = d.filter(function(m){ return m.id === 'pocsag'; });";
   html += "    var voice = d.filter(function(m){ return m.id !== 'pocsag'; });";
-  html += "    renderStatusList('mode-status-list', voice, ['dmr','ysf','dstar','nxdn','p25','m17','ysf2dmr','dmr2ysf']);";
+  html += "    renderStatusList('mode-status-list', voice, ['dmr','ysf','dstar','nxdn','p25','m17','ysf2dmr','dmr2ysf','nxdn2dmr']);";
   html += "    renderStatusList('mode-status-pocsag', pocsag);";
   html += "  }).catch(function(){});";
   html += "}";

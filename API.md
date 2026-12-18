@@ -145,6 +145,12 @@ C4FM > DMR cross mode: talkgroup, DMR network, radio / network active, counters,
 ### POST `/api/ysf2dmr-tg`
 - **Request:** Form param `tg` (1-16776415, not 4000 or 9990). Saved; linked at once when the mode is active.
 
+### GET `/api/nxdn2dmr-status`
+NXDN > DMR cross mode: DMR talkgroup, the NXDN group the radio hears it on (`radio_tg`), RAN, DMR network, radio / network active, counters (`bad_ran` = frames with another RAN), last note.
+
+### POST `/api/nxdn2dmr-tg`
+- **Request:** Form param `tg` (1-16776415, not 4000 or 9990). Saved; linked at once when the mode is active. Make it active: `POST /api/mode-select` with `mode=nxdn2dmr`.
+
 ### GET `/api/dmr2ysf-status`
 DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on, radio / reflector active, current caller, counters, last note.
 

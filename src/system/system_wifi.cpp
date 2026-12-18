@@ -21,6 +21,7 @@
 
 #include <ESPmDNS.h>
 #include <esp_wifi.h>
+#include <esp_heap_caps.h>
 #include <atomic>
 
 DNSServer dnsServer;
@@ -393,6 +394,10 @@ void onWiFiConnected()
 {
   String ip = WiFi.localIP().toString();
   addLogMessage("[WiFi Task] Connected! IP " + ip);
+  // TEST (NXDN > DMR / mesh): internal RAM left once Wi-Fi is up
+  addLogMessage("[WiFi Task] Internal RAM free " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) +
+                ", largest block " + String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)) +
+                ", lowest ever " + String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
   publishMqtt(mqttWifiTaskTopic.c_str(),
               "{\"event\":\"connected\",\"ip\":\"" + ip + "\"}");
 

@@ -526,6 +526,7 @@ String ysf2dmrStatusJson() {
              ",\"active\":" + (active() ? "true" : "false") +
              ",\"network\":" + (dmrLoggedIn && dmrState == DMR_STATE::CONNECTED ? "true" : "false") +
              ",\"rf\":" + (rfActive ? "true" : "false") + ",\"net\":" + (netActive ? "true" : "false") +
+             ",\"mesh\":" + (dmrServerEspNow ? "true" : "false") +   // DMR from the mesh: no login of its own
              ",\"notice\":\"" + String(notice) + "\"" +
              ",\"rf_calls\":" + String(s.rfCalls) + ",\"net_calls\":" + String(s.netCalls) +
              ",\"rf_frames\":" + String(s.rfFrames) + ",\"rf_bursts\":" + String(s.rfBursts) +

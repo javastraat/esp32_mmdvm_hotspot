@@ -306,7 +306,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR and DMR > YSF (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
+- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR, DMR > YSF and NXDN > DMR (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
 - **DMR:** both time slots, one call at a time (the first slot with voice, until it has been quiet for a second).
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent**: P25 - the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through. DMR - a call whose header has the privacy bit set is left out (the player shows "no sound (encrypted call?)"). NXDN - the same for a call whose header (VCALL) gives a cipher type.
@@ -1139,6 +1139,14 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 - It uses your DMR network login (not DMR from the UniversalMesh). While the mode is off the page says **Standby** for the DMR network.
 - TX level, hang time and low deviation are the YSF page's. A radio in VW / FR or V/D mode 1 is not sent on: the page and the log say "set the radio to DN".
 
+**NXDN > DMR** (`/mode-nxdn2dmr`, built on Fernando's C4FM > DMR and NXDN code)
+1. Set the NXDN radio to the hotspot frequency, NXDN 4800 (narrow), with the RAN of the NXDN page.
+2. Pick the DMR talkgroup: type the number, or press **Use** in the BrandMeister talkgroup list. Make **NXDN > DMR** active.
+3. Talk on any NXDN group: the call goes to the DMR talkgroup on TS2 with your DMR ID.
+4. DMR calls on the talkgroup come back to the radio on the NXDN group you called last (the page shows which; until your first call the DMR talkgroup number, or 1 when it is above 65519).
+- NXDN IDs have 16 bits: a DMR caller with an ID up to 65519 shows with that ID, others as 65519. The hotspot's screen, the dashboard and the player show the real DMR caller.
+- It uses your DMR network login (not DMR from the UniversalMesh). RAN, TX level and hang time are the NXDN page's.
+
 **DMR > YSF** (`/mode-dmr2ysf`)
 1. Pick a YSF reflector on the page (the same list as the YSF page: search, country, favourites, a host by hand; FCS rooms on the YSF page). Make **DMR > YSF** active.
 2. Call any talkgroup on **TS2** with your DMR radio: the call goes to the reflector with your callsign.
@@ -1147,7 +1155,7 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 - Only callers in **DN** can be heard. Callers in VW / FR need a vocoder: they are counted and the page names the last one.
 - No DMR network login while it runs; a switch back to DMR logs in again.
 
-**Listening in the browser:** the web player plays both cross modes, both ways.
+**Listening in the browser:** the web player plays the cross modes, both ways.
 
 ---
 

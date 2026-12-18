@@ -43,6 +43,7 @@
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
+#include "src/mmdvm/mmdvm_nxdn2dmr.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
 #include "src/mmdvm/mmdvm_dapnet.h"    // pocsagDapnetApply(): POCSAG / DAPNET on/off without a reboot
@@ -316,8 +317,12 @@ void registerAdminRoutes()
             ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (dOn ? noModem : "") + "},";
     json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
-    json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled ? "true" : "false") +
+    // NXDN > DMR runs the modem in NXDN (modeNxdnEnabled) but has its own row
+    bool nOn = mmdvmActiveMode == MMDVM_MODE_NXDN2DMR;
+    json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled && !nOn ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_NXDN) ? "true" : "false") + "},";
+    json += "{\"id\":\"nxdn2dmr\",\"label\":\"NXDN &gt; DMR\",\"enabled\":" + String(nOn ? "true" : "false") +
+            ",\"connected\":" + String(dmrLoggedIn && nxdn2dmrTg ? "true" : "false") + (nOn ? noModem : "") + "},";
     json += "{\"id\":\"m17\",\"label\":\"M17\",\"enabled\":" + String(modeM17Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_M17) ? "true" : "false") + "},";
     json += "{\"id\":\"pocsag\",\"label\":\"POCSAG\",\"enabled\":" + String(modePocsagEnabled ? "true" : "false") + (modePocsagEnabled ? noModem : "") + "}";

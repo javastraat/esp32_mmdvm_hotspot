@@ -27,6 +27,7 @@
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
+#include "src/mmdvm/mmdvm_nxdn2dmr.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/system/system_modem.h"
 #include "src/system/system_logger.h"
@@ -108,6 +109,7 @@ static void registerBuiltinModes() {
   nxdnRegisterMode();               // ported from fernandofatech's CE fork
   ysf2dmrRegisterMode();            // C4FM > DMR cross mode, ported from fernandofatech's CE fork
   dmr2ysfRegisterMode();            // DMR > YSF cross mode (the DMR task keeps the modem)
+  nxdn2dmrRegisterMode();           // NXDN > DMR cross mode (built like C4FM > DMR)
   // Next modes plug in here (see MODES.md)
 }
 
@@ -120,7 +122,8 @@ static void syncLegacyFlags(uint8_t mode) {
     modeYsfEnabled = mode == MMDVM_MODE_YSF || mode == MMDVM_MODE_YSF2DMR;   // the modem runs YSF for C4FM > DMR
   if (mmdvmModeImplemented(MMDVM_MODE_DSTAR)) modeDstarEnabled = mode == MMDVM_MODE_DSTAR;
   if (mmdvmModeImplemented(MMDVM_MODE_P25)) modeP25Enabled = mode == MMDVM_MODE_P25;
-  if (mmdvmModeImplemented(MMDVM_MODE_NXDN)) modeNxdnEnabled = mode == MMDVM_MODE_NXDN;
+  if (mmdvmModeImplemented(MMDVM_MODE_NXDN))
+    modeNxdnEnabled = mode == MMDVM_MODE_NXDN || mode == MMDVM_MODE_NXDN2DMR;   // the modem runs NXDN for NXDN > DMR
   if (mmdvmModeImplemented(MMDVM_MODE_M17)) modeM17Enabled = mode == MMDVM_MODE_M17;
 }
 
@@ -377,13 +380,16 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
 // The switch in progress (for mmdvmDmrNetworkWanted). From fernandofatech's CE fork.
 static volatile uint8_t switchFrom = 0xFF, switchTo = 0xFF;
 
+// Cross modes whose network side is the DMR task's login (C4FM > DMR, NXDN > DMR)
+static bool dmrNetBridge(uint8_t m) { return m == MMDVM_MODE_YSF2DMR || m == MMDVM_MODE_NXDN2DMR; }
+
 bool mmdvmDmrNetworkWanted() {
-  if (mmdvmActiveMode == MMDVM_MODE_YSF2DMR) return true;
+  if (dmrNetBridge(mmdvmActiveMode)) return true;
   if (!switching) return false;
   uint8_t f = switchFrom, t = switchTo;
-  // into or out of C4FM > DMR: the login stays until the switch is over (the last bursts and the
-  // terminator of a call still go out; DMR afterwards keeps it, any other mode logs out then)
-  return t == MMDVM_MODE_YSF2DMR || f == MMDVM_MODE_YSF2DMR;
+  // into or out of such a cross mode: the login stays until the switch is over (the last bursts and
+  // the terminator of a call still go out; DMR afterwards keeps it, any other mode logs out then)
+  return dmrNetBridge(t) || dmrNetBridge(f);
 }
 
 bool mmdvmModemReinit() {
@@ -522,7 +528,7 @@ String mmdvmModeStatusJson() {
   j += mmdvmCoreStats.lastSwitchError;
   j += "\",\"modes\":[";
   static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR, MMDVM_MODE_M17,
-                                  MMDVM_MODE_YSF2DMR, MMDVM_MODE_DMR2YSF};
+                                  MMDVM_MODE_YSF2DMR, MMDVM_MODE_DMR2YSF, MMDVM_MODE_NXDN2DMR};
   for (size_t i = 0; i < sizeof(ORDER); i++) {
     if (i) j += ',';
     j += "{\"key\":\"";

@@ -24,6 +24,8 @@ Files:
 | `../system/system_m17dir.*` | M17 reflector list (pistar.uk `M17_Hosts.txt` into PSRAM, LittleFS cache) |
 | `mmdvm_ysf2dmr.h/.cpp` | Cross mode C4FM > DMR: the modem runs YSF, the network is the DMR task's login (from fernandofatech's Community Edition fork) |
 | `mmdvm_dmr2ysf.h/.cpp` | Cross mode DMR > YSF: the modem runs DMR (the DMR task, with this bridge as its network), the network is the YSF mode's reflector link |
+| `mmdvm_nxdn2dmr.h/.cpp` | Cross mode NXDN > DMR: the modem runs NXDN, the network is the DMR task's login (built like C4FM > DMR) |
+| `nxdn2dmr_codec.h/.cpp` | Pure NXDN network records <-> DMR bursts, on top of fernandofatech's `ysf2dmr_codec` streams |
 | `ysf2dmr_codec.h/.cpp` | Pure AMBE+2 re-packing between YSF V/D mode 2 and DMR bursts, and the two streams of the cross mode (fernandofatech) |
 
 ## Mode ids
@@ -37,7 +39,8 @@ in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`). `MMDVM
 `mmdvmModemMode()` maps it to the mode the modem really runs (YSF), and `SET_CONFIG` / `SET_MODE` / the
 legacy `modeYsfEnabled` flag use that. Its bit in the masks of implemented modes is `0x100`, above the byte.
 `MMDVM_MODE_DMR2YSF 8` (key `dmr2ysf`, name "DMR > YSF") is the mirror: the modem runs DMR
-(`modeDmrEnabled`), bit `0x200`.
+(`modeDmrEnabled`), bit `0x200`. `MMDVM_MODE_NXDN2DMR 9` (key `nxdn2dmr`, name "NXDN > DMR"): the modem runs
+NXDN (`modeNxdnEnabled`), the network is the DMR login as for C4FM > DMR, bit `0x400`.
 
 ## Who owns what
 
@@ -46,7 +49,8 @@ legacy `modeYsfEnabled` flag use that. Its bit in the masks of implemented modes
 * **DMR** keeps its own task. When `mmdvmActiveMode != DMR` the DMR task *parks*: it ends any call,
   sends `RPTCL` to the master, clears its queue, shows "Standby" and sets `dmrParked = true`. It does not
   touch the serial port while parked. When DMR becomes active again it reconnects from scratch.
-  Exception: with C4FM > DMR active it keeps its login and runs network-only (see the C4FM > DMR notes).
+  Exception: with C4FM > DMR or NXDN > DMR active it keeps its login and runs network-only (see the
+  C4FM > DMR notes).
 * **Every other mode** is a table of hooks (`MmdvmModeOps`) run by the "Mode Core" task. All hooks run in
   that one task, so a mode needs no locks for its own state.
 * POCSAG and CW ID borrow the serial port with `pocsagTxInProgress`, as before. The core stops reading
@@ -221,3 +225,20 @@ CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up
   hotspot's; the Talker Alias carries "CALLSIGN Name". Callers in VW / FR or V/D mode 1 are not keyed up
   (`not_dn`, a note on the page).
 * Host check: the 65 test overs, DMR -> DN and DN -> DMR, bit exact (29160 AMBE frames).
+
+## NXDN > DMR notes (cross mode)
+
+* Built as a copy of C4FM > DMR (fernandofatech): the modem runs NXDN and belongs to the mode core; the DMR
+  task stays logged in and runs network-only (`mmdvmDmrNetworkWanted()`, `netBridgeActive()` in
+  `mmdvm_dmr.cpp`). The same two queues of DMRD packets, the same 60 ms pacing, the talkgroup linked with
+  `dmrRequestLinkTg()` after each DMR login (NVS `xmode/n_tg`).
+* The NXDN network form (33 bytes) already holds the 49-bit AMBE+2 frames without FEC, in the order a, b, c
+  of `Ambe49`: no NXDN FEC is touched, only the DMR one is redone (`nxdn2dmr_codec`).
+* Radio -> DMR: `NxdnRfCall` (the NXDN mode's), voice records into `Nxdn2DmrUp` (a half stolen by a FACCH1
+  becomes two silent frames), DMR bursts A-F from the user's DMR ID to the TG on TS2, voice LC header x3,
+  terminator. The radio's group TG is kept as the TG it hears DMR calls on (NVS `xmode/n_rtg`).
+* DMR -> radio: `Dmr2NxdnDown` builds voice records with the VCALL spread over the SACCH (late entry finds
+  the caller), a VCALL header and a TX_REL trailer, through `NxdnNetCall` to the modem as the NXDN mode does.
+  NXDN source ID = the DMR ID when it fits (1-65519), else 65519 (DefaultID of G4KLX's DMR2NXDN).
+* Host check: the 65 test overs (`test-audio/nxdn` and `test-audio/dmr`, the same AMBE frames), NXDN -> DMR
+  and DMR -> NXDN bit exact (28716 / 29160 AMBE frames), and the records pass `NxdnNetCall`.

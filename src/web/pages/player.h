@@ -347,13 +347,13 @@ function info(){
     document.getElementById('pl-call').style.color=live?'#28a745':'var(--text-primary)';
     document.getElementById('pl-flag').innerHTML=countryFlag(cur.country||'');
     document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
-    var XN={ysf2dmr:'C4FM > DMR',dmr2ysf:'DMR > YSF'};   // cross modes: AMBE+2 like DMR
+    var XN={ysf2dmr:'C4FM > DMR',dmr2ysf:'DMR > YSF',nxdn2dmr:'NXDN > DMR'};   // cross modes: AMBE+2 like DMR
     var route=mode!=='dmr' ? (XN[mode]||mode.toUpperCase())+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));
     var amb=mode==='dmr'||mode==='nxdn'||!!XN[mode];
     if(live && playing && !amb && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
     // DMR / NXDN: encrypted calls are left out by the hotspot; an old voice.js has no AMBE+2 decoder
     if(live && playing && amb && decOld) route+='  ·  no sound: the voice decoder is not updated yet';
-    else if(live && playing && amb && Date.now()-lastFrameMs>3000) route+=XN[mode]?'  ·  no sound (caller in VW / FR?)':'  ·  no sound (encrypted call?)';
+    else if(live && playing && amb && Date.now()-lastFrameMs>3000) route+=XN[mode]&&mode!=='nxdn2dmr'?'  ·  no sound (caller in VW / FR?)':'  ·  no sound (encrypted call?)';
     // YSF: DN and VW play; no frames for 3 s during a live call means data or V/D mode 1 (or an old voice.js for DN)
     if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000)
       route+=decOld ? '  ·  no sound: the voice decoder is not updated yet' : '  ·  no sound (YSF data or V/D mode 1?)';

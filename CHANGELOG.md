@@ -6,6 +6,21 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **NXDN > DMR, the third cross mode**: an NXDN radio on a DMR talkgroup, both ways, through the DMR network
+  login the hotspot already has. Page *Cross Modes > NXDN > DMR* (`/mode-nxdn2dmr`): the mode bar, the DMR
+  talkgroup (a number or the BrandMeister list with **Use**), state and counters. You talk on any NXDN group:
+  the call goes to the DMR talkgroup with your DMR ID. DMR calls on the talkgroup come back to the radio on the
+  NXDN group it called last; NXDN IDs have 16 bits, so a DMR caller above 65519 shows on the radio as 65519 (the
+  hotspot's screen shows the DMR caller). RAN, TX level and hang time are the NXDN page's. No vocoder: NXDN and
+  DMR carry the same AMBE+2 voice, only the DMR error correction is redone. Built like **fernandofatech's**
+  C4FM > DMR, on his AMBE+2 streams (`ysf2dmr_codec`) and his NXDN code; the 65 test overs go through both
+  directions bit exact. Also on the dashboard, the TFT mode screen and the web player. Not yet tested on the air.
+- **C4FM > DMR and NXDN > DMR pages: a warning in UniversalMesh mode**: both need a direct DMR network login.
+  With DMR from the mesh the pages say so while the mode is still off (before, only after making it active).
+- **NXDN > DMR takes no internal RAM while it is off**: its buffers and queues live in PSRAM and are made when
+  the mode starts. With them at boot, Wi-Fi on the ETH-Elite in UniversalMesh mode connected but passed no traffic.
+- **README: a cross mode matrix**: radio, network, what is heard, host tests, and that none of the three cross modes
+  has been tested on the air yet.
 - **Cross mode pages: the lists of the single mode pages**: DMR > YSF has the reflector list as on the YSF page
   (whole list, country, favourites, a host by hand); C4FM > DMR has the BrandMeister talkgroup list of the DMR
   page (search, region, names) with a **Use** button. C4FM > DMR says *Standby* for the DMR network while the

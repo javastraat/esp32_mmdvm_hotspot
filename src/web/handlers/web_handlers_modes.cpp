@@ -39,6 +39,7 @@
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
+#include "src/mmdvm/mmdvm_nxdn2dmr.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 
 static String esc(const char *s) {
@@ -190,6 +191,15 @@ void registerModeRoutes() {
           else if (!ysf2dmrTg)           state = "no talkgroup chosen";
           else if (dmrLoggedIn)          { state = "TG " + String(ysf2dmrTg) + " on the DMR network"; level = "ok"; }
           else                           state = "TG " + String(ysf2dmrTg) + ", connecting to the DMR network...";
+          break;
+        }
+        case MMDVM_MODE_NXDN2DMR: {
+          extern bool dmrServerEspNow;
+          String radio = ", radio on NXDN TG " + String(nxdn2dmrRadioTg());
+          if (dmrServerEspNow)           { state = "needs a direct DMR network login"; level = "bad"; }
+          else if (!nxdn2dmrTg)          state = "no talkgroup chosen";
+          else if (dmrLoggedIn)          { state = "DMR TG " + String(nxdn2dmrTg) + " on the DMR network" + radio; level = "ok"; }
+          else                           state = "DMR TG " + String(nxdn2dmrTg) + ", connecting to the DMR network...";
           break;
         }
         case MMDVM_MODE_DMR2YSF:

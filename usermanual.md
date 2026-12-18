@@ -109,6 +109,7 @@ All pins are configurable via the web interface.
 #### Cross Modes (menu Cross Modes)
 - A radio in one mode talks on a network of another, both ways, without a vocoder (DN, DMR and NXDN carry the same AMBE+2 voice: only the error correction is re-packed). Each is a mode of its own, made active with the bar at the top of its page.
 - **C4FM > DMR:** a Yaesu in DN (not VW) on a DMR talkgroup, through your DMR network login. Pick the talkgroup by number or from the BrandMeister list; the hotspot links it at once. Calls on the talkgroup come back to the Yaesu with the DMR station's callsign. From Fernando's Community Edition, all credit to him.
+- **NXDN > DMR:** an NXDN radio (4800, the NXDN page's RAN) on a DMR talkgroup, through your DMR network login. Pick the talkgroup as for C4FM > DMR. Talk on any NXDN group: it goes to the talkgroup with your DMR ID. DMR calls come back on the NXDN group you called last; a DMR caller above ID 65519 shows on the radio as 65519 (the hotspot shows the real caller).
 - **DMR > YSF:** your DMR radio on a YSF reflector or FCS room (the YSF page's reflector; the list is on this page too). Call any talkgroup on TS2: it goes to the reflector with your callsign. The reflector comes back on the talkgroup you called last (TG 9 until then): put it in your radio's RX group list. No DMR network login while it runs. Only DN callers on the reflector can be heard; VW / FR callers are counted and named on the page.
 
 #### Live View Page

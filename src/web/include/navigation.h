@@ -80,6 +80,7 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<span>Cross Modes</span>";
   nav += "<div class='dropdown-submenu-menu'>";
   nav += "<a href='/mode-ysf2dmr'>C4FM &gt; DMR</a>";
+  nav += "<a href='/mode-nxdn2dmr'>NXDN &gt; DMR</a>";
   nav += "<a href='/mode-dmr2ysf'>DMR &gt; YSF</a>";
   nav += "</div>";
   nav += "</div>";
