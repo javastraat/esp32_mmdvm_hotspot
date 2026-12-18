@@ -308,6 +308,9 @@ Use this card to troubleshoot service connectivity and automate system events.
 1. Log in to the hotspot (the player uses your login).
 2. Click **🔊**, then the green **Play** button. The button turns red: click it again to stop.
 3. Use the slider for the volume. **Auto volume** (on by default, remembered by your browser) brings soft and loud stations to the same comfortable level.
+4. **Sound:** *Flat* (as decoded), *Radio voice* (300-3000 Hz: less hum and hiss) or *Clear* (a little more presence, good with earbuds). Remembered by your browser.
+
+**On the lock screen:** while the player plays, the caller shows as "now playing" (callsign, name, talkgroup or reflector, ON AIR or last heard) on your phone's lock screen and notification area, on a Bluetooth headset or car display, and in your computer's media controls. The play/pause button there (or on your headset) starts and stops listening; in M17, linked to a reflector, it is the talk button's PTT.
 
 **Talking from the player (M17):** while the hotspot is in M17 mode and linked to a reflector, the player shows a blue
 **Hold to talk** button. Hold it (or the space bar) and speak: the browser records your microphone, encodes it as Codec 2

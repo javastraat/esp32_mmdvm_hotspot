@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web player: sound presets, and the caller on the lock screen**:
+  - **Sound** next to Auto volume: *Flat* (as before), *Radio voice* (300-3000 Hz: less hum and less of the
+    codecs' hiss) or *Clear* (a little more presence around 2 kHz, good with earbuds). Remembered in the browser.
+  - The caller shows as "now playing": callsign and name, talkgroup or reflector with ON AIR / last heard, on the
+    phone's lock screen and notification area, on a Bluetooth headset or car display, and in the computer's media
+    controls. For that the sound now goes out through a hidden audio element (if the browser refuses, straight to
+    the speakers as before); on Android that may also keep it playing with the screen off.
+  - The media buttons (play / pause, headset button) start and stop listening; in M17, linked to a reflector, they
+    stay the talk button's PTT.
 - **Web player: no false "decoder not updated" with an older voice.js**: since the talk button, a `voice.js`
   without the Codec 2 encoder (voice-3, e.g. still in jsDelivr's cache for some hours after a release) counted as
   old, and the player said "no sound: the voice decoder is not updated yet" during DMR calls, although that file
