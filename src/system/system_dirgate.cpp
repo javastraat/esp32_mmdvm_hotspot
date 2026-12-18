@@ -35,6 +35,9 @@ static size_t minBlock() { return psramFound() ? 8 * 1024 : 24 * 1024; }
 static const unsigned long PAUSE_MAX_MS = 180000;     // DMR pause: log in again after 3 min whatever happens
 static const unsigned long PAUSE_HOLD_MS = 5000;      // after the last download: room for the next list in the queue
 static const unsigned long PARK_WAIT_MS = 5000;       // the DMR task did not log out in time: download anyway
+// A busy frequency (e.g. a talkgroup relayed nearly nonstop) can keep "radio quiet for 5 s" from ever
+// happening: with PSRAM (TLS buffers there) a list that waited this long downloads anyway during a call.
+static const unsigned long BUSY_MAX_WAIT_MS = 60000;
 static const unsigned long RETRY_MS[] = {10UL * 60000, 30UL * 60000, 60UL * 60000, 180UL * 60000, 360UL * 60000};
 
 static const char *const NAMES[DIRL_COUNT] = {"DMR masters", "BrandMeister talkgroups", "XLX reflectors",
@@ -45,7 +48,10 @@ static const char *const NAMES[DIRL_COUNT] = {"DMR masters", "BrandMeister talkg
 struct GateSlot {
   uint8_t fails;
   bool waiting, running, tried, lastOk, waitLogged;
+  bool busyForced;               // this download went ahead while the radio was busy (logged once)
   uint32_t lastEpoch;
+  unsigned long waitSinceMs;     // 0 = not waiting; else millis() when it started waiting (| 1)
+  char why[64];                  // why it waits (for the pages), "" = not waiting
   unsigned long doneMs;          // millis() of the last download end (retry wait counts from here)
 };
 static GateSlot slots[DIRL_COUNT];
@@ -132,11 +138,11 @@ static unsigned long retryLeft(const GateSlot &s) {
 
 bool dirGateDue(DirList l) { return l < DIRL_COUNT && retryLeft(slots[l]) == 0; }
 
-static String whyClosed(bool memory) {
+static String whyClosed(bool memory, bool ignoreBusy = false) {
   if (!(WiFi.status() == WL_CONNECTED || ethConnected)) return "no network";
   dirGateTick();
-  if (radioBusy()) return "radio busy (call on the air)";
-  if (lastBusyMs && millis() - lastBusyMs < QUIET_MS) return "radio just busy, waiting a few seconds";
+  if (!ignoreBusy && radioBusy()) return "radio busy (call on the air)";
+  if (!ignoreBusy && lastBusyMs && millis() - lastBusyMs < QUIET_MS) return "radio just busy, waiting a few seconds";
   if (!memory) return "";
   size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
@@ -147,12 +153,21 @@ static String whyClosed(bool memory) {
 
 String dirGateWhyClosed() { return whyClosed(true); }
 
+static void noteWait(GateSlot &s, const char *why) {
+  if (!s.waitSinceMs) s.waitSinceMs = millis() | 1;
+  strlcpy(s.why, why, sizeof(s.why));
+  s.waiting = true;
+}
+
 bool dirGateOpen(DirList l) {
   if (l >= DIRL_COUNT) return false;
   GateSlot &s = slots[l];
   for (int i = 0; i < DIRL_COUNT; i++)
-    if (slots[i].running) { s.waiting = true; return false; }
-  String why = whyClosed(false);
+    if (slots[i].running) { noteWait(s, "another list is downloading"); return false; }
+  // Waited a minute for a quiet radio: with PSRAM, go ahead during the call (memory is still checked)
+  bool forceBusy = psramFound() && s.waitSinceMs && millis() - s.waitSinceMs >= BUSY_MAX_WAIT_MS &&
+                   (!strncmp(s.why, "radio", 5));
+  String why = whyClosed(false, forceBusy);
   // "Pause DMR during list downloads": log out of the DMR network first, then check the memory
   if (why.isEmpty() && dirGatePauseDmr() && mmdvmActiveMode == MMDVM_MODE_DMR && !dmrServerEspNow &&
       (long)(millis() - pauseBlockedUntil) >= 0) {
@@ -161,20 +176,29 @@ bool dirGateOpen(DirList l) {
       dmrPauseForLists = true;
       addLogMessage(String("[Lists] ") + NAMES[l] + ": pausing DMR for the download");
     }
-    if (!dmrParked && millis() - pauseStartMs < PARK_WAIT_MS) { s.waiting = true; return false; }
+    if (!dmrParked && millis() - pauseStartMs < PARK_WAIT_MS) { noteWait(s, "pausing DMR for the download"); return false; }
   }
-  if (why.isEmpty()) why = whyClosed(true);
+  if (why.isEmpty()) why = whyClosed(true, forceBusy);
   if (why.isEmpty() && lastDoneMs && millis() - lastDoneMs < GAP_MS) why = "pause after the previous download";
   if (!why.isEmpty()) {
     if (!s.waitLogged && !why.startsWith("pause")) {
       s.waitLogged = true;
       addLogMessage(String("[Lists] ") + NAMES[l] + ": download waits - " + why);
     }
-    s.waiting = true;
+    // "pause after the previous download" is a few seconds: keep showing the reason it waited for before
+    if (!why.startsWith("pause") || !s.why[0]) noteWait(s, why.c_str());
+    else s.waiting = true;
     return false;
+  }
+  if (forceBusy && radioBusy() && !s.busyForced) {
+    s.busyForced = true;
+    addLogMessage(String("[Lists] ") + NAMES[l] + ": the radio was busy for " +
+                  String((millis() - s.waitSinceMs) / 1000) + " s - downloading anyway");
   }
   s.waiting = false;
   s.waitLogged = false;
+  s.waitSinceMs = 0;
+  s.why[0] = 0;
   s.running = true;
   return true;
 }
@@ -183,6 +207,7 @@ void dirGateDone(DirList l, bool ok) {
   if (l >= DIRL_COUNT) return;
   GateSlot &s = slots[l];
   s.running = false;
+  s.busyForced = false;
   s.tried = true;
   s.lastOk = ok;
   time_t now = time(nullptr);
@@ -203,7 +228,30 @@ void dirGateClearWait(DirList l) {
 }
 
 void dirGateCancel(DirList l) {
-  if (l < DIRL_COUNT) { slots[l].waiting = false; slots[l].waitLogged = false; }
+  if (l < DIRL_COUNT) {
+    slots[l].waiting = false;
+    slots[l].waitLogged = false;
+    slots[l].waitSinceMs = 0;
+    slots[l].why[0] = 0;
+  }
+}
+
+String dirGateWaitText(DirList l) {
+  if (l >= DIRL_COUNT) return "";
+  const GateSlot &s = slots[l];
+  if (s.running) return "downloading";
+  if (!s.waiting || !s.why[0]) return "";
+  unsigned long waited = s.waitSinceMs ? (millis() - s.waitSinceMs) / 1000 : 0;
+  String t = String("waiting: ") + s.why + " (" + String(waited) + " s)";
+  if (!strncmp(s.why, "radio", 5)) {
+    if (psramFound()) {
+      long left = (long)(BUSY_MAX_WAIT_MS / 1000) - (long)waited;
+      t += left > 0 ? String(", downloads anyway in ") + String(left) + " s" : String(", downloading anyway");
+    } else {
+      t += ", downloads when the radio is quiet for 5 s";
+    }
+  }
+  return t;
 }
 
 DirGateInfo dirGateInfo(DirList l) {

@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Lists no longer wait forever on a busy frequency**: a list download waits for the radio to be quiet for
+  5 s. With a talkgroup relayed nearly nonstop that never happened, and the NXDN page stayed at "Loading the
+  reflector list...". Now, on boards with PSRAM, a list that waited 60 s for a quiet radio downloads anyway
+  during a call (memory is still checked; the log says so once). Without PSRAM it keeps waiting as before. The
+  NXDN, P25 and DMR > NXDN pages show why the list waits and when it downloads anyway, e.g. "waiting: radio
+  busy (call on the air) (23 s), downloads anyway in 37 s".
 - **DMR > NXDN, the fourth cross mode**: your DMR radio on an NXDN reflector, both ways. Page
   *Cross Modes > DMR > NXDN* (`/mode-dmr2nxdn`): the mode bar, state and counters, the NXDN reflector (the
   NXDN page's list with search and favourites, or a host by hand), the talkgroup the radio hears the reflector

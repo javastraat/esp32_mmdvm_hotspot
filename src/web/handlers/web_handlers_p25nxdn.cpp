@@ -24,6 +24,7 @@
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_p25nxdndir.h"
+#include "src/system/system_dirgate.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
@@ -49,7 +50,8 @@ static void sendList(RefDirKind k, TgReflLink &link) {
   bool favOnly = server.arg("fav") == "1";
   String j = "{\"state\":\"";
   j += st == RFD_READY ? "ready" : st == RFD_LOADING ? "loading" : st == RFD_FAILED ? "failed" : "empty";
-  j += "\",\"http\":" + String(refDirHttpCode(k)) + ",\"total\":" + String(d ? d->count : 0) + ",\"items\":[";
+  j += "\",\"wait\":\"" + (st == RFD_LOADING ? esc(dirGateWaitText(k == RFD_P25 ? DIRL_P25 : DIRL_NXDN).c_str()) : String("")) +
+       "\",\"http\":" + String(refDirHttpCode(k)) + ",\"total\":" + String(d ? d->count : 0) + ",\"items\":[";
   int n = 0, matched = 0, off = server.arg("off").toInt(), next = -1;
   if (d) {
     for (int i = 0; i < d->count; i++) {

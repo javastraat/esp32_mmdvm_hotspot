@@ -136,7 +136,7 @@ function tFilter(){
 function tLoadList(off){
   fetch('/api/'+TK+'-reflectors?off='+(off||0)).then(function(r){return r.json();}).then(function(j){
     var st=document.getElementById('t-liststate');
-    if(j.state!=='ready'){st.textContent=j.state==='failed'?'The reflector list could not be downloaded.':'Loading the reflector list...';setTimeout(tLoadList,3000);return;}
+    if(j.state!=='ready'){st.textContent=j.state==='failed'?'The reflector list could not be downloaded.':'Loading the reflector list...'+(j.wait?' ('+j.wait+')':'');setTimeout(tLoadList,3000);return;}
     if(!off)tItems=[];
     tItems=tItems.concat(j.items);
     tFilter();

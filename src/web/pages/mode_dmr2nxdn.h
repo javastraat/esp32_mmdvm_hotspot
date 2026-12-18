@@ -131,7 +131,7 @@ function xFilter(){
 function xLoadList(off){
   fetch('/api/nxdn-reflectors?off='+(off||0)).then(function(r){return r.json();}).then(function(j){
     var st=document.getElementById('x-liststate');
-    if(j.state!=='ready'){st.textContent=j.state==='failed'?'The reflector list could not be downloaded.':'Loading the reflector list...';setTimeout(function(){xLoadList(0);},3000);return;}
+    if(j.state!=='ready'){st.textContent=j.state==='failed'?'The reflector list could not be downloaded.':'Loading the reflector list...'+(j.wait?' ('+j.wait+')':'');setTimeout(function(){xLoadList(0);},3000);return;}
     if(!off)xItems=[];
     xItems=xItems.concat(j.items);
     xFilter();

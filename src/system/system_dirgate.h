@@ -52,6 +52,9 @@ void        dirGateCancel(DirList l);      // a waiting download is not needed a
 String      dirGateWhyClosed();
 unsigned long dirGateQuietForMs();         // radio quiet and no list download waiting/running for this long (0 = busy now)            // "" = downloads may run now, else the reason
 DirGateInfo dirGateInfo(DirList l);
+// For the pages while a list waits: "waiting: radio busy (call on the air) (23 s), downloads anyway in
+// 37 s", "downloading", or "" (not waiting). With PSRAM a list waits at most 60 s for a quiet radio.
+String      dirGateWaitText(DirList l);
 bool        dirGatePauseDmr();             // setting: pause DMR during list downloads
 void        dirGateSetPauseDmr(bool on);   // saves it in NVS
 bool        dirGateDmrPaused();            // DMR is logged out for a download right now
