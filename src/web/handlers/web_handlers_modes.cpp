@@ -40,6 +40,7 @@
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
 #include "src/mmdvm/mmdvm_nxdn2dmr.h"
+#include "src/mmdvm/mmdvm_dmr2nxdn.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 
 static String esc(const char *s) {
@@ -202,6 +203,11 @@ void registerModeRoutes() {
           else                           state = "DMR TG " + String(nxdn2dmrTg) + ", connecting to the DMR network...";
           break;
         }
+        case MMDVM_MODE_DMR2NXDN:
+          if (!nxdnLink.s.reflId) state = "no reflector chosen";
+          else { state = String(nxdnLink.linked() ? "linked to NXDN TG " : String(tgLinkStateName(nxdnLink.state())) + ": NXDN TG ") +
+                         String(nxdnLink.s.reflId) + ", radio on TG " + String(dmr2nxdnRadioTg); if (nxdnLink.linked()) level = "ok"; }
+          break;
         case MMDVM_MODE_DMR2YSF:
           if (!ysfSettings.reflName[0]) state = "no reflector chosen";
           else { state = String(ysfLinked() ? "linked to " : String(ysfLinkStateName(ysfLinkState())) + ": ") + ysfSettings.reflName +

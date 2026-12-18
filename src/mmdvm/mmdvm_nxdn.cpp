@@ -49,6 +49,10 @@ TgReflLink nxdnLink(NXDN_CFG);
 
 static uint8_t ran() { return (uint8_t)(nxdnLink.s.code & 0x3F); }
 
+// DMR > NXDN: the bridge is the radio (set while that cross mode runs; nullptr = the modem)
+static NxdnRadioOut radioOut = nullptr;
+void nxdnSetRadioOut(NxdnRadioOut out) { radioOut = out; }
+
 // ---------------------------------------------------------------------------------------------
 // Names and the call display
 // ---------------------------------------------------------------------------------------------
@@ -60,7 +64,7 @@ String nxdnCallName(uint32_t id) {
 
 static void showCall(uint16_t src, uint16_t dst, bool fromNet, bool fresh) {
   if (fresh) {
-    setModeCallRoute(MMDVM_MODE_NXDN, String("TG ") + String(dst), fromNet);
+    setModeCallRoute(radioOut ? MMDVM_MODE_DMR2NXDN : MMDVM_MODE_NXDN, String("TG ") + String(dst), fromNet);
     nxdnNameRequest(src);                         // radioid.net, from the web server task
   }
   String call, name, city, country;
@@ -113,29 +117,31 @@ static void followRf(uint16_t dst, bool group) {
   nxdnLink.requestLink(r->id, r->host, r->port);
 }
 
-static void rfStart() {
+static void rfStartAs(uint16_t src, uint16_t dst, bool group) {
   rfActive = true;
   rfFrames = 0;
   rfStartMs = millis();
   rfTotStart(rfTot, rfStartMs);
-  rfSrc = rfCall.src();
-  rfDst = rfCall.dst();
+  rfSrc = src;
+  rfDst = dst;
   nxdnLink.stats.rfCalls++;
-  dmrRfRxActive = true;
-  followRf(rfDst, rfCall.group());
+  if (!radioOut) dmrRfRxActive = true;             // DMR > NXDN: the DMR task owns that flag
+  followRf(rfDst, group);
   uint32_t tg = nxdnLink.s.reflId;
   nxdnLink.callerAdd(rfSrc, rfDst, true);
-  showCall(rfSrc, tg ? tg : rfDst, false, true);
-  addLogMessage(String("[NXDN] RF→Net: ") + String(rfSrc) + " → " + (rfCall.group() ? "TG " : "") + String(rfDst) +
+  if (!radioOut) showCall(rfSrc, tg ? tg : rfDst, false, true);   // DMR > NXDN: the DMR task shows its caller
+  addLogMessage(String("[NXDN] RF→Net: ") + String(rfSrc) + " → " + (group ? "TG " : "") + String(rfDst) +
                 (nxdnLink.canSend() ? String(" via TG ") + String(tg) : String(" - not sent, no reflector linked")));
   nxdnLink.publish(String("{\"event\":\"rf2net\",\"src\":") + String(rfSrc) + ",\"dst\":" + String(rfDst) +
                    ",\"tg\":" + String(tg) + "}");
 }
 
+static void rfStart() { rfStartAs(rfCall.src(), rfCall.dst(), rfCall.group()); }
+
 static void rfEnd(const char *why) {
   if (!rfActive) return;
   rfActive = false;
-  dmrRfRxActive = false;
+  if (!radioOut) dmrRfRxActive = false;
   rfCall.reset();
   unsigned long dur = millis() - rfStartMs;
   nxdnLink.callerEnd(dur);
@@ -205,6 +211,7 @@ static void netEnd(const char *why) {
   if (!netActive) return;
   netActive = false;
   netCall.reset();
+  if (radioOut) radioOut(nullptr, 0);              // DMR > NXDN: the DMR call ends
   unsigned long dur = millis() - netStartMs;
   nxdnLink.callerEnd(dur);
   addLogMessage(String("[NXDN] Net→RF ended: ") + String(netSrc) + " (" + String(netFrames) + " frames, " + why + ")");
@@ -228,7 +235,7 @@ static void onNetData(const uint8_t *pkt, int len) {
   unsigned long now = millis();
   dmrLastNetRxMs = now;
   if (rfActive) { nxdnLink.stats.rfDropsNet++; return; }
-  voiceTapNxdn(p.data);                             // web player (/player)
+  if (!radioOut) voiceTapNxdn(p.data);              // web player (/player); DMR > NXDN: the DMR task taps it
   uint8_t frame[NXDN_FRAME_BYTES], hdr[NXDN_FRAME_BYTES];
   bool hdrMade = false, end = false;
   if (!netCall.process(p.data, ran(), frame, hdr, hdrMade, end)) return;
@@ -245,8 +252,11 @@ static void onNetData(const uint8_t *pkt, int len) {
     addLogMessage(String("[NXDN] Net→RF: ") + String(netSrc) + " on TG " + String(netDst));
     nxdnLink.publish(String("{\"event\":\"net2rf\",\"src\":") + String(netSrc) + ",\"tg\":" + String(netDst) + "}");
   }
-  if (hdrMade) queueFrame(hdr);
-  queueFrame(frame);
+  if (radioOut) radioOut(p.data, netSrc);          // DMR > NXDN: to the DMR radio
+  else {
+    if (hdrMade) queueFrame(hdr);
+    queueFrame(frame);
+  }
   netFrames++;
   if (netFrames % 8 == 0) showCall(netSrc, netDst, true, false);
   if (end) netEnd("end of transmission");
@@ -284,7 +294,7 @@ static void nxdnLoop(unsigned long now) {
   // The timeouts come before nxdnLink.loop(): the packets it reads set netLastMs to a later millis() than now,
   // and now - netLastMs would then wrap around to a huge number and end the call after every packet.
   // RF timeout: no frame for 500 ms (a frame lasts 80 ms) = the radio stopped without a trailer
-  if (rfActive && now - rfLastMs > 500) { sendTrailer(); rfEnd("no trailer"); }
+  if (rfActive && !radioOut && now - rfLastMs > 500) { sendTrailer(); rfEnd("no trailer"); }   // DMR > NXDN: the bridge times out
   // Network watchdog: 3 s without a packet ends the call (reflectors far away deliver in bursts; the
   // normal end is the TX_REL frame, this only catches a lost one)
   if (netActive && now - netLastMs > 3000) netEnd("timeout");
@@ -319,6 +329,22 @@ void nxdnRegisterMode() {
   nxdnLink.mqttTopic = &mqttNxdnTaskTopic;
   mmdvmRegisterMode(&NXDN_OPS);
 }
+
+// ---------------------------------------------------------------------------------------------
+// DMR > NXDN: the reflector side of this mode with the bridge as its radio
+// ---------------------------------------------------------------------------------------------
+void nxdnNetStart() { nxdnStart(); }
+void nxdnNetStop() { nxdnStop(); }
+void nxdnNetLoop(unsigned long now) { nxdnLoop(now); }
+void nxdnRadioStart(uint16_t src, uint16_t dst) { if (!rfActive) rfStartAs(src, dst, true); }
+void nxdnRadioRecord(const uint8_t *net33) {
+  if (!rfActive) return;
+  rfLastMs = millis();
+  sendNet(net33);
+  rfFrames++;
+}
+void nxdnRadioEnd(const char *why) { rfEnd(why); }
+uint16_t nxdnLinkedTg() { return (uint16_t)nxdnLink.s.reflId; }
 
 String nxdnStatusJson() {
   String j = "{";

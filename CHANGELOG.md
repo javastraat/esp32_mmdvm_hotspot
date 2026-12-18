@@ -6,6 +6,17 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **DMR > NXDN, the fourth cross mode**: your DMR radio on an NXDN reflector, both ways. Page
+  *Cross Modes > DMR > NXDN* (`/mode-dmr2nxdn`): the mode bar, state and counters, the NXDN reflector (the
+  NXDN page's list with search and favourites, or a host by hand), the talkgroup the radio hears the reflector
+  on, and your NXDN ID. You call any talkgroup on TS2: the call goes to the reflector with your NXDN ID (NXDN
+  IDs have 16 bits: set yours from radioid.net; the default is your DMR ID when it fits, else 65519). The
+  reflector comes back on the talkgroup you called last (TG 9 until then); an NXDN caller shows with their DMR
+  ID when radioid.net knows the callsign, else with the hotspot's ID; the hotspot's screen shows the callsign.
+  No DMR network login while it runs. The modem and radio side stay with the DMR task, the NXDN network side
+  is the NXDN mode's own. Built like DMR > YSF, on the NXDN > DMR streams (fernandofatech's AMBE+2 code and
+  NXDN port). Takes no internal RAM while it is off. Also on the dashboard, the TFT mode screen and the web
+  player. Not yet tested on the air.
 - **NXDN > DMR, the third cross mode**: an NXDN radio on a DMR talkgroup, both ways, through the DMR network
   login the hotspot already has. Page *Cross Modes > NXDN > DMR* (`/mode-nxdn2dmr`): the mode bar, the DMR
   talkgroup (a number or the BrandMeister list with **Use**), state and counters. You talk on any NXDN group:

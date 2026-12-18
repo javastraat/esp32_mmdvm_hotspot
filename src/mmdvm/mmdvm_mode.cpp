@@ -28,6 +28,7 @@
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
 #include "src/mmdvm/mmdvm_nxdn2dmr.h"
+#include "src/mmdvm/mmdvm_dmr2nxdn.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/system/system_modem.h"
 #include "src/system/system_logger.h"
@@ -110,6 +111,7 @@ static void registerBuiltinModes() {
   ysf2dmrRegisterMode();            // C4FM > DMR cross mode, ported from fernandofatech's CE fork
   dmr2ysfRegisterMode();            // DMR > YSF cross mode (the DMR task keeps the modem)
   nxdn2dmrRegisterMode();           // NXDN > DMR cross mode (built like C4FM > DMR)
+  dmr2nxdnRegisterMode();           // DMR > NXDN cross mode (the DMR task keeps the modem)
   // Next modes plug in here (see MODES.md)
 }
 
@@ -117,7 +119,7 @@ static void registerBuiltinModes() {
 // own (setupMMDVM, CW ID restore, POCSAG restore) sets exactly the right enable bits. Only the modes
 // the core runs are touched: the flags of modes without an implementation stay as the user set them.
 static void syncLegacyFlags(uint8_t mode) {
-  modeDmrEnabled = mode == MMDVM_MODE_DMR || mode == MMDVM_MODE_DMR2YSF;   // the modem runs DMR for DMR > YSF
+  modeDmrEnabled = mmdvmModemMode(mode) == MMDVM_MODE_DMR;   // the modem runs DMR for DMR > YSF / NXDN
   if (mmdvmModeImplemented(MMDVM_MODE_YSF))
     modeYsfEnabled = mode == MMDVM_MODE_YSF || mode == MMDVM_MODE_YSF2DMR;   // the modem runs YSF for C4FM > DMR
   if (mmdvmModeImplemented(MMDVM_MODE_DSTAR)) modeDstarEnabled = mode == MMDVM_MODE_DSTAR;
@@ -528,7 +530,8 @@ String mmdvmModeStatusJson() {
   j += mmdvmCoreStats.lastSwitchError;
   j += "\",\"modes\":[";
   static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR, MMDVM_MODE_M17,
-                                  MMDVM_MODE_YSF2DMR, MMDVM_MODE_DMR2YSF, MMDVM_MODE_NXDN2DMR};
+                                  MMDVM_MODE_YSF2DMR, MMDVM_MODE_DMR2YSF, MMDVM_MODE_NXDN2DMR,
+                                  MMDVM_MODE_DMR2NXDN};
   for (size_t i = 0; i < sizeof(ORDER); i++) {
     if (i) j += ',';
     j += "{\"key\":\"";

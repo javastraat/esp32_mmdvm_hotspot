@@ -48,6 +48,9 @@
 #include "src/mmdvm/mmdvm_ysf2dmr.h"        // C4FM > DMR: uses this task's network login while DMR is parked
 #include "src/mmdvm/mmdvm_dmr2ysf.h"        // DMR > YSF: this task runs the radio, the bridge is its network
 #include "src/mmdvm/mmdvm_nxdn2dmr.h"       // NXDN > DMR: uses this task's network login while DMR is parked
+#include "src/mmdvm/mmdvm_dmr2nxdn.h"       // DMR > NXDN: this task runs the radio, the bridge is its network
+#include "src/mmdvm/mmdvm_nxdn.h"          // DMR > NXDN: the reflector and the caller's name
+#include "src/system/system_p25nxdndir.h"
 #include "src/system/system_ysfdir.h"       // DMR > YSF: name of the YSF caller
 #include "src/mmdvm/mmdvm_ysf.h"           // DMR > YSF: the reflector name for the screen
 #include "src/mmdvm/xlx_logic.h"
@@ -249,9 +252,12 @@ static uint32_t      rfNetFrames = 0;
 
 static RfTot rfTot;                        // TX time limit (rf_tot.h)
 
-// DMR > YSF cross mode: the radio side runs here as in the DMR mode, but the "network" is the bridge
-// (mmdvm_dmr2ysf.cpp) instead of a master: no login, packets to and from its queues.
-static inline bool dmrLocal() { return mmdvmActiveMode == MMDVM_MODE_DMR2YSF; }
+// DMR > YSF and DMR > NXDN cross modes: the radio side runs here as in the DMR mode, but the "network" is
+// the bridge (mmdvm_dmr2ysf.cpp / mmdvm_dmr2nxdn.cpp) instead of a master: no login, packets to and from
+// its queues.
+static inline bool dmrLocal() {
+  return mmdvmActiveMode == MMDVM_MODE_DMR2YSF || mmdvmActiveMode == MMDVM_MODE_DMR2NXDN;
+}
 
 // Callsign of the radio's caller for the bridge (looked up once per call)
 static const char *rfCallsignFor(uint32_t src) {
@@ -284,8 +290,9 @@ static void sendRfToNet(uint8_t flags, const uint8_t *burst, uint8_t ber = 0) {
   dmrLastNetTxMs = millis();               // TFT data arrow (also via the ESP-NOW relay)
   p[53] = ber;   // BER: AMBE bit errors of a voice burst (0..141, as MMDVMHost), 0 for headers / data
   p[54] = 0;     // RSSI (MMDVM_HS sends no usable value)
-  if (dmrLocal()) {                          // DMR > YSF: to the bridge
-    dmr2ysfFromRf(p, rfCallsignFor(src));
+  if (dmrLocal()) {                          // DMR > YSF / NXDN: to the bridge
+    if (mmdvmActiveMode == MMDVM_MODE_DMR2NXDN) dmr2nxdnFromRf(p);
+    else dmr2ysfFromRf(p, rfCallsignFor(src));
     rfNetFrames++;
     return;
   }
@@ -339,7 +346,7 @@ static unsigned long xlxLinkDueMs = 0;         // link the module at this time (
 static volatile bool xlxModuleChangeRequested = false;
 extern void saveSettings();
 
-bool dmrXlxActive() { return dmrXlxNum.length() > 0 && !dmrServerEspNow && mmdvmActiveMode != MMDVM_MODE_DMR2YSF; }
+bool dmrXlxActive() { return dmrXlxNum.length() > 0 && !dmrServerEspNow && !dmrLocal(); }
 
 String dmrXlxLabel() {
   char m = dmrXlxLinkedModule ? (char)dmrXlxLinkedModule : (char)dmrXlxModuleWanted;
@@ -1251,7 +1258,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   // From fernandofatech's CE fork (5637ebf).
   // NXDN > DMR the same way, with its own talkgroup.
   bool bridge = netBridgeActive();
-  bool local = mmdvmActiveMode == MMDVM_MODE_DMR2YSF;         // DMR > YSF: from the reflector, via the bridge
+  bool local = dmrLocal();                     // DMR > YSF / NXDN: from the reflector, via the bridge
   if (!bridge && !local && mmdvmActiveMode != MMDVM_MODE_DMR) return;   // a mode switch is running
   if (bridge) {
     bool nx = mmdvmActiveMode == MMDVM_MODE_NXDN2DMR;
@@ -1361,7 +1368,18 @@ static void processDMRDPacket(const uint8_t* packet, int len)
   }
   String callsign, name, city, state, country;
   parseDmrUserInfo(userInfo, callsign, name, city, state, country);
-  if (local) {                                   // DMR > YSF: the YSF caller, its name from radioid.net
+  if (local && mmdvmActiveMode == MMDVM_MODE_DMR2NXDN) {   // DMR > NXDN: the NXDN caller (radioid.net)
+    char nc[11];
+    uint16_t nid = dmr2nxdnNetCaller(nc);
+    if (nid) {
+      String c, n, ci, co;
+      if (nxdnNameLookup(nid, c, n, ci, co)) { callsign = c; name = n; city = ci; state = ""; country = co; }
+      else { callsign = nc[0] ? String(nc) : String("NXDN ") + String(nid); name = city = state = country = ""; }
+    }
+    uint16_t tg = nxdnLinkedTg();
+    setModeCallRoute(MMDVM_MODE_DMR2NXDN, tg ? "NXDN TG " + String(tg) : String("NXDN"), true);
+  }
+  else if (local) {                              // DMR > YSF: the YSF caller, its name from radioid.net
     char yc[11];
     dmr2ysfNetCaller(yc);
     if (yc[0] && strcmp(yc, "?")) {
@@ -1556,9 +1574,10 @@ static void handleDMRUdpPacket(uint8_t *packet, int len);
 
 void handleDMRNetwork()
 {
-  if (dmrLocal()) {                                   // DMR > YSF: calls from the reflector, via the bridge
+  if (dmrLocal()) {                                   // DMR > YSF / NXDN: calls from the reflector, via the bridge
     uint8_t bp[55];
-    for (int n = 0; n < 16 && dmr2ysfToRf(bp); n++) processDMRDPacket(bp, sizeof(bp));
+    bool nx = mmdvmActiveMode == MMDVM_MODE_DMR2NXDN;
+    for (int n = 0; n < 16 && (nx ? dmr2nxdnToRf(bp) : dmr2ysfToRf(bp)); n++) processDMRDPacket(bp, sizeof(bp));
     while (dmrUdp.parsePacket() > 0) dmrUdp.clear();  // nothing from an old session piles up
     return;
   }
@@ -1938,14 +1957,16 @@ static bool dmrStandby = false;                   // parked and logged out
 static DmrRun dmrParkStep()
 {
   bool listPause = dmrPauseForLists && !dmrServerEspNow;
-  if (dmrLocal()) {                               // DMR > YSF: the radio side, no network login
-    if (dmrParked || !dmrStandby) {               // just switched here, or booted in DMR > YSF
+  if (dmrLocal()) {                               // DMR > YSF / NXDN: the radio side, no network login
+    if (dmrParked || !dmrStandby) {               // just switched here, or booted in that mode
       dmrParked = false;
       dmrParkedForLists = false;
       dmrLoggedIn = false;
       dmrState = DMR_STATE::DISCONNECTED;
-      dmrLoginStatus = "DMR > YSF (no DMR network)";
-      addLogMessage("[DMR] Radio side of DMR > YSF: the network is the YSF reflector");
+      bool nx = mmdvmActiveMode == MMDVM_MODE_DMR2NXDN;
+      dmrLoginStatus = String(mmdvmModeName(mmdvmActiveMode)) + " (no DMR network)";
+      addLogMessage(String("[DMR] Radio side of ") + mmdvmModeName(mmdvmActiveMode) + ": the network is the " +
+                    (nx ? "NXDN" : "YSF") + " reflector");
     }
     dmrStandby = true;                            // logged out: a switch to DMR logs in again
     return DMR_RUN_FULL;
@@ -2413,7 +2434,7 @@ void dmrTask(void *parameter)
       unsigned long nowIdle = millis();
       bool quiet = !dmrTxActive && !dmrRfRxActive && !rfCallBusy() && !netRxActive && !dmrTestTxActive &&
                    dmrTxTail == dmrTxHead && !pocsagTxInProgress &&
-                   (mmdvmActiveMode == MMDVM_MODE_DMR || mmdvmActiveMode == MMDVM_MODE_DMR2YSF);
+                   (mmdvmActiveMode == MMDVM_MODE_DMR || dmrLocal());
       bool netHangOver = !netRxLastPktTime || nowIdle - netRxLastPktTime >= 3000;
       bool rfHangOver = !dmrRfRxLastFrameMs || nowIdle - dmrRfRxLastFrameMs >= 10000;
       if (quiet && netHangOver && rfHangOver && mdmStSeen && mdmState == 2 && nowIdle - lastIdleSentMs >= 30000) {

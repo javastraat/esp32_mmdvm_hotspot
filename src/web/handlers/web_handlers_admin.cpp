@@ -44,6 +44,8 @@
 #include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
 #include "src/mmdvm/mmdvm_nxdn2dmr.h"
+#include "src/mmdvm/mmdvm_dmr2nxdn.h"
+#include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
 #include "src/mmdvm/mmdvm_dapnet.h"    // pocsagDapnetApply(): POCSAG / DAPNET on/off without a reboot
@@ -303,7 +305,7 @@ void registerAdminRoutes()
     String json = "[";
     // "nomodem": the mode is on but the modem gave no answer at init (see modemPresent)
     String noModem = modemPresent ? "" : ",\"nomodem\":true";
-    json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled && mmdvmActiveMode != MMDVM_MODE_DMR2YSF ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") +
+    json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(mmdvmActiveMode == MMDVM_MODE_DMR ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") +
             (modeDmrEnabled && dmrAuthRefused() ? ",\"badpass\":true" : "") + "},";
     json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_DSTAR) ? "true" : "false") + "},";
@@ -315,6 +317,9 @@ void registerAdminRoutes()
             ",\"connected\":" + String(dmrLoggedIn && ysf2dmrTg ? "true" : "false") + (xOn ? noModem : "") + "},";
     json += "{\"id\":\"dmr2ysf\",\"label\":\"DMR &gt; YSF\",\"enabled\":" + String(dOn ? "true" : "false") +
             ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (dOn ? noModem : "") + "},";
+    bool dnOn = mmdvmActiveMode == MMDVM_MODE_DMR2NXDN;   // DMR > NXDN runs the modem in DMR (modeDmrEnabled)
+    json += "{\"id\":\"dmr2nxdn\",\"label\":\"DMR &gt; NXDN\",\"enabled\":" + String(dnOn ? "true" : "false") +
+            ",\"connected\":" + String(nxdnLink.linked() ? "true" : "false") + (dnOn ? noModem : "") + "},";
     json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
     // NXDN > DMR runs the modem in NXDN (modeNxdnEnabled) but has its own row

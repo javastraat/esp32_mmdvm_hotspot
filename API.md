@@ -151,6 +151,15 @@ NXDN > DMR cross mode: DMR talkgroup, the NXDN group the radio hears it on (`rad
 ### POST `/api/nxdn2dmr-tg`
 - **Request:** Form param `tg` (1-16776415, not 4000 or 9990). Saved; linked at once when the mode is active. Make it active: `POST /api/mode-select` with `mode=nxdn2dmr`.
 
+### GET `/api/dmr2nxdn-status`
+DMR > NXDN cross mode: reflector (`tg`, `host`), link state, the talkgroup the radio hears it on, your NXDN ID (`nxdn_id`, `nxdn_id_set`), RAN, radio / reflector active, current caller (`net_id`, `net_call`), counters, last note.
+
+### POST `/api/dmr2nxdn-tg`
+- **Request:** Form param `tg`: the DMR talkgroup the radio hears the reflector on (saved). The reflector itself: `/api/nxdn-link` (as the NXDN page).
+
+### POST `/api/dmr2nxdn-id`
+- **Request:** Form param `id`: your NXDN ID on the reflector, 1-65519 (empty or 0 = the default: the DMR ID when it fits, else 65519). Saved. Make it active: `POST /api/mode-select` with `mode=dmr2nxdn`.
+
 ### GET `/api/dmr2ysf-status`
 DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on, radio / reflector active, current caller, counters, last note.
 
