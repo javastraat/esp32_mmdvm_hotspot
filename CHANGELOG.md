@@ -6,6 +6,9 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web player: DMR no longer choppy when network packets are lost**: the radio got a silence frame for every lost
+  voice packet, the player did not, so a lost packet was a skip (60 ms of speech gone, the next word too early). At a
+  few % loss (seen from the mesh) that sounded choppy. The player now gets the same silence frames as the radio.
 - **Web player: talk on M17 from the browser (Hold to talk)**: in M17 mode, linked to a reflector, the player shows
   **Hold to talk** (or the space bar). The browser records the microphone, resamples it to 8 kHz and encodes Codec 2
   3200 with the same `voice.js`; `POST /api/m17-talk` hands the frames to the hotspot every 120 ms, and the M17 task

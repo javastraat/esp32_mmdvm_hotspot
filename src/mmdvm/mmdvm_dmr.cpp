@@ -1522,7 +1522,16 @@ static void processDMRDPacket(const uint8_t* packet, int len)
       if (netVoiceOn) {
         if (n == netLastN) return;                           // duplicate (MMDVMHost drops it too)
         uint8_t missing = (uint8_t)((n - (netLastN + 1) + 12) % 6);
-        if (missing) netEnqueueSilence(missing);
+        if (missing) {
+          netEnqueueSilence(missing);
+          // The web player gets the same silence as the radio: without it a lost packet was a skip (60 ms of speech
+          // gone, the next word too early), which sounded choppy at a few % loss. Only the voice bits are tapped,
+          // so frame A (no embedded LC) will do.
+          static const bool noEmb[128] = {};
+          uint8_t sil[33];
+          dmrBuildVoiceBurst(0, dmrColorCode, noEmb, sil);
+          for (uint8_t i = 0; i < missing; i++) voiceTapDmr(slotNo, true, false, sil);
+        }
         netQLost += missing;
         netQFrames += missing;
       }
