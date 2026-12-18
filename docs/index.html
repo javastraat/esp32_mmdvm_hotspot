@@ -47,12 +47,15 @@
   .container { max-width: 860px; margin: 20px auto; background: var(--card); padding: 20px 24px; border-radius: 8px;
                box-shadow: 0 2px 4px rgba(0,0,0,.1); box-sizing: border-box; }
   @media (max-width: 900px) { .container { margin: 0; border-radius: 0; padding: 16px; } }
-  header { display: flex; align-items: center; gap: 18px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 2px solid #007bff; }
-  header img { width: 110px; height: 110px; flex: none; }
+  /* Page heading as on the hotspot: centred, the blue line under it */
+  header { text-align: center; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 2px solid #007bff; }
+  header img { width: 96px; height: 96px; display: block; margin: 0 auto 8px; }
   h1 { margin: 0 0 4px; }
-  .sub { margin: 0; color: var(--muted); }
-  .by { margin: 6px 0 0; font-size: .9em; color: var(--muted); }
-  @media (max-width: 520px) { header { flex-direction: column; text-align: center; } }
+  .sub { margin: 0 0 12px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 auto; max-width: 640px; }
+  .chip { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: .8em; white-space: nowrap;
+          background: var(--card-inner); border: 1px solid var(--border); color: var(--text); }
+  .by { margin: 10px 0 0; font-size: .85em; color: var(--muted); }
   .card { background: var(--card-inner); border: 1px solid var(--border); border-radius: 6px; padding: 15px 18px; margin: 15px 0; }
   .card h3 { margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
   .card > strong:first-child { display: block; }
@@ -89,18 +92,20 @@
 
 <main class="container">
 <header>
-  <img src="logo.png" alt="ESP32 MMDVM Hotspot logo" width="110" height="110">
-  <div>
-    <h1>ESP32 MMDVM Hotspot</h1>
-    <p class="sub">Web flasher for the official firmware: ETH-Elite (OLED), 1.9" TFT hotspot and LilyGO T-Display-S3</p>
-    <p class="by">DMR &middot; D-Star &middot; YSF / C4FM &middot; M17 &middot; NXDN &middot; P25 &middot; POCSAG / DAPNET &middot; cross modes &middot; web player &middot; UniversalMesh &mdash; by PD2EMC &amp; PD8JO</p>
+  <img src="logo.png" alt="ESP32 MMDVM Hotspot logo" width="96" height="96">
+  <h1>Web Flasher</h1>
+  <p class="sub">Install the official firmware from your browser, no tools needed.</p>
+  <div class="chips">
+    <span class="chip">DMR</span><span class="chip">D-Star</span><span class="chip">YSF / C4FM</span><span class="chip">M17</span>
+    <span class="chip">NXDN</span><span class="chip">P25</span><span class="chip">POCSAG / DAPNET</span><span class="chip">Cross modes</span>
+    <span class="chip">Web player</span><span class="chip">UniversalMesh</span>
   </div>
+  <p class="by">by PD2EMC &amp; PD8JO</p>
 </header>
 
-<p>
-  Install our official firmware directly from your browser, no tools needed.
-  <span class="board-tft">This is also the fix for a <strong>black screen</strong>: that happens when the standard (OLED)
-  firmware was installed on a device with a colour screen.</span>
+<p class="board-tft">
+  This is also the fix for a <strong>black screen</strong>: that happens when the standard (OLED)
+  firmware was installed on a device with a colour screen.
 </p>
 
 <div class="card">
@@ -108,7 +113,7 @@
   <select id="board" onchange="pickBoard(this.value)">
     <option value="eth" selected>ETH-Elite + JumboSPOT (OLED display, Ethernet): our own hardware</option>
     <option value="tft19">1.9" TFT hotspot (eBay/commercial board, colour screen, knob)</option>
-    <option value="tdisplay">LilyGO T-Display-S3 (bare board + your own modem, same screen as the 1.9" eBay version)</option>
+    <option value="tdisplay">LilyGO T&#8209;Display&#8209;S3 (bare board + your own modem, same screen as the 1.9" eBay version)</option>
     <option value="s3oled16">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash (OLED, no Ethernet/SD) — experimental</option>
     <option value="s3oled8">ESP32-S3 devkit + MMDVM hotspot board, 8 MB flash (OLED, no Ethernet/SD) — experimental</option>
   </select>
@@ -120,7 +125,7 @@
     Our firmware started on our own hardware, the ETH-Elite with an OLED display. We never planned for these colour-screen
     devices, but we were amazed to see them appear, and we are happy to help fellow radio amateurs who bought one.
     So we have now <strong>added them to our list of supported boards</strong>! We don't sell or endorse these devices,
-    but every ham is welcome here. It is tested on the LilyGO T-Display-S3, and the commercial board now has its own
+    but every ham is welcome here. It is tested on the LilyGO T&#8209;Display&#8209;S3, and the commercial board now has its own
     dedicated build too, so please let us know if something still doesn't work. 73!
   </p>
 </div>
@@ -169,7 +174,7 @@
     <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
     <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. Or use <strong>Settings &rarr; Setup Wizard</strong>, which walks you through the basics. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
     <li class="board-tft19"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match this board. You can check that the board preset says <strong>1.9" TFT hotspot (commercial board)</strong>.</li>
-    <li class="board-tdisplay"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>LilyGO T-Display-S3 + JumboSPOT</strong> and click Save (this board has no built-in modem, so the pins depend on how you wired yours).</li>
+    <li class="board-tdisplay"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>LilyGO T&#8209;Display&#8209;S3 + JumboSPOT</strong> and click Save (this board has no built-in modem, so the pins depend on how you wired yours).</li>
     <li class="board-eth"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
     <li class="board-s3oled"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>ESP32-S3 DevKit + MMDVM Hotspot (OLED)</strong> and click Save.</li>
     <li><strong>Modes &rarr; DMR Mode</strong>: check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>) and save, then click <strong>Make active</strong> in the mode bar at the top of the page. The other modes (D-Star, YSF / C4FM, M17, NXDN, P25) and the cross modes are switched on the same way, one at a time, without a reboot.</li>
