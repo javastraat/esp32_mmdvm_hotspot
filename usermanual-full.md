@@ -321,7 +321,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 - The sound is about half a second behind the call: the player keeps a small cushion against WiFi hiccups.
 - It plays only the current call of the active mode on this hotspot. It is not a scanner for a whole network.
 - While no player is open, the hotspot does nothing extra. When a player asks, the hotspot keeps the last voice frames for it in PSRAM (up to 20 KB, about 10 s of P25), only while a player keeps asking.
-- **The voice decoder** (`voice.js`, about 200 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
+- **The voice decoder** (`voice.js`, about 201 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
   - The browser loads it from GitHub and hands its copy over to the hotspot (needs internet on the computer, works even during a busy call).
   - The hotspot downloads it from GitHub itself when the radio is quiet. It is listed on the **Server Lists** page as **Web player decoder**, with a Refresh button.
   If you delete the `/player` folder, it comes back the next time someone presses Play. With no room in LittleFS, the player keeps loading the decoder from GitHub.

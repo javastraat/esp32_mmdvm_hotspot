@@ -83,6 +83,11 @@ emcc -O3 "$WORK"/o/*.o \
   printf ' *   Commercial use (also hardware sold with it on) needs his separate written permission. No patent rights: AMBE+2 is DVSI technology.\n'
   printf ' * Emscripten runtime (MIT/NCSA), musl libc (MIT), dlmalloc (public domain), LLVM compiler-rt (Apache-2.0 WITH LLVM-exception)\n'
   printf ' * Licences and source: NOTICE.md next to this file, https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/tools/voice-wasm */\n'
+  # dmr-vocoder's licence (clause 2) asks for its full notice with every binary copy, and hotspots pass this file on
+  # on its own (LittleFS -> browser): so its whole LICENSE travels inside it, word for word, as // line comments
+  # (it contains "c/*/ambe_dec.c", which would end a /* */ comment)
+  printf '// dmr-vocoder LICENSE, in full (https://github.com/va3bpf/dmr-vocoder/blob/%s/LICENSE):\n//\n' "$VOC_COMMIT"
+  sed 's|^|// |; s| $||' "$WORK/voc/LICENSE"
   cat "$HERE/dist/voice.js"; } > "$WORK/voice.js" && mv "$WORK/voice.js" "$HERE/dist/voice.js"
 
 # The gzipped copy the hotspots keep in LittleFS (src/system/player_decoder.cpp downloads this one).

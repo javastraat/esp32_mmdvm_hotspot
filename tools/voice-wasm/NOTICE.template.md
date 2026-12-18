@@ -44,6 +44,8 @@ its own license. Their copyright notices must be kept with every copy.
 - **No patent rights are granted:** AMBE+2 is DVSI's technology (see the dmr-vocoder README)
 - Source: https://github.com/va3bpf/dmr-vocoder (commit fb83c6f35cd31bee9314ec2b6e15f6b50a619da2), unchanged; our
   own glue is [`../ambe_glue.c`](../ambe_glue.c)
+- His full licence is also inside `voice.js` itself (at the top, as `//` comments), so it goes with every copy,
+  also the one a hotspot keeps and hands to the browser
 - Thank you, Junqiang, for writing it, and for letting us use it.
 
 ## mbelib — part of the IMBE, D-Star and AMBE+2 decoders

@@ -15,7 +15,7 @@ for what's actually running, and the Firmware page for an update check.
   hardware with this firmware on it needs his separate written permission for his part (our own
   commercial consent does not cover it), and his licence grants no patent rights (AMBE+2 is DVSI's
   technology): see `LICENSE`, `THIRD_PARTY_NOTICES.md` and the License page. It is in the same
-  `voice.js` (now 199 KB gzipped, 26 KB more); hotspots fetch the new file by themselves (decoder version
+  `voice.js` (now 201 KB gzipped, 28 KB more, with his full licence inside the file); hotspots fetch the new file by themselves (decoder version
   "voice-3"). Checked: the decoder in the browser gives the same samples as on the PC, and speech coded
   into DMR voice bursts and taken out again the way the hotspot does comes back with the same loudness
   over time as the original (correlation 0.975).

@@ -22,7 +22,9 @@ this repository.
   https://github.com/va3bpf/OpenDMR/issues/572. **Any commercial use, including hardware sold with this firmware on
   it, needs a separate written permission from VA3BPF**; the project authors' own commercial consent does not cover
   his part. Radio amateurs who install the firmware themselves are covered. His licence grants **no patent rights**:
-  AMBE+2 is DVSI's technology. Thank you, Junqiang!
+  AMBE+2 is DVSI's technology. His licence asks for its full text with every binary copy, and hotspots pass
+  `voice.js` on by itself, so `build.sh` puts his whole LICENSE, word for word, at the top of `voice.js` (as `//`
+  comments). Thank you, Junqiang!
 - The licences apply to `dist/voice.js` only, not to the rest of this project. Everyone's notices and
   licences: [`dist/NOTICE.md`](dist/NOTICE.md), [`dist/COPYING`](dist/COPYING) and
   [`dist/licenses/`](dist/licenses/). The credits are also at the top of `voice.js` itself.
