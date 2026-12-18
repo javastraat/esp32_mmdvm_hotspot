@@ -82,4 +82,14 @@ struct YsfStats {
 extern YsfStats ysfStats;
 String ysfStatusJson();              // {"reflector":..., "state":..., counters}
 
+// ---- Cross mode DMR > YSF (mmdvm_dmr2ysf.cpp): the YSF network side with the bridge as the radio ----
+// All of these run in the mode core task, like the YSF mode itself.
+typedef void (*YsfRadioOut)(const uint8_t *frame120);   // a frame from the reflector; nullptr = call ended
+void ysfSetRadioOut(YsfRadioOut out);  // nullptr = the modem (YSF mode)
+void ysfNetStart(bool link);           // as when YSF becomes active; link = link the saved reflector anyway
+void ysfNetStop();
+void ysfNetLoop(unsigned long now);
+void ysfRadioFrame(const uint8_t *frame120);   // a frame "from the radio" (built by the bridge from DMR)
+void ysfRadioLost();                   // the radio call ended without a terminator
+
 #endif // MMDVM_YSF_H

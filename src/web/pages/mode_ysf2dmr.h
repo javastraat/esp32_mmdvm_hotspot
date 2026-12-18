@@ -25,6 +25,7 @@
 #include "src/web/include/mode_bar.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
+#include "src/system/system_tgdir.h"        // BrandMeister talkgroup list (/api/bm-talkgroups)
 
 extern uint32_t userDmrId;
 
@@ -67,7 +68,13 @@ String getModeYsf2DmrPageHTML()
   html += "<button class='btn btn-success' type='button' onclick='xSetTg(document.getElementById(\"x-num\").value)'>Use this talkgroup</button>";
   html += "<p style='font-size:0.85em;opacity:0.8;'>One talkgroup at a time, on time slot 2, with your DMR ID " + String(userDmrId) +
           ". When the mode is active the hotspot links the talkgroup on the network at once, so you hear it before you talk.</p>"
+          "<h4 style='margin-top:15px;'>BrandMeister talkgroups</h4>"
+          "<div class='metric'><input id='tg-q' type='text' placeholder='Search name or number' style='width:100%' oninput='tgSearchSoon()'></div>"
+          "<div class='metric'><span class='metric-label'>Region:</span><select id='tg-g' onchange='tgSearch()'><option value=''>All</option></select></div>"
+          "<p id='tg-state' style='font-size:0.85em;opacity:0.8;'>Loading the talkgroup list...</p>"
+          "<div id='tg-list' style='max-height:320px;overflow-y:auto;'></div>"
           "</div>";
+  tgDirRequest();                                  // cache (LittleFS) or download, as on the DMR page
 
   // Card 3: how to
   html += "<div class='card'>"
@@ -100,7 +107,24 @@ function xStatus(){
     document.getElementById('x-note').textContent=x.notice||'-';
   }).catch(function(){});
 }
-xStatus();setInterval(xStatus,3000);
+var tgT=0,tgGroupsDone=false;
+function tgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function tgSearchSoon(){clearTimeout(tgT);tgT=setTimeout(tgSearch,400);}
+function tgSearch(){
+  var q=document.getElementById('tg-q').value.trim(),g=document.getElementById('tg-g').value;
+  fetch('/api/bm-talkgroups?q='+encodeURIComponent(q)+(g!==''?'&g='+g:'')).then(function(r){return r.json();}).then(function(j){
+    var st=document.getElementById('tg-state');
+    if(!tgGroupsDone&&j.groups.length){tgGroupsDone=true;var s=document.getElementById('tg-g');
+      j.groups.forEach(function(x){var o=document.createElement('option');o.value=x.k;o.textContent=x.n+' ('+x.c+')';s.appendChild(o);});}
+    if(j.state==='loading'){st.textContent='Loading the talkgroup list...';setTimeout(tgSearch,3000);}
+    else if(j.state==='failed')st.textContent='The talkgroup list could not be downloaded from BrandMeister, trying again later.';
+    else st.textContent=j.matched>j.items.length?j.items.length+' of '+j.matched+' shown, search to narrow down':j.matched+' talkgroups';
+    var out=[];
+    j.items.forEach(function(t){out.push('<div class="metric"><span class="metric-label"><b>TG '+t.tg+'</b> <span style="opacity:0.7">'+tgEsc(t.n)+'</span></span><button class="btn btn-success" style="padding:2px 10px" onclick="document.getElementById(\'x-num\').value='+t.tg+';xSetTg('+t.tg+')">Use</button></div>');});
+    document.getElementById('tg-list').innerHTML=out.join('');
+  }).catch(function(){setTimeout(tgSearch,5000);});
+}
+tgSearch();xStatus();setInterval(xStatus,3000);
 </script>
 )XJS";
 

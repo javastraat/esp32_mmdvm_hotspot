@@ -6,6 +6,19 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **DMR > YSF, the second cross mode**: your DMR radio on a YSF reflector (or FCS room), both ways. Page
+  *Cross Modes > DMR > YSF* (`/mode-dmr2ysf`): the mode bar, state and counters, a reflector search (the same
+  reflector as the YSF page) and the talkgroup the radio hears the reflector on. You call any talkgroup on TS2:
+  the call goes to the reflector with your callsign; the reflector comes back on the talkgroup you called last
+  (TG 9 until then). A YSF caller shows on the radio with their DMR ID when radioid.net knows the callsign
+  (from their second call), else with the hotspot's ID; the Talker Alias shows the callsign and name. Only DN
+  callers can be heard: VW / FR needs a vocoder (counted, and the page says so). No DMR network login while it
+  runs. Also on the dashboard and the TFT mode screen; the web player hears both directions. The modem and
+  radio side stay with the DMR task; the YSF network side is the YSF mode's own. The AMBE+2 conversion is
+  **fernandofatech's** (`ysf2dmr_codec`, the streams of his C4FM > DMR); his 65 test overs go through both
+  directions bit exact.
+- **Web player: the cross modes play**: during C4FM > DMR calls the player said "no sound for YSF2DMR yet";
+  both cross modes carry AMBE+2 and now play like DMR.
 - **C4FM > DMR, a new mode in the new Cross Modes menu**: a Yaesu C4FM radio in DN talks on a DMR talkgroup, both ways,
   through the DMR network login the hotspot already has. Your call goes to the talkgroup with your DMR ID;
   DMR calls on that talkgroup come back to the radio with the caller's callsign. No vocoder: DN and DMR carry

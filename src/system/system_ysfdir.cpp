@@ -261,7 +261,7 @@ static YsfDirData *download() {
 }
 
 // ---- caller names (radioid.net by callsign) ---------------------------------------------------------
-struct NameEntry { char call[11]; char name[24]; char city[24]; char country[24]; uint8_t st; uint32_t used; };
+struct NameEntry { char call[11]; char name[24]; char city[24]; char country[24]; uint8_t st; uint32_t used; uint32_t dmrId; };
 enum : uint8_t { NE_FREE, NE_WANTED, NE_FOUND, NE_NONE };
 static const int NAME_SLOTS = 24;
 static NameEntry *names = nullptr;                // PSRAM, made at the first request
@@ -308,6 +308,19 @@ bool ysfNameLookup(const char *callsign, String &name, String &city, String &cou
   return true;
 }
 
+// DMR ID of a callsign from the same lookup (0 = not known yet / none). DMR > YSF: the ID a YSF caller
+// gets on the DMR radio.
+uint32_t ysfDmrIdLookup(const char *callsign) {
+  char base[11];
+  if (!names || !ysfBaseCallsign(callsign, base, sizeof(base))) return 0;
+  uint32_t id = 0;
+  portENTER_CRITICAL(&nameMux);
+  for (int i = 0; i < NAME_SLOTS; i++)
+    if (names[i].st == NE_FOUND && !strcmp(names[i].call, base)) { id = names[i].dmrId; break; }
+  portEXIT_CRITICAL(&nameMux);
+  return id;
+}
+
 static void lookupOneName() {
   char call[11] = {0};
   if (!names) return;
@@ -328,6 +341,7 @@ static void lookupOneName() {
   if (code == 200) {
     JsonDocument filter;
     filter["results"][0]["fname"] = true;
+    filter["results"][0]["id"] = true;
     filter["results"][0]["city"] = true;
     filter["results"][0]["country"] = true;
     JsonDocument doc;
@@ -337,6 +351,7 @@ static void lookupOneName() {
         strlcpy(res.name, r["fname"] | "", sizeof(res.name));
         strlcpy(res.city, r["city"] | "", sizeof(res.city));
         strlcpy(res.country, r["country"] | "", sizeof(res.country));
+        res.dmrId = r["id"] | 0u;
         if (res.name[0]) res.st = NE_FOUND;
       }
     }
@@ -349,6 +364,7 @@ static void lookupOneName() {
       memcpy(names[i].name, res.name, sizeof(res.name));
       memcpy(names[i].city, res.city, sizeof(res.city));
       memcpy(names[i].country, res.country, sizeof(res.country));
+      names[i].dmrId = res.dmrId;
       names[i].st = res.st;
       break;
     }

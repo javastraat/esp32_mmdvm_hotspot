@@ -39,6 +39,7 @@
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
+#include "src/mmdvm/mmdvm_dmr2ysf.h"
 
 static String esc(const char *s) {
   String o;
@@ -191,6 +192,11 @@ void registerModeRoutes() {
           else                           state = "TG " + String(ysf2dmrTg) + ", connecting to the DMR network...";
           break;
         }
+        case MMDVM_MODE_DMR2YSF:
+          if (!ysfSettings.reflName[0]) state = "no reflector chosen";
+          else { state = String(ysfLinked() ? "linked to " : String(ysfLinkStateName(ysfLinkState())) + ": ") + ysfSettings.reflName +
+                         ", radio on TG " + String(dmr2ysfRadioTg); if (ysfLinked()) level = "ok"; }
+          break;
         default:
           state = "running"; level = "ok";
           break;

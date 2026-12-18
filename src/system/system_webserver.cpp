@@ -37,6 +37,7 @@
 #include "src/web/pages/system_lists.h"
 #include "src/web/pages/mode_nxdn.h"
 #include "src/web/pages/mode_ysf2dmr.h"
+#include "src/web/pages/mode_dmr2ysf.h"
 #include "src/web/pages/mode_m17.h"
 #include "src/web/pages/mode_pocsag.h"
 #include "src/web/pages/system_hotspot.h"
@@ -88,6 +89,7 @@
 #include "src/system/system_m17dir.h"
 #include "src/web/handlers/web_handlers_p25nxdn.h"
 #include "src/web/handlers/web_handlers_ysf2dmr.h"
+#include "src/web/handlers/web_handlers_dmr2ysf.h"
 #include "src/web/handlers/web_handlers_lists.h"
 #include "src/system/system_p25nxdndir.h"
 #include "src/web/handlers/web_handlers_dstar.h"   // D-Star (from fernandofatech's CE fork)
@@ -447,6 +449,7 @@ void webServerTask(void *parameter) {
   server.on("/system-lists", handleSystemLists);
   server.on("/mode-nxdn", handleModeNxdn);
   server.on("/mode-ysf2dmr", HTTP_GET, []() { requestCount++; sendPage(getModeYsf2DmrPageHTML); });
+  server.on("/mode-dmr2ysf", HTTP_GET, []() { requestCount++; sendPage(getModeDmr2YsfPageHTML); });
   server.on("/mode-m17", handleModeM17);
   server.on("/mode-pocsag", handleModePocsag);
   server.on("/system-hotspot", handleSystemHotspot);
@@ -649,6 +652,7 @@ void webServerTask(void *parameter) {
   registerListsRoutes();           // Server Lists page (downloaded lists, refresh)
   registerP25NxdnRoutes();         // P25 / NXDN reflectors (from fernandofatech's CE fork)
   registerYsf2DmrRoutes();         // C4FM > DMR cross mode (from fernandofatech's CE fork)
+  registerDmr2YsfRoutes();         // DMR > YSF cross mode
   registerDstarRoutes();           // D-Star reflectors (from fernandofatech's CE fork)
 
   // Captive portal detection endpoints (iOS, Android, Windows, Firefox).

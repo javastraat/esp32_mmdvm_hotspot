@@ -43,6 +43,7 @@
 #include "src/system/system_modem.h"   // mmdvmReady, modemPresent
 #include "src/mmdvm/mmdvm_mode.h"      // multi-mode core: active mode, mode switch
 #include "src/mmdvm/mmdvm_ysf2dmr.h"
+#include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
 #include "src/mmdvm/mmdvm_dapnet.h"    // pocsagDapnetApply(): POCSAG / DAPNET on/off without a reboot
 #include "src/display/tft_display.h"     // battery calibration (TFT boards)
@@ -301,15 +302,18 @@ void registerAdminRoutes()
     String json = "[";
     // "nomodem": the mode is on but the modem gave no answer at init (see modemPresent)
     String noModem = modemPresent ? "" : ",\"nomodem\":true";
-    json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") +
+    json += "{\"id\":\"dmr\",\"label\":\"DMR\",\"enabled\":" + String(modeDmrEnabled && mmdvmActiveMode != MMDVM_MODE_DMR2YSF ? "true" : "false") + ",\"connected\":" + String((dmrLoggedIn || dmrServerEspNow) ? "true" : "false") + (modeDmrEnabled ? noModem : "") +
             (modeDmrEnabled && dmrAuthRefused() ? ",\"badpass\":true" : "") + "},";
     json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_DSTAR) ? "true" : "false") + "},";
     // C4FM > DMR runs the modem in YSF (modeYsfEnabled) but has its own row
     bool xOn = mmdvmActiveMode == MMDVM_MODE_YSF2DMR, ysfOn = modeYsfEnabled && !xOn;
+    bool dOn = mmdvmActiveMode == MMDVM_MODE_DMR2YSF;   // DMR > YSF runs the modem in DMR (modeDmrEnabled)
     json += "{\"id\":\"ysf\",\"label\":\"YSF / C4FM\",\"enabled\":" + String(ysfOn ? "true" : "false") + ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (ysfOn ? noModem : "") + "},";
     json += "{\"id\":\"ysf2dmr\",\"label\":\"C4FM &gt; DMR\",\"enabled\":" + String(xOn ? "true" : "false") +
             ",\"connected\":" + String(dmrLoggedIn && ysf2dmrTg ? "true" : "false") + (xOn ? noModem : "") + "},";
+    json += "{\"id\":\"dmr2ysf\",\"label\":\"DMR &gt; YSF\",\"enabled\":" + String(dOn ? "true" : "false") +
+            ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (dOn ? noModem : "") + "},";
     json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
     json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled ? "true" : "false") +

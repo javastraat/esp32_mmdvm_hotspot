@@ -51,5 +51,6 @@ int               ysfDirSearch(const char *text, const YsfReflector **out, int m
 // cache while it lasts. Returns true when a name is known.
 void              ysfNameRequest(const char *callsign);
 bool              ysfNameLookup(const char *callsign, String &name, String &city, String &country);
+uint32_t          ysfDmrIdLookup(const char *callsign);   // DMR ID from the same lookup, 0 = not known
 
 void              processYsfDirectory();           // web server task

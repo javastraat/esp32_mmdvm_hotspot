@@ -23,6 +23,7 @@ Files:
 | `m17_codec.h/.cpp` | Pure M17 codec (no Arduino): CRC, base-40 callsigns, LSF / stream / EOT frames, Viterbi, LICH, mrefd packets |
 | `../system/system_m17dir.*` | M17 reflector list (pistar.uk `M17_Hosts.txt` into PSRAM, LittleFS cache) |
 | `mmdvm_ysf2dmr.h/.cpp` | Cross mode C4FM > DMR: the modem runs YSF, the network is the DMR task's login (from fernandofatech's Community Edition fork) |
+| `mmdvm_dmr2ysf.h/.cpp` | Cross mode DMR > YSF: the modem runs DMR (the DMR task, with this bridge as its network), the network is the YSF mode's reflector link |
 | `ysf2dmr_codec.h/.cpp` | Pure AMBE+2 re-packing between YSF V/D mode 2 and DMR bursts, and the two streams of the cross mode (fernandofatech) |
 
 ## Mode ids
@@ -35,6 +36,8 @@ in JSON and the web (`off`, `dstar`, `dmr`, `ysf`, `p25`, `nxdn`, `m17`). `MMDVM
 `MMDVM_MODE_YSF2DMR 6` (key `ysf2dmr`, name "C4FM > DMR") is a cross mode, never sent to the modem:
 `mmdvmModemMode()` maps it to the mode the modem really runs (YSF), and `SET_CONFIG` / `SET_MODE` / the
 legacy `modeYsfEnabled` flag use that. Its bit in the masks of implemented modes is `0x100`, above the byte.
+`MMDVM_MODE_DMR2YSF 8` (key `dmr2ysf`, name "DMR > YSF") is the mirror: the modem runs DMR
+(`modeDmrEnabled`), bit `0x200`.
 
 ## Who owns what
 
@@ -195,3 +198,26 @@ CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up
   from the network (`voiceTapDmr`).
 * Written by Fernando (fernandofatech) for his Community Edition fork (5637ebf, fixes up to 9414ad6),
   ported here with thanks.
+
+## DMR > YSF notes (cross mode)
+
+* The mirror of C4FM > DMR, with the same AMBE+2 streams (fernandofatech's `ysf2dmr_codec`):
+  `Dmr2YsfDown` turns the radio's bursts into DN frames, `Ysf2DmrUp` the reflector's DN frames into bursts.
+* Who owns what: the modem runs DMR and belongs to the **DMR task**, as in the DMR mode (`dmrLocal()` in
+  `mmdvm_dmr.cpp`). Its "network" is the bridge: `sendRfToNet()` hands the radio's DMRD packets to
+  `dmr2ysfFromRf()`, and `handleDMRNetwork()` takes the reflector's calls from `dmr2ysfToRf()` and runs
+  them through `processDMRDPacket()` like packets from a master (jitter cushion, Talker Alias, modem pacing).
+  No DMR login while it runs (logged out; a switch back to DMR logs in again).
+* The core task runs only the mode's loop for a mode whose modem mode is DMR (`dmrTaskOwnsModem()`): no
+  modem reads, no SET_CONFIG of its own. The loop is the bridge plus the **YSF mode's network side**
+  (`ysfNetStart/Stop/Loop`): link, polls, FCS, callers, the reflector of the YSF page. The bridge is the
+  YSF mode's radio: `ysfRadioFrame()` feeds it frames built from DMR, and `ysfSetRadioOut()` takes the
+  reflector's frames instead of the modem.
+* Radio -> reflector: YSF header with the caller's callsign (DMR ID lookup, else the hotspot's callsign),
+  DN frames FN 0-6, terminator. Data calls (SMS, GPS) are not sent.
+* Reflector -> radio: group call on TS2 to the talkgroup the radio called last (NVS `xmode/d_tg`, default 9),
+  voice LC header x3, bursts A-F, the last superframe filled with silence, terminator. Source ID = the YSF
+  caller's DMR ID when radioid.net knows the callsign (`ysfDmrIdLookup`, from the second call on), else the
+  hotspot's; the Talker Alias carries "CALLSIGN Name". Callers in VW / FR or V/D mode 1 are not keyed up
+  (`not_dn`, a note on the page).
+* Host check: the 65 test overs, DMR -> DN and DN -> DMR, bit exact (29160 AMBE frames).
