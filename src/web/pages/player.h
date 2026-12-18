@@ -71,6 +71,9 @@ String getPlayerPageHTML()
   html += ".pl-agc{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:0.85em;color:var(--text-secondary);cursor:pointer}";
   html += ".pl-agc select{font-size:1em;padding:2px 6px;border-radius:4px;border:1px solid var(--border-color);"
           "background:var(--card-bg);color:var(--text-primary)}";
+  html += "#pl-eqc{display:none;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;font-size:0.75em;color:var(--text-secondary);text-align:center}"
+          "#pl-eqc input{width:100%}";
+  html += "#pl-viz{display:block;width:100%;height:64px;margin-top:12px;border-radius:6px;background:#000;cursor:pointer}";
   html += "#pl-status{font-size:0.85em;color:var(--text-secondary);margin-top:10px;min-height:1.2em}";
   html += ".pl-note{font-size:0.75em;color:var(--text-secondary);line-height:1.4;text-align:center}"
           ".pl-note a{color:inherit;text-decoration:underline}";
@@ -91,7 +94,9 @@ String getPlayerPageHTML()
   html += "<div class='pl-card'><div class='pl-now'>";
   html += "<div id='pl-flag'></div>";
   html += "<div><div id='pl-call'>&mdash;</div><div id='pl-sub'>Waiting for a call</div><div id='pl-route'></div></div>";
-  html += "</div></div>";
+  html += "</div>";
+  html += "<canvas id='pl-viz' width='600' height='64' onclick='vizNext()' title='Click: waterfall / bars / off'></canvas>";
+  html += "</div>";
 
   html += "<div class='pl-card'>";
   html += "<div class='pl-controls'>";
@@ -103,7 +108,13 @@ String getPlayerPageHTML()
           "<input type='checkbox' id='pl-agc' onchange='plAgc(this.checked)'> Auto volume</label>";
   html += "<label class='pl-agc' title='Radio: 300-3000 Hz, less hum and hiss. Clear: a little more presence, good with earbuds.'>Sound "
           "<select id='pl-eq' onchange='eqSet(this.value)'><option value='flat'>Flat</option>"
-          "<option value='radio'>Radio voice</option><option value='clear'>Clear</option></select></label>";
+          "<option value='radio'>Radio voice</option><option value='clear'>Clear</option><option value='custom'>Custom</option></select></label>";
+  html += "<div id='pl-eqc'>";
+  { const char *band[] = {"Low", "Mid", "Presence", "High"};
+    for (int i = 0; i < 4; i++)
+      html += String("<label>") + band[i] + " <span id='pl-eqv" + i + "'>0</span> dB<br>"
+              "<input type='range' min='-12' max='12' step='1' value='0' oninput='eqBand(" + i + ",this.value)'></label>"; }
+  html += "</div>";
   html += "<div id='pl-status'>Press play to listen</div>";
   html += "</div>";
 
@@ -294,21 +305,83 @@ function decode(codec,hex){
 
 // ---- Sound presets (EQ): high pass, presence peak at 2 kHz, low pass, after the volume. The voice is 8 kHz (up to
 // 4 kHz), so Flat leaves it as it is; Radio cuts hum and the codecs' hiss; Clear adds a little presence.
-var EQ={flat:[20,0,16000],radio:[300,0,3000],clear:[200,4,3600]};   // [high pass Hz, peak dB, low pass Hz]
-var eqName=localStorage.getItem('plEq')||'flat', eqHP=null, eqPk=null, eqLP=null;
+// Custom: four bands of +-12 dB (low shelf 300 Hz, peaks at 1 and 2 kHz, high shelf 3.2 kHz); more would only move
+// empty bands, the voice stops at 4 kHz. The presets leave the four at 0 dB.
+var EQ={flat:[20,0,16000],radio:[300,0,3000],clear:[200,4,3600],custom:[20,0,16000]};   // [high pass Hz, peak dB, low pass Hz]
+var EQ_BANDS=[['lowshelf',300],['peaking',1000],['peaking',2000],['highshelf',3200]];
+var eqName=localStorage.getItem('plEq')||'flat', eqHP=null, eqPk=null, eqLP=null, eqB=[];
+var eqC=(function(){ try{ var a=JSON.parse(localStorage.getItem('plEqC')); if(a&&a.length===4) return a; }catch(e){} return [0,0,0,0]; })();
 function eqSet(name){
   if(!EQ[name]) name='flat';
   eqName=name; localStorage.setItem('plEq',name);
+  document.getElementById('pl-eqc').style.display=name==='custom'?'grid':'none';
+  setTimeout(plFit,50);
   if(!eqHP) return;
   var e=EQ[name]; eqHP.frequency.value=e[0]; eqPk.gain.value=e[1]; eqLP.frequency.value=e[2];
+  for(var i=0;i<4;i++) eqB[i].gain.value=name==='custom'?eqC[i]:0;
+}
+function eqBand(i,db){
+  eqC[i]=+db; localStorage.setItem('plEqC',JSON.stringify(eqC));
+  document.getElementById('pl-eqv'+i).textContent=(db>0?'+':'')+db;
+  if(eqB[i] && eqName==='custom') eqB[i].gain.value=+db;
 }
 function eqBuild(){
   eqHP=ctx.createBiquadFilter(); eqHP.type='highpass'; eqHP.Q.value=0.707;
   eqPk=ctx.createBiquadFilter(); eqPk.type='peaking'; eqPk.frequency.value=2000; eqPk.Q.value=1;
   eqLP=ctx.createBiquadFilter(); eqLP.type='lowpass'; eqLP.Q.value=0.707;
   gain.connect(eqHP); eqHP.connect(eqPk); eqPk.connect(eqLP);
+  var last=eqLP; eqB=[];
+  EQ_BANDS.forEach(function(b){
+    var f=ctx.createBiquadFilter(); f.type=b[0]; f.frequency.value=b[1]; f.Q.value=1;
+    last.connect(f); last=f; eqB.push(f);
+  });
+  eqOut=last;
   eqSet(eqName);
 }
+
+// ---- Waterfall / bars under the caller: what the speakers get (after volume and sound), 0-4 kHz, low at the
+// bottom. The browser's own analyser, nothing on the hotspot. Click the strip: waterfall / bars / off.
+var VIZ=['waterfall','bars','off'], vizMode=VIZ.indexOf(localStorage.getItem('plViz'))<0?'waterfall':localStorage.getItem('plViz');
+var eqOut=null, ana=null, anaBuf=null, vizRaf=0;
+function vizNext(){
+  vizMode=VIZ[(VIZ.indexOf(vizMode)+1)%VIZ.length]; localStorage.setItem('plViz',vizMode);
+  vizClear(); if(vizMode!=='off') vizClear(vizMode);
+}
+function vizClear(label){
+  var c=document.getElementById('pl-viz'), g=c.getContext('2d');
+  g.fillStyle='#000'; g.fillRect(0,0,c.width,c.height);
+  if(label){ g.fillStyle='#666'; g.font='14px sans-serif'; g.textAlign='center'; g.fillText(label,c.width/2,c.height/2+5); }
+}
+function vizColor(v){                               // 0..1 -> black, blue, cyan, yellow, red (SDR style)
+  var s=[[0,0,0],[0,0,160],[0,200,255],[255,230,0],[255,40,0]], x=Math.min(0.999,Math.max(0,v))*4, i=Math.floor(x), f=x-i;
+  return 'rgb('+[0,1,2].map(function(k){ return Math.round(s[i][k]+(s[i+1][k]-s[i][k])*f); }).join(',')+')';
+}
+function vizStart(){
+  ana=ctx.createAnalyser(); ana.fftSize=2048; ana.smoothingTimeConstant=0.3; ana.minDecibels=-100; ana.maxDecibels=-25;
+  eqOut.connect(ana); anaBuf=new Uint8Array(ana.frequencyBinCount);
+  vizClear(); cancelAnimationFrame(vizRaf); vizRaf=requestAnimationFrame(vizDraw);
+}
+function vizDraw(){
+  if(!ana) return;
+  vizRaf=requestAnimationFrame(vizDraw);
+  if(vizMode==='off') return;
+  var c=document.getElementById('pl-viz'), g=c.getContext('2d'), W=c.width, H=c.height;
+  ana.getByteFrequencyData(anaBuf);
+  var top=Math.min(anaBuf.length,Math.round(4000/(ctx.sampleRate/2)*anaBuf.length));   // bins up to 4 kHz
+  function at(y){ var b=anaBuf[Math.floor((H-1-y)/H*top)]; return b/255; }               // y: 0 top = 4 kHz
+  if(vizMode==='waterfall'){
+    g.drawImage(c,-2,0);                            // scroll left, the newest column on the right
+    for(var y=0;y<H;y++){ g.fillStyle=vizColor(at(y)); g.fillRect(W-2,y,2,1); }
+  }else{
+    g.fillStyle='#000'; g.fillRect(0,0,W,H);
+    var n=48, bw=W/n;
+    for(var i=0;i<n;i++){
+      var v=anaBuf[Math.floor(i/n*top)]/255;
+      g.fillStyle=vizColor(0.25+v*0.75); g.fillRect(i*bw+1,H-v*H,bw-2,v*H);
+    }
+  }
+}
+function vizStop(){ ana=null; cancelAnimationFrame(vizRaf); vizClear(vizMode==='off'?'':vizMode); }
 
 // "Now playing": the sound itself goes straight to the speakers (WebAudio), but browsers only show a page in the lock
 // screen, notification area and media controls (Media Session below) while a real media element plays a file; a live
@@ -325,7 +398,7 @@ function silentWav(){
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
 }
 function outConnect(){
-  eqLP.connect(ctx.destination);
+  eqOut.connect(ctx.destination);
   if(!plAudio){
     plAudio=document.createElement('audio'); plAudio.loop=true; plAudio.setAttribute('playsinline','');
     plAudio.src=silentWav(); document.body.appendChild(plAudio);
@@ -391,7 +464,7 @@ function plStop(msg){
   playing=false; btn.classList.remove('on'); btn.innerHTML='&#9654;';
   if(plAudio) plAudio.pause();
   if(ctx){ ctx.close(); ctx=null; }
-  eqHP=eqPk=eqLP=null;
+  eqHP=eqPk=eqLP=eqOut=null; eqB=[]; vizStop();
   if('mediaSession' in navigator) try{ navigator.mediaSession.playbackState='paused'; }catch(e){}
   document.getElementById('pl-level').style.width='0';
   plStatus(msg);
@@ -402,7 +475,7 @@ function plToggle(){
   if(playing){ plStop('Stopped'); return; }
   ctx=new (window.AudioContext||window.webkitAudioContext)();   // must start from the click
   gain=ctx.createGain(); gain.gain.value=vol;
-  eqBuild(); outConnect();                        // volume -> sound preset -> speakers; silent loop for "now playing"
+  eqBuild(); outConnect(); vizStart();             // volume -> sound -> speakers + waterfall; silent loop for "now playing"
   if('mediaSession' in navigator) try{ navigator.mediaSession.playbackState='playing'; }catch(e){}
   playAt=0; seq=0; playing=true; btn.classList.add('on'); btn.innerHTML='&#9632;';
   loadDecoder().then(function(){
@@ -617,6 +690,9 @@ function talkInfo(){
 talkInfo();
 document.getElementById('pl-agc').checked=agcOn;
 document.getElementById('pl-eq').value=EQ[eqName]?eqName:'flat';
+eqSet(document.getElementById('pl-eq').value);
+document.querySelectorAll('#pl-eqc input').forEach(function(el,i){ el.value=eqC[i]; eqBand(i,eqC[i]); });
+vizClear(vizMode==='off'?'':vizMode);
 // The window opened from the top bar: make it exactly as tall as the player (browsers allow this for a popup).
 // Measured on the player itself (the page's own height is never less than the window, so it could only grow),
 // at load and again once the first call info is shown (it can add a line).

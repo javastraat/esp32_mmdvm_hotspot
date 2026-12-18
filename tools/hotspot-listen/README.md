@@ -35,6 +35,14 @@ node hotspot-listen.js 192.168.2.112 --user admin --pass yourpassword --stdout |
 You can also set `HOTSPOT_USER`, `HOTSPOT_PASS` or `HOTSPOT_COOKIE` instead, so the password stays out of your shell
 history. Several players can listen to one stream at the same time.
 
+**The caller as title:** the caller goes along in the stream as ICY metadata, like internet radio, so VLC shows e.g.
+"DL4FCT - Jens · TG 91 · DMR · ON AIR" as Now Playing (in the window and the playlist). The terminal prints each new
+caller too. With `--stdout` there is no title (a pipe has no room for it), only the terminal line.
+
+**The browser and the script at the same time:** with `--user` / `--pass` they take the one login from each other.
+The script logs in again at most once a minute; better give it the browser's cookie with `--cookie`, then both share
+it.
+
 The sound runs about half a second behind the radio, the same as the web player (a cushion against the 250 ms
 between polls).
 

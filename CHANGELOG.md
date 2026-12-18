@@ -13,6 +13,13 @@ for what's actually running, and the Firmware page for an update check.
   network listen too (a phone with VLC). Logs in with `--user` / `--pass` (this logs the browser out, the hotspot
   has one login) or uses the browser's session cookie (`--cookie`). The AMBE+2 decoder (DMR, YSF DN, NXDN) is
   VA3BPF's: amateur radio use only.
+  - The caller goes along as the stream's title (ICY metadata, like internet radio): VLC shows "DL4FCT - Jens · TG 91
+    · DMR · ON AIR" as Now Playing. The terminal prints each new caller too.
+- **Web player: Custom sound and a waterfall**:
+  - **Sound → Custom**: four sliders of ±12 dB: Low (300 Hz), Mid (1 kHz), Presence (2 kHz), High (3.2 kHz). Not more:
+    the voice stops at 4 kHz. Remembered in the browser; the presets leave the four at 0 dB.
+  - A strip under the caller shows what you hear as a **waterfall** (0-4 kHz, like an SDR) or as **bars**; click it to
+    switch, or turn it off. The browser's own sound analyser, nothing extra on the hotspot.
 - **Web player: sound presets, and the caller on the lock screen**:
   - **Sound** next to Auto volume: *Flat* (as before), *Radio voice* (300-3000 Hz: less hum and less of the
     codecs' hiss) or *Clear* (a little more presence around 2 kHz, good with earbuds). Remembered in the browser.

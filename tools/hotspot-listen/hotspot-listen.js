@@ -2,6 +2,7 @@
 // hotspot-listen: the hotspot's web player as a sound stream for VLC (or any player that plays WAV over http).
 // Polls /api/voice like the player page, decodes with the same voice.js (tools/voice-wasm/dist), and serves
 // 8 kHz 16-bit mono WAV: http://localhost:8000/ . Between calls it sends silence, so the stream keeps running.
+// The caller goes along as ICY metadata (StreamTitle, like internet radio): VLC shows it as "Now Playing".
 // Needs Node 18 or newer, nothing to install.
 //
 //   node hotspot-listen.js 192.168.2.112                    then open http://localhost:8000/ in VLC
@@ -12,7 +13,7 @@
 // --decoder path/to/voice.js. HOTSPOT_USER / HOTSPOT_PASS / HOTSPOT_COOKIE work too.
 // The AMBE+2 decoder (DMR, YSF DN, NXDN) is VA3BPF's: amateur radio use only.
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm'), http = require('http');
+const fs = require('fs'), path = require('path'), vm = require('vm'), net = require('net');
 
 const args = process.argv.slice(2), opt = {};
 for (let i = 0; i < args.length; i++) {
@@ -78,15 +79,53 @@ function decode(codec, hex) {
 }
 
 // ---- Polling the hotspot
-let seq = 0, queue = [], queued = 0, lastFrameMs = 0, warned = false;
+let seq = 0, queue = [], queued = 0, lastFrameMs = 0, warned = false, loginMs = 0;
 async function login() {
   if (!USER) return false;
+  if (loginMs && Date.now() - loginMs < 60000) return true;   // logged out again (the browser?): not in a loop
+  if (loginMs) log('Logged out by another login (the browser? use --cookie to share its login); logging in again');
+  loginMs = Date.now();
   const r = await fetch(BASE + '/api/login', { method: 'POST', body: new URLSearchParams({ user: USER, pass: PASS || '' }) });
   if (!r.ok) { log('Login failed: ' + (await r.text())); process.exit(1); }
   cookie = (r.headers.get('set-cookie') || '').split(';')[0];
   log('Logged in (the browser on the hotspot is logged out now)');
   return true;
 }
+// The caller, from the same place as the player's: callsign - name · route, and whether it is live
+let title = 'Waiting for a call';
+async function caller() {
+  try {
+    const r = await fetch(BASE + '/api/dmr-activity', { headers: cookie ? { Cookie: cookie } : {} });
+    if (!r.ok) return;
+    const d = await r.json(), live = !!d.active, cur = live ? d.current : (d.history && d.history[0]);
+    if (!cur) return;
+    const XN = { ysf2dmr: 'C4FM > DMR', dmr2ysf: 'DMR > YSF', nxdn2dmr: 'NXDN > DMR', dmr2nxdn: 'DMR > NXDN' };
+    const mode = cur.mode || 'dmr';
+    const route = mode !== 'dmr' ? (XN[mode] || mode.toUpperCase()) + ' ' + (cur.dest || '')
+                                 : (cur.group ? 'TG ' : 'PRIV ') + (cur.tg || '') + ' · DMR';
+    const t = (cur.callsign || '?') + (cur.name ? ' - ' + cur.name : '') + ' · ' + route.trim() +
+              (live ? ' · ON AIR' : (cur.time ? ' · last heard ' + cur.time.substring(0, 5) : ''));
+    if (t !== title) { title = t; log(t); }
+  } catch (e) {}
+}
+// ICY: after every ICY_EVERY bytes of sound one length byte (x 16) and "StreamTitle='...';", padded with zeros
+const ICY_EVERY = 8000;                                    // 0.5 s of sound
+function icyBlock() {
+  const t = Buffer.from("StreamTitle='" + title.replace(/'/g, '`') + "';", 'utf8').subarray(0, 255 * 16);
+  const n = Math.ceil(t.length / 16), b = Buffer.alloc(1 + n * 16);
+  b[0] = n; t.copy(b, 1);
+  return b;
+}
+function send(l, piece) {
+  if (!l.icy) return l.out.write(piece);
+  let at = 0;
+  while (at < piece.length) {
+    const take = Math.min(l.left, piece.length - at);
+    l.out.write(piece.subarray(at, at + take)); at += take; l.left -= take;
+    if (!l.left) { l.out.write(icyBlock()); l.left = ICY_EVERY; }
+  }
+}
+
 async function poll() {
   try {
     const r = await fetch(BASE + '/api/voice?since=' + seq, { headers: cookie ? { Cookie: cookie } : {} });
@@ -136,24 +175,36 @@ function wavHeader() {                                     // a "very long" WAV:
   const listeners = new Set();
   if (opt.stdout) {
     process.stdout.on('error', () => process.exit(0));    // the player closed
-    process.stdout.write(wavHeader()); listeners.add(process.stdout);
+    process.stdout.write(wavHeader()); listeners.add({ out: process.stdout });
   } else {
-    http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'icy-name': 'ESP32 MMDVM Hotspot' });
-      res.write(wavHeader()); listeners.add(res);
-      log('Listener connected (' + listeners.size + ')');
-      req.on('close', () => { listeners.delete(res); log('Listener left (' + listeners.size + ')'); });
+    // Plain HTTP/1.0 like internet radio servers: no chunks, so the ICY counting is on the bytes as sent
+    net.createServer(sock => {
+      let req = '';
+      sock.on('error', () => {});
+      sock.on('data', d => {
+        if (req === null) return;
+        req += d.toString('latin1');
+        if (!req.includes('\r\n\r\n')) { if (req.length > 8192) sock.destroy(); return; }
+        const l = { out: sock, icy: /^icy-metadata:\s*1/im.test(req), left: ICY_EVERY };
+        req = null;
+        sock.write('HTTP/1.0 200 OK\r\nContent-Type: audio/wav\r\nCache-Control: no-store\r\nConnection: close\r\n' +
+                   'icy-name: ESP32 MMDVM Hotspot\r\n' + (l.icy ? 'icy-metaint: ' + ICY_EVERY + '\r\n' : '') + '\r\n');
+        listeners.add(l); send(l, wavHeader());              // the WAV header counts as sound too
+        log('Listener connected (' + listeners.size + (l.icy ? ', with the caller as title' : '') + ')');
+        sock.on('close', () => { listeners.delete(l); log('Listener left (' + listeners.size + ')'); });
+      });
     }).listen(PORT, opt.lan ? '0.0.0.0' : '127.0.0.1', () =>
       log('Open http://' + (opt.lan ? '<this computer>' : 'localhost') + ':' + PORT + '/ in VLC (Media > Open Network Stream)'));
   }
   log('Listening to ' + BASE);
+  setInterval(caller, 1000);
   let busy = false;
   setInterval(() => { if (!busy) { busy = true; poll().finally(() => { busy = false; }); } }, 250);
   const t0 = Date.now(); let sent = 0;                    // pieces by the clock, not by the timer (no drift)
   setInterval(() => {
     while ((sent + 1) * PIECE * 1000 / RATE <= Date.now() - t0) {
       const piece = nextPiece(); sent++;
-      for (const l of listeners) l.write(piece);
+      for (const l of listeners) send(l, piece);
     }
   }, 20);
 })().catch(e => { log(e.message); process.exit(1); });
