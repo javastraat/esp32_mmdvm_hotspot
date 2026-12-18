@@ -42,8 +42,8 @@ One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross
 
 ### Cross modes
 
-A radio in one mode on the network of another, both ways, without a vocoder (the same AMBE+2 voice, only the error
-correction is re-packed). Menu **Cross Modes**; each is a mode of its own.
+A radio in one mode on the network of another, both ways, without a vocoder (the same voice codec on both sides, only the
+error correction is re-packed). Menu **Cross Modes**; each is a mode of its own.
 
 | Cross mode | Your radio | Network | Voice the other way | Host tested | On the air |
 |---|---|---|---|---|---|
@@ -51,6 +51,13 @@ correction is re-packed). Menu **Cross Modes**; each is a mode of its own.
 | **DMR > YSF** | DMR, TS2 | YSF reflector / FCS room | DN callers only (VW / FR needs a vocoder) | ✅ 65 overs, bit exact | ⚠️ Not yet tested |
 | **NXDN > DMR** | NXDN 4800 | DMR talkgroup (your DMR login) | DMR calls on the talkgroup | ✅ 65 overs, bit exact | ⚠️ Not yet tested |
 | **DMR > NXDN** | DMR, TS2 | NXDN reflector (= NXDN talkgroup) | NXDN calls on the reflector | ✅ 65 overs, bit exact (the same streams) | ⚠️ Not yet tested |
+| *C4FM > NXDN* | Yaesu C4FM in DN | NXDN reflector | NXDN calls on the reflector | 🛠️ Planned | 🛠️ Planned |
+| *NXDN > YSF* | NXDN 4800 | YSF reflector / FCS room | DN callers only | 🛠️ Planned | 🛠️ Planned |
+| *C4FM > P25* | Yaesu C4FM in VW (Voice FR) | P25 reflector | P25 calls on the reflector | 🛠️ Planned | 🛠️ Planned |
+| *P25 > YSF* | P25 phase 1 | YSF reflector / FCS room | VW callers only (DN needs a vocoder) | 🛠️ Planned | 🛠️ Planned |
+
+Planned: not built yet. Codecs: AMBE+2 for DMR, C4FM DN and NXDN; IMBE for P25 and C4FM VW.
+D-Star (AMBE) and M17 (Codec 2) have no partner with the same codec.
 
 C4FM > DMR and NXDN > DMR need a direct DMR network login (BrandMeister or another master), not DMR from the
 UniversalMesh: their pages say so in mesh mode.
