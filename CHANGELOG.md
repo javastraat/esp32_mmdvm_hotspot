@@ -11,8 +11,9 @@ for what's actually running, and the Firmware page for an update check.
     codecs' hiss) or *Clear* (a little more presence around 2 kHz, good with earbuds). Remembered in the browser.
   - The caller shows as "now playing": callsign and name, talkgroup or reflector with ON AIR / last heard, on the
     phone's lock screen and notification area, on a Bluetooth headset or car display, and in the computer's media
-    controls. For that the sound now goes out through a hidden audio element (if the browser refuses, straight to
-    the speakers as before); on Android that may also keep it playing with the screen off.
+    controls. Browsers only show that while a real media file plays, so a hidden audio element loops 6 s of silence
+    (made in the page) while the player plays; the sound itself still goes straight to the speakers. On Android that
+    may also keep it playing with the screen off.
   - The media buttons (play / pause, headset button) start and stop listening; in M17, linked to a reflector, they
     stay the talk button's PTT.
 - **Web player: no false "decoder not updated" with an older voice.js**: since the talk button, a `voice.js`

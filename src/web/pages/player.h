@@ -310,20 +310,28 @@ function eqBuild(){
   eqSet(eqName);
 }
 
-// The sound goes out through a hidden <audio> element: then the phone or computer treats the player as media, so the
-// caller shows on the lock screen, in the notification area and on the media keys (Media Session below), and Android
-// may keep playing with the screen off. If the browser refuses it, straight to the speakers as before.
+// "Now playing": the sound itself goes straight to the speakers (WebAudio), but browsers only show a page in the lock
+// screen, notification area and media controls (Media Session below) while a real media element plays a file; a live
+// WebAudio stream through an <audio> element does not count (it is treated like a video call). So a hidden <audio>
+// loops 6 s of silence while the player plays. The WAV is made here (8 kHz, 8 bit, about 48 KB), nothing to download.
 var plAudio=null;
+function silentWav(){
+  var n=8000*6, b=new Uint8Array(44+n), v=new DataView(b.buffer);
+  function str(o,t){ for(var i=0;i<t.length;i++) b[o+i]=t.charCodeAt(i); }
+  str(0,'RIFF'); v.setUint32(4,36+n,true); str(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,1,true); v.setUint32(24,8000,true); v.setUint32(28,8000,true); v.setUint16(32,1,true);
+  v.setUint16(34,8,true); str(36,'data'); v.setUint32(40,n,true);
+  b.fill(128,44);                                  // 8 bit PCM: 128 is silence
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
 function outConnect(){
-  function direct(){ try{ eqLP.disconnect(); }catch(e){} eqLP.connect(ctx.destination); }
-  try{
-    var md=ctx.createMediaStreamDestination();
-    if(!plAudio){ plAudio=document.createElement('audio'); plAudio.setAttribute('playsinline',''); document.body.appendChild(plAudio); }
-    plAudio.srcObject=md.stream;
-    eqLP.connect(md);
-    var p=plAudio.play();                           // from the click: allowed
-    if(p&&p.catch) p.catch(direct);
-  }catch(e){ direct(); }
+  eqLP.connect(ctx.destination);
+  if(!plAudio){
+    plAudio=document.createElement('audio'); plAudio.loop=true; plAudio.setAttribute('playsinline','');
+    plAudio.src=silentWav(); document.body.appendChild(plAudio);
+  }
+  var p=plAudio.play();                             // from the click: allowed
+  if(p&&p.catch) p.catch(function(){});             // refused: the sound plays anyway, only no "now playing"
 }
 
 // Media Session: the caller as "now playing" (lock screen, notification area, Bluetooth headset / car display)
@@ -381,7 +389,7 @@ function poll(){
 function plStop(msg){
   var btn=document.getElementById('pl-play');
   playing=false; btn.classList.remove('on'); btn.innerHTML='&#9654;';
-  if(plAudio){ plAudio.pause(); plAudio.srcObject=null; }
+  if(plAudio) plAudio.pause();
   if(ctx){ ctx.close(); ctx=null; }
   eqHP=eqPk=eqLP=null;
   if('mediaSession' in navigator) try{ navigator.mediaSession.playbackState='paused'; }catch(e){}
@@ -394,7 +402,7 @@ function plToggle(){
   if(playing){ plStop('Stopped'); return; }
   ctx=new (window.AudioContext||window.webkitAudioContext)();   // must start from the click
   gain=ctx.createGain(); gain.gain.value=vol;
-  eqBuild(); outConnect();                        // volume -> sound preset -> <audio> (or the speakers)
+  eqBuild(); outConnect();                        // volume -> sound preset -> speakers; silent loop for "now playing"
   if('mediaSession' in navigator) try{ navigator.mediaSession.playbackState='playing'; }catch(e){}
   playAt=0; seq=0; playing=true; btn.classList.add('on'); btn.innerHTML='&#9632;';
   loadDecoder().then(function(){
