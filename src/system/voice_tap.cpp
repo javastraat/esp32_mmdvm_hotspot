@@ -10,6 +10,9 @@
 
 /*
  * voice_tap.cpp - ring of the last voice frames for the web player (see voice_tap.h)
+ *
+ * The frames are taken out with the mode codecs: P25, NXDN (nxdnAmbeEncode) and YSF (ysf_codec, ysf2dmr_codec for
+ * DN) are fernandofatech's, from his Community Edition fork; the decoding is in the browser (player.h).
  */
 
 #include "src/system/voice_tap.h"

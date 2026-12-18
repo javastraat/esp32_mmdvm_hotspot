@@ -159,7 +159,7 @@ String getSystemLicensePageHTML()
   html += "<a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a></li>";
   html += "<li><strong>dmr-vocoder</strong> AMBE+2 decoder (Junqiang Shi, VA3BPF / BG8AM, made for "
           "<a href='https://github.com/va3bpf/OpenDMR' target='_blank'>OpenDMR</a>) &mdash; BSD with a non-commercial clause, decoder "
-          "ported from mbelib (ISC): the DMR voice decoder of the web player. Used with his written permission for amateur radio "
+          "ported from mbelib (ISC): the DMR, YSF DN and NXDN voice decoder of the web player. Used with his written permission for amateur radio "
           "(<a href='https://github.com/va3bpf/OpenDMR/issues/572' target='_blank'>OpenDMR issue #572</a>) &mdash; thank you, Junqiang! "
           "Commercial use of this part, also hardware sold with this firmware on it, needs his separate written permission; "
           "no patent rights are granted (AMBE+2 is DVSI technology). Source: "

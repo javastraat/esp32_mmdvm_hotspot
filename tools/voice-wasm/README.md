@@ -17,7 +17,7 @@ this repository.
   OpenDMR pins). Our own part is only [`imbe_glue.c`](imbe_glue.c), [`dstar_glue.c`](dstar_glue.c) and
   [`ambe_glue.c`](ambe_glue.c) (a few small functions around the decoders). Built with
   `CONFIG_MBE2400=1` (RadioFoundry's switch for the D-Star front end); P25 decodes bit for bit as before.
-- **DMR decoder, VA3BPF's permission:** Junqiang Shi VA3BPF gave written permission to use dmr-vocoder (the
+- **AMBE+2 decoder (DMR, YSF DN, NXDN), VA3BPF's permission:** Junqiang Shi VA3BPF gave written permission to use dmr-vocoder (the
   decoder, and the D-Star part) in this firmware and its web page, for amateur radio:
   https://github.com/va3bpf/OpenDMR/issues/572. **Any commercial use, including hardware sold with this firmware on
   it, needs a separate written permission from VA3BPF**; the project authors' own commercial consent does not cover

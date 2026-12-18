@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 // sensor.ino — DS1307 RTC (direct I2C) and SHT31 temperature/humidity sensor.
 // Globals (rtcAvailable, timeSynced, sht31Sensor, sht31Available, sht31Temp, sht31Hum)
 // declared in ulanzi-espnow.ino.

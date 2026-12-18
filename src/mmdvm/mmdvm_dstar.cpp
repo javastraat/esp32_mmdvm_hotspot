@@ -10,6 +10,8 @@
 
 /*
  * mmdvm_dstar.cpp - D-Star mode (see mmdvm_dstar.h, MODES.md)
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
  *
  * Everything here runs in the multi-mode core task (ops hooks), except the request functions and the
  * getters, which other tasks call.

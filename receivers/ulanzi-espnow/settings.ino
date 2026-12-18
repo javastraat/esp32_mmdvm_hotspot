@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 // settings.ino — NVS Preferences: load and save all user-configurable settings.
 // All globals (autoBrightnessEnabled, currentBrightness, buzzer*, autoRotate*)
 // are declared in ulanzi-espnow.ino.

@@ -10,6 +10,8 @@
 
 /*
  * web_handlers_modes.h - Multi-mode core and YSF routes (see web_handlers_modes.cpp)
+ * Written by Fernando (fernandofatech) for this project (multi-mode core and YSF reflectors, PR #12),
+ * all credit to him.
  */
 
 #ifndef WEB_HANDLERS_MODES_H

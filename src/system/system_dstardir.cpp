@@ -10,6 +10,8 @@
 
 /*
  * system_dstardir.cpp - D-Star reflector directory (see system_dstardir.h)
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
  */
 #include "src/system/system_activity.h"
 #include "src/system/system_dstardir.h"

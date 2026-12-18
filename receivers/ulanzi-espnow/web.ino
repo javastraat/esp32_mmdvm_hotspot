@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 // web.ino — ArduinoOTA setup and WebServer route handlers.
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>

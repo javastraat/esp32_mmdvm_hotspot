@@ -10,6 +10,8 @@
 
 /*
  * system_ysfdir.cpp - YSF reflector directory and caller name lookup (see system_ysfdir.h)
+ * Written by Fernando (fernandofatech) for this project (multi-mode core and YSF reflectors, PR #12),
+ * all credit to him.
  */
 #include "src/system/system_ysfdir.h"
 #include "src/system/system_logger.h"

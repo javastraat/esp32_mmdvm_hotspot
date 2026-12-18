@@ -10,6 +10,8 @@
 
 /*
  * system_ysfdir.h - YSF reflector directory and the callsign -> name lookup for YSF calls
+ * Written by Fernando (fernandofatech) for this project (multi-mode core and YSF reflectors, PR #12),
+ * all credit to him.
  *
  * The public reflector list (YSF_Hosts.txt, about 1800 reflectors) is downloaded over HTTPS, parsed
  * line by line while it streams in, kept in PSRAM sorted by name, and cached in LittleFS for 7 days.

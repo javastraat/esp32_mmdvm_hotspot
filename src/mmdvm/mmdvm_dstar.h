@@ -10,6 +10,8 @@
 
 /*
  * mmdvm_dstar.h - D-Star mode: radio <-> DCS / XLX (DCS protocol) and XRF (DExtra) reflectors
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
  *
  * Runs inside the multi-mode core (mmdvm_mode.h) while D-Star is the active mode. The radio's header
  * and voice frames go to the linked reflector (AMBE and slow data untouched, header fields set the way

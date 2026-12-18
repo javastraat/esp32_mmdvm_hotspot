@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 // buttons.ino — Debounced button handler.
 // Globals (autoBrightnessEnabled, currentBrightness, sht31Available,
 // displayMode, modeActiveUntil, MODE_TIMEOUT_MS) declared in ulanzi-espnow.ino.

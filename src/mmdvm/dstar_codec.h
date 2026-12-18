@@ -10,6 +10,8 @@
 
 /*
  * dstar_codec.h - D-Star header, slow data, UR commands and the DExtra / DCS reflector packets
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
  *
  * Pure C++ (no Arduino), tested on the host (test/test_dstar.cpp). Layouts follow G4KLX MMDVMHost
  * (DStarHeader, DStarSlowData, CRC), G4KLX ircDDBGateway (ConnectData, PollData, HeaderData, AMBEData)

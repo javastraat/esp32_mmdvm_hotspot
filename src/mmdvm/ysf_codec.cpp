@@ -10,6 +10,8 @@
 
 /*
  * ysf_codec.cpp - YSF frame fields and network packets (see ysf_codec.h). No Arduino code here.
+ * Written by Fernando (fernandofatech) for this project (multi-mode core and YSF reflectors, PR #12),
+ * all credit to him.
  */
 #include "src/mmdvm/ysf_codec.h"
 #include <string.h>

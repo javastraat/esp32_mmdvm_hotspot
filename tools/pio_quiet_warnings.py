@@ -1,3 +1,6 @@
+# ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+# Amateur Radio Non-Commercial License, see LICENSE in the project root.
+#
 # PlatformIO pre-script (platformio.ini: extra_scripts = pre:tools/pio_quiet_warnings.py)
 #
 # siara-cc/Sqlite3Esp32's sqlite3.c assigns string literals to char * in ~70 places, which newer GCC

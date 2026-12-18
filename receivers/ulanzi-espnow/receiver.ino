@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 // receiver.ino — ESP-NOW receive callback, POCSAG processing, and receiver setup.
 // All globals (pocsagMsg*, wsCount*, wsPocsagLog, pocsagRxQueue, timeSynced,
 // pocsagSynced, rtcAvailable, rxTotal*, callFrames/Src/Dst/Slot/Start)

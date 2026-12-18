@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 /*
  * SH1106 OLED test - for the "web preview shows content, physical screen stays blank" report
  * on the s3-oled board (board_s3_oled.h). Tester can't read the chip markings on their OLED

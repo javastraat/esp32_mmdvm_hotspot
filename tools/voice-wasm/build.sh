@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+# Amateur Radio Non-Commercial License, see LICENSE in the project root.
+#
 # Builds the web player's voice decoders (/player) as one JavaScript file with the WebAssembly inside:
 # tools/voice-wasm/dist/voice.js
 #

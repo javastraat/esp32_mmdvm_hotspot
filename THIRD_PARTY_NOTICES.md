@@ -78,7 +78,7 @@ the firmware.
     `tools/voice-wasm/imbe_glue.c`
 - D-Star decoder (2400 bit/s MBE) — RadioFoundry `core/mbe/mbe2400*` and `core/fec/golay.c`, same authors,
   licence and commit, unchanged; our glue: `tools/voice-wasm/dstar_glue.c`
-- AMBE+2 decoder (DMR) — **dmr-vocoder** `c/ambe` (decoder only), Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM,
+- AMBE+2 decoder (DMR, YSF DN, NXDN) — **dmr-vocoder** `c/ambe` (decoder only), Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM,
   his own AMBE+2-compatible vocoder, made for OpenDMR (https://github.com/va3bpf/OpenDMR)
   - License: BSD with a non-commercial clause (`tools/voice-wasm/dist/licenses/DMR-VOCODER-VA3BPF.txt`); the decoder
     and its tables are ported from mbelib (ISC)
@@ -89,6 +89,8 @@ the firmware.
     install the firmware themselves are covered by his permission.
   - **No patent rights are granted**: AMBE+2 is DVSI's technology
   - Source: https://github.com/va3bpf/dmr-vocoder (commit fb83c6f, unchanged); our glue: `tools/voice-wasm/ambe_glue.c`
+  - Test audio: `test-audio/dmr`, `test-audio/ysf-dn` and `test-audio/nxdn` were coded once, during development,
+    with his encoder (`c/test/ambe_cli.c`); the encoder itself is not part of this firmware or the web player
   - Thank you, Junqiang!
 - mbelib (part of the IMBE decoder: the dequantizer and its tables; the codebooks of the D-Star decoder; and
   VA3BPF's AMBE+2 decoder and its tables, ported from mbelib) —

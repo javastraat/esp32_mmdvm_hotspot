@@ -10,6 +10,8 @@
 
 /*
  * dstar_codec.cpp - D-Star header, slow data, UR commands, DExtra and DCS packets (see dstar_codec.h)
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
  */
 #include "src/mmdvm/dstar_codec.h"
 #include <string.h>

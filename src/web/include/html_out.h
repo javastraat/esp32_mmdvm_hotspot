@@ -1,4 +1,16 @@
 /*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * html_out.h - written by Fernando (fernandofatech) for this project (d6edd21), all credit to him.
+ *
  * HtmlOut: builds a web page and, while sendPage() is running, sends it to the browser in 4 KB
  * pieces instead of holding the whole page in memory. Pages used to be one String of 40-60 KB,
  * which needs one free block that big: on a board without PSRAM, or with a fragmented heap,

@@ -10,6 +10,8 @@
 
 /*
  * system_dstardir.h - D-Star reflector directory (DExtra XRF and DCS hosts; XLX names go through DCS)
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
  *
  * The host files Pi-Star uses (pistar.uk DExtra_Hosts.txt and DCS_Hosts.txt, about 2800 reflectors)
  * are downloaded over HTTPS, parsed while they stream in, kept in PSRAM sorted by name and cached in

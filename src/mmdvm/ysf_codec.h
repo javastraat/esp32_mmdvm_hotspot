@@ -10,6 +10,8 @@
 
 /*
  * ysf_codec.h - Yaesu System Fusion (C4FM) frame fields and the YSF network packets
+ * Written by Fernando (fernandofatech) for this project (multi-mode core and YSF reflectors, PR #12),
+ * all credit to him.
  *
  * Pure C++ (no Arduino), so it can be tested on a host. Written for this project from the structure
  * of the air interface and checked against frames produced with G4KLX MMDVMHost, so both sides agree

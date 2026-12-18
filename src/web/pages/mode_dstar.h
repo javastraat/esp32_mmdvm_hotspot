@@ -10,6 +10,9 @@
  */
 
 /*
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
+ *
  * D-Star mode page: make D-Star the active mode, link a DCS / XLX / XRF reflector and module (list,
  * search, favourites or a name typed by hand), D-Star settings, live link state and last callers.
  * Uses /api/mode-core, /api/mode-select and /api/dstar-* (web_handlers_dstar.cpp).

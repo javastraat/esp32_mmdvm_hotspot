@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Credits checked in every file**: Fernando (fernandofatech) is now named in the headers of the files that
+  came from him but did not say so: the YSF code he wrote (`ysf_codec`, `system_ysfdir`, `web_handlers_modes.h`,
+  PR #12), `html_out.h`, and the D-Star mode ported from his Community Edition (`dstar_codec`, `mmdvm_dstar`,
+  `system_dstardir`, `web_handlers_dstar`, `mode_dstar.h`). Our own files without a copyright line got one.
+  The player credits (manuals, README, License page, `THIRD_PARTY_NOTICES.md`) now say VA3BPF's decoder plays
+  DMR, YSF DN and NXDN, and name Fernando's conversion code.
 - **Web player: NXDN too**: NXDN carries AMBE+2 as well, in the same 72-bit frame layout as DMR. The hotspot
   takes the voice out of every NXDN frame (from the reflector and from the radio) and hands it to the
   player in that layout, so VA3BPF's decoder plays it; no new `voice.js`. Calls whose VCALL header says

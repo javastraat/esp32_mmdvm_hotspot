@@ -1,3 +1,6 @@
+// ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+
 // display.ino — Font tables, LED drawing helpers, brightness, auto-rotate,
 // and the main display loop.
 // All globals (leds[], displayMode, pocsagMsg*, currentBrightness, sht31Temp/Hum,

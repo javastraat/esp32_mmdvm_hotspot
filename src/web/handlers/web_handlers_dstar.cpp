@@ -9,6 +9,9 @@
  */
 
 /*
+ * D-Star mode ported from fernandofatech's Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), all credit to him.
+ *
  * web_handlers_dstar.cpp - D-Star routes. Same login as every other page (the global auth middleware
  * in system_webserver.cpp).
  *

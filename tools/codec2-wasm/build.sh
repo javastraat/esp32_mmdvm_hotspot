@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC and PD8JO
+# Amateur Radio Non-Commercial License, see LICENSE in the project root.
+#
 # Builds the Codec 2 decoder for the web player (/player) as one JavaScript file with the
 # WebAssembly inside: tools/codec2-wasm/dist/codec2.js
 #
