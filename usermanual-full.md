@@ -293,14 +293,6 @@ Use this card to troubleshoot service connectivity and automate system events.
 - If your browser can reach GitHub, a sharper map is loaded in the background (nothing is stored on the hotspot).
 - Thanks to Fernando (Community Edition) for the country highlight, zoom, traveling dot and caching ideas.
 
-#### Listen on Hoseline (DMR on BrandMeister)
-**Where:** Live View, under the route in the caller card, while a DMR talkgroup call is on.
-**What it does:** opens the **BrandMeister Hoseline** for that talkgroup in a new tab, so you can listen in the browser. BrandMeister decodes the voice on its own servers; the hotspot only opens the page.
-**Good to know:**
-- Only shown when the hotspot is connected to BrandMeister, for group calls, and for talkgroups above 90 (Hoseline does not offer the lower ones).
-- A UniversalMesh node gets its DMR traffic over the mesh, not from BrandMeister itself. The hotspot that sends the traffic tells the mesh which DMR network it uses, so the link (and the BrandMeister talkgroup names) also show on the nodes.
-- Thanks to the BrandMeister network for Hoseline.
-
 ---
 
 ### Web player

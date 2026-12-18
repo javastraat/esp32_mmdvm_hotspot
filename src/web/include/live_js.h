@@ -320,15 +320,6 @@ function pollLive(){
       routeEl.textContent = route;
       routeEl.style.opacity = live ? '1' : '0.55';
     }
-    // BrandMeister Hoseline: listen to this talkgroup in the browser (BrandMeister decodes the voice on
-    // their server). Only for a DMR group call on BrandMeister; Hoseline refuses TG 90 and below.
-    var hoseEl=document.getElementById('live-hose');
-    var hoseTg = (!empty && d.bm && (!cur.mode || cur.mode==='dmr') && cur.group) ? Number(cur.tg) : 0;
-    if(hoseTg > 90){
-      var hoseUrl='https://hose.brandmeister.network/?subscribe='+hoseTg;
-      if(hoseEl.getAttribute('href')!==hoseUrl){ hoseEl.setAttribute('href',hoseUrl); hoseEl.innerHTML='&#128266; Listen to TG '+hoseTg+' on Hoseline'; hoseEl.title='BrandMeister Hoseline (hose.brandmeister.network), by the BrandMeister network'; }
-      hoseEl.style.display='inline-block';
-    } else hoseEl.style.display='none';
     var callerLat = (!empty && cur.lat!==undefined) ? cur.lat : null;
     var callerLon = (!empty && cur.lon!==undefined) ? cur.lon : null;
     var ownDot=document.getElementById('live-own-dot');

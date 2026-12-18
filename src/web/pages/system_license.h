@@ -167,8 +167,7 @@ String getSystemLicensePageHTML()
           "All decoders run in the browser, built with <strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, "
           "dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0).</li>";
   html += "</ul>";
-  html += "<p>Web pages also use: <strong>BrandMeister Hoseline</strong> (link to listen to a BrandMeister talkgroup) and the idea of "
-          "the M17 Project's <strong>M17Web</strong> listener (raw voice decoded in the browser) &mdash; no code from them.</p>";
+  html += "<p>Web pages also use: the idea of the M17 Project's <strong>M17Web</strong> listener (raw voice decoded in the browser) &mdash; no code from them.</p>";
   html += "<p>Details: THIRD_PARTY_NOTICES.md in the <a href='" ORIGIN_URL "' target='_blank'>project repository</a>.</p>";
   html += "</div>";
 

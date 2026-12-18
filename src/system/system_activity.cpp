@@ -426,8 +426,7 @@ String getDmrActivityJson() {
   json += ",\"elapsed\":" + String(dmrTxUserActive ? (millis() - dmrCallStartMillis) / 1000UL : 0UL);
   json += ",\"ownLat\":" + (haveOwn ? String(ownLat, 4) : String("null"));
   json += ",\"ownLon\":" + (haveOwn ? String(ownLon, 4) : String("null"));
-  bool onBM = dmrNetworkIsBrandMeister();           // also used for the talkgroup names below
-  json += ",\"bm\":" + String(onBM ? "true" : "false");   // Live View: "Listen on Hoseline" link
+  bool onBM = dmrNetworkIsBrandMeister();           // for the talkgroup names below
   json += ",\"current\":{";
   json += "\"callsign\":\"" + dmrJsonEscape(dmrTxUserCallsign) + "\"";
   json += ",\"id\":\"" + dmrJsonEscape(dmrTxUserId) + "\"";

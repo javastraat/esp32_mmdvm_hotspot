@@ -104,8 +104,6 @@ licences, notices in `tools/codec2-wasm/dist/`) stays for firmware from before P
 
 ## Online services and ideas used by the web pages (no code from them)
 
-- **BrandMeister Hoseline** (https://hose.brandmeister.network, BrandMeister network): Live View links to it
-  to listen to the current BrandMeister talkgroup. The audio is theirs; this project only opens the page.
 - **M17Web** (M17 Project, https://m17project.org/2025/03/08/m17web-listen-to-m17-reflector-traffic-in-your-browser/):
   the web player uses the same idea — the hotspot hands the raw Codec 2 voice to the browser, which
   decodes it with WebAssembly. Built independently, no code copied.

@@ -115,7 +115,6 @@ All pins are configurable via the web interface.
 
 #### Live View Page
 - **Live View** (navigation bar, next to Home): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, fullscreen for a TV or tablet. Works on every board. Map and script are cached by the browser.
-- **Listen on Hoseline:** during a DMR group call on BrandMeister (talkgroups above 90), a link under the caller opens the BrandMeister Hoseline for that talkgroup in a new tab. Also on UniversalMesh nodes. Thanks to the BrandMeister network.
 
 #### Web Player
 - **🔊 button** in the top bar of every page (or `/player`): opens a small player window that plays the current call through this hotspot in your browser. **DMR**, **M17**, **P25**, **D-Star**, **YSF** (DN and VW), **NXDN** and the cross modes; encrypted calls stay silent. Press Play, set the volume; **Auto volume** evens out soft and loud stations. The sound is about half a second behind.

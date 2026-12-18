@@ -77,8 +77,6 @@ String getLivePageHTML()
   html += ".live-panel-right{margin-left:auto;text-align:right}";
   html += "#live-panel-route{color:var(--text-secondary);margin-bottom:4px}";
   html += "#live-panel-bottom{font-size:1.2em;font-weight:bold}";
-  html += "#live-hose{display:inline-block;margin-top:6px;font-size:0.85em;color:var(--text-secondary);text-decoration:none}";
-  html += "#live-hose:hover{color:var(--text-primary);text-decoration:underline}";
   // Fullscreen: hide the nav bar (requestFullscreen() targets <html>, so its descendants match
   // :fullscreen) but keep the footer/copyright — body itself becomes the 100vh flex column (topbar,
   // map, caller-card, footer), with live-wrap+live-body as the flexible remainder, so everything
@@ -135,8 +133,7 @@ String getLivePageHTML()
   html += "<div id='live-panel-call'>LISTENING</div>";
   html += "<div id='live-panel-sub'>Waiting for the first call</div>";
   html += "</div>";
-  html += "<div class='live-panel-right'><div id='live-panel-route'></div><div id='live-panel-bottom'></div>"
-          "<a id='live-hose' target='_blank' rel='noopener' style='display:none'></a></div>";
+  html += "<div class='live-panel-right'><div id='live-panel-route'></div><div id='live-panel-bottom'></div></div>";
   html += "</div>"; // live-caller-card
   html += "</div>"; // live-wrap
 

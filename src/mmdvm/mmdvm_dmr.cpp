@@ -18,47 +18,61 @@
  * - Modem serial DMR frame processing
  */
 
+// Arduino, ESP-IDF and libraries
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
-#include <esp_heap_caps.h>
-
-#include "mbedtls/md.h"
-#include "sqlite3.h"
-#include <SD.h>
-
-#include "src/mmdvm/mmdvm_dmr.h"
-#include "src/mmdvm/mmdvm_pocsag.h"
-#include "src/mmdvm/mmdvm_mode.h"           // multi-mode core: DMR parks while another mode is active
-#include "src/system/system_logger.h"
-#include "src/system/system_modem.h"
-#include "src/services/service_mqtt.h"
-#include "src/system/system_eth.h"
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
-#include "src/system/system_firmware.h"
+#include <SD.h>
+#include <esp_heap_caps.h>
+#include "mbedtls/md.h"
+#include "sqlite3.h"
+
+// Board and configuration
 #include "include/config.h"
-#include "src/system/system_oled.h"
-#include "src/services/system_espnow.h"
-#include "src/system/system_heapdebug.h"
+#include "src/boards/board.h"
+
+// DMR itself
+#include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/dmr_lc.h"
 #include "src/mmdvm/dmr_encode.h"
 #include "src/mmdvm/dmr_ambe.h"            // BER of the RF voice for the network (DMRD byte 53)
-#include "src/system/voice_tap.h"          // voice frames for the web player (/player)
-#include "src/mmdvm/mmdvm_ysf2dmr.h"        // C4FM > DMR: uses this task's network login while DMR is parked
-#include "src/mmdvm/mmdvm_dmr2ysf.h"        // DMR > YSF: this task runs the radio, the bridge is its network
-#include "src/mmdvm/mmdvm_nxdn2dmr.h"       // NXDN > DMR: uses this task's network login while DMR is parked
-#include "src/mmdvm/mmdvm_dmr2nxdn.h"       // DMR > NXDN: this task runs the radio, the bridge is its network
-#include "src/mmdvm/mmdvm_nxdn.h"          // DMR > NXDN: the reflector and the caller's name
-#include "src/system/system_p25nxdndir.h"
-#include "src/system/system_ysfdir.h"       // DMR > YSF: name of the YSF caller
-#include "src/mmdvm/mmdvm_ysf.h"           // DMR > YSF: the reflector name for the screen
 #include "src/mmdvm/xlx_logic.h"
-#include "src/system/system_xlxdir.h"
+#include "src/mmdvm/mmdvm_mode.h"          // multi-mode core: DMR parks while another mode is active
+
+// Other modes
+#include "src/mmdvm/mmdvm_pocsag.h"
+#include "src/mmdvm/mmdvm_ysf.h"           // DMR > YSF: the reflector name for the screen
+#include "src/mmdvm/mmdvm_nxdn.h"          // DMR > NXDN: the reflector and the caller's name
+
+// Cross modes
+#include "src/mmdvm/mmdvm_ysf2dmr.h"       // C4FM > DMR: uses this task's network login while DMR is parked
+#include "src/mmdvm/mmdvm_dmr2ysf.h"       // DMR > YSF: this task runs the radio, the bridge is its network
+#include "src/mmdvm/mmdvm_nxdn2dmr.h"      // NXDN > DMR: uses this task's network login while DMR is parked
+#include "src/mmdvm/mmdvm_dmr2nxdn.h"      // DMR > NXDN: this task runs the radio, the bridge is its network
+
+// System
+#include "src/system/system_logger.h"
+#include "src/system/system_modem.h"
+#include "src/system/system_eth.h"
 #include "src/system/system_nethealth.h"
-#include "src/boards/board.h"
+#include "src/system/system_firmware.h"
+#include "src/system/system_heapdebug.h"
+#include "src/system/system_oled.h"
+#include "src/system/voice_tap.h"          // voice frames for the web player (/player)
+
+// Lists (directories)
+#include "src/system/system_xlxdir.h"
+#include "src/system/system_ysfdir.h"      // DMR > YSF: name of the YSF caller
+#include "src/system/system_p25nxdndir.h"
+
+// Services
+#include "src/services/service_mqtt.h"
+#include "src/services/system_espnow.h"
+
 #if BOARD_HAS_TFT
-#include "src/display/tft_display.h"         // tftNotify (SMS / data calls)
+#include "src/display/tft_display.h"       // tftNotify (SMS / data calls)
 #endif
 
 // Cross modes with another radio mode whose network is this task's login (C4FM > DMR, NXDN > DMR)

@@ -33,7 +33,7 @@ const BMServer *dmrServerFind(const String &host);  // nullptr = not in the list
 // Name of the DMR network ("BrandMeister", "TGIF", ...): the server's list group, or on a UniversalMesh
 // node the network its sender reported. "" = unknown (XLX, a custom server, sender not heard yet).
 String         dmrNetworkName();
-// The DMR network is BrandMeister: BrandMeister talkgroup names and the Hoseline link apply (system_tgdir.h).
+// The DMR network is BrandMeister: BrandMeister talkgroup names apply (system_tgdir.h).
 bool           dmrNetworkIsBrandMeister();
 
 void           processDmrHostDirectory();           // web server task

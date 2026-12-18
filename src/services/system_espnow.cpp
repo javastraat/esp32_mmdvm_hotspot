@@ -142,7 +142,7 @@ static uint8_t  _dmrFromMac[6]   = {};
 static uint32_t _dmrFromRptId    = 0;
 static uint32_t _dmrFromLastSeen = 0;   // 0 = nothing received yet
 // Receiver: the DMR network of the sender (MESH_APP_DMR_NET, sent at the start of every call), so a node
-// knows BrandMeister talkgroup names and the Hoseline link apply. Empty = unknown (older sender, XLX, ...)
+// knows BrandMeister talkgroup names apply. Empty = unknown (older sender, XLX, ...)
 static char     _dmrNetName[24]  = {};
 // Sender: stream ID of the last call forwarded, to send the network name once per call
 static uint32_t _dmrLastStreamId = 0;

@@ -6,6 +6,9 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Live View: the Hoseline link is gone**: the 🔊 button in the top bar plays the current call in the
+  browser in every mode (DMR included, also from the mesh), so the "Listen to TG n on Hoseline" link under
+  the caller was not needed anymore. `/api/dmr-activity` no longer sends the `bm` field it used.
 - **Web pages hung, with the mesh on**: the web server's routes (now about 300) each leave a few small
   objects on the heap. All were under the 128-byte PSRAM threshold, so together they took about 44 KB of
   internal RAM. With the UniversalMesh on, the Wi-Fi driver then had nothing left (internal RAM at 6-8 KB,
