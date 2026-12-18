@@ -171,14 +171,17 @@
 <div class="card">
   <h3><span class="step">4</span>First setup</h3>
   <ol>
-    <li>Connect to the WiFi network <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>) and open <code>http://192.168.4.1</code>. Log in with <code>admin</code> / <code>pi-star</code>.</li>
+    <li>Right after installing, the installer asks for your <strong>WiFi</strong>: pick your home network, enter its
+        password, then click <strong>Visit Device</strong>. Log in with <code>admin</code> / <code>pi-star</code>.<br>
+        <em>No WiFi question, or it could not connect?</em> Connect your phone or computer to the WiFi network
+        <code>MMDVM-Setup</code> (password <code>mmdvm1234</code>), open <code>http://192.168.4.1</code> and log in the same way.</li>
     <li>On the home page, the <strong>First-time Setup</strong> card asks for your callsign and DMR ID. Or use <strong>Settings &rarr; Setup Wizard</strong>, which walks you through the basics. (Later you can change them under <strong>Settings &rarr; Hotspot Config</strong>.)</li>
     <li class="board-tft19"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match this board. You can check that the board preset says <strong>1.9" TFT hotspot (commercial board)</strong>.</li>
     <li class="board-tdisplay"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>LilyGO T&#8209;Display&#8209;S3 + JumboSPOT</strong> and click Save (this board has no built-in modem, so the pins depend on how you wired yours).</li>
     <li class="board-eth"><strong>Settings &rarr; Modem Settings</strong>: the defaults already match the ETH-Elite + JumboSPOT. You can check that the board preset says <strong>ETH-Elite + JumboSPOT</strong>.</li>
     <li class="board-s3oled"><strong>Settings &rarr; Modem Settings</strong>: choose the board preset <strong>ESP32-S3 DevKit + MMDVM Hotspot (OLED)</strong> and click Save.</li>
     <li><strong>Modes &rarr; DMR Mode</strong>: check the BrandMeister server and your hotspot password (from BrandMeister Selfcare, default <code>passw0rd</code>) and save, then click <strong>Make active</strong> in the mode bar at the top of the page. The other modes (D-Star, YSF / C4FM, M17, NXDN, P25) and the cross modes are switched on the same way, one at a time, without a reboot.</li>
-    <li><strong>Last:</strong> <strong>Network &rarr; WiFi Config</strong>: add your home WiFi and click <strong>Save All &amp; Reboot</strong>. The hotspot leaves the <code>MMDVM-Setup</code> network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <code>http://esp32-mmdvm.local</code> (or the IP address shown on the device screen). If it cannot join your WiFi, <code>MMDVM-Setup</code> comes back after a few attempts.</li>
+    <li><strong>Only if you used <code>MMDVM-Setup</code>, last:</strong> <strong>Network &rarr; WiFi Config</strong>: add your home WiFi and click <strong>Save All &amp; Reboot</strong>. The hotspot leaves the <code>MMDVM-Setup</code> network and joins your WiFi, so reconnect your phone or computer to your home WiFi and open <code>http://esp32-mmdvm.local</code> (or the IP address shown on the device screen). If it cannot join your WiFi, <code>MMDVM-Setup</code> comes back after a few attempts.</li>
   </ol>
   <p class="board-tft19">If the picture is upside down, use <em>Rotate screen 180&deg;</em> in the TFT Display card on the home page.</p>
 </div>
