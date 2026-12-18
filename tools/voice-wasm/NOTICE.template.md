@@ -29,11 +29,29 @@ its own license. Their copyright notices must be kept with every copy.
 - License: MIT, full text in [`licenses/RADIOFOUNDRY-MIT.txt`](licenses/RADIOFOUNDRY-MIT.txt)
 - Source: the same commit, unchanged; our own glue is [`../dstar_glue.c`](../dstar_glue.c)
 
-## mbelib — part of the IMBE and D-Star decoders
+## AMBE+2 decoder — the DMR speech decoder (VA3BPF's dmr-vocoder, `c/ambe`)
+
+- Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM. His own AMBE+2-compatible vocoder, made for OpenDMR
+  (https://github.com/va3bpf/OpenDMR); only the decoder is inside `voice.js`
+- License: BSD with a fourth, non-commercial clause, full text in
+  [`licenses/DMR-VOCODER-VA3BPF.txt`](licenses/DMR-VOCODER-VA3BPF.txt). The decoder and its tables are ported from
+  mbelib, so mbelib's ISC licence (below) applies to those parts too
+- **Used with his written permission** for amateur radio, in this firmware and its web page:
+  https://github.com/va3bpf/OpenDMR/issues/572
+- **Commercial use needs a separate written permission from VA3BPF**, also for hardware sold with this firmware on
+  it. The ESP32 MMDVM Hotspot authors' own commercial consent does not cover this part. Radio amateurs who install
+  the firmware themselves are covered by his permission.
+- **No patent rights are granted:** AMBE+2 is DVSI's technology (see the dmr-vocoder README)
+- Source: https://github.com/va3bpf/dmr-vocoder (commit fb83c6f35cd31bee9314ec2b6e15f6b50a619da2), unchanged; our
+  own glue is [`../ambe_glue.c`](../ambe_glue.c)
+- Thank you, Junqiang, for writing it, and for letting us use it.
+
+## mbelib — part of the IMBE, D-Star and AMBE+2 decoders
 
 - Copyright (C) 2010 mbelib Author
 - The dequantizer of the full-rate voice decoder and its tables come from mbelib 1.3.0, ported to integers by
-  RadioFoundry (`imbe_dec.c`, `imbe_tab.c`); the D-Star decoder's codebooks too (`mbe2400_tab.c`)
+  RadioFoundry (`imbe_dec.c`, `imbe_tab.c`); the D-Star decoder's codebooks too (`mbe2400_tab.c`); VA3BPF's
+  AMBE+2 decoder and its tables are ported from mbelib as well
 - License: ISC, full text in [`licenses/MBELIB-ISC.txt`](licenses/MBELIB-ISC.txt)
 
 ## Emscripten — the compiler that turned the decoders into WebAssembly (@EMVER@)

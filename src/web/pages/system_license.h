@@ -156,7 +156,14 @@ String getSystemLicensePageHTML()
   html += "<a href='https://github.com/drowe67/codec2' target='_blank'>github.com/drowe67/codec2</a></li>";
   html += "<li><strong>RadioFoundry</strong> IMBE and 2400 bit/s MBE decoders (The RadioFoundry Authors, maintainers N4NQV and KM4BA) &mdash; MIT, "
           "with parts from <strong>mbelib</strong> (mbelib Author) &mdash; ISC: the P25, YSF wide mode and D-Star voice decoders of the web player. Source: ";
-  html += "<a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a>. "
+  html += "<a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a></li>";
+  html += "<li><strong>dmr-vocoder</strong> AMBE+2 decoder (Junqiang Shi, VA3BPF / BG8AM, made for "
+          "<a href='https://github.com/va3bpf/OpenDMR' target='_blank'>OpenDMR</a>) &mdash; BSD with a non-commercial clause, decoder "
+          "ported from mbelib (ISC): the DMR voice decoder of the web player. Used with his written permission for amateur radio "
+          "(<a href='https://github.com/va3bpf/OpenDMR/issues/572' target='_blank'>OpenDMR issue #572</a>) &mdash; thank you, Junqiang! "
+          "Commercial use of this part, also hardware sold with this firmware on it, needs his separate written permission; "
+          "no patent rights are granted (AMBE+2 is DVSI technology). Source: "
+          "<a href='https://github.com/va3bpf/dmr-vocoder' target='_blank'>github.com/va3bpf/dmr-vocoder</a>. "
           "All decoders run in the browser, built with <strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, "
           "dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0).</li>";
   html += "</ul>";

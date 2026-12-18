@@ -44,6 +44,7 @@
 #include "src/mmdvm/dmr_lc.h"
 #include "src/mmdvm/dmr_encode.h"
 #include "src/mmdvm/dmr_ambe.h"            // BER of the RF voice for the network (DMRD byte 53)
+#include "src/system/voice_tap.h"          // voice frames for the web player (/player)
 #include "src/mmdvm/xlx_logic.h"
 #include "src/system/system_xlxdir.h"
 #include "src/system/system_nethealth.h"
@@ -624,6 +625,7 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
       DmrFullLc lc;
       bool ok = dmrDecodeFullLc(burst, dataType, lc);
       bool header = (dataType == DMR_DT_VOICE_LC_HEADER);
+      if (header) voiceTapDmr(slot, false, true, burst);   // web player (/player): encrypted or not
       // quality: a new call starts a new measurement
       if (ok && header && (rfCallSrc[slot] == 0 || lc.src != rfCallSrc[slot] || lc.dst != rfCallDst[slot])) {
         if (rfCallSrc[slot] != 0) rfQualityReport();
@@ -688,6 +690,7 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
     }
     uint8_t ambeErrs = dmrVoiceBurstErrors(burst);       // BER, as MMDVMHost (also DMRD byte 53)
     rfQBits += 141; rfQErrs += ambeErrs;
+    voiceTapDmr(slot, true, false, burst);                 // web player (/player)
     if (rfNetActive && slot == rfNetSlot && !rfNetData) {
       uint8_t flags;
       if (ctrl & 0x20) { rfNetVoiceN = 0; flags = 0x10; }                 // voice sync = frame A
@@ -1404,6 +1407,7 @@ static void processDMRDPacket(const uint8_t* packet, int len)
       netQFrames++;
       netQErrs += dmrVoiceBurstErrors(burstOut);
       netQBits += 141;
+      voiceTapDmr(slotNo, true, false, burstOut);           // web player (/player)
       if (n == 0) netQualityShow(srcId);                    // BER + loss columns, once a superframe
       netVoiceOn = true;
       netLastN = n;
@@ -1413,6 +1417,8 @@ static void processDMRDPacket(const uint8_t* packet, int len)
       netVoiceSlot = slotNo;
     } else if (frameType == 2 && (slotBits & 0x0F) == DMR_DT_TERMINATOR_WITH_LC) {
       netVoiceOn = false;
+    } else if (frameType == 2 && (slotBits & 0x0F) == DMR_DT_VOICE_LC_HEADER) {
+      voiceTapDmr(slotNo, false, true, burstOut);           // web player: encrypted or not
     }
     uint8_t rfBurst[33];
     memcpy(rfBurst, burstOut, 33);

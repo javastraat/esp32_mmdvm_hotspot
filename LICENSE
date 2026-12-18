@@ -52,6 +52,14 @@ THIRD_PARTY_NOTICES.md, which remain under their own licenses.
    For commercial licensing, contact the authors through
    https://github.com/javastraat/esp32_mmdvm_hotspot
 
+   Not covered by the authors' consent: the web player's DMR voice
+   decoder (dmr-vocoder by Junqiang Shi, VA3BPF, inside
+   tools/voice-wasm/dist/voice.js) is used with his written permission
+   for amateur radio only. Any commercial use of it, including hardware
+   sold with the Software on it, needs a separate written permission from
+   VA3BPF (see THIRD_PARTY_NOTICES.md). Radio amateurs who install the
+   Software themselves are covered by his permission.
+
 
 4. RADIO OPERATION
 

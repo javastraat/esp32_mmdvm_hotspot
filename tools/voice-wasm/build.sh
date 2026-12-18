@@ -6,6 +6,10 @@
 #     Only the speech codec is built (no FreeDV modems).
 #   - IMBE (P25) and the 2400 bit/s MBE codec (D-Star): RadioFoundry core/mbe + core/fec/golay.c,
 #     (c) The RadioFoundry Authors, MIT, with parts from mbelib (ISC) - https://github.com/radiofoundry/radiofoundry
+#   - AMBE+2 (DMR): VA3BPF's dmr-vocoder c/ambe (decoder only), (c) Junqiang Shi VA3BPF / BG8AM, BSD with a
+#     non-commercial clause, decoder ported from mbelib (ISC) - https://github.com/va3bpf/dmr-vocoder. Used with his
+#     written permission for amateur radio: https://github.com/va3bpf/OpenDMR/issues/572 (commercial use, also
+#     hardware sold with it on, needs his separate written permission; no patent rights: AMBE+2 is DVSI's).
 #
 # The player loads dist/voice.js from the hotspot (LittleFS), else from this repository (jsDelivr).
 # It is not part of the firmware. (tools/codec2-wasm/ is the older Codec 2-only file, kept for
@@ -18,6 +22,7 @@ set -euo pipefail
 CODEC2_TAG=1.3.0
 CODEC2_COMMIT=78bad410515690eac071865dd564f1cf1c44f8db
 RF_COMMIT=59fa5a156ec6c90590c719e1ed4d9cff326d6f4b       # RadioFoundry main, 2026-12-15
+VOC_COMMIT=fb83c6f35cd31bee9314ec2b6e15f6b50a619da2      # va3bpf/dmr-vocoder, as pinned by OpenDMR afdf2d4 (2026-12-18)
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
@@ -29,6 +34,10 @@ test "$(git -C "$WORK/src" rev-parse HEAD)" = "$CODEC2_COMMIT" || { echo "codec2
 git init -q "$WORK/rf"
 git -C "$WORK/rf" fetch -q --depth 1 https://github.com/radiofoundry/radiofoundry.git "$RF_COMMIT"
 git -C "$WORK/rf" checkout -q FETCH_HEAD
+
+git init -q "$WORK/voc"
+git -C "$WORK/voc" fetch -q --depth 1 https://github.com/va3bpf/dmr-vocoder.git "$VOC_COMMIT"
+git -C "$WORK/voc" checkout -q FETCH_HEAD
 
 # A native build generates Codec 2's codebook sources (codebook*.c) and config.h / version.h
 cmake -S "$WORK/src" -B "$WORK/native" -DCMAKE_BUILD_TYPE=Release -DUNITTEST=OFF >/dev/null
@@ -52,10 +61,14 @@ emcc -O3 -DNDEBUG -DCONFIG_MBE2400=1 -I"$M" -I"$WORK/rf/core" -c \
   "$HERE/dstar_glue.c" "$M/mbe2400.c" "$M/mbe2400_frame.c" "$M/mbe2400_tab.c" "$WORK/rf/core/fec/golay.c"
 for f in imbe_glue imbe_dec imbe_tab mbe_synth mbe_tab mbe_dsp mbe_q dstar_glue mbe2400 mbe2400_frame mbe2400_tab golay; do
   mv "$f.o" "$WORK/o/rf_$f.o"; done
+# VA3BPF's AMBE+2 decoder (DMR), with its own include path
+A="$WORK/voc/c/ambe"
+emcc -O3 -DNDEBUG -I"$A" -c "$HERE/ambe_glue.c" "$A/ambe_dec.c" "$A/ambe_frame.c" "$A/ambe_parms.c" "$A/ambe_tables.c"
+for f in ambe_glue ambe_dec ambe_frame ambe_parms ambe_tables; do mv "$f.o" "$WORK/o/voc_$f.o"; done
 emcc -O3 "$WORK"/o/*.o \
   -sMODULARIZE=1 -sEXPORT_NAME=VoiceModule -sSINGLE_FILE=1 -sENVIRONMENT=web \
   -sALLOW_MEMORY_GROWTH=0 -sINITIAL_MEMORY=4194304 -sFILESYSTEM=0 \
-  -sEXPORTED_FUNCTIONS='["_codec2_create","_codec2_destroy","_codec2_decode","_codec2_samples_per_frame","_codec2_bytes_per_frame","_malloc","_free","_imbe_reset","_imbe_in","_imbe_out","_imbe_samples","_imbe_decode","_dstar_reset","_dstar_in","_dstar_out","_dstar_decode"]' \
+  -sEXPORTED_FUNCTIONS='["_codec2_create","_codec2_destroy","_codec2_decode","_codec2_samples_per_frame","_codec2_bytes_per_frame","_malloc","_free","_imbe_reset","_imbe_in","_imbe_out","_imbe_samples","_imbe_decode","_dstar_reset","_dstar_in","_dstar_out","_dstar_decode","_ambe_reset","_ambe_in","_ambe_out","_ambe_decode"]' \
   -sEXPORTED_RUNTIME_METHODS='["HEAPU8","HEAP16"]' \
   -o "$HERE/dist/voice.js"
 
@@ -65,6 +78,9 @@ emcc -O3 "$WORK"/o/*.o \
   printf ' * Kiss FFT: (C) 2003-2010 Mark Borgerding - BSD-3-Clause\n'
   printf ' * IMBE decoder (P25) and 2400 bit/s MBE decoder (D-Star): RadioFoundry core/mbe, (C) 2026 The RadioFoundry Authors - MIT - https://github.com/radiofoundry/radiofoundry\n'
   printf ' *   with parts from mbelib, (C) 2010 mbelib Author - ISC\n'
+  printf ' * AMBE+2 decoder (DMR): dmr-vocoder by Junqiang Shi VA3BPF / BG8AM, (C) 2026 - BSD with a non-commercial clause - https://github.com/va3bpf/dmr-vocoder\n'
+  printf ' *   decoder ported from mbelib (ISC). Used with his written permission for amateur radio: https://github.com/va3bpf/OpenDMR/issues/572\n'
+  printf ' *   Commercial use (also hardware sold with it on) needs his separate written permission. No patent rights: AMBE+2 is DVSI technology.\n'
   printf ' * Emscripten runtime (MIT/NCSA), musl libc (MIT), dlmalloc (public domain), LLVM compiler-rt (Apache-2.0 WITH LLVM-exception)\n'
   printf ' * Licences and source: NOTICE.md next to this file, https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/tools/voice-wasm */\n'
   cat "$HERE/dist/voice.js"; } > "$WORK/voice.js" && mv "$WORK/voice.js" "$HERE/dist/voice.js"
@@ -80,10 +96,11 @@ cp "$WORK/src/COPYING" "$HERE/dist/COPYING"                                     
 sed -n '1,/\*\//p' "$S/kiss_fft.c" > "$HERE/dist/licenses/KISSFFT-BSD-3-Clause.txt"   # Kiss FFT: BSD-3-Clause
 cp "$WORK/rf/LICENSE" "$HERE/dist/licenses/RADIOFOUNDRY-MIT.txt"                     # RadioFoundry: MIT
 cp "$WORK/rf/LICENSES/ISC.txt" "$HERE/dist/licenses/MBELIB-ISC.txt"                  # mbelib: ISC
+cp "$WORK/voc/LICENSE" "$HERE/dist/licenses/DMR-VOCODER-VA3BPF.txt"                  # dmr-vocoder: BSD + non-commercial
 cp "$EM/LICENSE" "$HERE/dist/licenses/EMSCRIPTEN-MIT-NCSA.txt"
 cp "$EM/system/lib/libc/musl/COPYRIGHT" "$HERE/dist/licenses/MUSL-MIT.txt"
 cp "$EM/system/lib/compiler-rt/LICENSE.TXT" "$HERE/dist/licenses/COMPILER-RT-Apache-2.0-LLVM.txt"
 EMVER="$(emcc --version | head -1 | sed 's/.*) //')"
 sed -e "s/@EMVER@/$EMVER/" "$HERE/NOTICE.template.md" > "$HERE/dist/NOTICE.md"
 
-echo "Built $HERE/dist/voice.js ($(wc -c < "$HERE/dist/voice.js") bytes): codec2 $CODEC2_TAG + RadioFoundry ${RF_COMMIT:0:7}"
+echo "Built $HERE/dist/voice.js ($(wc -c < "$HERE/dist/voice.js") bytes): codec2 $CODEC2_TAG + RadioFoundry ${RF_COMMIT:0:7} + dmr-vocoder ${VOC_COMMIT:0:7}"

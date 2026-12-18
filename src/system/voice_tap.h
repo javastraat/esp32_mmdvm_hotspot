@@ -11,7 +11,7 @@
 /*
  * voice_tap.h - copies the voice frames of the current call for the web player (/player)
  *
- * The hotspot never turns voice into sound: it hands the coded frames (Codec 2, IMBE, D-Star, later AMBE) to the
+ * The hotspot never turns voice into sound: it hands the coded frames (Codec 2, IMBE, D-Star, AMBE+2) to the
  * browser, which decodes and plays them. A mode calls voiceTap...() for every voice frame it passes on
  * (network -> radio and radio -> network). Nothing is stored and no memory is taken until a player asks
  * (/api/voice); a player that stops asking for 10 s turns the tap off again.
@@ -26,6 +26,8 @@ enum VoiceCodec : uint8_t {
   VOICE_C2_1600  = 2,    // Codec 2 1600: 8 bytes = 40 ms (M17 voice+data: one per frame)
   VOICE_IMBE     = 3,    // IMBE 7200x4400: 11 bytes (88 bits after FEC) = 20 ms (P25: nine per LDU)
   VOICE_DSTAR    = 4,    // D-Star 3600x2400: 9 bytes (72 bits with FEC, as on air) = 20 ms
+  VOICE_AMBE2    = 5,    // DMR AMBE+2 3600x2450: 27 bytes = the 3 frames of a voice burst (9 bytes each, 72 bits
+                         // with FEC, MSB first) = 60 ms
 };
 
 // One coded voice frame (any task). len <= 32.
@@ -43,6 +45,11 @@ void voiceTapP25Ldu(const uint8_t *frame, bool ldu2, uint8_t algId);
 
 // D-Star (network and radio): a 12 byte voice frame; its first 9 bytes are the voice, the slow data is left out
 void voiceTapDstar(const uint8_t *frame);
+
+// DMR (network and radio): every burst of a call on `slot` (1 or 2). Voice bursts give their three AMBE+2 frames;
+// a voice LC header tells whether the call is encrypted (privacy bit in the service options): those are left out.
+// One slot at a time: the first one with voice, until it has been quiet for a second.
+void voiceTapDmr(uint8_t slot, bool voice, bool lcHeader, const uint8_t *burst);
 
 // YSF (network and radio): a 120-byte frame; only voice FR ("wide", VW) frames carry voice the player can
 // decode (IMBE, as P25). V/D mode 1 and 2 (DN, AMBE+2) are left out.

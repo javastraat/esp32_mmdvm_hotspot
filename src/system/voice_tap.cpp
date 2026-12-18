@@ -16,6 +16,7 @@
 #include "src/mmdvm/m17_codec.h"
 #include "src/mmdvm/p25_codec.h"
 #include "src/mmdvm/ysf_codec.h"
+#include "src/mmdvm/dmr_lc.h"
 #include <esp_heap_caps.h>
 
 // Frames kept: with PSRAM 512 (10 s of P25 at 20 ms a frame, 20 s of M17; 20 KB), without 128 (5 KB internal
@@ -108,6 +109,41 @@ void voiceTapYsf(const uint8_t *frame) {
 }
 
 void voiceTapDstar(const uint8_t *frame) { voiceTapFrame(VOICE_DSTAR, frame, 9); }
+
+// DMR: the 216 voice bits of a burst are bits 0-107 and 156-263 (sync / EMB in between); frame f is voice bits
+// f*72 .. f*72+71, which the decoder takes as they are (it de-interleaves and corrects them itself)
+static uint8_t dmrTapSlot = 0;              // the slot being played (0: none)
+static unsigned long dmrTapLastMs = 0;
+static bool dmrEncrypted[3] = {false, false, false};   // per slot, from the call's voice LC header
+static unsigned long dmrHeaderMs[3] = {0, 0, 0}, dmrVoiceMs[3] = {0, 0, 0};
+
+void voiceTapDmr(uint8_t slot, bool voice, bool lcHeader, const uint8_t *burst) {
+  if (!vtWanted() || slot < 1 || slot > 2) return;
+  if (lcHeader) {                            // a (new) call: encrypted or not
+    DmrFullLc lc;
+    if (dmrDecodeFullLc(burst, DMR_DT_VOICE_LC_HEADER, lc)) {
+      dmrEncrypted[slot] = (lc.options & 0x40) != 0;
+      dmrHeaderMs[slot] = millis();
+    }
+    return;
+  }
+  if (!voice) return;
+  unsigned long now = millis();
+  // a call that starts without a header (late entry) is taken as clear: an earlier call's flag does not stay
+  if (now - dmrVoiceMs[slot] > 1000 && now - dmrHeaderMs[slot] > 1000) dmrEncrypted[slot] = false;
+  dmrVoiceMs[slot] = now;
+  if (dmrTapSlot && dmrTapSlot != slot && now - dmrTapLastMs < 1000) return;   // the other slot is playing
+  dmrTapSlot = slot;
+  dmrTapLastMs = now;
+  if (dmrEncrypted[slot]) return;            // privacy bit set: nothing we could play
+  uint8_t out[27];
+  memset(out, 0, sizeof out);
+  for (int k = 0; k < 216; k++) {
+    int b = k < 108 ? k : k + 48;
+    if ((burst[b >> 3] >> (7 - (b & 7))) & 1) out[k >> 3] |= (uint8_t)(0x80 >> (k & 7));
+  }
+  voiceTapFrame(VOICE_AMBE2, out, sizeof out);
+}
 
 void voiceTapP25Record(const uint8_t *rec, int len) {
   if (!vtWanted() || len < 1) return;

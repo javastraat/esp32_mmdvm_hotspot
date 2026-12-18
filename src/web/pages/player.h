@@ -19,6 +19,10 @@
  *   - P25: IMBE, RadioFoundry's decoder (core/mbe, (C) The RadioFoundry Authors, MIT; parts from mbelib, ISC).
  *   - YSF wide mode (VW): IMBE, the same decoder as P25 (the hotspot takes the frames out of the YSF frames).
  *   - D-Star: RadioFoundry's 2400 bit/s MBE decoder (core/mbe/mbe2400 + core/fec/golay, same authors and licences).
+ *   - DMR: AMBE+2, VA3BPF's dmr-vocoder (Junqiang Shi VA3BPF / BG8AM, made for OpenDMR; BSD with a non-commercial
+ *     clause, decoder ported from mbelib, ISC). Used with his written permission for amateur radio:
+ *     https://github.com/va3bpf/OpenDMR/issues/572. Commercial use, also hardware sold with it on, needs his separate
+ *     written permission. No patent rights: AMBE+2 is DVSI's technology.
  *   All are in one file, voice.js (WebAssembly, tools/voice-wasm/): from the hotspot's LittleFS, else from the
  *   project's GitHub (jsDelivr). Notices in tools/voice-wasm/dist/NOTICE.md and THIRD_PARTY_NOTICES.md.
  *   - Same approach as the M17 Project's M17Web browser listener (no code from it).
@@ -88,14 +92,18 @@ String getPlayerPageHTML()
   html += "</div>";
 
   html += "<div class='pl-note'>Plays the call that goes through this hotspot right now, in the browser. "
-          "Now: <b>M17</b>, <b>P25</b>, <b>D-Star</b> and <b>YSF</b> wide mode (VW). Other modes follow. The sound is about half a second behind.</div>";
+          "Now: <b>DMR</b>, <b>M17</b>, <b>P25</b>, <b>D-Star</b> and <b>YSF</b> wide mode (VW). YSF normal mode (DN) and NXDN follow. "
+          "The sound is about half a second behind. "
+          "DMR decoder: <a href='https://github.com/va3bpf/dmr-vocoder' target='_blank' rel='noopener'>dmr-vocoder</a> "
+          "by Junqiang Shi VA3BPF (<a href='https://github.com/va3bpf/OpenDMR' target='_blank' rel='noopener'>OpenDMR</a>), "
+          "used with his kind permission for amateur radio.</div>";
   html += "</div>";
 
   html += "<script>";
   html += getCountryFlagJS();
   html += "var DEC_VERSION='" PLAYER_DECODER_VERSION "';";
   html += R"JS(
-// Voice decoders (WebAssembly: Codec 2 + IMBE + D-Star). Tried in this order: localStorage 'voiceUrl' (testing), the
+// Voice decoders (WebAssembly: Codec 2 + IMBE + D-Star + AMBE+2). Tried in this order: localStorage 'voiceUrl' (testing), the
 // copy on this hotspot (LittleFS; when it has none yet it fetches one in the background), the project's GitHub.
 var DEC_URLS=[localStorage.getItem('voiceUrl'),
   '/player/voice.js?v='+DEC_VERSION,
@@ -104,7 +112,8 @@ var decFrom='';
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
 var CODEC_IMBE=3;                 // P25: 11 bytes -> 160 samples (20 ms)
 var CODEC_DSTAR=4;                // D-Star: 9 bytes -> 160 samples (20 ms)
-var dec=null, c2State={}, c2In=0, c2Out=0, imbeLastMs=0, dstarLastMs=0;
+var CODEC_AMBE2=5;                // DMR: 27 bytes = 3 AMBE+2 frames of 9 bytes -> 480 samples (60 ms)
+var dec=null, c2State={}, c2In=0, c2Out=0, imbeLastMs=0, dstarLastMs=0, ambeLastMs=0;
 var PIECE=320;                    // samples per piece handed to the sound card (40 ms, what the auto volume expects)
 var ctx=null, gain=null, playAt=0, playing=false, seq=0, polling=false, lastFrameMs=0, vol=1;
 var PREBUFFER=0.35;               // seconds of sound kept ahead: covers the 250 ms between polls
@@ -199,10 +208,27 @@ function decodeDstar(hex){
   return out;
 }
 
+// DMR: the three AMBE+2 frames of a voice burst (27 bytes hex) -> 480 samples. VA3BPF's decoder; afresh with
+// each call (a second without DMR voice)
+function decodeAmbe(hex){
+  if(hex.length!==54 || !dec._ambe_decode) return null;   // an older voice.js has no DMR
+  if(Date.now()-ambeLastMs>1000) dec._ambe_reset();
+  ambeLastMs=Date.now();
+  var out=new Float32Array(480), p=dec._ambe_in();
+  for(var k=0;k<3;k++){
+    for(var i=0;i<9;i++) dec.HEAPU8[p+i]=parseInt(hex.substr((k*9+i)*2,2),16);
+    dec._ambe_decode();
+    var pcm=new Int16Array(dec.HEAPU8.buffer,dec._ambe_out(),160);
+    for(var j=0;j<160;j++) out[k*160+j]=pcm[j]/32768;
+  }
+  return out;
+}
+
 // one frame (hex) -> Float32 samples at 8 kHz
 function decode(codec,hex){
   if(codec===CODEC_IMBE) return decodeImbe(hex);
   if(codec===CODEC_DSTAR) return decodeDstar(hex);
+  if(codec===CODEC_AMBE2) return decodeAmbe(hex);
   var st=c2For(codec); if(!st) return null;
   var nb=dec._codec2_bytes_per_frame(st), ns=dec._codec2_samples_per_frame(st);
   var bytes=hex.length/2, n=Math.floor(bytes/nb), out=new Float32Array(n*ns);
@@ -236,7 +262,7 @@ function poll(){
   }).then(function(d){
     if(d.err){ plStatus('Hotspot: '+d.err); }
     if(seq && d.seq<seq) seq=0;                    // the hotspot restarted
-    // Decoded sound is played in 40 ms pieces (two P25 or D-Star frames, one M17 frame); the rest of an answer goes as it is
+    // Decoded sound is played in pieces of at least 40 ms (two P25 or D-Star frames, one M17 frame, one DMR burst)
     var got=0, acc=[], accN=0;
     function flush(){ if(!accN) return; var p=new Float32Array(accN), o=0; acc.forEach(function(a){ p.set(a,o); o+=a.length; }); schedule(p); acc=[]; accN=0; }
     (d.f||[]).forEach(function(f){ var s=decode(f[1],f[2]); if(s){ acc.push(s); accN+=s.length; got++; if(accN>=PIECE) flush(); } });
@@ -292,7 +318,9 @@ function info(){
     document.getElementById('pl-flag').innerHTML=countryFlag(cur.country||'');
     document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
     var route=mode!=='dmr' ? mode.toUpperCase()+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));
-    if(live && playing && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
+    if(live && playing && mode!=='dmr' && mode!=='m17' && mode!=='p25' && mode!=='dstar' && mode!=='ysf') route+='  ·  no sound for '+mode.toUpperCase()+' yet';
+    // DMR: encrypted calls are left out by the hotspot
+    if(live && playing && mode==='dmr' && Date.now()-lastFrameMs>3000) route+='  ·  no sound (encrypted call?)';
     // YSF: wide mode (VW) plays, the normal DN mode not yet: no frames for 3 s during a live call means DN
     if(live && playing && mode==='ysf' && Date.now()-lastFrameMs>3000) route+='  ·  no sound for YSF DN yet (only VW)';
     document.getElementById('pl-route').textContent=route;

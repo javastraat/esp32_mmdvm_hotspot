@@ -62,7 +62,7 @@ ESP-NOW mesh networking library (v2, pinned to commit 0f2081c).
 
 ### Voice decoders for the web player — `tools/voice-wasm/dist/voice.js` (built by `tools/voice-wasm/build.sh`)
 
-The web player (`/player`) uses this file to turn M17, P25, D-Star and YSF wide mode (VW) voice into sound in the browser. The hotspot
+The web player (`/player`) uses this file to turn DMR, M17, P25, D-Star and YSF wide mode (VW) voice into sound in the browser. The hotspot
 keeps a copy in LittleFS, otherwise the browser loads it from this repository (via jsDelivr). It is not part of
 the firmware.
 
@@ -78,8 +78,20 @@ the firmware.
     `tools/voice-wasm/imbe_glue.c`
 - D-Star decoder (2400 bit/s MBE) — RadioFoundry `core/mbe/mbe2400*` and `core/fec/golay.c`, same authors,
   licence and commit, unchanged; our glue: `tools/voice-wasm/dstar_glue.c`
-- mbelib (part of the IMBE decoder: the dequantizer and its tables; and the codebooks of the D-Star decoder; ported
-  to integers by RadioFoundry) —
+- AMBE+2 decoder (DMR) — **dmr-vocoder** `c/ambe` (decoder only), Copyright (C) 2026 Junqiang Shi, VA3BPF / BG8AM,
+  his own AMBE+2-compatible vocoder, made for OpenDMR (https://github.com/va3bpf/OpenDMR)
+  - License: BSD with a non-commercial clause (`tools/voice-wasm/dist/licenses/DMR-VOCODER-VA3BPF.txt`); the decoder
+    and its tables are ported from mbelib (ISC)
+  - **Used with his written permission** for amateur radio, in this firmware and its web page:
+    https://github.com/va3bpf/OpenDMR/issues/572
+  - **Commercial use needs a separate written permission from VA3BPF**, also for hardware sold with this firmware on
+    it; the project authors' commercial consent (LICENSE, section 3) does not cover this part. Radio amateurs who
+    install the firmware themselves are covered by his permission.
+  - **No patent rights are granted**: AMBE+2 is DVSI's technology
+  - Source: https://github.com/va3bpf/dmr-vocoder (commit fb83c6f, unchanged); our glue: `tools/voice-wasm/ambe_glue.c`
+  - Thank you, Junqiang!
+- mbelib (part of the IMBE decoder: the dequantizer and its tables; the codebooks of the D-Star decoder; and
+  VA3BPF's AMBE+2 decoder and its tables, ported from mbelib) —
   Copyright (C) 2010 mbelib Author — ISC (`tools/voice-wasm/dist/licenses/MBELIB-ISC.txt`)
 - Built with Emscripten (MIT / University of Illinois NCSA); its runtime, musl libc (MIT), dlmalloc
   (public domain) and LLVM compiler-rt (Apache-2.0 with LLVM Exceptions) are inside the file

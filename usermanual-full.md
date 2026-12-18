@@ -306,9 +306,10 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not yet: YSF in its normal **DN** mode, DMR and NXDN (they use AMBE+2, a codec with no open decoder we may use yet). The player says "no sound for … yet" for those.
+- **Modes:** **DMR** (AMBE+2, VA3BPF's decoder), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not yet: YSF in its normal **DN** mode and NXDN (also AMBE+2, but packed differently; they follow). The player says "no sound for … yet" for those.
+- **DMR:** both time slots, one call at a time (the first slot with voice, until it has been quiet for a second).
 - Calls from a reflector and from your own radio are both played.
-- **Encrypted calls stay silent** (P25): the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through.
+- **Encrypted calls stay silent**: P25 - the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through. DMR - a call whose header has the privacy bit set is left out (the player shows "no sound (encrypted call?)").
 - The card shows the caller, flag, name, city and mode/talkgroup (the same data as Live View), with **ON AIR** while a call is on.
 
 **How to use it:**
@@ -320,13 +321,14 @@ Use this card to troubleshoot service connectivity and automate system events.
 - The sound is about half a second behind the call: the player keeps a small cushion against WiFi hiccups.
 - It plays only the current call of the active mode on this hotspot. It is not a scanner for a whole network.
 - While no player is open, the hotspot does nothing extra. When a player asks, the hotspot keeps the last voice frames for it in PSRAM (up to 20 KB, about 10 s of P25), only while a player keeps asking.
-- **The voice decoder** (`voice.js`, about 173 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
+- **The voice decoder** (`voice.js`, about 200 KB) is kept on the hotspot in LittleFS (`/player/voice.js.gz`), so the browser does not need the internet for it. The first time, a hotspot gets it in one of two ways:
   - The browser loads it from GitHub and hands its copy over to the hotspot (needs internet on the computer, works even during a busy call).
   - The hotspot downloads it from GitHub itself when the radio is quiet. It is listed on the **Server Lists** page as **Web player decoder**, with a Refresh button.
   If you delete the `/player` folder, it comes back the next time someone presses Play. With no room in LittleFS, the player keeps loading the decoder from GitHub.
-- **No sound?** Check that the mode is M17, P25, D-Star or YSF in VW (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
+- **No sound?** Check that the mode is DMR, M17, P25, D-Star or YSF in VW (other modes show "no sound for … yet"), that you are logged in (the player says "Log in to the hotspot in another tab first"), and that your computer's volume is up. "Could not load the voice decoder" means the hotspot has no copy yet and the computer cannot reach GitHub.
 
 **Thanks:**
+- **Junqiang Shi, VA3BPF / BG8AM**, for **dmr-vocoder**, his own AMBE+2-compatible vocoder written for **OpenDMR** (https://github.com/va3bpf/OpenDMR): the DMR voice of the player. Used with his written permission for amateur radio (https://github.com/va3bpf/OpenDMR/issues/572). Selling hardware with this firmware on it needs his separate permission for his part; no patent rights are granted (AMBE+2 is DVSI's).
 - **Codec 2** (M17 voice) by David Rowe and the Codec 2 contributors (LGPL-2.1), with Kiss FFT by Mark Borgerding.
 - **RadioFoundry**'s IMBE decoder (P25 and YSF wide mode voice) and 2400 bit/s decoder (D-Star voice) by The RadioFoundry Authors, maintainers Spencer Fowler N4NQV and Alan Barrow KM4BA (MIT), with parts from **mbelib** (ISC).
 - The **M17 Project**'s M17Web listener, for the idea of decoding the voice in the browser.

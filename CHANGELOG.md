@@ -4,6 +4,22 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-18
+
+- **Web player: DMR too**: the player now also plays DMR calls, from the network (BrandMeister, TGIF,
+  XLX, ...) and from the radio, on both time slots (one call at a time: the first slot with voice, until it
+  has been quiet for a second). Encrypted calls (privacy bit in the call's header) are left out. The
+  decoder is **dmr-vocoder by Junqiang Shi, VA3BPF / BG8AM**: his own AMBE+2-compatible vocoder, written
+  for OpenDMR (open firmware for the Baofeng DM-32UV). We are very thankful that he lets us use it: he
+  gave his written permission for amateur radio in https://github.com/va3bpf/OpenDMR/issues/572. Selling
+  hardware with this firmware on it needs his separate written permission for his part (our own
+  commercial consent does not cover it), and his licence grants no patent rights (AMBE+2 is DVSI's
+  technology): see `LICENSE`, `THIRD_PARTY_NOTICES.md` and the License page. It is in the same
+  `voice.js` (now 199 KB gzipped, 26 KB more); hotspots fetch the new file by themselves (decoder version
+  "voice-3"). Checked: the decoder in the browser gives the same samples as on the PC, and speech coded
+  into DMR voice bursts and taken out again the way the hotspot does comes back with the same loudness
+  over time as the original (correlation 0.975).
+
 ## 2026-12-15
 
 - **TFT Wi-Fi screen: picking a saved network without Wi-Fi rebooted the hotspot**: a tester's

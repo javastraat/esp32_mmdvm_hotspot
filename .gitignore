@@ -62,3 +62,5 @@ __pycache__/
 
 # The test reflector (test-audio/README.md) is meant to be shared
 !tools/test-reflector/*.py
+
+/csi/
