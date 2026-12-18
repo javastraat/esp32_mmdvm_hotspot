@@ -6,6 +6,11 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **UniversalMesh page: on/off, status, forward**: the first card is now the UniversalMesh on/off switch (it was
+  called "Forward BrandMeister to the mesh", but on its own it forwarded nothing: it puts the hotspot in the mesh).
+  It shows on and locked while DMR or POCSAG takes its traffic from the mesh. The third card, *Forward to the
+  mesh*, has DMR and POCSAG (one at a time, as before) and the other voice modes greyed out as "not yet",
+  plus the DMR hops; all greyed out while UniversalMesh is off. Same settings as before, nothing to redo.
 - **Credits checked in every file**: Fernando (fernandofatech) is now named in the headers of the files that
   came from him but did not say so: the YSF code he wrote (`ysf_codec`, `system_ysfdir`, `web_handlers_modes.h`,
   PR #12), `html_out.h`, and the D-Star mode ported from his Community Edition (`dstar_codec`, `mmdvm_dstar`,
