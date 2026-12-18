@@ -6,6 +6,17 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-18
 
+- **Web player: talk on M17 from the browser (Hold to talk)**: in M17 mode, linked to a reflector, the player shows
+  **Hold to talk** (or the space bar). The browser records the microphone, resamples it to 8 kHz and encodes Codec 2
+  3200 with the same `voice.js`; `POST /api/m17-talk` hands the frames to the hotspot every 120 ms, and the M17 task
+  sends them to the reflector as your own call, every 40 ms (network only, nothing on RF). A radio or network call
+  goes first (busy); a 320 ms cushion, a late post holds the stream instead of putting silence inside words, 1.5 s
+  without posts or 3 minutes ends it. **Tap to start, tap to stop**, and the headset's play/pause button as PTT while
+  the player plays: a phone with a Bluetooth headset becomes an M17 handheld. The microphone needs an https page:
+  an https reverse proxy, or the hotspot's address allowed in Chrome (see the manual). `voice.js` now exports the
+  Codec 2 encoder (`voice-4`, rebuilt, identical to the CE build); its 800 byte frame buffer is in PSRAM, made at the
+  first press. From fernandofatech's (PU2TQF) CE fork (83e7eb8, CE PR #56), including his tip to draw the TFT call
+  screen once before the first frame.
 - **DMR > YSF / DMR > NXDN: the DMR session is closed when you switch**: going from a logged in DMR to one of
   these cross modes now sends RPTCL, as every other mode switch already did, so the master drops the old
   session at once instead of after its timeout (and stops sending talkgroup traffic to the hotspot meanwhile).

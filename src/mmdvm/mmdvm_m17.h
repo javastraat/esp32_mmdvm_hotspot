@@ -56,7 +56,14 @@ int m17LastCallers(M17Caller *out, int max);   // newest first
 
 struct M17Stats {
   uint32_t pktIn, pktOut, pings, lsfRf, lsfBad, lateEntry, framesRf, framesNet, crcErrors, reconnects,
-           rfCalls, netCalls, commands, parrotSent, parrotBack, bitErrors;
+           rfCalls, netCalls, commands, parrotSent, parrotBack, bitErrors, webCalls;
 };
 extern M17Stats m17Stats;
 String m17StatusJson();              // {"reflector":..., "state":..., counters, callers}
+
+// Web talk (the player's talk button): n Codec 2 3200 payloads of 16 bytes (40 ms each) from the browser, recorded
+// and encoded there; the hotspot sends them to the linked reflector as the operator's own call (network only, no
+// RF). session: one id per press of the button. end: the button was let go (the queue is sent, then the EOT).
+enum { WT_OK = 0, WT_NOT_LINKED = 1, WT_BUSY = 2, WT_NO_CALLSIGN = 3 };
+int  m17WebTalk(uint32_t session, const uint8_t *payloads, int n, bool end);
+bool m17WebTalking();

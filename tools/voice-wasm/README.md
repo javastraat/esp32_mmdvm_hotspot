@@ -7,7 +7,7 @@ this repository.
 
 | Mode | Codec | Decoder | License |
 |---|---|---|---|
-| M17 | Codec 2 3200 and 1600 | [Codec 2](https://github.com/drowe67/codec2) 1.3.0 by David Rowe and contributors, unchanged | GNU LGPL 2.1 |
+| M17 | Codec 2 3200 and 1600 (and the 3200 encoder, for the talk button) | [Codec 2](https://github.com/drowe67/codec2) 1.3.0 by David Rowe and contributors, unchanged | GNU LGPL 2.1 |
 | P25 and YSF wide mode (VW: the hotspot takes the IMBE frames out of the YSF frames) | IMBE (7200 x 4400) | [RadioFoundry](https://github.com/radiofoundry/radiofoundry) `core/mbe` by The RadioFoundry Authors, unchanged, with parts from mbelib | MIT (mbelib parts: ISC) |
 | D-Star | 2400 bit/s MBE (3600 x 2400, the 9 voice bytes as on air) | RadioFoundry `core/mbe/mbe2400*` + `core/fec/golay.c`, unchanged, codebooks from mbelib | MIT (mbelib parts: ISC) |
 | DMR | AMBE+2 (3600 x 2450, the three 9-byte frames of a voice burst) | [dmr-vocoder](https://github.com/va3bpf/dmr-vocoder) `c/ambe` (decoder only) by Junqiang Shi VA3BPF / BG8AM, made for [OpenDMR](https://github.com/va3bpf/OpenDMR), unchanged; decoder ported from mbelib | BSD with a non-commercial clause (mbelib parts: ISC); used with his written permission, see below |

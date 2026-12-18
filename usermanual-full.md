@@ -309,6 +309,21 @@ Use this card to troubleshoot service connectivity and automate system events.
 2. Click **🔊**, then the green **Play** button. The button turns red: click it again to stop.
 3. Use the slider for the volume. **Auto volume** (on by default, remembered by your browser) brings soft and loud stations to the same comfortable level.
 
+**Talking from the player (M17):** while the hotspot is in M17 mode and linked to a reflector, the player shows a blue
+**Hold to talk** button. Hold it (or the space bar) and speak: the browser records your microphone, encodes it as Codec 2
+and the hotspot sends it to the reflector as a call from your callsign. Let go to stop.
+- Network only: the hotspot does not transmit it on RF. A call on the air or from your radio goes first ("Busy").
+- **Tap to start, tap to stop** (remembered by your browser) turns it into a switch. While the player plays, the
+  **play/pause button of your headset or earbuds** starts and stops talking too: with a phone and a Bluetooth headset,
+  that is a Bluetooth handheld for M17.
+- One call lasts at most 3 minutes. Only M17: the other modes would need an AMBE+2 or IMBE encoder, and VA3BPF's
+  permission covers only his decoder.
+- **The microphone needs https.** Browsers open it only on a secure page, and the hotspot itself is plain http. Use an
+  https reverse proxy in front of the hotspot (for example Caddy or nginx on a Pi or NAS), or, on your own computer or
+  Android phone, allow the hotspot's address in Chrome: `chrome://flags` → *Insecure origins treated as secure* → add
+  `http://<hotspot address>` → Relaunch. Without it the player says so when you press the button.
+- Thanks to Fernando (fernandofatech, PU2TQF), who built the talk button for his Community Edition.
+
 **Good to know:**
 - The sound is about half a second behind the call: the player keeps a small cushion against WiFi hiccups.
 - It plays only the current call of the active mode on this hotspot. It is not a scanner for a whole network.

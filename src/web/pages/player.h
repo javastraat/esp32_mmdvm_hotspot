@@ -72,6 +72,13 @@ String getPlayerPageHTML()
   html += "#pl-status{font-size:0.85em;color:var(--text-secondary);margin-top:10px;min-height:1.2em}";
   html += ".pl-note{font-size:0.75em;color:var(--text-secondary);line-height:1.4;text-align:center}"
           ".pl-note a{color:inherit;text-decoration:underline}";
+  html += "#pl-talk{width:100%;padding:18px;border-radius:12px;border:none;font-size:1.15em;font-weight:bold;cursor:pointer;"
+          "background:#1f6feb;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}";
+  html += "#pl-talk.on{background:#dc3545}";
+  html += "#pl-talk:disabled{background:#6c757d;cursor:not-allowed}";
+  html += "#pl-mic{height:6px;border-radius:3px;background:var(--border-color);overflow:hidden;margin-top:12px}";
+  html += "#pl-miclevel{height:100%;width:0;background:#dc3545;transition:width 0.1s}";
+  html += "#pl-talk-status{font-size:0.85em;color:var(--text-secondary);margin-top:10px;min-height:1.2em}";
   html += "</style>";
   html += "<script>document.documentElement.setAttribute('data-theme',localStorage.getItem('theme')||'light');</script>";
   html += "</head><body>";
@@ -95,6 +102,16 @@ String getPlayerPageHTML()
   html += "<div id='pl-status'>Press play to listen</div>";
   html += "</div>";
 
+  // Talk (M17): shown while the hotspot is in M17 mode and linked to a reflector
+  html += "<div class='pl-card' id='pl-talk-card' style='display:none'>";
+  html += "<button id='pl-talk' title='Hold to talk (or the space bar)'>&#127908; <span id='pl-talk-label'>Hold to talk</span></button>";
+  html += "<div id='pl-mic'><div id='pl-miclevel'></div></div>";
+  html += "<label class='pl-agc' title='The headset or earbuds button starts and stops talking while the player plays'>"
+          "<input type='checkbox' id='pl-talk-toggle' onchange='talkToggleMode(this.checked)'> Tap to start, tap to stop</label>";
+  html += "<div id='pl-talk-status'></div>";
+  html += "</div>";
+
+
   html += "<div class='pl-note'>&frac12; s behind &middot; AMBE+2: "
           "<a href='https://github.com/va3bpf/dmr-vocoder' target='_blank' rel='noopener'>dmr-vocoder</a> by VA3BPF "
           "(<a href='https://github.com/va3bpf/OpenDMR' target='_blank' rel='noopener'>OpenDMR</a>), with permission</div>";
@@ -114,7 +131,7 @@ var decFrom='';
 // What this firmware's voice.js must have. A copy without them is older than DEC_VERSION (GitHub's CDN may serve the
 // old file for hours after a release, and a player may have handed that over to the hotspot): then the next source
 // is tried, and a complete one replaces the hotspot's copy.
-var DEC_NEED=['_codec2_create','_imbe_decode','_dstar_decode','_ambe_decode'];
+var DEC_NEED=['_codec2_create','_codec2_encode','_imbe_decode','_dstar_decode','_ambe_decode'];
 var decOld=false, hotspotOld=false;
 function decComplete(m){ return DEC_NEED.every(function(f){ return typeof m[f]==='function'; }); }
 var C2_MODE={1:0,2:2};            // our codec number -> Codec 2 mode (0 = 3200, 2 = 1600)
@@ -361,6 +378,164 @@ function info(){
     if(!plFitted){ plFitted=true; setTimeout(plFit,50); }
   }).catch(function(){}).then(function(){ setTimeout(info,1000); });
 }
+
+// ---- Talk (M17), from fernandofatech's (PU2TQF) CE fork (83e7eb8, CE PR #56): the mic is recorded and encoded here
+// (Codec 2 3200, the same voice.js), the hotspot sends it to the
+// reflector as your own call (network only, it does not transmit on RF). POST /api/m17-talk, a few frames each time.
+var TALK_MAX_MS=180000, TALK_POST_MS=120;
+var talkOn=false, talkSess=0, talkQ=[], talkBusy=false, talkEnding=false, talkStart=0, talkTimer=0, talkTick=0;
+var mic=null, micCtx=null, micNode=null, rs=null, pcm8=[], c2Enc=0, encIn=0, encOut=0, talkLinked='';
+var talkToggle=localStorage.getItem('plTalkToggle')==='1';
+// The fixed text and the changing part in separate spans
+function talkStatus(t,x){
+  var el=document.getElementById('pl-talk-status'); el.textContent='';
+  var a=document.createElement('span'); a.textContent=t; el.appendChild(a);
+  if(x){ var b=document.createElement('span'); b.textContent=' '+x; el.appendChild(b); }
+}
+function talkToggleMode(on){ talkToggle=on; localStorage.setItem('plTalkToggle',on?'1':'0'); }
+
+// 48 / 44.1 kHz from the mic -> 8 kHz for Codec 2: windowed-sinc low pass (3.6 kHz) at each output instant
+function Resampler(fsIn){ this.r=fsIn/8000; this.pos=0; this.hist=new Float32Array(0); this.fc=3600/fsIn; }
+Resampler.prototype.push=function(x){
+  var h=this.hist, buf=new Float32Array(h.length+x.length), out=[], W=16, fc=this.fc;
+  buf.set(h); buf.set(x,h.length);
+  while(this.pos+W<buf.length){
+    var c=this.pos, s=0;
+    for(var i=Math.max(0,Math.ceil(c-W));i<=c+W;i++){
+      var d=i-c, k=d===0?2*fc:Math.sin(2*Math.PI*fc*d)/(Math.PI*d);
+      s+=buf[i]*k*(0.5+0.5*Math.cos(Math.PI*d/W));
+    }
+    out.push(s); this.pos+=this.r;
+  }
+  var keep=Math.max(0,Math.floor(this.pos)-W);
+  this.hist=buf.slice(keep); this.pos-=keep;
+  return out;
+};
+
+function encodeFrames(){                           // every 320 samples (40 ms): two Codec 2 frames = one M17 payload
+  while(pcm8.length>=320){
+    var hex='';
+    for(var f=0;f<2;f++){
+      var p=new Int16Array(dec.HEAPU8.buffer,encIn,160);
+      for(var i=0;i<160;i++){ var v=pcm8[f*160+i]; p[i]=v>1?32767:v<-1?-32768:Math.round(v*32767); }
+      dec._codec2_encode(c2Enc,encOut,encIn);
+      for(var j=0;j<8;j++) hex+=(dec.HEAPU8[encOut+j]|256).toString(16).substr(1);
+    }
+    pcm8.splice(0,320);
+    talkQ.push(hex);
+  }
+}
+
+function micOpen(){
+  if(mic) return Promise.resolve();
+  if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return Promise.reject(new Error('https'));
+  return navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    .then(function(st){
+      mic=st;
+      micCtx=new (window.AudioContext||window.webkitAudioContext)();
+      var src=micCtx.createMediaStreamSource(st);
+      micNode=micCtx.createScriptProcessor(1024,1,1);
+      rs=new Resampler(micCtx.sampleRate);
+      micNode.onaudioprocess=function(ev){
+        if(!talkOn) return;
+        var x=ev.inputBuffer.getChannelData(0), peak=0;
+        for(var i=0;i<x.length;i++){ var a=Math.abs(x[i]); if(a>peak) peak=a; }
+        document.getElementById('pl-miclevel').style.width=Math.min(100,peak*120)+'%';
+        Array.prototype.push.apply(pcm8,rs.push(x));
+        encodeFrames();
+      };
+      src.connect(micNode); micNode.connect(micCtx.destination);   // the node only runs when connected (it outputs silence)
+    });
+}
+
+function talkSend(end){
+  if(talkBusy) return;
+  if(!talkQ.length && !end) return;
+  talkBusy=true;
+  var n=Math.min(25,talkQ.length), last=end&&n===talkQ.length;
+  var body='s='+talkSess+'&d='+talkQ.splice(0,n).join('')+(last?'&e=1':'');
+  if(last) talkEnding=false;
+  fetch('/api/m17-talk',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+    .then(function(r){ return r.json().catch(function(){ return {ok:r.ok}; }); })
+    .then(function(d){
+      if(!d.ok){
+        talkStop();
+        talkStatus(d.why==='busy' ? 'Busy: a call is on air, try again when it ends' :
+                   d.why==='not linked' ? 'Not linked to an M17 reflector' :
+                   d.why==='no callsign' ? 'Set your callsign first' : d.why==='mode' ? 'The hotspot is not in M17 mode' : 'Refused by the hotspot');
+      }
+    })
+    .catch(function(){ talkStatus('No answer from the hotspot'); })
+    .then(function(){ talkBusy=false; if(talkEnding) talkSend(true); });
+}
+
+function talkStart_(){
+  if(talkOn) return;
+  if(!talkLinked){ talkStatus('Not linked to an M17 reflector'); return; }
+  var btn=document.getElementById('pl-talk');
+  talkStatus('Opening the microphone...');
+  loadDecoder().then(function(){
+    if(!dec._codec2_encode) throw new Error('old');
+    if(!c2Enc){ c2Enc=dec._codec2_create(0); encIn=dec._malloc(320); encOut=dec._malloc(8); }
+    return micOpen();
+  }).then(function(){
+    if(micCtx.state==='suspended') micCtx.resume();
+    talkSess=1+Math.floor(Math.random()*2000000000); talkQ=[]; pcm8=[]; talkEnding=false;
+    talkOn=true; talkStart=Date.now();
+    btn.classList.add('on'); document.getElementById('pl-talk-label').textContent=talkToggle?'Talking - tap to stop':'Talking - let go to stop';
+    talkTimer=setInterval(function(){
+      talkSend(false);
+      var s=Math.round((Date.now()-talkStart)/1000);
+      talkStatus('On air',s+' s → '+talkLinked);
+      if(Date.now()-talkStart>TALK_MAX_MS) talkStop();
+    },TALK_POST_MS);
+  }).catch(function(e){
+    talkStatus(e.message==='https' ? 'The browser opens the microphone only on an https page: use an https reverse proxy in front of the hotspot, or allow this address in Chrome (chrome://flags, Insecure origins treated as secure)' :
+               e.message==='old' ? 'The voice decoder on this hotspot is older and cannot encode yet' :
+               'No microphone:',String(e.message||e.name||e));
+  });
+}
+
+function talkStop(){
+  if(!talkOn) return;
+  talkOn=false; clearInterval(talkTimer);
+  encodeFrames(); talkEnding=true; talkSend(true);
+  var btn=document.getElementById('pl-talk'); btn.classList.remove('on');
+  document.getElementById('pl-talk-label').textContent=talkToggle?'Tap to talk':'Hold to talk';
+  document.getElementById('pl-miclevel').style.width='0';
+  talkStatus('Ready','· '+talkLinked);
+}
+function talkTap(){ if(talkOn) talkStop(); else talkStart_(); }
+
+(function(){
+  var b=document.getElementById('pl-talk');
+  b.addEventListener('pointerdown',function(e){ e.preventDefault(); if(talkToggle) talkTap(); else talkStart_(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){ b.addEventListener(ev,function(){ if(!talkToggle) talkStop(); }); });
+  b.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  document.addEventListener('keydown',function(e){ if(e.code==='Space' && !e.repeat && e.target.tagName!=='INPUT'){ e.preventDefault(); if(talkToggle) talkTap(); else talkStart_(); } });
+  document.addEventListener('keyup',function(e){ if(e.code==='Space' && !talkToggle){ e.preventDefault(); talkStop(); } });
+  document.getElementById('pl-talk-toggle').checked=talkToggle;
+  document.getElementById('pl-talk-label').textContent=talkToggle?'Tap to talk':'Hold to talk';
+  // Headset / earbuds button (play / pause) while the player plays: start and stop talking
+  if('mediaSession' in navigator){
+    ['play','pause','stop'].forEach(function(a){ try{ navigator.mediaSession.setActionHandler(a,function(){ talkTap(); }); }catch(e){} });
+  }
+})();
+
+// The talk card: only while the hotspot is in M17 mode and linked (other builds have no /api/m17-status: hidden)
+function talkInfo(){
+  fetch('/api/m17-status',{cache:'no-store'}).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){
+    var card=document.getElementById('pl-talk-card'), was=card.style.display;
+    talkLinked=d.linked ? (d.reflector+' '+d.reflector_module) : '';
+    card.style.display=talkLinked||talkOn ? '' : 'none';
+    if(!talkLinked && talkOn) talkStop();
+    if(talkLinked && !talkOn && !document.getElementById('pl-talk-status').textContent) talkStatus('Ready','· '+talkLinked);
+    if(was!==card.style.display) setTimeout(plFit,50);
+  }).catch(function(){ document.getElementById('pl-talk-card').style.display='none'; })
+    .then(function(){ setTimeout(talkInfo,3000); });
+}
+talkInfo();
 document.getElementById('pl-agc').checked=agcOn;
 // The window opened from the top bar: make it exactly as tall as the player (browsers allow this for a popup).
 // Measured on the player itself (the page's own height is never less than the window, so it could only grow),

@@ -26,8 +26,10 @@
  *
  * Ported from fernandofatech's (Fernando) Community Edition fork
  * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce, commits 082e0e7..c89eb91): all credit to him.
+ * The "web talk" section (the player's talk button) from his CE commit 83e7eb8 (CE PR #56), PU2TQF.
  */
 #include "src/mmdvm/mmdvm_m17.h"
+#include <esp_heap_caps.h>
 #include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/mmdvm/mmdvm_mode.h"
 
@@ -598,6 +600,162 @@ static void parrotLoop(unsigned long now) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Web talk: the player's talk button (/player). The browser records the mic, encodes Codec 2 3200 itself and
+// posts the 16 byte payloads here a few at a time (m17WebTalk(), web task); this side sends them to the
+// reflector every 40 ms as a stream of the operator's own callsign, as the radio would (only to the network:
+// the hotspot does not transmit it on RF). A local radio or a network call on air first: refused (busy).
+// ---------------------------------------------------------------------------------------------
+static const int WT_SLOTS = 50;                    // 2 s of frames
+static const int WT_PREBUFFER = 8;                 // 320 ms before the stream starts: covers the gaps between posts
+                                                   // and a Wi-Fi hiccup
+static const int WT_MAX_QUEUE = 20;                // more than 800 ms queued: the oldest go (latency stays low)
+static const unsigned long WT_GAP_MS = 1500;       // no post for this long (browser closed, Wi-Fi gone): end
+static const unsigned long WT_HOLD_MS = 600;       // a late post: hold the stream this long, then keep it alive with silence
+static const unsigned long WT_MAX_MS = 180000;     // 3 minutes, like a repeater's timeout
+// The frames: in PSRAM, made at the first press of the talk button (no internal RAM while nobody talks)
+static uint8_t (*wtBuf)[M17_PAYLOAD_LEN] = nullptr;
+static int wtHead = 0, wtCount = 0;                // guarded by wtMux (web task writes, mode task reads)
+static portMUX_TYPE wtMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool wtEndReq = false;
+static volatile unsigned long wtLastPostMs = 0;
+static volatile uint32_t wtSession = 0;
+static volatile bool wtActive = false;             // the stream is on the network
+static bool wtWaiting = false;                     // frames came, waiting for the prebuffer
+static uint16_t wtStream = 0, wtFn = 0;
+static uint8_t wtLsd[M17_LSD_LEN];
+static unsigned long wtNextMs = 0, wtStartMs = 0;
+static uint32_t wtFrames = 0, wtUnderruns = 0, wtDropped = 0;
+static unsigned long wtLastSentMs = 0;
+
+static void wtClear() {
+  portENTER_CRITICAL(&wtMux);
+  wtHead = wtCount = 0;
+  portEXIT_CRITICAL(&wtMux);
+}
+
+static bool wtPop(uint8_t out[M17_PAYLOAD_LEN]) {
+  bool got = false;
+  portENTER_CRITICAL(&wtMux);
+  if (wtCount) {
+    memcpy(out, wtBuf[(wtHead - wtCount + WT_SLOTS) % WT_SLOTS], M17_PAYLOAD_LEN);
+    wtCount--;
+    got = true;
+  }
+  portEXIT_CRITICAL(&wtMux);
+  return got;
+}
+
+static void wtEnd(const char *why) {
+  if (wtActive) {
+    uint8_t pay[M17_PAYLOAD_LEN], p[M17_NET_LEN];
+    memcpy(pay, M17_SILENCE_3200, 8);
+    memcpy(pay + 8, M17_SILENCE_3200, 8);
+    m17BuildStream(p, wtStream, wtLsd, (uint16_t)((wtFn & 0x7FFF) | M17_FN_LAST), pay);
+    sendPacket(p, sizeof(p));
+    unsigned long dur = millis() - wtStartMs;
+    callerEnd(dur);
+    addLogMessage(String("[M17] Web talk ended: ") + myCall + " (" + String(wtFrames) + " frames, " +
+                  String(dur / 100 / 10.0f, 1) + " s, " + String(wtUnderruns) + " gaps, " + why + ")");
+  }
+  wtActive = wtWaiting = false;
+  wtEndReq = false;
+  wtSession = 0;
+  wtClear();
+}
+
+int m17WebTalk(uint32_t session, const uint8_t *payloads, int n, bool end) {
+  if (!m17Linked()) return WT_NOT_LINKED;
+  if (!myCall[0]) return WT_NO_CALLSIGN;
+  if (!wtActive && !wtWaiting && (rfActive || netActive || parrotLeft || parrotWaiting)) return WT_BUSY;
+  if (wtSession && session != wtSession && millis() - wtLastPostMs < WT_GAP_MS) return WT_BUSY;   // another browser
+  if (!wtBuf) {
+    void *m = heap_caps_calloc(WT_SLOTS, M17_PAYLOAD_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!m) m = calloc(WT_SLOTS, M17_PAYLOAD_LEN);   // no PSRAM: 800 bytes internal
+    if (!m) return WT_BUSY;
+    wtBuf = (uint8_t (*)[M17_PAYLOAD_LEN])m;
+  }
+  if (wtSession != session) {                      // a new press of the button
+    wtClear();
+    wtSession = session;
+    wtEndReq = false;
+  }
+  wtLastPostMs = millis();
+  portENTER_CRITICAL(&wtMux);
+  for (int i = 0; i < n; i++) {
+    memcpy(wtBuf[wtHead], payloads + i * M17_PAYLOAD_LEN, M17_PAYLOAD_LEN);
+    wtHead = (wtHead + 1) % WT_SLOTS;
+    if (wtCount < WT_SLOTS) wtCount++;
+  }
+  while (wtCount > WT_MAX_QUEUE) { wtCount--; wtDropped++; }
+  portEXIT_CRITICAL(&wtMux);
+  if (n && !wtActive) wtWaiting = true;
+  if (end) wtEndReq = true;
+  return WT_OK;
+}
+
+bool m17WebTalking() { return wtActive || wtWaiting; }
+
+static void wtLoop(unsigned long now) {
+  if (!wtActive && !wtWaiting) return;
+  if (rfActive || netActive) { wtEnd(rfActive ? "the radio took over" : "a network call came in"); return; }
+  if (!m17Linked()) { wtEnd("not linked"); return; }
+  if (!wtActive) {
+    int queued;
+    portENTER_CRITICAL(&wtMux);
+    queued = wtCount;
+    portEXIT_CRITICAL(&wtMux);
+    if (queued < WT_PREBUFFER && !wtEndReq && now - wtLastPostMs < WT_GAP_MS) return;
+    if (!queued) { wtEnd("nothing to send"); return; }
+    uint8_t dst[6], src[6], lsf[M17_LSF_LEN];
+    if (!m17EncodeCallsign(m17LinkedName().c_str(), dst) || !m17EncodeCallsign(myCall, src)) { wtEnd("callsign"); return; }
+    m17LsfBuild(lsf, dst, src, M17_TYPE_VOICE, nullptr);
+    memcpy(wtLsd, lsf, M17_LSD_LEN);
+    wtStream = (uint16_t)(esp_random() | 1);
+    wtFn = 0;
+    wtFrames = wtUnderruns = 0;
+    wtActive = true;
+    wtWaiting = false;
+    m17Stats.webCalls++;
+    callerAdd(myCall, m17LinkedName().c_str(), true);
+    // Once, before the first frame: drawing the call on the TFT holds this task for ~0.4 s (measured), which in
+    // the middle of the stream became a gap on the reflector. The queue fills meanwhile.
+    showCall(myCall, destForDisplay(), false, true);
+    addLogMessage(String("[M17] Web talk: ") + myCall + " → " + m17LinkedName() + " (from the browser)");
+    now = millis();
+    wtStartMs = wtNextMs = wtLastSentMs = now;
+  }
+  if ((long)(now - wtNextMs) < 0) return;
+  if (now - wtNextMs > 200) wtNextMs = now;        // the task was held up: no burst to catch up
+  uint8_t pay[M17_PAYLOAD_LEN];
+  if (!wtPop(pay)) {
+    if (wtEndReq) { wtEnd("released"); return; }
+    if (now - wtLastPostMs > WT_GAP_MS) { wtEnd("the browser went quiet"); return; }
+    // A late post: wait for it instead of putting silence in the middle of a word (that only pushed the rest
+    // later and later); receivers keep a call for more than a second without frames. After WT_HOLD_MS, a
+    // silence frame keeps the stream alive.
+    if (now - wtLastSentMs < WT_HOLD_MS) { wtNextMs = now + 5; return; }
+    memcpy(pay, M17_SILENCE_3200, 8);
+    memcpy(pay + 8, M17_SILENCE_3200, 8);
+    wtUnderruns++;
+  }
+  if (now - wtStartMs > WT_MAX_MS) { wtEnd("3 minute limit"); return; }
+  uint8_t p[M17_NET_LEN];
+  m17BuildStream(p, wtStream, wtLsd, wtFn, pay);
+  wtFn = (wtFn + 1) & 0x7FFF;
+  sendPacket(p, sizeof(p));
+  wtFrames++;
+  wtLastSentMs = now;
+  dmrLastNetTxMs = now;
+  int queued;
+  portENTER_CRITICAL(&wtMux);
+  queued = wtCount;
+  portEXIT_CRITICAL(&wtMux);
+  // After a hold the backlog goes out at twice the pace until the queue is back to its cushion, so the delay
+  // does not grow with every Wi-Fi hiccup
+  wtNextMs += queued > WT_PREBUFFER + 4 ? M17_FRAME_MS / 2 : M17_FRAME_MS;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Core hooks
 // ---------------------------------------------------------------------------------------------
 static bool m17Implemented() { return true; }
@@ -616,6 +774,7 @@ static void m17Start() {
 }
 
 static void m17Stop() {
+  wtEnd("mode change");
   rfEnd("mode change");
   netEnd("mode change", false);
   parrotLeft = 0;
@@ -730,6 +889,7 @@ static void m17Loop(unsigned long now) {
   if (netActive && now - netLastMs > 1500) netEnd("timeout", true);
   linkLoop(now);
   parrotLoop(now);
+  wtLoop(now);
   if (!udpOpen) return;
   for (int guard = 0; guard < 16; guard++) {
     int size = udp.parsePacket();
@@ -790,6 +950,7 @@ String m17StatusJson() {
              ",\"state\":\"" + m17LinkStateName(linkState) + "\",\"linked\":" + (m17Linked() ? "true" : "false") +
              ",\"name\":\"" + jsonEsc(myName) + "\",\"suffix\":\"" + sfx + "\",\"rf\":" + (rfActive ? "true" : "false") +
              ",\"net\":" + (netActive ? "true" : "false") + ",\"parrot\":" + (parrotLeft || parrotWaiting ? "true" : "false") +
+             ",\"web_talk\":" + (m17WebTalking() ? "true" : "false") + ",\"web_calls\":" + String(m17Stats.webCalls) +
              ",\"pkt_in\":" + String(m17Stats.pktIn) + ",\"pkt_out\":" + String(m17Stats.pktOut) +
              ",\"pings\":" + String(m17Stats.pings) + ",\"lsf_rf\":" + String(m17Stats.lsfRf) +
              ",\"lsf_bad\":" + String(m17Stats.lsfBad) + ",\"late_entry\":" + String(m17Stats.lateEntry) +

@@ -6,7 +6,7 @@
 # tools/voice-wasm/dist/voice.js
 #
 #   - Codec 2 (M17): (c) David Rowe and contributors, LGPL-2.1 - https://github.com/drowe67/codec2
-#     Only the speech codec is built (no FreeDV modems).
+#     Only the speech codec is built (no FreeDV modems). The encoder is exported too: the talk button (M17).
 #   - IMBE (P25) and the 2400 bit/s MBE codec (D-Star): RadioFoundry core/mbe + core/fec/golay.c,
 #     (c) The RadioFoundry Authors, MIT, with parts from mbelib (ISC) - https://github.com/radiofoundry/radiofoundry
 #   - AMBE+2 (DMR): VA3BPF's dmr-vocoder c/ambe (decoder only), (c) Junqiang Shi VA3BPF / BG8AM, BSD with a
@@ -71,7 +71,7 @@ for f in ambe_glue ambe_dec ambe_frame ambe_parms ambe_tables; do mv "$f.o" "$WO
 emcc -O3 "$WORK"/o/*.o \
   -sMODULARIZE=1 -sEXPORT_NAME=VoiceModule -sSINGLE_FILE=1 -sENVIRONMENT=web \
   -sALLOW_MEMORY_GROWTH=0 -sINITIAL_MEMORY=4194304 -sFILESYSTEM=0 \
-  -sEXPORTED_FUNCTIONS='["_codec2_create","_codec2_destroy","_codec2_decode","_codec2_samples_per_frame","_codec2_bytes_per_frame","_malloc","_free","_imbe_reset","_imbe_in","_imbe_out","_imbe_samples","_imbe_decode","_dstar_reset","_dstar_in","_dstar_out","_dstar_decode","_ambe_reset","_ambe_in","_ambe_out","_ambe_decode"]' \
+  -sEXPORTED_FUNCTIONS='["_codec2_create","_codec2_destroy","_codec2_decode","_codec2_encode","_codec2_samples_per_frame","_codec2_bytes_per_frame","_malloc","_free","_imbe_reset","_imbe_in","_imbe_out","_imbe_samples","_imbe_decode","_dstar_reset","_dstar_in","_dstar_out","_dstar_decode","_ambe_reset","_ambe_in","_ambe_out","_ambe_decode"]' \
   -sEXPORTED_RUNTIME_METHODS='["HEAPU8","HEAP16"]' \
   -o "$HERE/dist/voice.js"
 

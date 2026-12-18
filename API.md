@@ -117,6 +117,13 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 
 ## DMR & Radio
 
+### POST `/api/m17-talk`
+The web player's talk button (M17 mode, linked to a reflector): `s=<session>&d=<hex>[&e=1]`. `d` holds 1-25 Codec 2
+3200 payloads of 16 bytes (32 hex characters, 40 ms each) encoded in the browser; `s` is one id per press of the
+button, `e=1` when it is let go. The hotspot sends them to the reflector as the operator's own call (network only).
+Answers `{"ok":true}`, or 409 `{"ok":false,"why":"mode|not linked|busy|no callsign"}`, 400 for bad data.
+`/api/m17-status` also has `web_talk` (a talk stream is on) and `web_calls` (count).
+
 ### GET `/api/dmr-activity`
 - **Description:** Returns current DMR call and last 15 calls.
 - **Response:** JSON array.

@@ -32,7 +32,7 @@
 
 // The decoder that belongs to this firmware. Raise it when tools/voice-wasm/dist/ is rebuilt: every
 // hotspot then fetches the new file the next time someone opens the player.
-#define PLAYER_DECODER_VERSION "voice-3"
+#define PLAYER_DECODER_VERSION "voice-4"
 
 bool     playerDecoderReady();          // the right version is in LittleFS
 void     playerDecoderRequest();        // the player asked: download when missing or outdated
