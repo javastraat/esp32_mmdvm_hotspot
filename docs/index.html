@@ -197,9 +197,12 @@
       <ol>
         <li>You picked an OLED build in step 1 (ETH-Elite or an ESP32-S3 devkit), not a TFT one.</li>
         <li><strong>Settings &rarr; Hardware Settings &rarr; OLED Settings</strong>: <em>OLED Enabled</em> is ticked, and the
-            screen type matches your screen. A 1.3" screen is usually an SH1106; the wrong type gives noise or a shifted picture.</li>
-        <li>The I2C address (<code>0x3C</code>, some screens <code>0x3D</code>) and the SDA/SCL pins match how the screen is
-            connected. On the ETH-Elite the defaults are right.</li>
+            screen type matches your screen. 0.96" screens are almost always <strong>Type 3</strong> (SSD1306), 1.3" screens
+            <strong>Type 6</strong> (SH1106). The wrong type gives a blank screen or a shifted picture: pick the other one and
+            Save (the hotspot restarts).</li>
+        <li>Under <strong>Advanced Pin Configuration</strong> in that card: the I2C address (<code>0x3C</code>, some screens
+            <code>0x3D</code>) and the SDA/SCL pins match how the screen is connected; <em>OLED Width</em> and <em>Height</em> stay
+            128 &times; 64. On the ETH-Elite the defaults are right.</li>
       </ol>
       Not supported: 128&times;32 (0.91") and SPI screens.</li>
     <li class="board-s3oled"><strong>Modem not detected:</strong> check the wiring (RX/TX crossed between ESP32 and modem board, BOOT0/RESET connected too — not just the UART, shared GND, modem on its own 5V) and that the board preset is selected under Modem Settings.</li>
