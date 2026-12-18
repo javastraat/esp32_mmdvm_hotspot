@@ -192,7 +192,16 @@
     <li><strong>No serial port in the list:</strong> try another (data) cable and repeat step 3, holding BOOT while plugging in.</li>
     <li><strong>Connection fails:</strong> unplug, hold BOOT while plugging in again, then retry.</li>
     <li class="board-tft"><strong>Screen stays black:</strong> on the LilyGO, did you select the board preset and save (step 4, point 3)? On the commercial board this should work out of the box.</li>
-    <li class="board-eth"><strong>OLED stays dark:</strong> make sure you picked the ETH-Elite above, not the TFT version.</li>
+    <li class="board-oled"><strong>OLED stays dark (or shows noise):</strong> any MMDVM board with an OLED on its header works,
+        if the screen is a supported 128&times;64 I2C type. Check:
+      <ol>
+        <li>You picked an OLED build in step 1 (ETH-Elite or an ESP32-S3 devkit), not a TFT one.</li>
+        <li><strong>Settings &rarr; Hardware Settings &rarr; OLED Settings</strong>: <em>OLED Enabled</em> is ticked, and the
+            screen type matches your screen. A 1.3" screen is usually an SH1106; the wrong type gives noise or a shifted picture.</li>
+        <li>The I2C address (<code>0x3C</code>, some screens <code>0x3D</code>) and the SDA/SCL pins match how the screen is
+            connected. On the ETH-Elite the defaults are right.</li>
+      </ol>
+      Not supported: 128&times;32 (0.91") and SPI screens.</li>
     <li class="board-s3oled"><strong>Modem not detected:</strong> check the wiring (RX/TX crossed between ESP32 and modem board, BOOT0/RESET connected too — not just the UART, shared GND, modem on its own 5V) and that the board preset is selected under Modem Settings.</li>
     <li class="board-tft19"><strong>Want the original firmware back?</strong> A full dump of the seller's factory firmware, shared by a fellow radio amateur, is
       <a href="https://github.com/fernandofatech/esp32-mmdvm-tft-firmware-fabrica/releases">here</a> (not made or supported by us). Flash it with the
@@ -236,6 +245,7 @@
     document.querySelectorAll('.board-tdisplay').forEach(function (e) { e.hidden = (v !== 'tdisplay'); });
     document.querySelectorAll('.board-eth').forEach(function (e) { e.hidden = (v !== 'eth'); });
     document.querySelectorAll('.board-s3oled').forEach(function (e) { e.hidden = (S3OLED_VALUES.indexOf(v) === -1); });
+    document.querySelectorAll('.board-oled').forEach(function (e) { e.hidden = (v !== 'eth' && S3OLED_VALUES.indexOf(v) === -1); });
     document.getElementById('installer').setAttribute('manifest', BOARD_MANIFEST[v]);
   }
   pickBoard(document.getElementById('board').value);
