@@ -523,6 +523,7 @@ const char *ysf2dmrNotice() { return notice; }
 String ysf2dmrStatusJson() {
   const Ysf2DmrStats &s = ysf2dmrStats;
   String j = "{\"tg\":" + String(ysf2dmrTg) + ",\"dmr_id\":" + String(userDmrId) +
+             ",\"active\":" + (active() ? "true" : "false") +
              ",\"network\":" + (dmrLoggedIn && dmrState == DMR_STATE::CONNECTED ? "true" : "false") +
              ",\"rf\":" + (rfActive ? "true" : "false") + ",\"net\":" + (netActive ? "true" : "false") +
              ",\"notice\":\"" + String(notice) + "\"" +
