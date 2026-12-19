@@ -4,6 +4,24 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-19
+
+- **Two new cross modes: C4FM > NXDN and NXDN > YSF** (menu Cross Modes), both ways, without a vocoder: C4FM DN and
+  NXDN carry the same AMBE+2 voice, the hotspot only re-packs it. ⚠️ Not yet tested on the air.
+  - **C4FM > NXDN** (like G4KLX's YSF2NXDN): a Yaesu in DN on an NXDN reflector (the NXDN page's), with your NXDN ID
+    (the same setting as DMR > NXDN). Reflector calls come back to the Yaesu with the caller's callsign. A radio in
+    VW / V/D mode 1 is shown but not sent ("set the radio to DN"). The modem runs YSF with the YSF page's settings.
+  - **NXDN > YSF**: an NXDN radio on a YSF reflector or FCS room (the YSF page's), with your callsign (radioid.net
+    lookup of the radio's NXDN ID, the hotspot's callsign until it is known). The reflector comes back on the NXDN
+    group the radio called last (TG 1 until then); a YSF caller shows on the radio as 65519 (or their DMR ID when it
+    fits in 16 bits). Only DN callers can be heard; VW / FR are counted and named on the page.
+  - New streams `Ysf2NxdnUp` / `Nxdn2YsfDown` on fernandofatech's AMBE+2 FIFO (no DMR step in between). Host test
+    with the 65 test overs: bit exact both ways (28730 / 28716 speech frames), late entry finds the caller.
+  - Everything in the mode core task: the network side is the NXDN or YSF mode's own, as for DMR > NXDN / DMR > YSF.
+    The buffers go in PSRAM at the first start. Pages `/mode-ysf2nxdn`, `/mode-nxdn2ysf`, mode bar, dashboard,
+    TFT mode list, web player.
+  - The Cross Modes menu is now grouped by the radio: C4FM, NXDN, DMR.
+
 ## 2026-12-18
 
 - **Listen in VLC: `tools/hotspot-listen`**: a small Node.js script (Node 18+, nothing to install) that does what

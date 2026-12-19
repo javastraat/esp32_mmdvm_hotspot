@@ -310,7 +310,8 @@ void registerAdminRoutes()
     json += "{\"id\":\"dstar\",\"label\":\"D-STAR\",\"enabled\":" + String(modeDstarEnabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_DSTAR) ? "true" : "false") + "},";
     // C4FM > DMR runs the modem in YSF (modeYsfEnabled) but has its own row
-    bool xOn = mmdvmActiveMode == MMDVM_MODE_YSF2DMR, ysfOn = modeYsfEnabled && !xOn;
+    bool xOn = mmdvmActiveMode == MMDVM_MODE_YSF2DMR, ynOn = mmdvmActiveMode == MMDVM_MODE_YSF2NXDN;   // C4FM > NXDN too
+    bool ysfOn = modeYsfEnabled && !xOn && !ynOn;
     bool dOn = mmdvmActiveMode == MMDVM_MODE_DMR2YSF;   // DMR > YSF runs the modem in DMR (modeDmrEnabled)
     json += "{\"id\":\"ysf\",\"label\":\"YSF / C4FM\",\"enabled\":" + String(ysfOn ? "true" : "false") + ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (ysfOn ? noModem : "") + "},";
     json += "{\"id\":\"ysf2dmr\",\"label\":\"C4FM &gt; DMR\",\"enabled\":" + String(xOn ? "true" : "false") +
@@ -320,14 +321,18 @@ void registerAdminRoutes()
     bool dnOn = mmdvmActiveMode == MMDVM_MODE_DMR2NXDN;   // DMR > NXDN runs the modem in DMR (modeDmrEnabled)
     json += "{\"id\":\"dmr2nxdn\",\"label\":\"DMR &gt; NXDN\",\"enabled\":" + String(dnOn ? "true" : "false") +
             ",\"connected\":" + String(nxdnLink.linked() ? "true" : "false") + (dnOn ? noModem : "") + "},";
+    json += "{\"id\":\"ysf2nxdn\",\"label\":\"C4FM &gt; NXDN\",\"enabled\":" + String(ynOn ? "true" : "false") +
+            ",\"connected\":" + String(nxdnLink.linked() ? "true" : "false") + (ynOn ? noModem : "") + "},";
     json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
     // NXDN > DMR runs the modem in NXDN (modeNxdnEnabled) but has its own row
-    bool nOn = mmdvmActiveMode == MMDVM_MODE_NXDN2DMR;
-    json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled && !nOn ? "true" : "false") +
+    bool nOn = mmdvmActiveMode == MMDVM_MODE_NXDN2DMR, nyOn = mmdvmActiveMode == MMDVM_MODE_NXDN2YSF;   // NXDN > YSF too
+    json += "{\"id\":\"nxdn\",\"label\":\"NXDN\",\"enabled\":" + String(modeNxdnEnabled && !nOn && !nyOn ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_NXDN) ? "true" : "false") + "},";
     json += "{\"id\":\"nxdn2dmr\",\"label\":\"NXDN &gt; DMR\",\"enabled\":" + String(nOn ? "true" : "false") +
             ",\"connected\":" + String(dmrLoggedIn && nxdn2dmrTg ? "true" : "false") + (nOn ? noModem : "") + "},";
+    json += "{\"id\":\"nxdn2ysf\",\"label\":\"NXDN &gt; YSF\",\"enabled\":" + String(nyOn ? "true" : "false") +
+            ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (nyOn ? noModem : "") + "},";
     json += "{\"id\":\"m17\",\"label\":\"M17\",\"enabled\":" + String(modeM17Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_M17) ? "true" : "false") + "},";
     json += "{\"id\":\"pocsag\",\"label\":\"POCSAG\",\"enabled\":" + String(modePocsagEnabled ? "true" : "false") + (modePocsagEnabled ? noModem : "") + "}";

@@ -1810,7 +1810,7 @@ static int modeChoiceCount = 0;
 // selectable) so people know more is on the way, instead of just disappearing from the list.
 static const uint8_t MODE_ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_DSTAR, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_M17,
                                      MMDVM_MODE_YSF2DMR, MMDVM_MODE_DMR2YSF, MMDVM_MODE_NXDN2DMR,
-                                     MMDVM_MODE_DMR2NXDN};
+                                     MMDVM_MODE_DMR2NXDN, MMDVM_MODE_YSF2NXDN, MMDVM_MODE_NXDN2YSF};
 
 static void modeBuild() {
   modeChoiceCount = 0;
@@ -1825,7 +1825,8 @@ static bool modeActiveConnected() {
   if (mmdvmActiveMode == MMDVM_MODE_YSF) return ysfLinked();
   if (mmdvmActiveMode == MMDVM_MODE_YSF2DMR || mmdvmActiveMode == MMDVM_MODE_NXDN2DMR) return dmrLoggedIn;
   if (mmdvmActiveMode == MMDVM_MODE_DMR2YSF) return ysfLinked();
-  if (mmdvmActiveMode == MMDVM_MODE_DMR2NXDN) return nxdnLink.linked();
+  if (mmdvmActiveMode == MMDVM_MODE_DMR2NXDN || mmdvmActiveMode == MMDVM_MODE_YSF2NXDN) return nxdnLink.linked();
+  if (mmdvmActiveMode == MMDVM_MODE_NXDN2YSF) return ysfLinked();
   return true;
 }
 

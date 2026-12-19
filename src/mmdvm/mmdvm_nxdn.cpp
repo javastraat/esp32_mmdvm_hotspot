@@ -64,7 +64,7 @@ String nxdnCallName(uint32_t id) {
 
 static void showCall(uint16_t src, uint16_t dst, bool fromNet, bool fresh) {
   if (fresh) {
-    setModeCallRoute(radioOut ? MMDVM_MODE_DMR2NXDN : MMDVM_MODE_NXDN, String("TG ") + String(dst), fromNet);
+    setModeCallRoute(radioOut ? mmdvmActiveMode : MMDVM_MODE_NXDN, String("TG ") + String(dst), fromNet);   // a bridge: its mode
     nxdnNameRequest(src);                         // radioid.net, from the web server task
   }
   String call, name, city, country;

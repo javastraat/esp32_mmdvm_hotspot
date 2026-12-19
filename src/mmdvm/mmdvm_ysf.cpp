@@ -339,7 +339,7 @@ void ysfSetRadioOut(YsfRadioOut out) { radioOut = out; }
 // Show the call on the TFT / web / OLED (refreshes the display timeout; the name comes when known)
 static void showCall(const char *src, bool fromNet, bool fresh) {
   String dest = ysfSettings.reflName[0] ? String(ysfSettings.reflName) : String("YSF");
-  if (fresh) setModeCallRoute(radioOut ? MMDVM_MODE_DMR2YSF : MMDVM_MODE_YSF, dest, fromNet);
+  if (fresh) setModeCallRoute(radioOut ? mmdvmActiveMode : MMDVM_MODE_YSF, dest, fromNet);   // a bridge: its mode
   String name, city, country;
   ysfNameLookup(src, name, city, country);
   setDmrTxUserInfo(src, src, name, city, "", country);

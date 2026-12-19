@@ -65,7 +65,9 @@ void nxdn2dmrControl(uint8_t net[NXDN2DMR_NET], uint8_t type, uint16_t src, uint
   memcpy(net + 19, raw, 12);
 }
 
-bool Nxdn2DmrUp::putNet(const uint8_t net[NXDN2DMR_NET]) {
+bool Nxdn2DmrUp::putNet(const uint8_t net[NXDN2DMR_NET]) { return nxdnNetToFifo(net, fifo); }
+
+bool nxdnNetToFifo(const uint8_t net[NXDN2DMR_NET], AmbeFifo &fifo) {
   if (nxdnLichUsc(net[0]) != NXDN_USC_SACCH_SS) return false;   // header, trailer, data, idle
   uint8_t option = nxdnLichOption(net[0]);
   bool first = option == NXDN_STEAL_NONE || option == NXDN_STEAL_FACCH1_2;
@@ -102,4 +104,16 @@ bool Dmr2NxdnDown::nextRecord(uint8_t net[NXDN2DMR_NET], bool flush) {
     nxdnNetPutAmbe(net + (k < 2 ? 5 : 19), k & 1, f);
   }
   return true;
+}
+
+int Ysf2NxdnUp::putFrame(const uint8_t frame[120]) {   // as Ysf2DmrUp::putFrame (fernandofatech's)
+  uint8_t vch[YSF_DN_VOICE_PER_FRAME][YSF_VCH_BYTES];
+  ysfDnGetVoice(frame, vch);
+  int votes = 0;
+  for (int j = 0; j < YSF_DN_VOICE_PER_FRAME; j++) {
+    Ambe49 f;
+    votes += ysfVchDecode(vch[j], f);
+    fifo.push(f);                                   // full = 0.6 s behind: the frame is lost
+  }
+  return votes;
 }

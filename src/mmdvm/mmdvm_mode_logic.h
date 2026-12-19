@@ -24,12 +24,14 @@
 // network). 6 is POCSAG's state in the modem, which is never a voice mode here. DMR2YSF (8): a DMR radio
 // on a YSF reflector (modem in DMR, YSF network); 8 is no modem mode at all. NXDN2DMR (9): an NXDN radio
 // on a DMR talkgroup (modem in NXDN, DMR network); 9 is no modem mode either. DMR2NXDN (10): a DMR radio
-// on an NXDN reflector (modem in DMR, NXDN network).
+// on an NXDN reflector (modem in DMR, NXDN network). YSF2NXDN (11): a C4FM radio in DN on an NXDN reflector
+// (modem in YSF, NXDN network). NXDN2YSF (12): an NXDN radio on a YSF reflector (modem in NXDN, YSF network).
 enum : uint8_t {
   MMDVM_MODE_NONE = 0, MMDVM_MODE_DSTAR = 1, MMDVM_MODE_DMR = 2, MMDVM_MODE_YSF = 3,
   MMDVM_MODE_P25 = 4, MMDVM_MODE_NXDN = 5, MMDVM_MODE_YSF2DMR = 6, MMDVM_MODE_M17 = 7,
   MMDVM_MODE_DMR2YSF = 8, MMDVM_MODE_NXDN2DMR = 9, MMDVM_MODE_DMR2NXDN = 10,
-  MMDVM_MODE_COUNT = 11
+  MMDVM_MODE_YSF2NXDN = 11, MMDVM_MODE_NXDN2YSF = 12,
+  MMDVM_MODE_COUNT = 13
 };
 
 // The mode the modem itself runs for a (cross) mode: SET_CONFIG enable bit and SET_MODE
@@ -38,6 +40,8 @@ inline uint8_t mmdvmModemMode(uint8_t mode) {
          : mode == MMDVM_MODE_DMR2YSF  ? MMDVM_MODE_DMR
          : mode == MMDVM_MODE_DMR2NXDN ? MMDVM_MODE_DMR
          : mode == MMDVM_MODE_NXDN2DMR ? MMDVM_MODE_NXDN
+         : mode == MMDVM_MODE_YSF2NXDN ? MMDVM_MODE_YSF
+         : mode == MMDVM_MODE_NXDN2YSF ? MMDVM_MODE_NXDN
                                        : mode;
 }
 
@@ -56,6 +60,8 @@ inline uint16_t mmdvmModeBit(uint8_t mode) {
     case MMDVM_MODE_DMR2YSF: return 0x200;
     case MMDVM_MODE_NXDN2DMR: return 0x400;
     case MMDVM_MODE_DMR2NXDN: return 0x800;
+    case MMDVM_MODE_YSF2NXDN: return 0x1000;
+    case MMDVM_MODE_NXDN2YSF: return 0x2000;
     default:               return 0x00;
   }
 }
@@ -69,13 +75,13 @@ inline uint8_t mmdvmStatusModeBit(uint8_t modemMode) {
 
 inline const char *mmdvmModeName(uint8_t mode) {    // shown to the user
   static const char *const N[] = {"OFF", "D-STAR", "DMR", "YSF", "P25", "NXDN", "C4FM > DMR", "M17", "DMR > YSF",
-                                     "NXDN > DMR", "DMR > NXDN"};
+                                     "NXDN > DMR", "DMR > NXDN", "C4FM > NXDN", "NXDN > YSF"};
   return mode < MMDVM_MODE_COUNT ? N[mode] : "?";
 }
 
 inline const char *mmdvmModeKey(uint8_t mode) {     // web and JSON
   static const char *const K[] = {"off", "dstar", "dmr", "ysf", "p25", "nxdn", "ysf2dmr", "m17", "dmr2ysf", "nxdn2dmr",
-                                  "dmr2nxdn"};
+                                  "dmr2nxdn", "ysf2nxdn", "nxdn2ysf"};
   return mode < MMDVM_MODE_COUNT ? K[mode] : "?";
 }
 
@@ -95,6 +101,8 @@ inline uint8_t mmdvmModeFromName(const char *s) {
   if (!strcmp(k, "dmr2ysf") || !strcmp(k, "dmrysf") || !strcmp(k, "dmr2c4fm")) return MMDVM_MODE_DMR2YSF;
   if (!strcmp(k, "nxdn2dmr") || !strcmp(k, "nxdndmr")) return MMDVM_MODE_NXDN2DMR;
   if (!strcmp(k, "dmr2nxdn") || !strcmp(k, "dmrnxdn")) return MMDVM_MODE_DMR2NXDN;
+  if (!strcmp(k, "ysf2nxdn") || !strcmp(k, "c4fmnxdn") || !strcmp(k, "c4fm2nxdn")) return MMDVM_MODE_YSF2NXDN;
+  if (!strcmp(k, "nxdn2ysf") || !strcmp(k, "nxdnysf") || !strcmp(k, "nxdn2c4fm")) return MMDVM_MODE_NXDN2YSF;
   if (!strcmp(k, "m17")) return MMDVM_MODE_M17;
   return MMDVM_MODE_NONE;
 }

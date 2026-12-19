@@ -26,7 +26,9 @@ Files:
 | `mmdvm_dmr2ysf.h/.cpp` | Cross mode DMR > YSF: the modem runs DMR (the DMR task, with this bridge as its network), the network is the YSF mode's reflector link |
 | `mmdvm_nxdn2dmr.h/.cpp` | Cross mode NXDN > DMR: the modem runs NXDN, the network is the DMR task's login (built like C4FM > DMR) |
 | `mmdvm_dmr2nxdn.h/.cpp` | Cross mode DMR > NXDN: the modem runs DMR (the DMR task, with this bridge as its network), the network is the NXDN mode's reflector link |
-| `nxdn2dmr_codec.h/.cpp` | Pure NXDN network records <-> DMR bursts, on top of fernandofatech's `ysf2dmr_codec` streams |
+| `mmdvm_ysf2nxdn.h/.cpp` | Cross mode C4FM > NXDN: the modem runs YSF, the network is the NXDN mode's reflector link (as DMR > NXDN) |
+| `mmdvm_nxdn2ysf.h/.cpp` | Cross mode NXDN > YSF: the modem runs NXDN, the network is the YSF mode's reflector link (as DMR > YSF) |
+| `nxdn2dmr_codec.h/.cpp` | Pure NXDN network records <-> DMR bursts, and YSF DN <-> NXDN (`Ysf2NxdnUp`, `Nxdn2YsfDown`), on top of fernandofatech's `ysf2dmr_codec` streams |
 | `ysf2dmr_codec.h/.cpp` | Pure AMBE+2 re-packing between YSF V/D mode 2 and DMR bursts, and the two streams of the cross mode (fernandofatech) |
 
 ## Mode ids
@@ -44,6 +46,9 @@ legacy `modeYsfEnabled` flag use that. Its bit in the masks of implemented modes
 NXDN (`modeNxdnEnabled`), the network is the DMR login as for C4FM > DMR, bit `0x400`.
 `MMDVM_MODE_DMR2NXDN 10` (key `dmr2nxdn`, name "DMR > NXDN"): the modem runs DMR (`modeDmrEnabled`), the
 network is the NXDN mode's reflector link, as for DMR > YSF, bit `0x800`.
+`MMDVM_MODE_YSF2NXDN 11` (key `ysf2nxdn`, name "C4FM > NXDN"): the modem runs YSF (`modeYsfEnabled`), the
+network is the NXDN mode's reflector link, bit `0x1000`. `MMDVM_MODE_NXDN2YSF 12` (key `nxdn2ysf`, name
+"NXDN > YSF"): the modem runs NXDN (`modeNxdnEnabled`), the network is the YSF mode's reflector link, bit `0x2000`.
 
 ## Who owns what
 
@@ -262,3 +267,24 @@ CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up
   NXDN ID (`nxdnCallName` -> `ysfDmrIdLookup`), else the hotspot's.
 * Buffers and queues in PSRAM, made at the first start (no internal RAM while the mode is off).
 * Host check: the same streams and test overs as NXDN > DMR.
+
+## C4FM > NXDN and NXDN > YSF notes (cross modes)
+
+* No DMR at all: the modem belongs to the **core** (YSF for C4FM > NXDN, NXDN for NXDN > YSF) and the network
+  side is another mode's, run by the same core loop: the NXDN mode's (`nxdnNetStart/Stop/Loop`,
+  `nxdnRadioStart/Record/End`, `nxdnSetRadioOut`) as for DMR > NXDN, or the YSF mode's (`ysfNetStart/Stop/Loop`,
+  `ysfRadioFrame`, `ysfSetRadioOut`) as for DMR > YSF. Everything runs in the core task: no queues, no locks.
+* With a bridge set (`radioOut`), the NXDN and YSF modes show their reflector calls under the active mode
+  (`setModeCallRoute(mmdvmActiveMode, ...)`), leave `dmrRfRxActive` and the web player tap to the bridge.
+* Voice: `Ysf2NxdnUp` (YSF DN frames -> NXDN records with the VCALL in the SACCH) and `Nxdn2YsfDown` (NXDN
+  records -> the 5 VCH of each V/D mode 2 frame), on the same AMBE+2 FIFO as the DMR streams: no DMR step.
+* C4FM > NXDN: radio -> reflector from the user's NXDN ID (the setting of DMR > NXDN, `xmode/dn_id`) to the
+  linked TG; reflector -> radio as YSF header, V/D mode 2 FN 0-6 and terminator with the caller's callsign
+  (`nxdnCallName`, else the NXDN ID). A radio in VW / V/D mode 1 is shown but not sent ("set the radio to DN").
+* NXDN > YSF: radio -> reflector with the callsign of the radio's NXDN ID (radioid.net, else the hotspot's);
+  reflector -> radio to the NXDN group the radio called last (`xmode/ny_rtg`, default 1), source ID = the
+  YSF caller's DMR ID when it fits in 16 bits, else 65519. Only DN callers; VW / FR are counted and named.
+* Buffers in PSRAM, made at the first start (no internal RAM while the modes are off).
+* Host check: the 65 test overs (`test-audio/ysf-dn` and `test-audio/nxdn`, the same AMBE frames), YSF DN ->
+  NXDN and NXDN -> YSF DN bit exact (28730 / 28716 AMBE frames), the records pass `NxdnNetCall`, the YSF
+  frames have FN 0-6 in order, and a late-entry `NxdnNetCall` finds the VCALL from the SACCH.

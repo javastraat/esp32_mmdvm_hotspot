@@ -298,7 +298,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR, DMR > YSF, NXDN > DMR and DMR > NXDN (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
+- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR, C4FM > NXDN, NXDN > DMR, NXDN > YSF, DMR > YSF and DMR > NXDN (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
 - **DMR:** both time slots, one call at a time (the first slot with voice, until it has been quiet for a second).
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent**: P25 - the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through. DMR - a call whose header has the privacy bit set is left out (the player shows "no sound (encrypted call?)"). NXDN - the same for a call whose header (VCALL) gives a cipher type.
@@ -1166,6 +1166,19 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 4. The reflector comes back on the talkgroup you called last (**TG 9** until then, or set it on the page): put that talkgroup in your radio's RX group list.
 - An NXDN caller shows on your radio with their DMR ID when radioid.net knows their callsign, else with the hotspot's ID; the hotspot's screen and the dashboard show the callsign.
 - No DMR network login while it runs; a switch back to DMR logs in again.
+
+**C4FM > NXDN** (`/mode-ysf2nxdn`, built on Fernando's C4FM > DMR and NXDN code)
+1. Pick an NXDN reflector on the page (the same list as the NXDN page). Make **C4FM > NXDN** active.
+2. Set **your NXDN ID** on the page (the same setting as DMR > NXDN; without one: your DMR ID when it fits, else 65519).
+3. Set the Yaesu to **DN** and talk: the call goes to the reflector with your NXDN ID. Calls on the reflector come back to the Yaesu with the caller's callsign (radioid.net, else the NXDN ID).
+- TX level, hang time and low deviation are the YSF page's; the RAN for the reflector is the NXDN page's. A radio in VW / FR or V/D mode 1 is not sent on: the page and the log say "set the radio to DN".
+
+**NXDN > YSF** (`/mode-nxdn2ysf`, built on Fernando's C4FM > DMR and NXDN code)
+1. Pick a YSF reflector on the page (the same list as the YSF page; FCS rooms on the YSF page). Make **NXDN > YSF** active.
+2. Set the NXDN radio to the hotspot frequency, NXDN 4800, with the RAN of the NXDN page, and talk on any group: the call goes to the reflector with your callsign (looked up from the radio's NXDN ID on radioid.net; the hotspot's callsign until then).
+3. The reflector comes back on the NXDN group you called last (**TG 1** until then).
+- A YSF caller shows on the radio as ID 65519 (or their DMR ID when it fits in 16 bits); the hotspot's screen, the dashboard and the player show the callsign.
+- Only callers in **DN** can be heard. Callers in VW / FR need a vocoder: they are counted and the page names the last one.
 
 **DMR > YSF** (`/mode-dmr2ysf`)
 1. Pick a YSF reflector on the page (the same list as the YSF page: search, country, favourites, a host by hand; FCS rooms on the YSF page). Make **DMR > YSF** active.
