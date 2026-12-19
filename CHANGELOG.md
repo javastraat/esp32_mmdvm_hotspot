@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-19
 
+- **UniversalMesh v2.0.0-beta.5** (PD8JO, commit a81f0ed, was beta.3): same packet format as beta.3, so beta.3
+  and beta.5 hotspots and gateways work together. For the hotspot (a mesh node): the duplicate filter now includes
+  the sender's boot counter, so a node that restarted is no longer ignored for a while; 112 emergency messages are
+  not repeated by nodes and are flood-protected. New for gateways (not the hotspot): ESP-NOW cluster mode between
+  gateways close together, the D1L / Solar P1 support and status pages, and a LoRa gateway without MQTT now runs as
+  WTW repeater, unless "Standalone Coordinator (No MQTT)" is ticked: a repeater does not take the hotspot as a
+  client, so the hotspot finds no coordinator there (the DMR relay over the mesh still works, it broadcasts).
 - **Setup wizard asks for your radio and where you want to talk**, and that picks the active mode, cross modes
   included: DMR, Yaesu C4FM, NXDN, P25, D-Star or M17 radio, on DMR talkgroups or a YSF, NXDN, P25, D-Star or M17
   reflector (a Yaesu on DMR talkgroups = C4FM > DMR, a P25 radio on a YSF reflector = P25 > YSF). Pairs that would
