@@ -31,6 +31,8 @@
 #include "src/mmdvm/mmdvm_dmr2nxdn.h"
 #include "src/mmdvm/mmdvm_ysf2nxdn.h"
 #include "src/mmdvm/mmdvm_nxdn2ysf.h"
+#include "src/mmdvm/mmdvm_ysf2p25.h"
+#include "src/mmdvm/mmdvm_p252ysf.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/system/system_modem.h"
 #include "src/system/system_logger.h"
@@ -116,6 +118,8 @@ static void registerBuiltinModes() {
   dmr2nxdnRegisterMode();           // DMR > NXDN cross mode (the DMR task keeps the modem)
   ysf2nxdnRegisterMode();           // C4FM > NXDN cross mode (modem in YSF, the NXDN mode's network)
   nxdn2ysfRegisterMode();           // NXDN > YSF cross mode (modem in NXDN, the YSF mode's network)
+  ysf2p25RegisterMode();            // C4FM > P25 cross mode (modem in YSF, the P25 mode's network)
+  p252ysfRegisterMode();            // P25 > YSF cross mode (modem in P25, the YSF mode's network)
   // Next modes plug in here (see MODES.md)
 }
 
@@ -125,9 +129,10 @@ static void registerBuiltinModes() {
 static void syncLegacyFlags(uint8_t mode) {
   modeDmrEnabled = mmdvmModemMode(mode) == MMDVM_MODE_DMR;   // the modem runs DMR for DMR > YSF / NXDN
   if (mmdvmModeImplemented(MMDVM_MODE_YSF))
-    modeYsfEnabled = mmdvmModemMode(mode) == MMDVM_MODE_YSF;    // the modem runs YSF for C4FM > DMR / NXDN
+    modeYsfEnabled = mmdvmModemMode(mode) == MMDVM_MODE_YSF;    // the modem runs YSF for C4FM > DMR / NXDN / P25
   if (mmdvmModeImplemented(MMDVM_MODE_DSTAR)) modeDstarEnabled = mode == MMDVM_MODE_DSTAR;
-  if (mmdvmModeImplemented(MMDVM_MODE_P25)) modeP25Enabled = mode == MMDVM_MODE_P25;
+  if (mmdvmModeImplemented(MMDVM_MODE_P25))
+    modeP25Enabled = mmdvmModemMode(mode) == MMDVM_MODE_P25;    // the modem runs P25 for P25 > YSF
   if (mmdvmModeImplemented(MMDVM_MODE_NXDN))
     modeNxdnEnabled = mmdvmModemMode(mode) == MMDVM_MODE_NXDN;  // the modem runs NXDN for NXDN > DMR / YSF
   if (mmdvmModeImplemented(MMDVM_MODE_M17)) modeM17Enabled = mode == MMDVM_MODE_M17;
@@ -535,7 +540,8 @@ String mmdvmModeStatusJson() {
   j += "\",\"modes\":[";
   static const uint8_t ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_P25, MMDVM_MODE_NXDN, MMDVM_MODE_DSTAR, MMDVM_MODE_M17,
                                   MMDVM_MODE_YSF2DMR, MMDVM_MODE_DMR2YSF, MMDVM_MODE_NXDN2DMR,
-                                  MMDVM_MODE_DMR2NXDN, MMDVM_MODE_YSF2NXDN, MMDVM_MODE_NXDN2YSF};
+                                  MMDVM_MODE_DMR2NXDN, MMDVM_MODE_YSF2NXDN, MMDVM_MODE_NXDN2YSF,
+                                  MMDVM_MODE_YSF2P25, MMDVM_MODE_P252YSF};
   for (size_t i = 0; i < sizeof(ORDER); i++) {
     if (i) j += ',';
     j += "{\"key\":\"";

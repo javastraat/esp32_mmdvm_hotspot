@@ -51,6 +51,9 @@ TgReflLink p25Link(P25_CFG);
 static uint16_t rxNac() { return p25Link.s.code & 0xFFF; }
 static uint16_t txNac() { uint16_t n = rxNac(); return n == P25_NAC_ANY ? P25_DEFAULT_NAC : n; }
 
+static P25RadioOut radioOut = nullptr;             // C4FM > P25: the bridge instead of the modem
+void p25SetRadioOut(P25RadioOut out) { radioOut = out; }
+
 // ---------------------------------------------------------------------------------------------
 // Names and the call display
 // ---------------------------------------------------------------------------------------------
@@ -73,7 +76,7 @@ String p25CallName(uint32_t id) {
 }
 
 static void showCall(uint32_t src, uint32_t dst, bool fromNet, bool fresh) {
-  if (fresh) setModeCallRoute(MMDVM_MODE_P25, String("TG ") + String(dst), fromNet);
+  if (fresh) setModeCallRoute(radioOut ? mmdvmActiveMode : MMDVM_MODE_P25, String("TG ") + String(dst), fromNet);
   String info = getCachedDmrUserInfo(src);
   if (info.length()) {
     String f[5];
@@ -121,10 +124,10 @@ static void rfStart() {
   rfStartMs = millis();
   rfTotStart(rfTot, rfStartMs);
   p25Link.stats.rfCalls++;
-  dmrRfRxActive = true;
+  if (!radioOut) dmrRfRxActive = true;             // C4FM > P25: the YSF side owns that flag
   p25Link.callerAdd(rfLc.src, rfLc.dst, true);
   uint32_t tg = p25Link.s.reflId;
-  showCall(rfLc.src, tg ? tg : rfLc.dst, false, true);
+  if (!radioOut) showCall(rfLc.src, tg ? tg : rfLc.dst, false, true);   // C4FM > P25: the bridge shows its caller
   addLogMessage(String("[P25] RF→Net: ") + String(rfLc.src) + " → TG " + String(rfLc.dst) +
                 (p25Link.canSend() ? String(" via TG ") + String(tg) : String(" - not sent, no reflector linked")));
   p25Link.publish(String("{\"event\":\"rf2net\",\"src\":") + String(rfLc.src) + ",\"dst\":" + String(rfLc.dst) +
@@ -134,7 +137,7 @@ static void rfStart() {
 static void rfEnd(const char *why) {
   if (!rfActive) return;
   rfActive = false;
-  dmrRfRxActive = false;
+  if (!radioOut) dmrRfRxActive = false;
   unsigned long dur = millis() - rfStartMs;
   p25Link.callerEnd(dur);
   addLogMessage(String("[P25] RF→Net ended: ") + String(rfLc.src) + " (" + String(rfLdus) + " LDUs, " +
@@ -194,7 +197,7 @@ static void onRfFrame(uint8_t cmd, const uint8_t *data, uint8_t len) {
     return;
   }
   rfLastMs = now;
-  dmrRfRxActive = true;
+  if (!radioOut) dmrRfRxActive = true;
   switch (duid) {
     case P25_DUID_HDU:
       if (flen >= P25_HDR_BYTES) {
@@ -216,9 +219,9 @@ static void onRfFrame(uint8_t cmd, const uint8_t *data, uint8_t len) {
         rfStart();
       }
       sendLdu(frame, false);
-      voiceTapP25Ldu(frame, false, rfEs.algId);         // web player (/player)
+      if (!radioOut) voiceTapP25Ldu(frame, false, rfEs.algId);   // web player (/player); C4FM > P25: the bridge taps
       rfLdus++;
-      if (rfLdus % 3 == 0) showCall(rfLc.src, p25Link.s.reflId ? p25Link.s.reflId : rfLc.dst, false, false);
+      if (rfLdus % 3 == 0 && !radioOut) showCall(rfLc.src, p25Link.s.reflId ? p25Link.s.reflId : rfLc.dst, false, false);
       break;
     }
     case P25_DUID_LDU2: {
@@ -226,7 +229,7 @@ static void onRfFrame(uint8_t cmd, const uint8_t *data, uint8_t len) {
       P25Es es;
       if (p25Ldu2Decode(frame, es)) rfEs = es;
       sendLdu(frame, true);
-      voiceTapP25Ldu(frame, true, rfEs.algId);
+      if (!radioOut) voiceTapP25Ldu(frame, true, rfEs.algId);
       rfLdus++;
       break;
     }
@@ -246,24 +249,31 @@ static void onRfFrame(uint8_t cmd, const uint8_t *data, uint8_t len) {
 static void netEnd(const char *why) {
   if (!netActive) return;
   netActive = false;
+  if (radioOut) radioOut(nullptr, 0, 0);           // C4FM > P25: the YSF call ends
   unsigned long dur = millis() - netStartMs;
   p25Link.callerEnd(dur);
   addLogMessage(String("[P25] Net→RF ended: ") + String(netSrc) + " (" + String(netLdus) + " LDUs, " + why + ")");
   p25Link.publish(String("{\"event\":\"ended\",\"src\":") + String(netSrc) + "}");
 }
 
+// One frame from the assembler to the modem, or to the bridge in C4FM > P25
+static void queueFrame(const uint8_t *frame, int fl) {
+  if (radioOut) { radioOut(frame, fl, netAsm.lc.src); return; }
+  uint8_t out[1 + P25_LDU_BYTES];
+  out[0] = 0x00;
+  memcpy(out + 1, frame, fl);
+  mmdvmTxEnqueue(out, (uint8_t)(1 + fl));
+}
+
+static void netTerminate() {                       // the terminator for the radio when the reflector stops
+  uint8_t end[17];
+  p25NetBuildEnd(end);
+  int n = netAsm.add(end, sizeof(end), txNac());
+  for (int i = 0; i < n; i++) queueFrame(netAsm.frame(i), netAsm.frameLen(i));
+}
+
 static void onLinkLost() {
-  if (netAsm.active()) {
-    uint8_t end[17];
-    p25NetBuildEnd(end);
-    int n = netAsm.add(end, sizeof(end), txNac());
-    for (int i = 0; i < n; i++) {
-      uint8_t out[1 + P25_TERM_BYTES];
-      out[0] = 0x00;
-      memcpy(out + 1, netAsm.frame(i), netAsm.frameLen(i));
-      mmdvmTxEnqueue(out, 1 + netAsm.frameLen(i));
-    }
-  }
+  if (netAsm.active()) netTerminate();
   netAsm.reset();
   netEnd("reflector lost");
 }
@@ -283,7 +293,7 @@ static void onNetData(const uint8_t *pkt, int len) {
     rec[2] = (uint8_t)(p25Link.s.reflId >> 8);
     rec[3] = (uint8_t)p25Link.s.reflId;
   }
-  voiceTapP25Record(rec, want);                         // web player (/player)
+  if (!radioOut) voiceTapP25Record(rec, want);          // web player (/player); C4FM > P25: the bridge taps
   uint32_t lostBefore = netAsm.lostImbe;
   int n = netAsm.add(rec, want, txNac());
   p25Link.stats.lost += netAsm.lostImbe - lostBefore;
@@ -291,10 +301,7 @@ static void onNetData(const uint8_t *pkt, int len) {
   bool ended = false;
   for (int i = 0; i < n; i++) {
     int fl = netAsm.frameLen(i);
-    uint8_t out[1 + P25_LDU_BYTES];
-    out[0] = 0x00;
-    memcpy(out + 1, netAsm.frame(i), fl);
-    mmdvmTxEnqueue(out, (uint8_t)(1 + fl));
+    queueFrame(netAsm.frame(i), fl);
     if (fl == P25_LDU_BYTES) netLdus++;
     if (fl == P25_TERM_BYTES) ended = true;
   }
@@ -349,19 +356,12 @@ static void p25Loop(unsigned long now) {
   // The timeouts come before p25Link.loop(): the records it reads set netLastMs to a later millis() than now,
   // and now - netLastMs would then wrap around to a huge number and end the call after every record.
   // RF timeout: no frame for 1 s (an LDU lasts 180 ms) = the radio stopped without a terminator
-  if (rfActive && now - rfLastMs > 1000) { sendEnd(); rfEnd("no terminator"); }
-  if (!rfActive && dmrRfRxActive && now - rfLastMs > 1000) dmrRfRxActive = false;
+  // C4FM > P25: the bridge times out the YSF radio itself
+  if (rfActive && !radioOut && now - rfLastMs > 1000) { sendEnd(); rfEnd("no terminator"); }
+  if (!rfActive && !radioOut && dmrRfRxActive && now - rfLastMs > 1000) dmrRfRxActive = false;
   // Network watchdog: 3 s without a record ends the call on the radio (far reflectors deliver in bursts)
   if (netAsm.active() && now - netLastMs > 3000) {
-    uint8_t end[17];
-    p25NetBuildEnd(end);
-    int n = netAsm.add(end, sizeof(end), txNac());
-    for (int i = 0; i < n; i++) {
-      uint8_t out[1 + P25_TERM_BYTES];
-      out[0] = 0x00;
-      memcpy(out + 1, netAsm.frame(i), netAsm.frameLen(i));
-      mmdvmTxEnqueue(out, 1 + netAsm.frameLen(i));
-    }
+    netTerminate();
     netEnd("timeout");
   }
   p25Link.loop(now);
@@ -395,6 +395,27 @@ void p25RegisterMode() {
   p25Link.mqttTopic = &mqttP25TaskTopic;
   mmdvmRegisterMode(&P25_OPS);
 }
+
+// ---------------------------------------------------------------------------------------------
+// C4FM > P25: the reflector side of this mode with the bridge as its radio
+// ---------------------------------------------------------------------------------------------
+void p25NetStart() { p25Start(); }
+void p25NetStop() { p25Stop(); }
+void p25NetLoop(unsigned long now) { p25Loop(now); }
+void p25RadioFrame(const uint8_t *frame, int len) {   // as the modem gives it: a control byte first
+  uint8_t buf[1 + P25_LDU_BYTES];
+  if (len > P25_LDU_BYTES) len = P25_LDU_BYTES;
+  buf[0] = 0x00;
+  memcpy(buf + 1, frame, len);
+  onRfFrame(CMD_P25_LDU, buf, (uint8_t)(1 + len));
+}
+void p25RadioEnd(const char *why) {
+  if (!rfActive) return;
+  sendEnd();
+  rfEnd(why);
+}
+uint32_t p25LinkedTg() { return p25Link.s.reflId; }
+uint16_t p25TxNac() { return txNac(); }
 
 String p25StatusJson() {
   char nac[8];

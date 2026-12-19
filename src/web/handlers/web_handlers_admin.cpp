@@ -46,6 +46,7 @@
 #include "src/mmdvm/mmdvm_nxdn2dmr.h"
 #include "src/mmdvm/mmdvm_dmr2nxdn.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
+#include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
 #include "src/mmdvm/mmdvm_dapnet.h"    // pocsagDapnetApply(): POCSAG / DAPNET on/off without a reboot
@@ -311,7 +312,8 @@ void registerAdminRoutes()
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_DSTAR) ? "true" : "false") + "},";
     // C4FM > DMR runs the modem in YSF (modeYsfEnabled) but has its own row
     bool xOn = mmdvmActiveMode == MMDVM_MODE_YSF2DMR, ynOn = mmdvmActiveMode == MMDVM_MODE_YSF2NXDN;   // C4FM > NXDN too
-    bool ysfOn = modeYsfEnabled && !xOn && !ynOn;
+    bool ypOn = mmdvmActiveMode == MMDVM_MODE_YSF2P25;   // and C4FM > P25
+    bool ysfOn = modeYsfEnabled && !xOn && !ynOn && !ypOn;
     bool dOn = mmdvmActiveMode == MMDVM_MODE_DMR2YSF;   // DMR > YSF runs the modem in DMR (modeDmrEnabled)
     json += "{\"id\":\"ysf\",\"label\":\"YSF / C4FM\",\"enabled\":" + String(ysfOn ? "true" : "false") + ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (ysfOn ? noModem : "") + "},";
     json += "{\"id\":\"ysf2dmr\",\"label\":\"C4FM &gt; DMR\",\"enabled\":" + String(xOn ? "true" : "false") +
@@ -323,7 +325,11 @@ void registerAdminRoutes()
             ",\"connected\":" + String(nxdnLink.linked() ? "true" : "false") + (dnOn ? noModem : "") + "},";
     json += "{\"id\":\"ysf2nxdn\",\"label\":\"C4FM &gt; NXDN\",\"enabled\":" + String(ynOn ? "true" : "false") +
             ",\"connected\":" + String(nxdnLink.linked() ? "true" : "false") + (ynOn ? noModem : "") + "},";
-    json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled ? "true" : "false") +
+    json += "{\"id\":\"ysf2p25\",\"label\":\"C4FM &gt; P25\",\"enabled\":" + String(ypOn ? "true" : "false") +
+            ",\"connected\":" + String(p25Link.linked() ? "true" : "false") + (ypOn ? noModem : "") + "},";
+    // P25 > YSF runs the modem in P25 (modeP25Enabled) but has its own row
+    bool pyOn = mmdvmActiveMode == MMDVM_MODE_P252YSF;
+    json += "{\"id\":\"p25\",\"label\":\"P25\",\"enabled\":" + String(modeP25Enabled && !pyOn ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_P25) ? "true" : "false") + "},";
     // NXDN > DMR runs the modem in NXDN (modeNxdnEnabled) but has its own row
     bool nOn = mmdvmActiveMode == MMDVM_MODE_NXDN2DMR, nyOn = mmdvmActiveMode == MMDVM_MODE_NXDN2YSF;   // NXDN > YSF too
@@ -333,6 +339,8 @@ void registerAdminRoutes()
             ",\"connected\":" + String(dmrLoggedIn && nxdn2dmrTg ? "true" : "false") + (nOn ? noModem : "") + "},";
     json += "{\"id\":\"nxdn2ysf\",\"label\":\"NXDN &gt; YSF\",\"enabled\":" + String(nyOn ? "true" : "false") +
             ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (nyOn ? noModem : "") + "},";
+    json += "{\"id\":\"p252ysf\",\"label\":\"P25 &gt; YSF\",\"enabled\":" + String(pyOn ? "true" : "false") +
+            ",\"connected\":" + String(ysfLinked() ? "true" : "false") + (pyOn ? noModem : "") + "},";
     json += "{\"id\":\"m17\",\"label\":\"M17\",\"enabled\":" + String(modeM17Enabled ? "true" : "false") +
             ",\"implemented\":" + String(mmdvmModeImplemented(MMDVM_MODE_M17) ? "true" : "false") + "},";
     json += "{\"id\":\"pocsag\",\"label\":\"POCSAG\",\"enabled\":" + String(modePocsagEnabled ? "true" : "false") + (modePocsagEnabled ? noModem : "") + "}";

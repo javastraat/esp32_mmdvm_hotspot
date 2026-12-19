@@ -79,10 +79,12 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<div class='dropdown-submenu' onclick='toggleSubmenu(event)'>";
   nav += "<span>Cross Modes</span>";
   nav += "<div class='dropdown-submenu-menu'>";
-  nav += "<a href='/mode-ysf2dmr'>C4FM &gt; DMR</a>";     // grouped by the radio: C4FM, NXDN, DMR
+  nav += "<a href='/mode-ysf2dmr'>C4FM &gt; DMR</a>";     // grouped by the radio: C4FM, NXDN, P25, DMR
   nav += "<a href='/mode-ysf2nxdn'>C4FM &gt; NXDN</a>";
+  nav += "<a href='/mode-ysf2p25'>C4FM &gt; P25</a>";
   nav += "<a href='/mode-nxdn2dmr'>NXDN &gt; DMR</a>";
   nav += "<a href='/mode-nxdn2ysf'>NXDN &gt; YSF</a>";
+  nav += "<a href='/mode-p252ysf'>P25 &gt; YSF</a>";
   nav += "<a href='/mode-dmr2ysf'>DMR &gt; YSF</a>";
   nav += "<a href='/mode-dmr2nxdn'>DMR &gt; NXDN</a>";
   nav += "</div>";

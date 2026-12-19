@@ -298,7 +298,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 ### Web player
 **Where:** the round **🔊** button in the top bar of every page (next to the theme button), or `http://<hotspot>/player`. It opens in its own small window, so it keeps playing while you use other pages.
 **What it does:** plays the call that goes through this hotspot right now, in your browser. The hotspot never turns voice into sound itself: it passes the digital voice frames to the browser, and the browser decodes and plays them.
-- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR, C4FM > NXDN, NXDN > DMR, NXDN > YSF, DMR > YSF and DMR > NXDN (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star** and **YSF wide mode (VW)** (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
+- **Modes:** **DMR**, **YSF normal mode (DN)**, **NXDN** and the cross modes C4FM > DMR, C4FM > NXDN, NXDN > DMR, NXDN > YSF, DMR > YSF and DMR > NXDN (AMBE+2, VA3BPF's decoder; the hotspot re-packs DN and NXDN voice into the DMR frame layout), **M17** (Codec 2, both voice types), **P25** (IMBE), **D-Star**, **YSF wide mode (VW)** and the cross modes C4FM > P25 and P25 > YSF (IMBE, as P25). Not played: YSF data and V/D mode 1 calls (the player says "no sound").
 - **DMR:** both time slots, one call at a time (the first slot with voice, until it has been quiet for a second).
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent**: P25 - the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through. DMR - a call whose header has the privacy bit set is left out (the player shows "no sound (encrypted call?)"). NXDN - the same for a call whose header (VCALL) gives a cipher type.
@@ -1142,7 +1142,7 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 **Listening in the browser:** for D-Star, P25, M17, YSF and NXDN the web player (🔊 button, see **Web player** above) plays the current call through your computer.
 
 #### Cross Modes (menu Cross Modes)
-**Purpose:** a radio in one mode talks on a network of another mode, both ways. No vocoder is needed because YSF normal mode (DN), DMR and NXDN carry the same AMBE+2 voice; only the error correction around it is re-packed. Each cross mode is a mode of its own: make it active with the bar at the top of its page, as any other mode.
+**Purpose:** a radio in one mode talks on a network of another mode, both ways. No vocoder is needed because YSF normal mode (DN), DMR and NXDN carry the same AMBE+2 voice, and YSF wide mode (VW) and P25 the same IMBE voice; only the error correction around it is re-packed. Each cross mode is a mode of its own: make it active with the bar at the top of its page, as any other mode.
 
 **C4FM > DMR** (`/mode-ysf2dmr`, from Fernando's Community Edition, all credit to him)
 1. Set the Yaesu to the hotspot frequency, digital mode **DN** (not VW), DG-ID 00.
@@ -1179,6 +1179,19 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 3. The reflector comes back on the NXDN group you called last (**TG 1** until then).
 - A YSF caller shows on the radio as ID 65519 (or their DMR ID when it fits in 16 bits); the hotspot's screen, the dashboard and the player show the callsign.
 - Only callers in **DN** can be heard. Callers in VW / FR need a vocoder: they are counted and the page names the last one.
+
+**C4FM > P25** (`/mode-ysf2p25`, built on Fernando's C4FM and P25 code)
+1. Pick a P25 reflector on the page (the same list as the P25 page: search, favourites, or a talkgroup and host by hand). Make **C4FM > P25** active.
+2. Set the Yaesu to **VW** (voice wide / full rate, not DN) and talk: the call goes to the reflector with your DMR ID (P25 uses DMR IDs) and the P25 page's NAC.
+3. Calls on the reflector come back to the Yaesu in VW with the caller's callsign (DMR ID lookup, else the ID). Encrypted P25 calls are not sent to the radio.
+- TX level, hang time and low deviation are the YSF page's. A radio in DN or V/D mode 1 is not sent on: the page and the log say "set the radio to VW".
+
+**P25 > YSF** (`/mode-p252ysf`, built on Fernando's C4FM and P25 code)
+1. Pick a YSF reflector on the page (the same list as the YSF page; FCS rooms on the YSF page). Make **P25 > YSF** active.
+2. Set the P25 radio to the hotspot frequency with the NAC of the P25 page, and call any talkgroup: the call goes to the reflector in VW with your callsign (looked up from the radio's ID; the hotspot's callsign until then). Encrypted calls are not sent.
+3. The reflector comes back on the P25 talkgroup you called last (**TG 1** until then).
+- A YSF caller shows on the radio with their DMR ID (looked up from the callsign, else yours); the hotspot's screen, the dashboard and the player show the callsign.
+- Only callers in **VW** can be heard. Callers in DN need a vocoder: they are counted and the page names the last one.
 
 **DMR > YSF** (`/mode-dmr2ysf`)
 1. Pick a YSF reflector on the page (the same list as the YSF page: search, country, favourites, a host by hand; FCS rooms on the YSF page). Make **DMR > YSF** active.

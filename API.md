@@ -173,6 +173,12 @@ C4FM > NXDN cross mode: reflector (`tg`, `host`), link state, your NXDN ID (`nxd
 ### GET `/api/nxdn2ysf-status`
 NXDN > YSF cross mode: reflector, link state, the NXDN group the radio hears it on (`radio_tg`, `radio_tg_heard`), RAN, radio / reflector active, current caller, counters (`not_dn` = reflector frames not in DN, `bad_ran`), last note. The reflector: `/api/ysf-link`. Make it active: `POST /api/mode-select` with `mode=nxdn2ysf`.
 
+### GET `/api/ysf2p25-status`
+C4FM > P25 cross mode: reflector (`tg`, `host`), link state, your DMR ID (`dmr_id`), NAC, radio / reflector active, current caller (`net_id`, `net_call`), counters (`rf_ldus`, `net_ldus`, `not_vw` = radio frames not in VW, `fich_repairs`), last note. The reflector: `/api/p25-link`. Make it active: `POST /api/mode-select` with `mode=ysf2p25`.
+
+### GET `/api/p252ysf-status`
+P25 > YSF cross mode: reflector, link state, the P25 talkgroup the radio hears it on (`radio_tg`, `radio_tg_heard`), NAC, radio / reflector active, current caller, counters (`not_vw` = reflector frames not in VW, `bad_nac`, `encrypted`), last note. The reflector: `/api/ysf-link`. Make it active: `POST /api/mode-select` with `mode=p252ysf`.
+
 ### GET `/api/dmr2ysf-status`
 DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on, radio / reflector active, current caller, counters, last note.
 

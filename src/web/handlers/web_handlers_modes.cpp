@@ -42,6 +42,7 @@
 #include "src/mmdvm/mmdvm_nxdn2dmr.h"
 #include "src/mmdvm/mmdvm_dmr2nxdn.h"
 #include "src/mmdvm/mmdvm_nxdn2ysf.h"
+#include "src/mmdvm/mmdvm_p252ysf.h"
 #include "src/mmdvm/mmdvm_dmr2ysf.h"
 
 static String esc(const char *s) {
@@ -213,6 +214,16 @@ void registerModeRoutes() {
           if (!nxdnLink.s.reflId) state = "no reflector chosen";
           else { state = String(nxdnLink.linked() ? "linked to NXDN TG " : String(tgLinkStateName(nxdnLink.state())) + ": NXDN TG ") +
                          String(nxdnLink.s.reflId) + ", radio in DN"; if (nxdnLink.linked()) level = "ok"; }
+          break;
+        case MMDVM_MODE_YSF2P25:
+          if (!p25Link.s.reflId) state = "no reflector chosen";
+          else { state = String(p25Link.linked() ? "linked to P25 TG " : String(tgLinkStateName(p25Link.state())) + ": P25 TG ") +
+                         String(p25Link.s.reflId) + ", radio in VW"; if (p25Link.linked()) level = "ok"; }
+          break;
+        case MMDVM_MODE_P252YSF:
+          if (!ysfSettings.reflName[0]) state = "no reflector chosen";
+          else { state = String(ysfLinked() ? "linked to " : String(ysfLinkStateName(ysfLinkState())) + ": ") + ysfSettings.reflName +
+                         ", radio on P25 TG " + String(p252ysfRadioTg()); if (ysfLinked()) level = "ok"; }
           break;
         case MMDVM_MODE_NXDN2YSF:
           if (!ysfSettings.reflName[0]) state = "no reflector chosen";

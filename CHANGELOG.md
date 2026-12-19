@@ -6,6 +6,22 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-19
 
+- **Two more cross modes: C4FM > P25 and P25 > YSF** (menu Cross Modes), both ways, without a vocoder: C4FM VW
+  (voice wide, full rate) and P25 carry the same IMBE voice, the hotspot only re-packs it. ⚠️ Not yet tested on the air.
+  - **C4FM > P25** (like G4KLX's YSF2P25): a Yaesu in VW on a P25 reflector (the P25 page's), with your DMR ID and
+    the P25 page's NAC. Reflector calls come back to the Yaesu in VW with the caller's callsign; encrypted calls are
+    not sent. A radio in DN / V/D mode 1 is shown but not sent ("set the radio to VW"). The modem runs YSF with the
+    YSF page's settings.
+  - **P25 > YSF**: a P25 radio on a YSF reflector or FCS room (the YSF page's), in VW with your callsign (DMR ID
+    lookup of the radio's ID, the hotspot's callsign until it is known); encrypted calls are not sent. The reflector
+    comes back on the P25 talkgroup the radio called last (TG 1 until then), from the caller's DMR ID (else yours).
+    Only VW callers can be heard; DN callers are counted and named on the page.
+  - New `ysfp25_codec`: VW frames as a Yaesu sends them, P25 header / LDU1 / LDU2 / terminator, an IMBE FIFO between
+    the two rates, on fernandofatech's P25 code. Host test with the 65 test overs: bit exact both ways (28496 voice
+    frames), the VW calls rebuilt byte for byte, and the LDUs equal what the P25 mode builds itself.
+  - The P25 mode got the same bridge hooks as NXDN and YSF (nothing changes while P25 runs on its own). Pages
+    `/mode-ysf2p25`, `/mode-p252ysf`, mode bar, dashboard, TFT mode list, web player. The menu has a P25 group now.
+
 - **Two new cross modes: C4FM > NXDN and NXDN > YSF** (menu Cross Modes), both ways, without a vocoder: C4FM DN and
   NXDN carry the same AMBE+2 voice, the hotspot only re-packs it. ⚠️ Not yet tested on the air.
   - **C4FM > NXDN** (like G4KLX's YSF2NXDN): a Yaesu in DN on an NXDN reflector (the NXDN page's), with your NXDN ID

@@ -28,6 +28,9 @@ Files:
 | `mmdvm_dmr2nxdn.h/.cpp` | Cross mode DMR > NXDN: the modem runs DMR (the DMR task, with this bridge as its network), the network is the NXDN mode's reflector link |
 | `mmdvm_ysf2nxdn.h/.cpp` | Cross mode C4FM > NXDN: the modem runs YSF, the network is the NXDN mode's reflector link (as DMR > NXDN) |
 | `mmdvm_nxdn2ysf.h/.cpp` | Cross mode NXDN > YSF: the modem runs NXDN, the network is the YSF mode's reflector link (as DMR > YSF) |
+| `mmdvm_ysf2p25.h/.cpp` | Cross mode C4FM > P25: the modem runs YSF, the network is the P25 mode's reflector link (as C4FM > NXDN) |
+| `mmdvm_p252ysf.h/.cpp` | Cross mode P25 > YSF: the modem runs P25, the network is the YSF mode's reflector link (as NXDN > YSF) |
+| `ysfp25_codec.h/.cpp` | Pure YSF VW (voice FR) <-> P25 IMBE re-packing: VW frames as a Yaesu sends them, P25 header / LDU1 / LDU2 / terminator, the IMBE FIFO between the two rates |
 | `nxdn2dmr_codec.h/.cpp` | Pure NXDN network records <-> DMR bursts, and YSF DN <-> NXDN (`Ysf2NxdnUp`, `Nxdn2YsfDown`), on top of fernandofatech's `ysf2dmr_codec` streams |
 | `ysf2dmr_codec.h/.cpp` | Pure AMBE+2 re-packing between YSF V/D mode 2 and DMR bursts, and the two streams of the cross mode (fernandofatech) |
 
@@ -49,6 +52,11 @@ network is the NXDN mode's reflector link, as for DMR > YSF, bit `0x800`.
 `MMDVM_MODE_YSF2NXDN 11` (key `ysf2nxdn`, name "C4FM > NXDN"): the modem runs YSF (`modeYsfEnabled`), the
 network is the NXDN mode's reflector link, bit `0x1000`. `MMDVM_MODE_NXDN2YSF 12` (key `nxdn2ysf`, name
 "NXDN > YSF"): the modem runs NXDN (`modeNxdnEnabled`), the network is the YSF mode's reflector link, bit `0x2000`.
+`MMDVM_MODE_YSF2P25 13` (key `ysf2p25`, name "C4FM > P25"): the modem runs YSF (`modeYsfEnabled`), the network is
+the P25 mode's reflector link, bit `0x4000`. `MMDVM_MODE_P252YSF 14` (key `p252ysf`, name "P25 > YSF"): the modem
+runs P25 (`modeP25Enabled`), the network is the YSF mode's reflector link, bit `0x8000`. That is the last free bit
+of the `uint16_t` masks: a next mode needs them wider (`mmdvmModeBit`, `mmdvmImplementedMask`,
+`mmdvmChooseBootMode`).
 
 ## Who owns what
 
@@ -288,3 +296,31 @@ CW ID, POCSAG, power saving and the screen arrows; the core and YSF keep them up
 * Host check: the 65 test overs (`test-audio/ysf-dn` and `test-audio/nxdn`, the same AMBE frames), YSF DN ->
   NXDN and NXDN -> YSF DN bit exact (28730 / 28716 AMBE frames), the records pass `NxdnNetCall`, the YSF
   frames have FN 0-6 in order, and a late-entry `NxdnNetCall` finds the VCALL from the SACCH.
+
+## C4FM > P25 and P25 > YSF notes (cross modes)
+
+* Built like C4FM > NXDN and NXDN > YSF: the modem belongs to the **core** (YSF for C4FM > P25, P25 for P25 > YSF)
+  and the network side is the P25 mode's (`p25NetStart/Stop/Loop`, `p25RadioFrame`, `p25RadioEnd`,
+  `p25SetRadioOut`) or the YSF mode's. Everything runs in the core task.
+* With a bridge set, the P25 mode shows its reflector calls under the active mode, leaves `dmrRfRxActive`, the
+  RF timeout and the web player tap to the bridge, and hands the frames `P25NetAssembler` builds (header, LDUs,
+  terminator, missing voice repeated) to the bridge instead of the modem. `p25RadioFrame` takes a whole LDU as if
+  the modem sent it: the P25 mode decodes the NID and LC and sends the records as for its own radio.
+* Voice: YSF VW (voice FR) and P25 carry the same IMBE (144 bits, the same FEC and interleaving), so
+  `ysfp25_codec` only moves the voice frames: `ysfVwGetImbe` / `ImbeToYsfVw` (5 per 100 ms frame, the first
+  voice frame FN 0 FT 1 with the data channel and 2, then FN 1 FT 1, then FN 0 FT 0, as a Yaesu sends them) and
+  `p25LduGetImbe` / `ImbeToP25` (9 per 180 ms LDU, LDU1 and LDU2 in turn, clear), with an `ImbeFifo` between.
+* C4FM > P25: radio -> reflector from the user's DMR ID to the linked TG, with the P25 page's NAC; reflector ->
+  radio as VW header (CSD1 `*****ESP32` + callsign), voice and terminator with the caller's callsign
+  (`p25CallName`, else the ID). A radio in DN / V/D mode 1 is shown but not sent ("set the radio to VW").
+  Encrypted reflector calls are not sent to the radio.
+* P25 > YSF: radio -> reflector with the callsign of the radio's ID (DMR ID lookup, else the hotspot's). The YSF
+  call waits for the encryption sync (the header or the first LDU2): encrypted calls are not sent. Reflector ->
+  radio as header, LDUs and terminator to the P25 talkgroup the radio called last (`xmode/py_rtg`, default 1),
+  source = the YSF caller's DMR ID (`ysfDmrIdLookup`), else the user's. Only VW callers; DN is counted and named.
+* Buffers in PSRAM, made at the first start (no internal RAM while the modes are off).
+* Host check: the 65 test overs (`test-audio/p25`, IMBE, and `test-audio/ysf`, the same frames in VW calls made
+  by `tools/test-reflector/make_ysf_vw.cpp`): VW -> IMBE bit exact (28496 frames, no FEC corrections), IMBE ->
+  VW calls rebuilt byte for byte (header, voice, terminator), IMBE -> LDUs -> IMBE bit exact with the right NID,
+  LC and clear ES, and the LDUs equal what the P25 mode itself builds from them (`p25NetBuildRecord` ->
+  `P25NetAssembler`: header, every LDU, terminator).
