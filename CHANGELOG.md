@@ -16,7 +16,7 @@ for what's actually running, and the Firmware page for an update check.
   - The caller goes along as the stream's title (ICY metadata, like internet radio): VLC shows "DL4FCT - Jens · TG 91
     · DMR · ON AIR" as Now Playing. The terminal prints each new caller too.
 - **Web player: Custom sound and a waterfall**:
-  - **Sound → Custom**: four sliders of ±12 dB: Low (300 Hz), Mid (1 kHz), Presence (2 kHz), High (3.2 kHz). Not more:
+  - **Sound → Custom**: four vertical sliders (up = louder, like a graphic equalizer) of ±12 dB: Low (300 Hz), Mid (1 kHz), Presence (2 kHz), High (3.2 kHz). Not more:
     the voice stops at 4 kHz. Remembered in the browser; the presets leave the four at 0 dB.
   - A strip under the caller shows what you hear as a **waterfall** (0-4 kHz, like an SDR) or as **bars**; click it to
     switch, or turn it off. The browser's own sound analyser, nothing extra on the hotspot.

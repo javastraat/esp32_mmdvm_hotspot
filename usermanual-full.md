@@ -308,7 +308,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 1. Log in to the hotspot (the player uses your login).
 2. Click **🔊**, then the green **Play** button. The button turns red: click it again to stop.
 3. Use the slider for the volume. **Auto volume** (on by default, remembered by your browser) brings soft and loud stations to the same comfortable level.
-4. **Sound:** *Flat* (as decoded), *Radio voice* (300-3000 Hz: less hum and hiss) *Clear* (a little more presence, good with earbuds) or *Custom*: four sliders of ±12 dB (Low 300 Hz, Mid 1 kHz, Presence 2 kHz, High 3.2 kHz). Remembered by your browser.
+4. **Sound:** *Flat* (as decoded), *Radio voice* (300-3000 Hz: less hum and hiss) *Clear* (a little more presence, good with earbuds) or *Custom*: four vertical sliders of ±12 dB (up = louder) (Low 300 Hz, Mid 1 kHz, Presence 2 kHz, High 3.2 kHz). Remembered by your browser.
    The strip under the caller shows the sound as a **waterfall** (0-4 kHz, low at the bottom, newest on the right, like an SDR); click it for **bars** or **off**.
 
 **On the lock screen:** while the player plays, the caller shows as "now playing" (callsign, name, talkgroup or reflector, ON AIR or last heard) on your phone's lock screen and notification area, on a Bluetooth headset or car display, and in your computer's media controls. The play/pause button there (or on your headset) starts and stops listening; in M17, linked to a reflector, it is the talk button's PTT.

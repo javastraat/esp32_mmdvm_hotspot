@@ -71,8 +71,12 @@ String getPlayerPageHTML()
   html += ".pl-agc{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:0.85em;color:var(--text-secondary);cursor:pointer}";
   html += ".pl-agc select{font-size:1em;padding:2px 6px;border-radius:4px;border:1px solid var(--border-color);"
           "background:var(--card-bg);color:var(--text-primary)}";
-  html += "#pl-eqc{display:none;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;font-size:0.75em;color:var(--text-secondary);text-align:center}"
-          "#pl-eqc input{width:100%}";
+  // Custom sound: four vertical sliders like a graphic equalizer (up = louder), a line at 0 dB behind each
+  html += "#pl-eqc{display:none;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;font-size:0.75em;color:var(--text-secondary);text-align:center}"
+          "#pl-eqc label{display:flex;flex-direction:column;align-items:center;gap:4px}"
+          "#pl-eqc .eqs{position:relative;height:90px;width:100%;display:flex;justify-content:center}"
+          "#pl-eqc .eqs::before{content:'';position:absolute;top:50%;left:50%;width:30px;margin-left:-15px;border-top:1px solid var(--border-color)}"
+          "#pl-eqc input{writing-mode:vertical-lr;direction:rtl;width:24px;height:90px;margin:0;position:relative}";
   html += "#pl-viz{display:block;width:100%;height:64px;margin-top:12px;border-radius:6px;background:#000;cursor:pointer}";
   html += "#pl-status{font-size:0.85em;color:var(--text-secondary);margin-top:10px;min-height:1.2em}";
   html += ".pl-note{font-size:0.75em;color:var(--text-secondary);line-height:1.4;text-align:center}"
@@ -112,8 +116,8 @@ String getPlayerPageHTML()
   html += "<div id='pl-eqc'>";
   { const char *band[] = {"Low", "Mid", "Presence", "High"};
     for (int i = 0; i < 4; i++)
-      html += String("<label>") + band[i] + " <span id='pl-eqv" + i + "'>0</span> dB<br>"
-              "<input type='range' min='-12' max='12' step='1' value='0' oninput='eqBand(" + i + ",this.value)'></label>"; }
+      html += String("<label><span><span id='pl-eqv") + i + "'>0</span> dB</span><span class='eqs'>"
+              "<input type='range' min='-12' max='12' step='1' value='0' oninput='eqBand(" + i + ",this.value)'></span>" + band[i] + "</label>"; }
   html += "</div>";
   html += "<div id='pl-status'>Press play to listen</div>";
   html += "</div>";
