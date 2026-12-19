@@ -44,6 +44,7 @@ All pins are configurable via the web interface.
 3. Connect to the AP and open `http://192.168.4.1` in your browser.
 4. Log in with default credentials: `admin` / `pi-star`.
 5. On a TFT board open **Modem Settings**, choose the **Board preset** (*1.9" TFT hotspot (commercial board)*, or *LilyGO T-Display-S3 + JumboSPOT*) and save. The ETH-Elite needs no preset.
+6. The **Setup Wizard** (`/setup`) opens by itself on a new hotspot: callsign and DMR ID, then **your radio** (DMR, Yaesu C4FM, NXDN, P25, D-Star or M17) and **where you want to talk** (DMR talkgroups, a YSF, NXDN, P25, D-Star or M17 reflector). The pair picks the active mode, cross modes included: a Yaesu on DMR talkgroups is C4FM > DMR, a P25 radio on a YSF reflector is P25 > YSF. Pairs that would need a vocoder are greyed out, and the page says how to set the radio (for example "set your Yaesu to VW"). The BrandMeister server and password are only asked for DMR talkgroups; the colour code (DMR radio), RAN (NXDN radio) or NAC (P25 radio) follows the radio. After **Save & Reboot** a reflector mode opens its own page, where you pick the reflector (the list downloads the first time).
 
 Later updates: use the **Firmware** page. The device downloads the file for its own board (`update.bin` for the ETH-Elite, `update_tft.bin` for TFT boards) and refuses a file made for another board.
 
@@ -79,6 +80,7 @@ All pins are configurable via the web interface.
 #### Home Page Cards
 - **On Air Status:** Shows current transmission state, active mode, and last heard station.
 - **Last 15 Calls:** List of recent DMR calls with callsign, name, city, country, and time.
+- **Modes:** the Active mode list (grouped by radio), the active mode with its state (CONNECTED etc.), and the other modes grouped by the radio they are for: DMR radio, Yaesu C4FM, NXDN radio, P25 radio, D-Star / M17. Click one to make it active (you confirm first). POCSAG is listed apart: it runs next to any voice mode.
 - **DAPNET Messages:** Recent paging messages received via DAPNET.
 - **POCSAG Queue:** Current queue of POCSAG messages waiting for transmission.
 

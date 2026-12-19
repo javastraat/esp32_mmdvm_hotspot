@@ -70,6 +70,7 @@ void initModeCore();                              // starts the core task (after
 // mode this build does not implement. MMDVM_MODE_NONE = no voice mode (POCSAG only / idle).
 bool mmdvmRequestMode(uint8_t mode, const char *from);
 bool mmdvmModeSwitching();                        // a switch is queued or running
+void mmdvmSaveBootMode(uint8_t mode);             // the mode for the next boot only (setup, before its reboot)
 void mmdvmReapplyConfig();                        // send SET_CONFIG again (a mode's level / hang changed)
 // Reset the modem's radio chip the way a mode switch does (SET_CONFIG + SET_MODE of the active mode),
 // right now, from the calling task. Used by the DMR task when the modem stops playing out frames.

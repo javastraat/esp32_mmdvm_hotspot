@@ -17,6 +17,9 @@
 #include "src/system/system_logger.h"
 #include "src/web/include/board_presets.h"
 #include "src/boards/board.h"
+#include "src/mmdvm/mmdvm_mode.h"           // the mode for the next boot
+#include "src/mmdvm/mmdvm_nxdn.h"           // RAN
+#include "src/mmdvm/mmdvm_p25.h"            // NAC
 #include "include/config.h"
 
 #include <WiFi.h>
@@ -69,6 +72,16 @@ static void handleSetupSave() {
   int      board = server.hasArg("board") ? server.arg("board").toInt() : -1;
   String   lat = server.arg("lat"), lon = server.arg("lon"), loc = server.arg("loc");
   lat.trim(); lon.trim(); loc.trim();
+  // The radio + where to talk, as a mode key (old pages without it: DMR on BrandMeister)
+  uint8_t  mode = server.hasArg("mode") ? mmdvmModeFromName(server.arg("mode").c_str()) : (uint8_t)MMDVM_MODE_DMR;
+  // DMR talkgroups: the modes whose network is the DMR one (BrandMeister / TGIF)
+  bool     dmrNet = mode == MMDVM_MODE_DMR || mode == MMDVM_MODE_YSF2DMR || mode == MMDVM_MODE_NXDN2DMR;
+  long     ran = server.hasArg("ran") ? server.arg("ran").toInt() : -1;
+  String   nacArg = server.arg("nac");
+  nacArg.trim();
+  char    *nacEnd = nullptr;
+  long     nac = nacArg.length() ? strtol(nacArg.c_str(), &nacEnd, 16) : -1;
+  if (nacArg.length() && *nacEnd) nac = -2;
 
   bool csOk = cs.length() >= 3 && cs.length() <= 10;
   for (size_t i = 0; i < cs.length(); i++) if (!isalnum((unsigned char)cs[i])) csOk = false;
@@ -76,10 +89,13 @@ static void handleSetupSave() {
   if (!csOk || cs == DMR_CALLSIGN)               err = "Enter your own callsign (3-10 letters/digits).";
   else if (id < 1 || id > 9999999)               err = "DMR ID must be 1-7 digits.";
   else if (server.arg("ssid").isEmpty() || ssid < 0 || ssid > 99) err = "ESSID must be 0-99.";
-  else if (srv.isEmpty())                        err = "Choose a BrandMeister server.";
-  else if (pass.isEmpty())                       err = "Enter your BrandMeister hotspot password.";
+  else if (mode == MMDVM_MODE_NONE || !mmdvmModeImplemented(mode)) err = "Pick your radio and where you want to talk.";
+  else if (dmrNet && srv.isEmpty())              err = "Choose a BrandMeister server.";
+  else if (dmrNet && pass.isEmpty())             err = "Enter your BrandMeister hotspot password.";
   else if (freq < 100000000UL || freq > 1000000000UL) err = "Frequency out of range.";
   else if (cc < 1 || cc > 15)                    err = "Colour code must be 1-15.";
+  else if (ran < -1 || ran > 63)                 err = "RAN must be 0-63.";
+  else if (nac < -1 || nac > 0xFFF)              err = "NAC is 3 hex digits (000-FFF).";
   else if (!validCoordinate(lat, 90) || !validCoordinate(lon, 180)) err = "Latitude/longitude: decimal degrees, e.g. 51.5000 / -0.1200.";
   else if (board >= PIN_PRESET_COUNT)            err = "Unknown board.";
   else if (board >= 0 && PIN_PRESETS[board].tft != (bool)BOARD_HAS_TFT)
@@ -92,16 +108,23 @@ static void handleSetupSave() {
   userDmrId       = id;
   userDmrSsid     = (uint8_t)ssid;
 
-  // BrandMeister
-  modeDmrEnabled  = true;
-  dmrServerEspNow = false;
-  dmrServer       = srv;
-  dmrPassword     = pass;
+  // The active mode after the reboot (the legacy "DMR on" flag follows it at boot)
+  modeDmrEnabled = mmdvmModemMode(mode) == MMDVM_MODE_DMR;
+  mmdvmSaveBootMode(mode);
+
+  // BrandMeister: only for DMR talkgroups (a reflector mode keeps the DMR settings as they are)
+  if (dmrNet) {
+    dmrServerEspNow = false;
+    dmrServer       = srv;
+    dmrPassword     = pass;
+  }
 
   // Radio (simplex)
   dmrRxFreq    = freq;
   dmrTxFreq    = freq;
   dmrColorCode = (uint8_t)cc;
+  if (ran >= 0 && ran != (long)(nxdnLink.s.code & 0x3F)) { nxdnLink.s.code = (uint16_t)ran; nxdnLink.save(); }
+  if (nac >= 0 && nac != (long)(p25Link.s.code & 0xFFF)) { p25Link.s.code = (uint16_t)nac; p25Link.save(); }
 
   // Board preset (-1 = keep the current pins)
   if (board >= 0) {
@@ -124,7 +147,8 @@ static void handleSetupSave() {
   }
 
   saveSettings();
-  addLogMessage("[Setup] Saved: " + cs + "-" + String(ssid) + " / " + String(id) + ", " + srv + ", " +
+  addLogMessage("[Setup] Saved: " + cs + "-" + String(ssid) + " / " + String(id) + ", " + mmdvmModeName(mode) + ", " +
+                (dmrNet ? srv + ", " : String("")) +
                 String(freq) + " Hz CC" + String(cc) + (board >= 0 ? String(", board: ") + PIN_PRESETS[board].name : String("")));
   server.send(200, "text/plain", "Saved for " + cs + ". Rebooting...");
   vTaskDelay(pdMS_TO_TICKS(500));

@@ -321,9 +321,13 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "</div>";
   // Divider: the switch (control) above, the modes it affects (status) below
   html += "<div style='border-top:1px solid var(--border-color);margin-bottom:12px;'></div>";
-  html += "<div id='mode-status-list' style='display:flex;flex-direction:column;gap:8px;'>";
+  // The active mode with its state, then the other modes grouped by the radio they are for
+  // (as the Cross Modes menu): one click switches. Only one voice mode runs at a time, so a
+  // DISABLED badge on every other row would only be noise.
+  html += "<div id='mode-status-active' style='display:flex;flex-direction:column;gap:8px;margin-bottom:12px;'>";
   html += "<span style='color:var(--text-secondary);font-size:0.85em;'>Loading...</span>";
   html += "</div>";
+  html += "<div id='mode-status-list' style='display:flex;flex-direction:column;gap:10px;'></div>";
   // POCSAG isn't one of the exclusive voice modes above (it borrows the serial port briefly to
   // send a page, independent of whatever voice mode is active) - kept separate so it doesn't read
   // as "another disabled mode"
@@ -745,18 +749,61 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "  fetch('/api/mode-status').then(function(r){return r.json();}).then(function(d){";
   html += "    var pocsag = d.filter(function(m){ return m.id === 'pocsag'; });";
   html += "    var voice = d.filter(function(m){ return m.id !== 'pocsag'; });";
-  html += "    renderStatusList('mode-status-list', voice, ['dmr','ysf','dstar','nxdn','p25','m17','ysf2dmr','dmr2ysf','nxdn2dmr','dmr2nxdn','ysf2nxdn','nxdn2ysf','ysf2p25','p252ysf']);";
+  html += "    renderModeCard(voice);";
   html += "    renderStatusList('mode-status-pocsag', pocsag);";
   html += "  }).catch(function(){});";
   html += "}";
-  html += "function pollModeCore() {";
-  html += "  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(d){";
-  html += "    var s=document.getElementById('active-mode'); if(!s||document.activeElement===s) return;";
-  html += "    var o='';d.modes.forEach(function(m){ if(m.implemented) o+='<option value=\"'+m.key+'\">'+m.name+'</option>'; });";
-  html += "    o+='<option value=\"off\">Off</option>';";
-  html += "    if(s.innerHTML!==o) s.innerHTML=o; s.value=d.active;";
-  html += "  }).catch(function(){});";
-  html += "}";
+  // Modes grouped by the radio they are for (keys of /api/mode-core = ids of /api/mode-status);
+  // a mode missing here (a new one) lands in "Other"
+  html += R"JS(
+var MODE_GROUPS=[['DMR radio',['dmr','dmr2ysf','dmr2nxdn']],['Yaesu C4FM',['ysf','ysf2dmr','ysf2nxdn','ysf2p25']],
+  ['NXDN radio',['nxdn','nxdn2dmr','nxdn2ysf']],['P25 radio',['p25','p252ysf']],['D-Star / M17',['dstar','m17']]];
+function modeGroupsFor(keys){
+  var g=[],seen={};
+  MODE_GROUPS.forEach(function(x){ var k=x[1].filter(function(id){ return keys.indexOf(id)>=0; });
+    k.forEach(function(id){ seen[id]=1; }); if(k.length) g.push([x[0],k]); });
+  var rest=keys.filter(function(id){ return !seen[id]; }); if(rest.length) g.push(['Other',rest]);
+  return g;
+}
+function renderModeCard(items){
+  // "YSF" as in the Active mode list: the Yaesu C4FM group name already says C4FM
+  items.forEach(function(m){ if(m.id==='ysf') m.label='YSF'; });
+  var by={},keys=[]; items.forEach(function(m){ by[m.id]=m; keys.push(m.id); });
+  var act=items.filter(function(m){ return m.enabled; });
+  if(act.length) renderStatusList('mode-status-active',act);
+  else document.getElementById('mode-status-active').innerHTML="<span style='font-size:0.9em;color:var(--text-secondary);'>No voice mode active (Off)</span>";
+  var h='';
+  modeGroupsFor(keys).forEach(function(g){
+    var c='';
+    g[1].forEach(function(id){ var m=by[id]; if(m.enabled) return;
+      var soon=('implemented' in m)&&!m.implemented;
+      c+="<span data-k='"+id+"' "+(soon?"title='Not implemented yet' style='opacity:0.4;":"onclick='pickMode(this)' title='Make this the active mode' style='cursor:pointer;")+
+         "font-size:0.78em;padding:2px 9px;border-radius:12px;border:1px solid var(--border-color);color:var(--text-secondary);white-space:nowrap;'>"+m.label+"</span>"; });
+    // The group name on its own line: the chips get the whole card width
+    if(c) h+="<div><div style='font-size:0.78em;color:var(--text-secondary);margin-bottom:4px;'>"+g[0]+
+             "</div><div style='display:flex;flex-wrap:wrap;gap:5px;'>"+c+"</div></div>";
+  });
+  document.getElementById('mode-status-list').innerHTML=h;
+}
+function pickMode(el){
+  var k=el.getAttribute('data-k');
+  uiConfirm('Make '+el.textContent+' the active mode?',function(){
+    var s=document.getElementById('active-mode'); if(s) s.value=k;
+    selectMode(k);
+  });
+}
+function pollModeCore() {
+  fetch('/api/mode-core').then(function(r){return r.json();}).then(function(d){
+    var s=document.getElementById('active-mode'); if(!s||document.activeElement===s) return;
+    var name={},keys=[]; d.modes.forEach(function(m){ if(m.implemented){ name[m.key]=m.name; keys.push(m.key); } });
+    var o='';
+    modeGroupsFor(keys).forEach(function(g){ o+='<optgroup label="'+g[0]+'">';
+      g[1].forEach(function(k){ o+='<option value="'+k+'">'+name[k]+'</option>'; }); o+='</optgroup>'; });
+    o+='<option value="off">Off</option>';
+    if(s.getAttribute('data-o')!==o){ s.innerHTML=o; s.setAttribute('data-o',o); } s.value=d.active;
+  }).catch(function(){});
+}
+)JS";
   html += "function selectMode(m) {";
   html += "  fetch('/api/mode-select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mode='+m}).then(function(){setTimeout(function(){pollModeStatus();pollModeCore();},2500);});";
   html += "}";

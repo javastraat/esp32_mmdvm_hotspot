@@ -44,7 +44,7 @@ The ESP32 MMDVM Hotspot is a digital voice modem supporting multiple amateur rad
 - Power up the device
 - Connect to WiFi or Ethernet
 - Access the web interface via browser
-- Run the Setup Wizard (enter callsign, DMR ID)
+- Run the Setup Wizard (`/setup`, opens by itself on a new hotspot): callsign and DMR ID, your radio and where you want to talk (this picks the active mode, cross modes included), the BrandMeister password for DMR talkgroups, frequency and colour code / RAN / NAC, board and location. For a reflector mode the browser opens that mode's page after the reboot: pick a reflector there
 
 ## 4. Web Interface Overview
 The web UI is organized into pages, each with dashboard cards displaying status, configuration, or controls. Navigation is via the sidebar or top menu.
@@ -247,19 +247,26 @@ Use this card to verify display configuration and troubleshoot rendering issues.
 ### Modes Card
 **Header:** `<h3>Modes</h3>`
 **Purpose:**
-- Lists all enabled digital voice and paging modes:
-	- **DMR, D-Star, YSF, P25, NXDN, POCSAG**
-- Shows status indicators for each mode (enabled/disabled, active/inactive).
-- Provides configuration links to mode settings pages.
+- Shows and switches the one active voice mode (switched without a reboot).
+- Shows the state of the active mode: CONNECTED, NOT CONNECTED, NO MODEM, WRONG PASSWORD.
+- Lists the other modes grouped by the radio they are for, as the Cross Modes menu:
+	- **DMR radio:** DMR, DMR > YSF, DMR > NXDN
+	- **Yaesu C4FM:** YSF, C4FM > DMR, C4FM > NXDN, C4FM > P25
+	- **NXDN radio:** NXDN, NXDN > DMR, NXDN > YSF
+	- **P25 radio:** P25, P25 > YSF
+	- **D-Star / M17:** D-Star, M17
+- POCSAG is listed apart: it is not one of the voice modes and runs next to any of them.
 
 **Fields:**
-- **Mode Status List**: Shows all modes and their current state.
+- **Active mode**: drop-down list with the same radio groups, plus Off.
+- **Active mode row**: the active mode with its state badge ("No voice mode active (Off)" when none).
+- **Mode groups**: one small button per other mode; click it and confirm to make it the active mode. A mode this firmware does not have is greyed out.
 
 **Example Scenario:**
-Quickly check which modes are active and access their configuration.
+You have a Yaesu and want to talk on BrandMeister: click **C4FM > DMR** under Yaesu C4FM and confirm. The row at the top shows C4FM > DMR and whether it is connected.
 
 **Advanced Usage:**
-Use this card to enable/disable modes and troubleshoot mode-specific issues.
+The settings of each mode (reflector, talkgroup, NAC, RAN) are on its own page under Modes or Cross Modes; this card only switches.
 
 ### Services Card
 **Header:** `<h3>Services</h3>`

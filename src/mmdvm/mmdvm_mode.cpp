@@ -172,6 +172,8 @@ bool mmdvmRequestMode(uint8_t mode, const char *from) {
 
 bool mmdvmModeSwitching() { return switching || requestedMode != 0xFF; }
 
+void mmdvmSaveBootMode(uint8_t mode) { saveMode(mode); }
+
 void mmdvmReapplyConfig() {
   reapplyWanted = true;
   if (coreTaskHandle) xTaskNotifyGive(coreTaskHandle);

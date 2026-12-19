@@ -12,8 +12,10 @@
  * system_setup.h - Setup wizard (/setup)
  *
  * Everything a new hotspot needs on one page: callsign (written to every place that uses one),
- * DMR ID + ESSID, BrandMeister server + password, frequency + colour code, board preset (modem
- * pins, screen rotation, encoder) and an optional location. One Save, then a reboot.
+ * DMR ID + ESSID, the radio and where to talk (which pick the active mode, cross modes included),
+ * BrandMeister server + password (DMR talkgroups only), frequency + colour code / RAN / NAC, board
+ * preset (modem pins, screen rotation, encoder) and an optional location. One Save, then a reboot;
+ * for a reflector mode the browser then opens that mode's page to pick a reflector.
  * Shown automatically by "/" while the callsign is still the default (DMR_CALLSIGN), and the
  * Improv step of the web flasher links straight here. Saved by /api/setup (web_handlers_setup.cpp).
  */
@@ -30,6 +32,9 @@
 #include "src/web/include/board_presets.h"
 #include "src/web/include/timezones.h"
 #include "src/boards/board.h"
+#include "src/mmdvm/mmdvm_mode.h"           // active mode, implemented modes
+#include "src/mmdvm/mmdvm_nxdn.h"           // nxdnLink.s.code = RAN
+#include "src/mmdvm/mmdvm_p25.h"            // p25Link.s.code = NAC
 #include "include/config.h"
 
 extern String   userCallsign;
@@ -94,10 +99,11 @@ String getSetupPageHTML()
   if (!fresh) {
     // What Save changes on a hotspot that is already set up (plus the cases that would really break)
     html += "<div class='info' style='margin-bottom:16px;border-left:4px solid #ff9800'><strong>Note:</strong> "
-            "this hotspot is already set up. Save &amp; Reboot switches DMR to BrandMeister, uses one frequency "
-            "for receive and transmit (simplex) and applies the board preset you pick.";
+            "this hotspot is already set up. Save &amp; Reboot makes the mode you pick below the active one, "
+            "switches DMR to BrandMeister when you talk on DMR talkgroups, uses one frequency for receive and "
+            "transmit (simplex) and applies the board preset you pick.";
     if (dmrServerEspNow)
-      html += "<br><b>DMR now comes from UniversalMesh</b>: saving here switches it back to BrandMeister.";
+      html += "<br><b>DMR now comes from UniversalMesh</b>: saving with DMR talkgroups switches it back to BrandMeister.";
     if (dmrRxFreq != dmrTxFreq)
       html += "<br><b>Receive and transmit frequency differ now</b>: saving here sets both to one frequency.";
     html += "</div>";
@@ -124,7 +130,14 @@ String getSetupPageHTML()
           "1-99 adds two digits (e.g. 1234567 + ESSID 1 = 123456701). Each hotspot needs its own.</p>";
   html += "</div>";
 
-  // 2. BrandMeister
+  // 2. Radio + where to talk = the active mode (the script fills in the choices)
+  html += "<div class='card setup-step'><h3>Your radio</h3>";
+  html += "<div class='setup-boards'><b>The radio you talk with:</b><div id='radio-list'></div></div>";
+  html += "<div class='setup-boards' style='margin-top:10px'><b>Where you want to talk:</b><div id='net-list'></div></div>";
+  html += "<p class='setup-hint' id='mode-hint'></p>";
+  html += "</div>";
+
+  // 3. BrandMeister (only for DMR talkgroups)
   // Only BrandMeister and TGIF here (port 62031, personal password); the DMR page has every network
   dmrHostDirRequest();
   int srvCount;
@@ -132,7 +145,7 @@ String getSetupPageHTML()
   auto setupNet = [](const BMServer &s) { return !strcmp(s.network, "BrandMeister") || !strcmp(s.network, "TGIF"); };
   bool known = false;
   for (int i = 0; i < srvCount; i++) if (setupNet(srvList[i]) && dmrServer.equalsIgnoreCase(srvList[i].address)) known = true;
-  html += "<div class='card setup-step'><h3>BrandMeister</h3>";
+  html += "<div class='card setup-step' id='bm-card'><h3>BrandMeister</h3>";
   html += "<div class='metric'><span class='metric-label'>Server:</span><select id='server' onchange='serverChanged()' style='max-width:60%'>";
   for (int i = 0; i < srvCount; i++) {
     if (!setupNet(srvList[i])) continue;
@@ -151,17 +164,23 @@ String getSetupPageHTML()
           "<b>Hotspot Security</b> password from your BrandMeister SelfCare profile.</p>";
   html += "</div>";
 
-  // 3. Radio + board
+  // 4. Radio + board
   char freq[16];
   snprintf(freq, sizeof(freq), "%.4f", dmrRxFreq / 1000000.0);
   int presetNow = currentPinPreset(mmdvmRxPin, mmdvmTxPin, mmdvmBootPin, mmdvmResetPin, mmdvmWakeupPin);
   html += "<div class='card setup-step'><h3>Radio &amp; board</h3>";
   html += "<div class='metric'><span class='metric-label'>Frequency (MHz):</span>"
           "<input type='text' id='freq' inputmode='decimal' style='width:140px' value='" + String(freq) + "'></div>";
-  html += "<div class='metric'><span class='metric-label'>Colour code:</span>"
+  html += "<div class='metric' id='cc-row'><span class='metric-label'>Colour code:</span>"
           "<input type='number' id='cc' min='1' max='15' style='width:80px' value='" + String(dmrColorCode) + "'></div>";
-  html += "<p class='setup-hint'>Simplex: receive and transmit on this frequency. Program the same frequency and "
-          "colour code in your radio. Use a free hotspot frequency allowed in your country.</p>";
+  html += "<div class='metric' id='ran-row' style='display:none'><span class='metric-label'>RAN (0-63):</span>"
+          "<input type='number' id='ran' min='0' max='63' style='width:80px' value='" + String(nxdnLink.s.code & 0x3F) + "'></div>";
+  char nac[8];
+  snprintf(nac, sizeof(nac), "%03X", (unsigned)(p25Link.s.code & 0xFFF));
+  html += "<div class='metric' id='nac-row' style='display:none'><span class='metric-label'>NAC (hex):</span>"
+          "<input type='text' id='nac' maxlength='3' style='width:80px;text-transform:uppercase' value='" + String(nac) + "'></div>";
+  html += "<p class='setup-hint'>Simplex: receive and transmit on this frequency. Program the same frequency in your "
+          "radio<span id='code-hint'></span>. Use a free hotspot frequency allowed in your country.</p>";
   html += "<div class='setup-boards' style='margin-top:12px'><b>Your board:</b>";
   // All boards are listed; the ones this firmware build cannot drive (TFT build vs ETH-Elite build) are
   // greyed out with a pointer to the web flasher, until one firmware handles every board.
@@ -188,7 +207,7 @@ String getSetupPageHTML()
             "screen turned around and the rotary knob.</p>";
   html += "</div>";
 
-  // 4. Location (optional)
+  // 5. Location (optional)
   html += "<div class='card setup-step'><h3>Location &amp; time</h3>";
   html += "<div class='metric'><span class='metric-label'>Time zone:</span><select id='tz' style='max-width:60%'>" +
           timeZoneOptions(ntpTimezone) + "</select></div>";
@@ -210,7 +229,11 @@ String getSetupPageHTML()
   html += "<p id='setup-msg' style='text-align:center'></p>";
   html += "</div>"; // container
 
-  html += String("<script>var FRESH=") + (fresh ? "true" : "false") + ";</script>";
+  html += String("<script>var FRESH=") + (fresh ? "true" : "false") + ";var CUR_MODE='" +
+          (fresh ? "dmr" : mmdvmModeKey(mmdvmActiveMode)) + "';var IMPL=[";
+  for (uint8_t m = 1; m < MMDVM_MODE_COUNT; m++)
+    if (mmdvmModeImplemented(m)) html += String("'") + mmdvmModeKey(m) + "',";
+  html += "];</script>";
   html += R"JS(<script>
 function $(id){return document.getElementById(id);}
 // Fresh hotspot: preselect the browser's time zone
@@ -226,6 +249,62 @@ function $(id){return document.getElementById(id);}
     }
   } catch (e) {}
 })();
+// Radio + where to talk -> mode key (the voice codec must match: no vocoder on the hotspot)
+var RADIOS=[['dmr','DMR radio'],['yaesu','Yaesu C4FM radio'],['nxdn','NXDN radio (Kenwood NXDN, Icom IDAS)'],
+  ['p25','P25 radio'],['dstar','D-Star radio (Icom)'],['m17','M17 radio']];
+var NETS=[['dmr','DMR talkgroups (BrandMeister / TGIF)'],['ysf','YSF reflector / FCS room'],['nxdn','NXDN reflector'],
+  ['p25','P25 reflector'],['dstar','D-Star reflector (XLX / DCS / REF)'],['m17','M17 reflector']];
+var XM={dmr:{dmr:'dmr',ysf:'dmr2ysf',nxdn:'dmr2nxdn'},yaesu:{dmr:'ysf2dmr',ysf:'ysf',nxdn:'ysf2nxdn',p25:'ysf2p25'},
+  nxdn:{dmr:'nxdn2dmr',ysf:'nxdn2ysf',nxdn:'nxdn'},p25:{ysf:'p252ysf',p25:'p25'},dstar:{dstar:'dstar'},m17:{m17:'m17'}};
+var HOME={dmr:'dmr',yaesu:'ysf',nxdn:'nxdn',p25:'p25',dstar:'dstar',m17:'m17'};
+var HINT={dmr:'', ysf:'Your Yaesu can talk in DN or VW.',
+  ysf2dmr:'Cross mode C4FM &gt; DMR: set your Yaesu to <b>DN</b> (digital narrow).',
+  ysf2nxdn:'Cross mode C4FM &gt; NXDN: set your Yaesu to <b>DN</b> (digital narrow).',
+  ysf2p25:'Cross mode C4FM &gt; P25: set your Yaesu to <b>VW</b> (voice wide / FR).',
+  dmr2ysf:'Cross mode DMR &gt; YSF: only callers in DN can be heard.',
+  dmr2nxdn:'Cross mode DMR &gt; NXDN.', nxdn2dmr:'Cross mode NXDN &gt; DMR.',
+  nxdn2ysf:'Cross mode NXDN &gt; YSF: only callers in DN can be heard.',
+  p252ysf:'Cross mode P25 &gt; YSF: only callers in VW can be heard.', nxdn:'', p25:'', dstar:'', m17:''};
+var DMRNET={dmr:1,ysf2dmr:1,nxdn2dmr:1};
+var NAME={dmr:'DMR',ysf:'YSF',nxdn:'NXDN',p25:'P25',dstar:'D-Star',m17:'M17',ysf2dmr:'C4FM &gt; DMR',dmr2ysf:'DMR &gt; YSF',
+  nxdn2dmr:'NXDN &gt; DMR',dmr2nxdn:'DMR &gt; NXDN',ysf2nxdn:'C4FM &gt; NXDN',nxdn2ysf:'NXDN &gt; YSF',ysf2p25:'C4FM &gt; P25',p252ysf:'P25 &gt; YSF'};
+function impl(k){ return IMPL.indexOf(k) >= 0; }
+function radioVal(){ var r = document.querySelector('input[name=radio]:checked'); return r ? r.value : 'dmr'; }
+function netVal(){ var r = document.querySelector('input[name=net]:checked'); return r ? r.value : ''; }
+function modeKey(){ var m = (XM[radioVal()] || {})[netVal()]; return m && impl(m) ? m : ''; }
+function drawRadios(){
+  var cur = 'dmr', net = 'dmr';
+  for (var r in XM) for (var n in XM[r]) if (XM[r][n] == CUR_MODE) { cur = r; net = n; }
+  var h = '';
+  RADIOS.forEach(function(x){ var ok = false; for (var n in XM[x[0]]) if (impl(XM[x[0]][n])) ok = true;
+    h += "<label" + (ok ? '' : " style='opacity:0.45;cursor:default'") + "><input type='radio' name='radio' value='" + x[0] + "'" +
+      (x[0] == cur ? ' checked' : '') + (ok ? '' : ' disabled') + " onchange='radioChanged()'> " + x[1] + "</label>"; });
+  $('radio-list').innerHTML = h;
+  drawNets(net);
+}
+function drawNets(pick){
+  var xm = XM[radioVal()] || {}, h = '';
+  if (!xm[pick] || !impl(xm[pick])) pick = HOME[radioVal()];
+  NETS.forEach(function(x){ var m = xm[x[0]], ok = m && impl(m);
+    h += "<label" + (ok ? '' : " style='opacity:0.45;cursor:default'") + "><input type='radio' name='net' value='" + x[0] + "'" +
+      (ok && x[0] == pick ? ' checked' : '') + (ok ? '' : ' disabled') + " onchange='modeChanged()'> " + x[1] +
+      (ok ? " <span class='setup-hint'>(" + NAME[m] + ")</span>" : (m ? " <span class='setup-hint'>(not in this firmware)</span>" :
+        " <span class='setup-hint'>(other voice codec: needs a vocoder)</span>")) + "</label>"; });
+  $('net-list').innerHTML = h;
+  modeChanged();
+}
+function radioChanged(){ drawNets(netVal()); }
+function modeChanged(){
+  var m = modeKey(), r = radioVal();
+  $('mode-hint').innerHTML = m ? 'Active mode after the reboot: <b>' + NAME[m] + '</b>. ' + (HINT[m] || '') +
+    (DMRNET[m] ? '' : ' After the reboot this page takes you to the ' + NAME[m] + ' page to pick a reflector.') : '';
+  $('bm-card').style.display = DMRNET[m] ? '' : 'none';
+  $('cc-row').style.display = r == 'dmr' ? 'flex' : 'none';
+  $('ran-row').style.display = r == 'nxdn' ? 'flex' : 'none';
+  $('nac-row').style.display = r == 'p25' ? 'flex' : 'none';
+  $('code-hint').textContent = r == 'dmr' ? ' and this colour code' : r == 'nxdn' ? ' and this RAN' : r == 'p25' ? ' and this NAC' : '';
+}
+drawRadios();
 function serverChanged(){ $('custom-row').style.display = $('server').value=='custom' ? 'flex' : 'none'; }
 function lookupId(){
   var cs = $('callsign').value.trim().toUpperCase(); var box = $('setup-ids');
@@ -248,26 +327,31 @@ function saveSetup(){
   var freq = parseFloat($('freq').value.replace(',', '.'));
   var server = $('server').value == 'custom' ? $('server-custom').value.trim() : $('server').value;
   var board = document.querySelector('input[name=board]:checked');
+  var mode = modeKey(), ran = parseInt($('ran').value), nac = $('nac').value.trim().toUpperCase();
   if (!/^[A-Z0-9]{3,10}$/.test(cs)) return err('Enter a valid callsign (3-10 letters/digits).');
   if (!(id >= 1 && id <= 9999999)) return err('Enter your DMR ID (up to 7 digits).');
   if (!(ssid >= 0 && ssid <= 99)) return err('ESSID must be 0-99.');
-  if (!server) return err('Choose a BrandMeister server.');
-  if (!$('password').value) return err('Enter your BrandMeister hotspot password.');
+  if (!mode) return err('Pick your radio and where you want to talk.');
+  if (DMRNET[mode] && !server) return err('Choose a BrandMeister server.');
+  if (DMRNET[mode] && !$('password').value) return err('Enter your BrandMeister hotspot password.');
   if (!(freq >= 100 && freq <= 1000)) return err('Enter the frequency in MHz, e.g. 434.0000.');
   if (!(cc >= 1 && cc <= 15)) return err('Colour code must be 1-15.');
+  if (!(ran >= 0 && ran <= 63)) return err('RAN must be 0-63.');
+  if (!/^[0-9A-F]{1,3}$/.test(nac)) return err('NAC is 3 hex digits (000-FFF).');
   var body = 'callsign=' + encodeURIComponent(cs) + '&dmrid=' + id + '&ssid=' + ssid +
     '&server=' + encodeURIComponent(server) + '&password=' + encodeURIComponent($('password').value) +
     '&freq=' + Math.round(freq * 1000000) + '&cc=' + cc + '&board=' + (board ? board.value : -1) +
     '&lat=' + encodeURIComponent($('lat').value.trim().replace(',', '.')) +
     '&lon=' + encodeURIComponent($('lon').value.trim().replace(',', '.')) + '&loc=' + encodeURIComponent($('loc').value.trim()) +
-    '&tz=' + encodeURIComponent($('tz').value);
+    '&tz=' + encodeURIComponent($('tz').value) + '&mode=' + mode + '&ran=' + ran + '&nac=' + nac;
+  var next = DMRNET[mode] ? '/' : '/mode-' + mode;
   $('save-btn').disabled = true; msg.textContent = 'Saving...';
   fetch('/api/setup', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: body})
     .then(function(r){ return r.text().then(function(t){ return {ok: r.ok, t: t}; }); })
     .then(function(res){
       if (!res.ok) { $('save-btn').disabled = false; return err(res.t); }
       msg.innerHTML = "<span class='setup-ok'>" + res.t + "</span><br>The hotspot restarts, this page reloads in about 20 seconds...";
-      setTimeout(function wait(){ fetch('/', {cache:'no-store'}).then(function(){ location.href = '/'; })
+      setTimeout(function wait(){ fetch('/', {cache:'no-store'}).then(function(){ location.href = next; })
         .catch(function(){ setTimeout(wait, 3000); }); }, 15000);
     }).catch(function(){ $('save-btn').disabled = false; err('Could not reach the hotspot.'); });
 }

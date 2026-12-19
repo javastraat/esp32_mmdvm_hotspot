@@ -106,11 +106,11 @@ UniversalMesh: their pages say so in mesh mode.
 
 ### Web Interface
 
-- Dashboard with live "On Air" status, last 15 calls, modes and services at a glance
+- Dashboard with live "On Air" status, last 15 calls, modes and services at a glance. The Modes card shows the active mode with its state and the other modes grouped by the radio they are for (DMR, Yaesu C4FM, NXDN, P25, D-Star / M17): one click switches. The Active mode list has the same groups
 - Live view of the display on the home page: the OLED (ETH-Elite) and the TFT screen (TFT boards), with power and brightness controls and full-screen. TFT boards also have screen timeout and rotation
 - **Live View** page (every board): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, full-screen for a TV or tablet; map and script cached by the browser
 - Battery calibration on TFT boards (System Info, or the knob menu): learns a full battery by itself after a long charge, or "Battery is full", or a multimeter value
-- Setup wizard and first-time setup card on the home page
+- Setup wizard (`/setup`) and first-time setup card on the home page. The wizard asks for your radio and where you want to talk, and that picks the active mode, cross modes included (pairs that would need a vocoder are greyed out, with a hint such as "set your Yaesu to VW"). BrandMeister is only asked for DMR talkgroups; the colour code, RAN or NAC follows the radio. For a reflector mode the browser opens that mode's page after the reboot, to pick a reflector
 - Mode bar on every mode page: shows which mode is active, "Make X active" and "Turn off" without a reboot
 - Callsigns in the call list link to their QRZ.com page
 - Confirmations and messages appear inside the page, not as browser popups
@@ -216,9 +216,9 @@ Full pinouts, hardware details and the GPIO comparison with the commercially sol
 1. Connect to the `MMDVM-Setup` WiFi access point (password: `mmdvm1234`)
 2. Open a browser and navigate to `http://192.168.4.1`
 3. Log in with `admin` / `pi-star`
-4. Enter your callsign and DMR ID in the **First-time Setup** card on the home page (later under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
+4. The **Setup Wizard** (`/setup`) opens by itself: enter your callsign and DMR ID, pick **your radio** and **where you want to talk** (this picks the active mode, for example a Yaesu on DMR talkgroups = C4FM > DMR), the BrandMeister password when you talk on DMR talkgroups, the frequency and your board, then **Save & Reboot**. For a reflector mode (YSF, NXDN, P25, D-Star, M17 and the cross modes to them) the browser then opens that mode's page: pick a reflector there. Everything can be changed later (the callsign under **Settings → Hotspot Config**, where you can also set the SSID 0-99 and your location)
 5. On a LilyGO T-Display-S3 (no built-in modem): **Settings → Modem Settings → Board preset**, choose *LilyGO T-Display-S3 + JumboSPOT* and Save. The ETH-Elite and the commercial 1.9" TFT hotspot need no preset - their builds already default to the right pins
-6. Go to **Modes → DMR Mode**. The mode bar at the top shows whether DMR is active (if not: **Make DMR active**). Check the BrandMeister server and your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`) and save. The RX/TX frequency and the colour code are under **Settings → Modem Settings**
+6. When you talk on DMR talkgroups: go to **Modes → DMR Mode**. The mode bar at the top shows whether DMR is active (if not: **Make DMR active**). Check the BrandMeister server and your hotspot password (the one from BrandMeister Selfcare, default `passw0rd`) and save. The RX/TX frequency and the colour code are under **Settings → Modem Settings**
 7. **Last:** go to **Network → WiFi Config**, add your home WiFi and click **Save All & Reboot**. The hotspot leaves its setup network, joins your WiFi and connects to BrandMeister. Reconnect your phone or computer to your home WiFi and open `http://esp32-mmdvm.local` (or the IP address shown on the device screen or in your router)
 
 If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network comes back after a few attempts, so you can correct it.
@@ -245,10 +245,10 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 
 | Page | URL | Description |
 |------|-----|-------------|
-| Home | `/` | On Air, last 15 calls, modes and services, live display, first-time setup |
+| Home | `/` | On Air, last 15 calls, modes (grouped by radio, one click switches) and services, live display, first-time setup |
 | Live View | `/live` | World map with the caller, distance and recent callers, full-screen |
 | Web player | `/player` | Plays the current DMR, M17, P25, D-Star, YSF (DN and VW) or NXDN call in the browser (🔊 button in the top bar) |
-| Setup Wizard | `/setup` | Step-by-step first setup |
+| Setup Wizard | `/setup` | Step-by-step first setup: station, your radio and where to talk (= the active mode), BrandMeister (DMR talkgroups only), frequency and colour code / RAN / NAC, board, location |
 | DMR | `/mode-dmr` | Network (BrandMeister and others) and hotspot password, talkgroups, BrandMeister talkgroup list, XLX reflector, test transmission, mode bar |
 | D-Star | `/mode-dstar` | Reflector (DCS / XRF / XLX) and module, reflector list, own host, mode bar |
 | YSF / C4FM | `/mode-ysf` | YSF reflectors and FCS rooms, public lists with search and favourites, mode bar |

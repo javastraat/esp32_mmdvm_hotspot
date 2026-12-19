@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-19
 
+- **Setup wizard asks for your radio and where you want to talk**, and that picks the active mode, cross modes
+  included: DMR, Yaesu C4FM, NXDN, P25, D-Star or M17 radio, on DMR talkgroups or a YSF, NXDN, P25, D-Star or M17
+  reflector (a Yaesu on DMR talkgroups = C4FM > DMR, a P25 radio on a YSF reflector = P25 > YSF). Pairs that would
+  need a vocoder are greyed out; the page says how to set the radio (DN or VW for a Yaesu). The BrandMeister server and
+  password are only asked (and changed) for DMR talkgroups; the colour code, RAN or NAC follows the radio. After the
+  reboot a reflector mode opens its own page to pick a reflector. Before, setup always made DMR on BrandMeister active.
+- **Home page Modes card grouped by radio**: the active mode with its state on top, the other modes as small buttons
+  grouped by the radio they are for (DMR, Yaesu C4FM, NXDN, P25, D-Star / M17), one click (and a confirm) switches.
+  The Active mode list has the same groups. Before, every mode had its own row with a DISABLED badge.
 - **Two more cross modes: C4FM > P25 and P25 > YSF** (menu Cross Modes), both ways, without a vocoder: C4FM VW
   (voice wide, full rate) and P25 carry the same IMBE voice, the hotspot only re-packs it. ⚠️ Not yet tested on the air.
   - **C4FM > P25** (like G4KLX's YSF2P25): a Yaesu in VW on a P25 reflector (the P25 page's), with your DMR ID and
