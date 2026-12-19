@@ -19,8 +19,8 @@
  *   reflector -> P25 mode -> this mode: IMBE -> YSF header, VW frames, terminator, with the caller's callsign
  *                (DMR ID lookup) -> modem -> radio
  *
- * No vocoder: YSF VW and P25 carry the same IMBE voice (ysfp25_codec). Only VW: DN (V/D mode 2, AMBE+2) cannot
- * be converted; a radio in DN gets a notice to switch to VW.
+ * No vocoder: YSF VW and P25 carry the same IMBE voice (ysfp25_codec, on fernandofatech's P25 code and
+ * IMBE FEC). Only VW: DN (V/D mode 2, AMBE+2) cannot be converted; a radio in DN gets a notice to switch to VW.
  */
 #ifndef MMDVM_YSF2P25_H
 #define MMDVM_YSF2P25_H

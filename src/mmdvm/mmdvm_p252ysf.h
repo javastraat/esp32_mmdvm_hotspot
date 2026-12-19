@@ -20,8 +20,9 @@
  *   reflector -> YSF mode -> this mode: IMBE -> P25 header, LDU1 / LDU2, terminator to the talkgroup the radio
  *                used last (default 1), from the caller's DMR ID (else the user's) -> modem -> radio
  *
- * No vocoder: P25 and YSF VW carry the same IMBE voice (ysfp25_codec). Only VW callers come back: DN (V/D mode 2,
- * AMBE+2) cannot be converted. Encrypted P25 calls are not sent.
+ * No vocoder: P25 and YSF VW carry the same IMBE voice (ysfp25_codec, on fernandofatech's P25 code and
+ * IMBE FEC). Only VW callers come back: DN (V/D mode 2, AMBE+2) cannot be converted. Encrypted P25 calls are
+ * not sent.
  */
 #ifndef MMDVM_P252YSF_H
 #define MMDVM_P252YSF_H
