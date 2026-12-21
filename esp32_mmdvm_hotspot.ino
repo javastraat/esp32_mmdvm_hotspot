@@ -388,7 +388,7 @@ void loadSettings()
     cwidIntervalMin = preferences.getUChar("cwid_int",   CWID_INTERVAL_MIN);
     cwidAtBoot      = preferences.getBool("cwid_boot",   CWID_AT_BOOT);
     tftScreenTimeoutMin = preferences.getUChar("tft_timeout", 0);
-    tftFlip = preferences.getBool("tft_flip", false);
+    tftFlip = preferences.getBool("tft_flip", BOARD.tftFlipDefault);
     tftBrightness = min<uint8_t>(preferences.getUChar("tft_bright", 0), 2);
     powerMode = preferences.getUChar("pwr_mode", 0);
     encoderAPin = preferences.getInt("enc_a", BOARD.encoderAPin);

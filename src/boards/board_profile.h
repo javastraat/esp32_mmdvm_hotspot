@@ -91,6 +91,9 @@ struct BoardProfile {
   int tftHeight;
   int tftColOffset;             // panel column offset
   int tftRotation;              // Arduino_GFX rotation (1 = landscape)
+  bool tftFlipDefault;          // default for NVS "tft_flip": true = panel mounted inverted
+                                // (the commercial 1.9" board is). Omitted = false, safe here
+                                // (unlike the int pin fields above).
 };
 
 #endif // BOARD_PROFILE_H
