@@ -393,10 +393,12 @@ void loadSettings()
     powerMode = preferences.getUChar("pwr_mode", 0);
     encoderAPin = preferences.getInt("enc_a", BOARD.encoderAPin);
     encoderBPin = preferences.getInt("enc_b", BOARD.encoderBPin);
-    // Earlier builds had no knob pins in the board profile, so every save stored -1 ("none") and the
-    // knob only clicked, never turned. Until the pins were saved by a build that knows them
-    // (enc_chk), -1 falls back to the board's knob pins; after that, -1 is the user's choice.
-    if (encoderAPin < 0 && !preferences.getBool("enc_chk", false)) {
+    // Encoder pins are board-bound: "-1 = no knob" only counts for the board it was chosen on.
+    // enc_board stores that board id (saved together with enc_a/enc_b). A stale value left by a
+    // previous board's firmware - or the old enc_chk flag, which every save set - falls back to
+    // this build's board profile instead of disabling the knob forever.
+    String encBoard = preferences.getString("enc_board", "");
+    if (encoderAPin < 0 && encBoard != BOARD.id) {
       encoderAPin = BOARD.encoderAPin;
       encoderBPin = BOARD.encoderBPin;
     }
@@ -849,7 +851,7 @@ void saveSettings()
   nvsCheck(preferences.putUChar("pwr_mode", powerMode), "pwr_mode");
   nvsCheck(preferences.putInt("enc_a", encoderAPin), "enc_a");
   nvsCheck(preferences.putInt("enc_b", encoderBPin), "enc_b");
-  preferences.putBool("enc_chk", true);
+  nvsPutString("enc_board", BOARD.id);   // the encoder pins above belong to this board
   nvsCheck(preferences.putUInt("pocsag_freq", pocsagFrequency), "pocsag_freq");
   nvsCheck(preferences.putBool("pocsag_espnow", pocsagServerEspNow), "pocsag_espnow");
   nvsPutString("dapnet_server", dapnetServer);
