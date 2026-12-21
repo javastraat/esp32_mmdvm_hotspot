@@ -641,6 +641,14 @@ void webServerTask(void *parameter) {
     saveSettings();
     server.send(200, "text/plain", msg);
   });
+  server.on("/api/lang", HTTP_POST, []() {   // language switch button in the navigation bar ("en" / "zh")
+    extern String uiLang;
+    extern void saveSettings();
+    String l = server.arg("lang");
+    uiLang = (l == "zh") ? "zh" : "en";
+    saveSettings();
+    server.send(200, "text/plain", "OK");
+  });
   server.on("/api/firmware-check/card", HTTP_GET, []() {   // the Firmware page fills in the check result in place
     RemoteFirmwareInfo r = getRemoteFirmwareInfo();
     server.sendHeader("X-Fw-Running", (r.running || !r.checked) ? "1" : "0");
