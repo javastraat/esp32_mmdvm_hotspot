@@ -126,7 +126,7 @@ bool cwidAtBoot = CWID_AT_BOOT;
 uint8_t tftScreenTimeoutMin = 0;   // TFT boards: backlight off after N minutes without activity, 0 = never
 int encoderAPin = -1;              // rotary encoder (commercial TFT board: A = GPIO 2, B = GPIO 1), -1 = none
 int encoderBPin = -1;
-bool tftFlip = false;              // TFT boards: screen rotated 180° (commercial 1.9" board: panel mounted the other way)
+bool tftFlip = BOARD.tftFlipDefault; // TFT boards: screen rotated 180° (fresh-NVS default from the board profile; commercial 1.9" board: panel mounted the other way)
 uint8_t tftBrightness = 0;         // TFT boards: backlight step at start, 0 = full, 1 = mid, 2 = dim (never off)
 // powerMode (0 performance, 1 balanced, 2 saver) is defined in system_power.cpp
 
