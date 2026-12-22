@@ -80,6 +80,7 @@ inline constexpr BoardProfile BOARD_PROFILE_TFT_COMMERCIAL = {
   /* tftHeight      */ 320,
   /* tftColOffset   */ 35,
   /* tftRotation    */ 1,
+  /* tftFlipDefault */ true,    // this board's panel is mounted inverted (fresh-NVS default)
 };
 
 #endif // BOARD_TFT_COMMERCIAL_H
