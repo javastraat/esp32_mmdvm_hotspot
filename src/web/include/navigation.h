@@ -155,8 +155,9 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   
   // Round buttons: right side of the bar, on phones a row at the bottom of the menu panel
   nav += "<div class='nav-icons'>";
-  // Web player (/player) in its own small window; the same window is reused from every page
-  nav += "<button class='theme-toggle' onclick=\"window.open('/player','hsplayer','width=440,height=470')\" "
+  // Web player (/player): on a computer in its own small window (the same window is reused from every page);
+  // on a phone in the same tab, so the back button / gesture brings you back (a phone has no small windows)
+  nav += "<button class='theme-toggle' onclick='openPlayer()' "
          "title='Player: listen in the browser'>&#128266;</button>";
   // Theme toggle button
   nav += "<button class='theme-toggle' onclick='toggleTheme()' title='Toggle Dark/Light Mode'>";
@@ -179,6 +180,8 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "if(!e.target.closest('.dropdown')){document.getElementById('menuDropdown').classList.remove('active');}";
   nav += "if(!e.target.closest('.navbar')){document.getElementById('navbar').classList.remove('open');}";
   nav += "});";
+  nav += "function openPlayer(){if(window.matchMedia('(max-width:700px)').matches)location.href='/player';"
+         "else window.open('/player','hsplayer','width=440,height=470');}";
   // Hamburger (phones): open/close the menu panel
   nav += "function toggleNavPanel(e){e.stopPropagation();document.getElementById('navbar').classList.toggle('open');}";
   nav += "function logoutNow(){ fetch('/api/logout',{method:'POST'}).then(function(){ location.reload(); }); }";

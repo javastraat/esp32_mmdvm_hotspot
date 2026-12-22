@@ -53,7 +53,11 @@ String getPlayerPageHTML()
   html += "body{padding-top:0;margin:0}";
   html += ".pl-wrap{max-width:460px;margin:0 auto;padding:14px;box-sizing:border-box}";
   html += ".pl-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}";
-  html += ".pl-title{font-weight:bold;letter-spacing:2px;color:var(--text-primary)}";
+  html += ".pl-title{font-weight:bold;letter-spacing:2px;color:var(--text-primary);display:flex;align-items:center;gap:8px;min-width:0}";
+  // Back: closes the popup window, or goes back to the page before, or to the dashboard (home-screen app on
+  // an iPhone has no browser back button)
+  html += ".pl-back{background:none;border:1px solid var(--border-color);color:var(--text-primary);border-radius:8px;"
+          "font-size:1.3em;line-height:1;padding:2px 10px 4px 8px;cursor:pointer;flex:none}";
   html += "#pl-badge{font-size:0.85em;padding:4px 12px;border-radius:12px;color:#fff;background:#555;font-weight:bold}";
   html += ".pl-card{background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:10px;padding:16px;margin-bottom:12px}";
   html += ".pl-now{display:flex;gap:14px;align-items:center;min-height:84px}";
@@ -64,8 +68,12 @@ String getPlayerPageHTML()
   html += ".pl-controls{display:flex;align-items:center;gap:14px}";
   html += "#pl-play{width:64px;height:64px;border-radius:50%;border:none;font-size:1.6em;cursor:pointer;background:#28a745;color:#fff;flex:none}";
   html += "#pl-play.on{background:#dc3545}";
-  html += ".pl-vol{flex:1;display:flex;align-items:center;gap:8px;color:var(--text-secondary)}";
-  html += ".pl-vol input{flex:1}";
+  // min-width:0: a range input does not shrink below its own default width (~130 px on iOS) without it,
+  // and on a narrow phone the speaker icon on the right then sticks out of the card
+  html += ".pl-vol{flex:1;min-width:0;display:flex;align-items:center;gap:8px;color:var(--text-secondary)}";
+  html += ".pl-vol input{flex:1;min-width:0;width:100%}";
+  html += "@media(max-width:400px){.pl-wrap{padding:10px}.pl-controls{gap:10px}#pl-play{width:56px;height:56px;font-size:1.4em}"
+          ".pl-vol{gap:4px;font-size:0.9em}}";
   html += "#pl-meter{height:6px;border-radius:3px;background:var(--border-color);overflow:hidden;margin-top:14px}";
   html += "#pl-level{height:100%;width:0;background:#28a745;transition:width 0.1s}";
   html += ".pl-agc{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:0.85em;color:var(--text-secondary);cursor:pointer}";
@@ -93,7 +101,7 @@ String getPlayerPageHTML()
   html += "</head><body>";
 
   html += "<div class='pl-wrap'>";
-  html += "<div class='pl-top'><span class='pl-title'>&#128266; " + userCallsign + "</span><span id='pl-badge'>IDLE</span></div>";
+  html += "<div class='pl-top'><span class='pl-title'><button class='pl-back' onclick='plBack()' title='Back'>&#8249;</button>&#128266; " + userCallsign + "</span><span id='pl-badge'>IDLE</span></div>";
 
   html += "<div class='pl-card'><div class='pl-now'>";
   html += "<div id='pl-flag'></div>";
@@ -501,6 +509,14 @@ function plToggle(){
 }
 
 function plVolume(v){ vol=v/100; if(gain) gain.gain.value=vol; }
+// Back: a popup window (computer) closes; a page opened from the dashboard goes back to it; opened on its own
+// (bookmark, home-screen app) it goes to the dashboard
+function plBack(){
+  if(window.opener && !window.opener.closed){ window.close(); return; }
+  var ref=document.referrer;
+  if(ref && ref.indexOf(location.origin+'/')===0 && history.length>1){ history.back(); return; }
+  location.href='/';
+}
 
 // Caller panel, once a second (same data as Live View)
 function info(){
