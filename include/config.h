@@ -279,6 +279,8 @@ const int MMDVM_RX_PIN = BOARD.mmdvmRxPin;       // ESP32 RX from MMDVM TX
 const int MMDVM_TX_PIN = BOARD.mmdvmTxPin;       // ESP32 TX to MMDVM RX
 const int MMDVM_BOOT_PIN = BOARD.mmdvmBootPin;   // BOOT0 pin for bootloader control
 const int MMDVM_RESET_PIN = BOARD.mmdvmResetPin; // RESET pin for modem reset
+const int MMDVM_ENC_A_PIN = BOARD.encoderAPin;   // rotary encoder A (-1 = no knob on this board)
+const int MMDVM_ENC_B_PIN = BOARD.encoderBPin;   // rotary encoder B
 
 // MMDVM Modem Firmware URLs
 #define MMDVM_FIRMWARE_SINGLE_V161_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw.bin"
