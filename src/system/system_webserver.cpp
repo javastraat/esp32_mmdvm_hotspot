@@ -83,6 +83,7 @@
 #include "src/web/include/touch_icon_png.h"
 #include "src/web/include/pwa_icon_192_png.h"
 #include "src/web/include/pwa_icon_512_png.h"
+#include "src/web/include/pwa_icon_maskable_192_png.h"
 #include "src/web/handlers/web_handlers_ota.h"
 #include "src/web/handlers/web_handlers_admin.h"
 #include "src/web/handlers/web_handlers_config.h"
@@ -373,6 +374,13 @@ void webServerTask(void *parameter) {
     }
     if (webEnabled && !sessionValid(srv)) {
       if (srv.uri() == "/api/login") return next();          // the login endpoint itself
+      // Home-screen app files: browsers fetch the manifest without the login cookie, and the icons
+      // are needed before login too. Nothing private in them (callsign only, also on the login page).
+      {
+        const String &u = srv.uri();
+        if (u == "/manifest.json" || u == "/favicon.ico" || u == "/apple-touch-icon.png" ||
+            u.startsWith("/pwa-icon-")) return next();
+      }
       if (srv.uri().startsWith("/api/")) { srv.send(401, "text/plain", "Not logged in"); return true; }
       srv.send(200, "text/html", getLoginPageHTML());
       return true;
@@ -409,20 +417,28 @@ void webServerTask(void *parameter) {
     server.sendHeader("Cache-Control", "max-age=86400");
     server.send_P(200, "image/png", (const char *)PWA_ICON_512_PNG, PWA_ICON_512_PNG_LEN);
   });
+  server.on("/pwa-icon-maskable-192.png", []() {   // Android home-screen icon (round mask, see the header)
+    server.sendHeader("Cache-Control", "max-age=86400");
+    server.send_P(200, "image/png", (const char *)PWA_ICON_MASKABLE_192_PNG, PWA_ICON_MASKABLE_192_PNG_LEN);
+  });
   server.on("/manifest.json", []() {
     extern String userCallsign;
     extern String mdnsHostname;
     String json = "{";
+    json += "\"id\":\"/\",";
     json += "\"name\":\"" + userCallsign + " MMDVM\",";
     json += "\"short_name\":\"" + userCallsign + "\",";
+    json += "\"description\":\"ESP32 MMDVM hotspot dashboard\",";
     json += "\"start_url\":\"/\",";
+    json += "\"scope\":\"/\",";
     json += "\"display\":\"standalone\",";
     json += "\"background_color\":\"#333333\",";
     json += "\"theme_color\":\"#333333\",";
     json += "\"icons\":[";
     json += "{\"src\":\"/apple-touch-icon.png\",\"sizes\":\"180x180\",\"type\":\"image/png\"},";
     json += "{\"src\":\"/pwa-icon-192.png\",\"sizes\":\"192x192\",\"type\":\"image/png\"},";
-    json += "{\"src\":\"/pwa-icon-512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\"}";
+    json += "{\"src\":\"/pwa-icon-512.png\",\"sizes\":\"512x512\",\"type\":\"image/png\"},";
+    json += "{\"src\":\"/pwa-icon-maskable-192.png\",\"sizes\":\"192x192\",\"type\":\"image/png\",\"purpose\":\"maskable\"}";
     json += "]}";
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", json);

@@ -17,6 +17,7 @@
 
 #include <Arduino.h>
 #include "include/config.h"
+#include "src/web/include/utils.h"   // htmlEscape (callsign in the phone menu bar)
 
 extern String userCallsign;
 extern bool sdcardEnabled;
@@ -27,8 +28,12 @@ extern bool   fwBannerEnabled;          // firmware update banner (Firmware page
 String getNavigation(String currentPage = "home", String currentTime = "") {
   String nav = getSharedStyles();
   // Navigation HTML
-  nav += "<nav class='navbar'>";
-  // Callsign button removed as per new design
+  nav += "<nav class='navbar' id='navbar'>";
+  // Phones (<= 700px): only the callsign and a hamburger button in the bar; the button opens
+  // .nav-panel (menu + icons) as a full-width list. Wider screens: both are hidden, the bar is as before.
+  nav += "<a href='/' class='nav-brand-m'>" + htmlEscape(userCallsign) + "</a>";
+  nav += "<button class='nav-burger' onclick='toggleNavPanel(event)' title='Menu' aria-label='Menu'>&#9776;</button>";
+  nav += "<div class='nav-panel'>";
   nav += "<div class='nav-menu'>";
   
   // Home link
@@ -148,6 +153,8 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   
   nav += "</div>";
   
+  // Round buttons: right side of the bar, on phones a row at the bottom of the menu panel
+  nav += "<div class='nav-icons'>";
   // Web player (/player) in its own small window; the same window is reused from every page
   nav += "<button class='theme-toggle' onclick=\"window.open('/player','hsplayer','width=440,height=470')\" "
          "title='Player: listen in the browser'>&#128266;</button>";
@@ -156,6 +163,8 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<span id='themeIcon'>&#127769;</span>";  // Moon emoji
   nav += "</button>";
   nav += "<button class='theme-toggle' onclick='logoutNow()' title='Log out'>&#128274;</button>";
+  nav += "</div>";   // nav-icons
+  nav += "</div>";   // nav-panel
 
   nav += "</nav>";
   
@@ -168,7 +177,10 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "}";
   nav += "document.addEventListener('click',function(e){";
   nav += "if(!e.target.closest('.dropdown')){document.getElementById('menuDropdown').classList.remove('active');}";
+  nav += "if(!e.target.closest('.navbar')){document.getElementById('navbar').classList.remove('open');}";
   nav += "});";
+  // Hamburger (phones): open/close the menu panel
+  nav += "function toggleNavPanel(e){e.stopPropagation();document.getElementById('navbar').classList.toggle('open');}";
   nav += "function logoutNow(){ fetch('/api/logout',{method:'POST'}).then(function(){ location.reload(); }); }";
   
   // Submenu toggle — close any other open submenus before opening the clicked one

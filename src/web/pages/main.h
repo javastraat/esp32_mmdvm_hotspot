@@ -64,6 +64,14 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += ".feature{background:var(--bg-secondary);padding:30px;border-radius:10px;border:1px solid var(--border-color)}";
   html += ".feature h3{color:var(--text-primary);margin-top:0}";
   html += ".feature p{color:var(--text-secondary)}";
+  // Phones: smaller station name; Last 15 Calls without BER, Loss, City and Country
+  // (the flag next to the callsign already shows the country), so the callsign fits on screen
+  html += "@media screen and (max-width:700px){";
+  html += ".hero{padding:16px 6px 10px 6px}.hero h1{font-size:1.6em;margin-bottom:12px;overflow-wrap:anywhere}";
+  html += ".feature{padding:16px 12px}";
+  html += "#calls-table th:nth-child(3),#calls-table td:nth-child(3),#calls-table th:nth-child(4),#calls-table td:nth-child(4),";
+  html += "#calls-table th:nth-child(8),#calls-table td:nth-child(8),#calls-table th:nth-child(9),#calls-table td:nth-child(9){display:none}";
+  html += "}";
   html += "</style>";
   html += "</head><body>";
 
@@ -160,7 +168,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "</select>";
     html += "</div>";
     html += "<div style='overflow-x:auto;'>";
-    html += "<table style='width:100%;border-collapse:collapse;font-size:0.85em;'>";
+    html += "<table id='calls-table' style='width:100%;border-collapse:collapse;font-size:0.85em;'>";
     html += "<thead><tr style='border-bottom:1px solid var(--border-color);'>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Time</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Dur.</th>";
@@ -180,7 +188,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<div style='font-size:2.4em;margin-bottom:12px;'>&#128263;</div>";
     html += "<h3 style='margin-top:0;color:var(--text-secondary);'>No Mode Enabled</h3>";
     html += "<p style='color:var(--text-secondary);margin-bottom:20px;'>Enable at least one digital voice mode &mdash; DMR, D-STAR, YSF / C4FM, P25, or NXDN &mdash; or POCSAG / DAPNET to see live activity here.</p>";
-    html += "<button onclick=\"setTimeout(function(){document.getElementById('menuDropdown').classList.add('active');var s=document.querySelectorAll('.dropdown-submenu');s.forEach(function(e){e.classList.remove('active');});for(var i=0;i<s.length;i++){var sp=s[i].querySelector('span');if(sp&&sp.textContent.indexOf('Mode')>=0){s[i].classList.add('active');break;}}},0)\" style='padding:8px 22px;background:#007bff;color:#fff;border:none;border-radius:6px;font-size:0.95em;cursor:pointer;'>Go to Mode Settings</button>";
+    html += "<button onclick=\"setTimeout(function(){document.getElementById('navbar').classList.add('open');document.getElementById('menuDropdown').classList.add('active');var s=document.querySelectorAll('.dropdown-submenu');s.forEach(function(e){e.classList.remove('active');});for(var i=0;i<s.length;i++){var sp=s[i].querySelector('span');if(sp&&sp.textContent.indexOf('Mode')>=0){s[i].classList.add('active');break;}}},0)\" style='padding:8px 22px;background:#007bff;color:#fff;border:none;border-radius:6px;font-size:0.95em;cursor:pointer;'>Go to Mode Settings</button>";
     html += "</div>";
   }
 
