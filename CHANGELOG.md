@@ -9,8 +9,21 @@ for what's actually running, and the Firmware page for an update check.
 - **Screen menu (knob / buttons) only offers what applies now** (idea and approach from fernandofatech's CE fork):
   what belongs to the active mode comes first: "YSF reflectors" only while the network is a YSF reflector (YSF,
   DMR > YSF, NXDN > YSF, P25 > YSF), then Mode, "Disconnect talkgroups" only in DMR. Battery only on boards with a
-  battery. New items: **Screen off** (backlight off now, any button or a call wakes it), **Restart hotspot** (push
+  battery. New items: **Screen off** (backlight off until the next turn or push of the knob; calls do not switch it on), **Restart hotspot** (push
   twice) and **Back** at the end of the list.
+- **Screen menu: reflector and talkgroup pickers for every mode, and Link TG** (idea, layout and flow from
+  fernandofatech's CE fork), each shown only while its mode is active, at the top of the menu:
+  - **D-Star reflectors**: favourites (push links), XLX / DCS and XRF lists with a module picker (turn A-Z, push
+    links), add / remove the linked reflector as a favourite, unlink.
+  - **M17 reflectors**: the reflector list with a module picker, parrot test, unlink.
+  - **P25 / NXDN talkgroups** (also C4FM > P25, C4FM > NXDN and DMR > NXDN): favourites, all talkgroups,
+    favourite on / off, unlink.
+  - **DMR talkgroups** (DMR on a BrandMeister master) and the **C4FM > DMR / NXDN > DMR talkgroup**: picked from
+    the BrandMeister talkgroup list, by country (Worldwide, the countries, Other). In DMR a push links the
+    talkgroup with a short key-up (dynamic, as Link TG); not offered on the mesh relay, XLX or TGIF / FreeDMR /
+    ADN / SystemX masters, whose talkgroup numbers differ.
+  - **Link TG &lt;heard&gt;** (DMR): links the talkgroup of the call on now, or of the last call heard, with one push.
+    Not offered when it is linked already.
 
 - **Modem found more reliably at boot** (from fernandofatech's CE fork, issue #63): the five firmware-version tries
   after the modem init never ran (the version starts as "Unknown", the loop only ran while it was empty), so one

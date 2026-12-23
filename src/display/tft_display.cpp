@@ -46,6 +46,15 @@
 #include "src/mmdvm/mmdvm_nxdn.h"      // DMR > NXDN: link state
 #include "src/mmdvm/mmdvm_p25.h"       // C4FM > P25: link state
 #include "src/system/system_ysfdir.h"   // YSF reflector list (YSF reflectors menu item)
+#include "src/mmdvm/mmdvm_dstar.h"      // D-Star reflectors menu item: link, favourites
+#include "src/mmdvm/mmdvm_m17.h"        // M17 reflectors menu item: link, parrot
+#include "src/mmdvm/mmdvm_ysf2dmr.h"    // C4FM > DMR talkgroup menu item
+#include "src/mmdvm/mmdvm_nxdn2dmr.h"   // NXDN > DMR talkgroup menu item
+#include "src/system/system_dstardir.h"   // D-Star reflector list
+#include "src/system/system_m17dir.h"     // M17 reflector list
+#include "src/system/system_p25nxdndir.h" // P25 / NXDN reflector lists
+#include "src/system/system_tgdir.h"      // BrandMeister talkgroup list (DMR, C4FM / NXDN > DMR)
+#include "src/web/include/bm_servers.h"   // findKnownServer(): is the DMR master a BrandMeister one
 // The saved YSF reflector number for the YSF menu; 0 when an FCS room is linked (its number is a room)
 static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_mqtt.h"  // publishMqtt (battery)
@@ -1153,13 +1162,13 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Screen off", "Rotate 180",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Screen off", "Rotate 180",
                                      "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1168,6 +1177,29 @@ static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "ME
 // fernandofatech's CE fork, his menuBuild()): what belongs to the active mode comes first (YSF reflectors
 // while the network is YSF, then Mode, "Disconnect talkgroups" only in DMR), Battery only on a board
 // with a battery, Back last. menuIndex is the position in this list.
+static bool tgrLinkActive();
+static bool x2dActive();
+static void pkOpen(uint8_t kind);
+static void drawPickPage();
+static bool pickInput(uint8_t ev);
+enum : uint8_t { PK_DSTAR_, PK_M17_, PK_TGR_, PK_X2D_ };   // = PickKind below (used before it is declared)
+
+// "Link TG <heard>" (DMR): the talkgroup of the call on now, else of the last call heard; not offered
+// when it is linked already or a control ID (4000-5000). From fernandofatech's CE fork.
+static uint32_t heardTg = 0;
+static String heardCall;
+static void heardTgUpdate() {
+  heardTg = 0; heardCall = "";
+  DmrCallInfo call = getDmrCallInfo();
+  if (call.active && call.groupCall && call.talkgroup) {
+    heardTg = call.talkgroup; heardCall = call.callsign.length() ? call.callsign : call.id;
+  } else {
+    DmrLastHeard h = getDmrLastHeard();
+    if (h.valid && h.groupCall && h.talkgroup) { heardTg = h.talkgroup; heardCall = h.callsign; }
+  }
+  if (heardTg == dmrLinkedTg[2] || (heardTg >= 4000 && heardTg <= 5000)) heardTg = 0;
+}
+
 static uint8_t menuItems[MI_COUNT];
 static int menuCount = 0;
 static int menuIndex = 0;
@@ -1182,11 +1214,18 @@ static void menuBuild() {
   int had = (menuIndex >= 0 && menuIndex < menuCount) ? menuItems[menuIndex] : -1;
   bool dmrActive = mmdvmActiveMode == MMDVM_MODE_DMR;
   menuCount = 0;
+  heardTgUpdate();
+  if (dmrActive && modeDmrEnabled && heardTg) menuItems[menuCount++] = MI_LINK_HEARD;
   if (ysfNetworkActive()) menuItems[menuCount++] = MI_YSF;
+  if (mmdvmActiveMode == MMDVM_MODE_DSTAR) menuItems[menuCount++] = MI_DSTAR;
+  if (mmdvmActiveMode == MMDVM_MODE_M17) menuItems[menuCount++] = MI_M17;
+  if (tgrLinkActive()) menuItems[menuCount++] = MI_TGREFL;
+  if (x2dActive()) menuItems[menuCount++] = MI_X2D;
   menuItems[menuCount++] = MI_MODE;
   if (dmrActive && modeDmrEnabled) menuItems[menuCount++] = MI_UNLINK;
   for (int i = 0; i < MI_COUNT; i++) {
     if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
+    if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D) continue;
     if (i == MI_BATTERY && !BOARD.hasBattery) continue;
     menuItems[menuCount++] = i;
   }
@@ -1209,6 +1248,8 @@ static unsigned long unlinkSentMs = 0;
 // "Restart hotspot" needs a second push within a few seconds (CE does the same)
 static unsigned long restartArmedMs = 0;
 static bool restartArmed() { return restartArmedMs && millis() - restartArmedMs < 5000; }
+static String menuTgrLabel();
+static String menuX2dLabel();
 static String menuLabel(int i) {
   if (i == MI_POWER) return String("Power: ") + powerModeName(powerMode);
   if (i == MI_BATTERY) {
@@ -1228,6 +1269,11 @@ static String menuLabel(int i) {
     return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
   }
   if (i == MI_RESTART && restartArmed()) return "Push again to restart";
+  if (i == MI_LINK_HEARD) return "Link TG " + String(heardTg) + (heardCall.length() ? " (" + heardCall + ")" : String(""));
+  if (i == MI_DSTAR && dstarSettings.reflName[0]) return "D-Star: " + dstarLinkedName();
+  if (i == MI_M17 && m17Settings.reflName[0]) return "M17: " + m17LinkedName();
+  if (i == MI_TGREFL) return menuTgrLabel();
+  if (i == MI_X2D) return menuX2dLabel();
   return MENU_ITEMS[i];
 }
 
@@ -2100,6 +2146,7 @@ static void drawPage() {
     case ScreenMode::About:       drawAboutPage();  return;
     case ScreenMode::Mode:        drawModePage();   return;
     case ScreenMode::Ysf:         drawYsfPage();    return;
+    case ScreenMode::Pick:        drawPickPage();   return;
     case ScreenMode::Battery:     drawBatteryPage(); return;
     default: break;   // Normal: the page rotation below
   }
@@ -2363,6 +2410,7 @@ bool tftBatteryStatus(float &volts, int &percent, bool &usb) {
 extern uint8_t tftScreenTimeoutMin;      // Settings (NVS "tft_timeout")
 static unsigned long lastUserActivity = 0;
 static bool screenAsleep = false;
+static bool screenOffByMenu = false;     // "Screen off" in the menu: the next input only switches it on again
 
 static bool wakeScreen() {               // returns true when it was asleep
   lastUserActivity = millis();
@@ -2573,6 +2621,420 @@ static bool ysfInput(uint8_t ev) {
   }
 }
 
+// ---- Reflector / talkgroup pickers for the other modes (knob menu) ---------------------------------
+// Idea, layout and flow from fernandofatech's CE fork (his D-Star, M17, P25 / NXDN and C4FM > DMR pages),
+// rebuilt on the YSF screen above: a chooser, the lists (from the directories the web pages use) and, for
+// D-Star / M17, a module picker (A-Z) that links. The C4FM / NXDN > DMR talkgroup comes from the
+// BrandMeister talkgroup list by country (CE uses the DMR favourites and a number keyboard instead).
+enum PickKind : uint8_t { PK_DSTAR, PK_M17, PK_TGR, PK_X2D };
+enum PickView : uint8_t { PV_CHOOSER, PV_GROUPS, PV_LIST, PV_MODULE };
+static uint8_t pkKind = PK_DSTAR, pkView = PV_CHOOSER;
+static int pkChooseSel = 0, pkGroupSel = 0, pkListSel = 0;
+static int8_t pkListKind = 0;                  // D-Star: 0 favourites, 1 DCS / XLX, 2 XRF. P25/NXDN: 0 favourites, 1 all
+static uint16_t pkGroupKey = 0;                // C4FM > DMR: the country (MCC) or Worldwide / Other
+static const int PK_LIST_CAP = 1500;
+static uint16_t *pkIdx = nullptr;              // PSRAM, made the first time a filtered list opens
+static int pkCount = 0;
+static const void *pkFor = nullptr;            // the directory the list was built from (rebuilt after a refresh)
+static char pkPickName[8] = "";
+static char pkPickModule = 'C';
+
+// P25 / NXDN: the talkgroup link of the network side of the active mode (nullptr when it has none)
+static TgReflLink *tgrLink() {
+  switch (mmdvmActiveMode) {
+    case MMDVM_MODE_P25: case MMDVM_MODE_YSF2P25: return &p25Link;
+    case MMDVM_MODE_NXDN: case MMDVM_MODE_YSF2NXDN: case MMDVM_MODE_DMR2NXDN: return &nxdnLink;
+    default: return nullptr;
+  }
+}
+static RefDirKind tgrKind() { return tgrLink() == &nxdnLink ? RFD_NXDN : RFD_P25; }
+static const char *tgrName() { return tgrLink() == &nxdnLink ? "NXDN" : "P25"; }
+
+// DMR on a BrandMeister master: the talkgroup list is BrandMeister's (other networks number their groups
+// differently) and a short key-up links a talkgroup there. Not on the mesh relay or XLX; a host that is not
+// in the server list (often a BrandMeister IP address) counts as BrandMeister unless its name says otherwise.
+extern String dmrServer;
+extern bool dmrServerEspNow;
+static bool dmrOnBrandmeister() {
+  if (dmrServerEspNow || dmrXlxActive()) return false;
+  const BMServer *srv = findKnownServer(dmrServer);
+  if (srv) return !strcmp(srv->network, "BrandMeister");
+  String h = dmrServer;
+  h.toLowerCase();
+  return h.indexOf("tgif") < 0 && h.indexOf("freedmr") < 0 && h.indexOf("systemx") < 0 &&
+         h.indexOf("freestar") < 0 && h.indexOf("adn") < 0;
+}
+
+// The DMR talkgroup picker: DMR on BrandMeister (links with a short key-up), C4FM > DMR and NXDN > DMR
+// (the talkgroup the cross mode calls)
+static bool x2dActive() {
+  if (mmdvmActiveMode == MMDVM_MODE_DMR) return modeDmrEnabled && dmrOnBrandmeister();
+  return mmdvmActiveMode == MMDVM_MODE_YSF2DMR || mmdvmActiveMode == MMDVM_MODE_NXDN2DMR;
+}
+static uint32_t x2dTg() {
+  if (mmdvmActiveMode == MMDVM_MODE_DMR) return dmrLinkedTg[2];
+  return mmdvmActiveMode == MMDVM_MODE_NXDN2DMR ? (uint32_t)nxdn2dmrTg : (uint32_t)ysf2dmrTg;
+}
+static const char *x2dName() {
+  return mmdvmActiveMode == MMDVM_MODE_DMR ? "DMR" : mmdvmActiveMode == MMDVM_MODE_NXDN2DMR ? "NXDN > DMR" : "C4FM > DMR";
+}
+
+static int pkChoices() { return pkKind == PK_DSTAR ? 5 : pkKind == PK_M17 ? 3 : 4; }
+
+static void pkDirRequest() {
+  switch (pkKind) {
+    case PK_DSTAR: dstarDirRequest(); break;
+    case PK_M17:   m17DirRequest(); break;
+    case PK_TGR:   refDirRequest(tgrKind()); break;
+    default:       tgDirRequest(); break;
+  }
+}
+
+static bool pkDirFailed() {
+  switch (pkKind) {
+    case PK_DSTAR: return dstarDirState() == DSD_FAILED;
+    case PK_M17:   return m17DirState() == M7D_FAILED;
+    case PK_TGR:   return refDirState(tgrKind()) == RFD_FAILED;
+    default:       return tgDirState() == TGD_FAILED;
+  }
+}
+
+static String pkDirStateText() {
+  return pkDirFailed() ? "List download failed, push to retry" : "Loading the list...";
+}
+
+static bool pkIdxReady() {
+  if (!pkIdx) pkIdx = (uint16_t *)ps_malloc(PK_LIST_CAP * sizeof(uint16_t));
+  if (!pkIdx) pkIdx = (uint16_t *)malloc(PK_LIST_CAP * sizeof(uint16_t));
+  return pkIdx != nullptr;
+}
+
+// The directory behind the open list, nullptr while it is not loaded (favourites need none)
+static const void *pkDir() {
+  switch (pkKind) {
+    case PK_DSTAR: return pkListKind ? (const void *)dstarDirData() : (const void *)&dstarFavoriteCount;
+    case PK_M17:   return m17DirData();
+    case PK_TGR:   return pkListKind ? (const void *)refDirData(tgrKind()) : (const void *)tgrLink();
+    default:       return tgDirData();
+  }
+}
+
+static void pkBuildList() {
+  pkFor = pkDir();
+  pkCount = 0;
+  if (!pkFor) return;
+  switch (pkKind) {
+    case PK_DSTAR:
+      if (pkListKind == 0) { pkCount = dstarFavoriteCount; return; }
+      if (!pkIdxReady()) return;
+      for (int i = 0, n = dstarDirData()->count; i < n && pkCount < PK_LIST_CAP; i++)
+        if (dstarDirData()->entries[i].proto == (pkListKind == 1 ? DSP_DCS : DSP_DEXTRA)) pkIdx[pkCount++] = (uint16_t)i;
+      return;
+    case PK_M17: pkCount = m17DirData()->count; return;
+    case PK_TGR:
+      pkCount = pkListKind ? refDirData(tgrKind())->count : tgrLink()->favCount;
+      return;
+    default:
+      if (!pkIdxReady()) return;
+      for (int i = 0, n = tgDirData()->count; i < n && pkCount < PK_LIST_CAP; i++)
+        if (tgDirInGroup(tgDirData()->entries[i].tg, pkGroupKey)) pkIdx[pkCount++] = (uint16_t)i;
+      return;
+  }
+}
+
+static String pkGroupName(const TgGroup &gr) {
+  if (gr.key == TGDIR_WORLDWIDE) return "Worldwide";
+  if (gr.key == TGDIR_OTHER) return "Other";
+  const char *n = tgDirCountryName(gr.key);
+  return n ? String(n) : String(gr.key);
+}
+
+// Row i of the open list: its text, whether it is the linked one, and what a push does
+static String pkRow(int i, bool &green) {
+  green = false;
+  switch (pkKind) {
+    case PK_DSTAR: {
+      if (pkListKind == 0) {
+        const char *f = dstarFavorites[i];
+        green = dstarLinked() && !strncmp(f, dstarSettings.reflName, 6) && f[6] == dstarSettings.reflModule;
+        return String(f).substring(0, 6) + " " + f[6];
+      }
+      const DStarReflector &r = dstarDirData()->entries[pkIdx[i]];
+      green = dstarLinked() && !strncmp(r.name, dstarSettings.reflName, 6);
+      return String(r.name) + "  " + r.host;
+    }
+    case PK_M17: {
+      const M17Reflector &r = m17DirData()->entries[i];
+      green = m17Linked() && !strcmp(r.name, m17Settings.reflName);
+      return String(r.name) + "  " + r.host;
+    }
+    case PK_TGR: {
+      TgReflLink *l = tgrLink();
+      uint32_t tg = pkListKind ? refDirData(tgrKind())->entries[i].id : l->favs[i];
+      const TgReflector *r = refDirFind(tgrKind(), tg);
+      green = tg == l->s.reflId && l->linked();
+      return String(l->isFavorite(tg) ? "* " : "  ") + "TG " + String(tg) + "  " + (r ? r->host : "");
+    }
+    default: {
+      const TgEntry &e = tgDirData()->entries[pkIdx[i]];
+      green = e.tg == x2dTg();
+      return "TG " + String(e.tg) + "  " + e.name;
+    }
+  }
+}
+
+static bool pkUsesIdx() { return (pkKind == PK_DSTAR && pkListKind) || pkKind == PK_X2D; }
+
+static void pkOpenList(int kind) {
+  pkListKind = kind;
+  pkBuildList();
+  pkListSel = 0;
+  for (int i = 0; i < pkCount; i++) { bool g; pkRow(i, g); if (g) { pkListSel = i; break; } }
+  pkView = PV_LIST;
+}
+
+// Opened from the menu item of the active mode
+static void pkOpen(uint8_t kind) {
+  pkKind = kind;
+  pkChooseSel = 0;
+  pkGroupSel = 0;
+  pkFor = nullptr;
+  pkView = kind == PK_X2D ? PV_GROUPS : PV_CHOOSER;
+  pkDirRequest();
+}
+
+static void pkLinked(const char *title, const String &what) {
+  tftNotify(title, what.c_str(), "linking...", 2500);
+  mode = ScreenMode::Normal;
+}
+
+static void drawPickPage() {
+  g->fillScreen(C_BG);
+  const char *title = pkKind == PK_DSTAR ? "D-STAR" : pkKind == PK_M17 ? "M17" : pkKind == PK_TGR ? tgrName() : x2dName();
+  if (pkKind == PK_TGR && !tgrLink()) { drawHeader(title); centerText("Mode not active", 70, 1, C_MUTED); flush(); return; }
+  switch (pkView) {
+    case PV_GROUPS: {                                  // C4FM / NXDN > DMR: Worldwide, the countries, Other
+      drawHeader(x2dTg() ? String(title) + " TG " + String(x2dTg()) : String(title));
+      const TgDirData *d = tgDirData();
+      if (!d) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
+      int n = d->groupCount;
+      int first = max(0, min(pkGroupSel - 3, n - 6));
+      String rows[6];
+      for (int i = 0; i < 6 && first + i < n; i++)
+        rows[i] = pkGroupName(d->groups[first + i]) + "  (" + String(d->groups[first + i].count) + ")";
+      drawYsfRows(rows, min(6, n - first), pkGroupSel - first, nullptr);
+      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      break;
+    }
+    case PV_LIST: {
+      String head = pkKind == PK_DSTAR ? (pkListKind == 0 ? "D-STAR FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
+                  : pkKind == PK_M17 ? "M17 REFLECTORS"
+                  : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TALKGROUPS" : " FAVS")
+                  : "DMR TALKGROUPS";
+      drawHeader(head);
+      if (!pkDir()) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
+      if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
+      if (!pkCount) { centerText(pkListKind == 0 && pkKind != PK_M17 && pkKind != PK_X2D ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
+      if (pkListSel >= pkCount) pkListSel = pkCount - 1;
+      String rows[6];
+      bool green[6];
+      int first = max(0, min(pkListSel - 3, pkCount - 6));
+      for (int i = 0; i < 6 && first + i < pkCount; i++) rows[i] = pkRow(first + i, green[i]);
+      drawYsfRows(rows, min(6, pkCount - first), pkListSel - first, green);
+      bool linksNow = (pkKind == PK_DSTAR && pkListKind == 0) || pkKind == PK_TGR || pkKind == PK_X2D;
+      centerText(String(pkListSel + 1) + "/" + String(pkCount) + (linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"),
+                 g->height() - 24, 1, C_DIM);
+      break;
+    }
+    case PV_MODULE: {                                  // D-Star / M17: turn picks the module, push links
+      drawHeader("MODULE");
+      String big = String(pkPickName) + " " + pkPickModule;
+      printFit(big, (g->width() - (int16_t)big.length() * 18) / 2, 60, 3, RGB565_WHITE, 12);
+      centerText("Turn=module  Push=link  Hold=back", g->height() - 24, 1, C_DIM);
+      break;
+    }
+    default: {                                         // chooser: link state, then the choices
+      drawHeader(title);
+      String state;
+      bool linked;
+      String items[5];
+      bool fav = false, haveRefl = false;
+      if (pkKind == PK_DSTAR) {
+        haveRefl = dstarSettings.reflName[0];
+        linked = dstarLinked();
+        state = haveRefl ? dstarLinkedName() + "  -  " + dstarLinkStateName(dstarLinkState()) : String("No reflector linked");
+        fav = haveRefl && dstarIsFavorite(dstarSettings.reflName, dstarSettings.reflModule);
+        items[0] = String("Favourites (") + String(dstarFavoriteCount) + ")";
+        items[1] = "XLX / DCS"; items[2] = "XRF";
+        items[3] = fav ? "Remove from favourites" : "Add to favourites"; items[4] = "Unlink";
+      } else if (pkKind == PK_M17) {
+        haveRefl = m17Settings.reflName[0];
+        linked = m17Linked();
+        state = haveRefl ? m17LinkedName() + "  -  " + m17LinkStateName(m17LinkState()) : String("No reflector linked");
+        items[0] = "Reflector list"; items[1] = "Parrot test"; items[2] = "Unlink";
+      } else {
+        TgReflLink *l = tgrLink();
+        haveRefl = l->s.reflId;
+        linked = l->linked();
+        state = haveRefl ? String("TG ") + String(l->s.reflId) + (linked ? "  -  linked" : "  -  linking") : String("No talkgroup linked");
+        fav = haveRefl && l->isFavorite(l->s.reflId);
+        items[0] = String("Favourites (") + String(l->favCount) + ")"; items[1] = "All talkgroups";
+        items[2] = fav ? "Remove from favourites" : "Add to favourites"; items[3] = "Unlink";
+      }
+      printFit(state, 12, 26, 1, linked ? C_GREEN : C_ORANGE, 50);
+      int n = pkChoices();
+      for (int i = 0; i < n; i++) {
+        int16_t y = 44 + i * 19;
+        bool sel = i == pkChooseSel;
+        if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
+        bool last = i == n - 1;                        // Unlink
+        bool favRow = (pkKind == PK_DSTAR && i == 3) || (pkKind == PK_TGR && i == 2);
+        bool off = ((last || favRow) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked);
+        printFit(items[i], 12, y, 1, sel ? RGB565_WHITE : off ? C_DIM : (last ? C_ORANGE : C_MUTED), 50);
+      }
+      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      break;
+    }
+  }
+  flush();
+}
+
+// Knob on a picker. Returns true when it goes back to the menu.
+static bool pickInput(uint8_t ev) {
+  bool back = ev == EV_PUSH_LONG;
+  if (pkKind == PK_TGR && !tgrLink()) return true;     // the mode changed meanwhile
+  switch (pkView) {
+    case PV_GROUPS: {
+      if (back) return true;
+      const TgDirData *d = tgDirData();
+      if (!d) { if (ev == EV_PUSH && pkDirFailed()) tgDirRequest(); return false; }
+      if (ev == EV_RIGHT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount, 1);
+      else if (ev == EV_LEFT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount, -1);
+      else if (ev == EV_PUSH && pkGroupSel < d->groupCount) { pkGroupKey = d->groups[pkGroupSel].key; pkOpenList(0); }
+      return false;
+    }
+    case PV_LIST: {
+      if (back) { pkView = pkKind == PK_X2D ? PV_GROUPS : PV_CHOOSER; return false; }
+      if (!pkDir()) { if (ev == EV_PUSH && pkDirFailed()) pkDirRequest(); return false; }
+      if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
+      if (ev == EV_RIGHT) pkListSel = ysfMove(pkListSel, pkCount, 1);
+      else if (ev == EV_LEFT) pkListSel = ysfMove(pkListSel, pkCount, -1);
+      else if (ev == EV_PUSH && pkListSel < pkCount) {
+        int i = pkListSel;
+        switch (pkKind) {
+          case PK_DSTAR:
+            if (pkListKind == 0) {                     // a favourite has its module: link it
+              const char *f = dstarFavorites[i];
+              char name[7];
+              strlcpy(name, f, sizeof(name));
+              if (dstarRequestLink(name, f[6])) {
+                addLogMessage(String("[TFT Task] D-Star link ") + name + " " + f[6] + " from the menu");
+                pkLinked("D-STAR", String(name) + " " + f[6]);
+              }
+            } else {
+              strlcpy(pkPickName, dstarDirData()->entries[pkIdx[i]].name, sizeof(pkPickName));
+              pkPickModule = dstarSettings.reflModule >= 'A' && dstarSettings.reflModule <= 'Z' ? dstarSettings.reflModule : 'C';
+              pkView = PV_MODULE;
+            }
+            break;
+          case PK_M17:
+            strlcpy(pkPickName, m17DirData()->entries[i].name, sizeof(pkPickName));
+            pkPickModule = m17Settings.reflModule >= 'A' && m17Settings.reflModule <= 'Z' ? m17Settings.reflModule : 'A';
+            pkView = PV_MODULE;
+            break;
+          case PK_TGR: {
+            TgReflLink *l = tgrLink();
+            uint32_t tg = pkListKind ? refDirData(tgrKind())->entries[i].id : l->favs[i];
+            const TgReflector *r = refDirFind(tgrKind(), tg);
+            if (!r) { tftNotify(tgrName(), "Not in the reflector list", String(tg).c_str(), 2000); break; }
+            l->requestLink(r->id, r->host, r->port);
+            addLogMessage(String("[TFT Task] ") + tgrName() + " link TG " + String(tg) + " from the menu");
+            pkLinked(tgrName(), "TG " + String(tg));
+            break;
+          }
+          default: {
+            uint32_t tg = tgDirData()->entries[pkIdx[i]].tg;
+            bool ok = true;
+            if (mmdvmActiveMode == MMDVM_MODE_DMR) {
+              dmrRequestLinkTg(tg);                    // a short key-up to it on TS2, as Link TG
+              addLogMessage("[TFT Task] DMR link TG " + String(tg) + " from the menu");
+            } else {
+              ok = mmdvmActiveMode == MMDVM_MODE_NXDN2DMR ? nxdn2dmrSetTg(tg, "device menu") : ysf2dmrSetTg(tg, "device menu");
+            }
+            if (ok) pkLinked(x2dName(), "TG " + String(tg));
+            else tftNotify(x2dName(), "Not a valid talkgroup", String(tg).c_str(), 2000);
+            break;
+          }
+        }
+      }
+      return false;
+    }
+    case PV_MODULE:
+      if (back) { pkView = PV_LIST; return false; }
+      if (ev == EV_RIGHT) pkPickModule = pkPickModule >= 'Z' ? 'A' : pkPickModule + 1;
+      else if (ev == EV_LEFT) pkPickModule = pkPickModule <= 'A' ? 'Z' : pkPickModule - 1;
+      else if (ev == EV_PUSH) {
+        bool ok;
+        if (pkKind == PK_DSTAR) {
+          ok = dstarRequestLink(pkPickName, pkPickModule);
+        } else {
+          const M17Reflector *r = m17DirFind(pkPickName);
+          ok = m17RequestLink(pkPickName, pkPickModule, r ? r->host : "", r ? r->port : 0);
+        }
+        if (ok) {
+          addLogMessage(String("[TFT Task] ") + (pkKind == PK_DSTAR ? "D-Star" : "M17") + " link " + pkPickName + " " +
+                        pkPickModule + " from the menu");
+          pkLinked(pkKind == PK_DSTAR ? "D-STAR" : "M17", String(pkPickName) + " " + pkPickModule);
+        }
+      }
+      return false;
+    default: {
+      if (back) return true;
+      int n = pkChoices();
+      if (ev == EV_RIGHT) pkChooseSel = (pkChooseSel + 1) % n;
+      else if (ev == EV_LEFT) pkChooseSel = (pkChooseSel + n - 1) % n;
+      else if (ev == EV_PUSH) {
+        pkDirRequest();
+        if (pkKind == PK_DSTAR) {
+          switch (pkChooseSel) {
+            case 0: case 1: case 2: pkOpenList(pkChooseSel); break;
+            case 3: if (dstarSettings.reflName[0]) dstarToggleFavorite(dstarSettings.reflName, dstarSettings.reflModule); break;
+            default: if (dstarSettings.reflName[0]) dstarRequestUnlink(); break;
+          }
+        } else if (pkKind == PK_M17) {
+          switch (pkChooseSel) {
+            case 0: pkOpenList(0); break;
+            case 1: if (m17Linked() && m17RequestParrot()) tftNotify("M17", "Parrot test", "listen for the echo", 2500); break;
+            default: if (m17Settings.reflName[0]) m17RequestUnlink(); break;
+          }
+        } else {
+          TgReflLink *l = tgrLink();
+          switch (pkChooseSel) {
+            case 0: pkOpenList(0); break;
+            case 1: pkOpenList(1); break;
+            case 2: if (l->s.reflId) l->toggleFavorite(l->s.reflId); break;
+            default: if (l->s.reflId) l->requestUnlink(); break;
+          }
+        }
+      }
+      return false;
+    }
+  }
+}
+
+static bool tgrLinkActive() { return tgrLink() != nullptr; }
+static String menuTgrLabel() {
+  TgReflLink *l = tgrLink();
+  if (!l) return "Talkgroups";
+  return l->s.reflId ? String(tgrName()) + " TG: " + String(l->s.reflId) : String(tgrName()) + " talkgroups";
+}
+static String menuX2dLabel() {
+  if (mmdvmActiveMode == MMDVM_MODE_DMR) return "DMR talkgroups";   // "Disconnect TG <n>" shows the linked one
+  return x2dTg() ? String(x2dName()) + ": TG " + String(x2dTg()) : String(x2dName()) + " TG";
+}
+static_assert((int)PK_DSTAR_ == (int)PK_DSTAR && (int)PK_M17_ == (int)PK_M17 && (int)PK_TGR_ == (int)PK_TGR &&
+              (int)PK_X2D_ == (int)PK_X2D, "PK_*_ must match PickKind");
+
 // Scan results, join result and slot-switch result. Returns true when the page should be redrawn.
 static bool wifiTick() {
   bool redraw = wifiPollScan();
@@ -2725,6 +3187,7 @@ static void tftTask(void *) {
     int req = requestedStep;
     if (req >= 0) {                                   // brightness / power from the web interface
       requestedStep = -1;
+      screenOffByMenu = false;
       wakeScreen();
       brightnessStep = req;
       if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
@@ -2744,6 +3207,14 @@ static void tftTask(void *) {
 
     uint8_t ev;
     while (inputQueue && xQueueReceive(inputQueue, &ev, 0) == pdTRUE) {
+      if (screenOffByMenu) {                           // "Screen off": any input switches it on, nothing else
+        screenOffByMenu = false;
+        brightnessStep = lastOnStep;
+        setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+        lastUserActivity = millis();
+        lastDraw = 0;
+        continue;
+      }
       if (wakeScreen()) { lastDraw = 0; continue; }   // asleep: the first input only wakes the screen
 
       if (firmwareReadyMessageActive && espFirmwareReadyToFlash) {   // "Firmware ready" on screen (web or menu)
@@ -2775,6 +3246,16 @@ static void tftTask(void *) {
                 modeSel = 0;
                 for (int i = 0; i < modeChoiceCount; i++) if (modeChoices[i] == mmdvmActiveMode) modeSel = i;
                 break;
+              case MI_LINK_HEARD:                        // link the talkgroup just heard (a short key-up)
+                dmrRequestLinkTg(heardTg);
+                addLogMessage("[TFT Task] Link TG " + String(heardTg) + " (heard) from the menu");
+                tftNotify("DMR", ("TG " + String(heardTg)).c_str(), "linking...", 2500);
+                mode = ScreenMode::Normal;
+                break;
+              case MI_DSTAR:  mode = ScreenMode::Pick; pkOpen(PK_DSTAR_); break;
+              case MI_M17:    mode = ScreenMode::Pick; pkOpen(PK_M17_); break;
+              case MI_TGREFL: mode = ScreenMode::Pick; pkOpen(PK_TGR_); break;
+              case MI_X2D:    mode = ScreenMode::Pick; pkOpen(PK_X2D_); break;
               case MI_YSF:                               // YSF reflectors: favourites, by country, all
                 mode = ScreenMode::Ysf;
                 ysfView = YV_CHOOSER;
@@ -2795,11 +3276,12 @@ static void tftTask(void *) {
                 addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (menu)");
                 rememberBrightness();
                 break;
-              case MI_SCREEN_OFF:                        // backlight off now; any input (or a call) wakes it
-                mode = ScreenMode::Normal;
-                screenAsleep = true;
+              case MI_SCREEN_OFF:                        // the "off" brightness step: calls do not wake it,
+                mode = ScreenMode::Normal;               // the next turn or push of the knob does (as in CE)
+                brightnessStep = (int)sizeof(BRIGHTNESS_STEPS) - 1;
                 setBacklight(0);
-                addLogMessage("[TFT Task] Screen off (menu)");
+                screenOffByMenu = true;
+                addLogMessage("[TFT Task] Screen off from the menu (turn or push the knob to wake)");
                 break;
               case MI_ROTATE: {                          // same setting as the web page; the loop applies it
                 extern bool tftFlip;
@@ -2846,6 +3328,12 @@ static void tftTask(void *) {
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
         }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Pick) {                  // D-Star / M17 / P25 / NXDN / DMR talkgroup pickers
+        if (pickInput(ev) && mode == ScreenMode::Pick) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -2918,7 +3406,7 @@ static void tftTask(void *) {
         case EV_PUSH_LONG:                             // hold: open the menu
           mode = ScreenMode::Menu;
           menuIndex = 0;
-          menuCount = 0;                               // fresh list: start on its first item
+          menuCount = 0;                               // fresh list: start on its first item (Link TG while a call is on)
           menuTop = 0;
           restartArmedMs = 0;
           addLogMessage("[TFT Task] Menu opened");
