@@ -259,6 +259,17 @@ static float batterySmoothed() {
   return batteryAvg;
 }
 
+// Backlight at the chosen step; with the battery saver on and no USB, "full" becomes "mid".
+// From fernandofatech's Community Edition fork (his applyBacklight() and tftBatterySaver).
+extern bool tftBatterySaver;            // setting (NVS "tft_batsave"), menu item "Battery saver"
+static int8_t backlightUsb = -1;        // onUsb when the backlight was last applied
+static void applyBacklight() {
+  int step = brightnessStep;
+  if (tftBatterySaver && BOARD.hasBattery && !onUsb && step == 0) step = 1;
+  backlightUsb = onUsb;
+  setBacklight(BRIGHTNESS_STEPS[step]);
+}
+
 // Fixed 4-character slot (24 px), text right-aligned in it, so the icons left of it never move
 static int16_t drawBattery(int16_t rightX, int16_t y) {
   const int16_t SLOT_W = 4 * 6;
@@ -1169,9 +1180,9 @@ enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, Ab
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Screen off", "Rotate 180",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180",
                                      "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1229,7 +1240,7 @@ static void menuBuild() {
   for (int i = 0; i < MI_COUNT; i++) {
     if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
     if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D) continue;
-    if (i == MI_BATTERY && !BOARD.hasBattery) continue;
+    if ((i == MI_BATTERY || i == MI_BATSAVER) && !BOARD.hasBattery) continue;
     menuItems[menuCount++] = i;
   }
   menuItems[menuCount++] = MI_BACK;
@@ -1266,6 +1277,7 @@ static String menuLabel(int i) {
     static const char *const NAMES[] = {"Full", "Mid", "Dim"};
     return String("Brightness: ") + NAMES[constrain(lastOnStep, 0, 2)];
   }
+  if (i == MI_BATSAVER) return String("Battery saver: ") + (tftBatterySaver ? "on" : "off");
   if (i == MI_ROTATE) { extern bool tftFlip; return String("Rotate 180: ") + (tftFlip ? "on" : "off"); }
   if (i == MI_UNLINK) {
     if (unlinkSentMs && millis() - unlinkSentMs < 3000) return "Disconnect: sent (4000)";
@@ -2419,7 +2431,7 @@ static bool wakeScreen() {               // returns true when it was asleep
   lastUserActivity = millis();
   if (!screenAsleep) return false;
   screenAsleep = false;
-  setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+  applyBacklight();
   return true;
 }
 
@@ -3163,7 +3175,7 @@ static void tftTask(void *) {
   if (BOARD.tftBacklightPin >= 0) {
     ledcAttach(BOARD.tftBacklightPin, 5000, 8);
     brightnessStep = lastOnStep = min<int>(tftBrightness, 2);   // saved level (see rememberBrightness)
-    setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+    applyBacklight();
   }
   addLogMessage("[TFT Task] Display ready " + String(panel->width()) + "x" + String(panel->height()));
 
@@ -3194,7 +3206,7 @@ static void tftTask(void *) {
       wakeScreen();
       brightnessStep = req;
       if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
-      setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+      applyBacklight();
       addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (web)");
       rememberBrightness();
       lastDraw = 0;
@@ -3213,7 +3225,7 @@ static void tftTask(void *) {
       if (screenOffByMenu) {                           // "Screen off": any input switches it on, nothing else
         screenOffByMenu = false;
         brightnessStep = lastOnStep;
-        setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+        applyBacklight();
         lastUserActivity = millis();
         lastDraw = 0;
         continue;
@@ -3275,10 +3287,18 @@ static void tftTask(void *) {
               case MI_BRIGHT:                            // full -> mid -> dim, cycles in place
                 brightnessStep = (lastOnStep + 1) % 3;
                 lastOnStep = brightnessStep;
-                setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+                applyBacklight();
                 addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (menu)");
                 rememberBrightness();
                 break;
+              case MI_BATSAVER: {                        // on battery, Full shows as Mid; cycles in place
+                extern void saveSettings();
+                tftBatterySaver = !tftBatterySaver;
+                saveSettings();
+                applyBacklight();
+                addLogMessage(String("[TFT Task] Battery saver ") + (tftBatterySaver ? "on" : "off") + " (menu)");
+                break;
+              }
               case MI_SCREEN_OFF:                        // the "off" brightness step: calls do not wake it,
                 mode = ScreenMode::Normal;               // the next turn or push of the knob does (as in CE)
                 brightnessStep = (int)sizeof(BRIGHTNESS_STEPS) - 1;
@@ -3402,7 +3422,7 @@ static void tftTask(void *) {
         case EV_PUSH:                                  // brightness full → mid → dim → off
           brightnessStep = (brightnessStep + 1) % (int)sizeof(BRIGHTNESS_STEPS);
           if (BRIGHTNESS_STEPS[brightnessStep] != 0) lastOnStep = brightnessStep;
-          setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
+          applyBacklight();
           addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]));
           rememberBrightness();
           break;
@@ -3478,6 +3498,8 @@ static void tftTask(void *) {
       if (shown) wakeScreen();                       // calls / pages / system messages wake the screen
     }
     batteryReport();
+    if (backlightUsb != (int8_t)onUsb && !screenAsleep && !screenOffByMenu && brightnessStep == 0)
+      applyBacklight();                              // battery saver: USB plugged in or out
     screenTimeoutCheck();
     brightnessSaveTick();
     if (snapshotRequested && !activityShown) lastDraw = 0;   // web wants a frame: draw now

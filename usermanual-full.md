@@ -1476,6 +1476,7 @@ Then, always:
 | **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
+| **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |

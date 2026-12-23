@@ -6,6 +6,11 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-23
 
+- **Battery saver on TFT boards with a battery** (from fernandofatech's CE fork): on battery (USB unplugged), the
+  "Full" brightness shows as "Mid"; Mid and Dim stay as they are, on USB nothing changes. **On by default**, so on
+  battery a screen set to Full is a little darker after this update. Menu item **Battery saver: on / off** (only on
+  boards with a battery), saved as NVS key `tft_batsave`.
+
 - **Modem found at boot on the commercial 1.9" TFT board, no more NO MODEM at start-up**: after a power-on its
   modem stayed silent for about 20 s, so it missed its version request and its configuration; the screen said NO
   MODEM until the first call, and that call stalled until the modem was set up again. Now the hotspot waits until
