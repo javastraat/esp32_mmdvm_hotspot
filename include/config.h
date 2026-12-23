@@ -328,6 +328,7 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
 #define DAPNET_AUTH_KEY     ""
 #define POCSAG_WHITELIST    ""
 #define POCSAG_BLACKLIST    ""
+#define POCSAG_CHINESE_PAGER false                      // true = YD/T 1053 text (GB2312 + SI/SO) for Chinese pagers
 
 // HamPager — outgoing DAPNET messages via HTTP REST API (http://hampager.de)
 #define HAMPAGER_USER       ""

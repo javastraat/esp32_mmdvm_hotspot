@@ -195,6 +195,7 @@ void registerNvsRoutes()
       { "mode_m17", DEFAULT_MODE_M17 },
       { "mode_pocsag", DEFAULT_MODE_POCSAG },
       { "dapnet_en",   DAPNET_ENABLED },
+      { "pocsag_cn",   POCSAG_CHINESE_PAGER },
       { "cwid_en",     CWID_ENABLED },
       { "cwid_boot",   CWID_AT_BOOT },
       { "eth_enabled", ETH_ENABLED },

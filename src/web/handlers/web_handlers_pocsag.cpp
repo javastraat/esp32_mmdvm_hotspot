@@ -44,6 +44,7 @@ extern String dapnetAuthKey;
 extern uint32_t dapnetRic;
 extern String pocsagWhitelist;
 extern String pocsagBlacklist;
+extern bool pocsagChinesePager;
 extern String userCallsign;
 extern String hampagerUser;
 extern String hampagerPassword;
@@ -80,6 +81,7 @@ void registerPocsagRoutes()
     if (server.hasArg("dapnet_ric"))     dapnetRic       = server.arg("dapnet_ric").toInt();
     if (server.hasArg("pocsag_wlist"))   pocsagWhitelist = server.arg("pocsag_wlist");
     if (server.hasArg("pocsag_blist"))   pocsagBlacklist = server.arg("pocsag_blist");
+    if (server.hasArg("pocsag_cn"))      pocsagChinesePager = (server.arg("pocsag_cn") == "1");
     saveSettings();
     server.send(200, "text/plain", pocsagSavedReply("POCSAG settings saved"));
   });
@@ -94,6 +96,7 @@ void registerPocsagRoutes()
     dapnetAuthKey   = DAPNET_AUTH_KEY;
     pocsagWhitelist = POCSAG_WHITELIST;
     pocsagBlacklist = POCSAG_BLACKLIST;
+    pocsagChinesePager = POCSAG_CHINESE_PAGER;
     saveSettings();
     server.send(200, "text/plain", pocsagSavedReply("POCSAG settings reset to defaults"));
   });

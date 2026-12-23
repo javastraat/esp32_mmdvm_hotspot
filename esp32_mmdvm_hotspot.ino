@@ -139,6 +139,7 @@ String dapnetAuthKey     = DAPNET_AUTH_KEY;
 uint32_t dapnetRic       = 0; // 0 = use userDmrId at runtime
 String pocsagWhitelist   = POCSAG_WHITELIST;
 String pocsagBlacklist   = POCSAG_BLACKLIST;
+bool pocsagChinesePager  = POCSAG_CHINESE_PAGER;   // YD/T 1053 encoding for Chinese pagers
 String hampagerUser      = HAMPAGER_USER;
 String hampagerPassword  = HAMPAGER_PASSWORD;
 String hampagerTxGroup   = HAMPAGER_TXG;
@@ -411,6 +412,7 @@ void loadSettings()
     dapnetRic       = preferences.getUInt("dapnet_ric", 0);
     pocsagWhitelist = preferences.getString("pocsag_wlist", POCSAG_WHITELIST);
     pocsagBlacklist = preferences.getString("pocsag_blist", POCSAG_BLACKLIST);
+    pocsagChinesePager = preferences.getBool("pocsag_cn", POCSAG_CHINESE_PAGER);
     hampagerUser     = preferences.getString("hp_user", HAMPAGER_USER);
     hampagerPassword = preferences.getString("hp_pass", HAMPAGER_PASSWORD);
     hampagerTxGroup  = preferences.getString("hp_txg",  HAMPAGER_TXG);
@@ -861,6 +863,7 @@ void saveSettings()
   nvsCheck(preferences.putUInt("dapnet_ric", dapnetRic), "dapnet_ric");
   nvsPutString("pocsag_wlist", pocsagWhitelist);
   nvsPutString("pocsag_blist", pocsagBlacklist);
+  nvsCheck(preferences.putBool("pocsag_cn", pocsagChinesePager), "pocsag_cn");
   nvsPutString("hp_user", hampagerUser);
   nvsPutString("hp_pass", hampagerPassword);
   nvsPutString("hp_txg", hampagerTxGroup);

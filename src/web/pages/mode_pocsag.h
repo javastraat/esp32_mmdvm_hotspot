@@ -30,6 +30,7 @@ extern uint32_t userDmrId;
 extern uint32_t dapnetRic;
 extern String pocsagWhitelist;
 extern String pocsagBlacklist;
+extern bool pocsagChinesePager;
 extern String userCallsign;
 
 String getModePocsagPageHTML()
@@ -93,6 +94,16 @@ String getModePocsagPageHTML()
   html += "<span class='metric-label'>Blacklist:</span>";
   html += "<input type='text' id='pocsag_blist' value='" + htmlEscape(pocsagBlacklist) + "' placeholder='RIC1,RIC2,...' style='width:120px;padding-right:8px;'>";
   html += "</div>";
+
+  // Chinese pager encoding (YD/T 1053), by fernandofatech (CE PR #61)
+  html += "<div class='metric'>";
+  html += "<span class='metric-label'>Chinese pager encoding:</span>";
+  html += "<label class='switch'>";
+  html += "<input type='checkbox' id='pocsag_cn'" + String(pocsagChinesePager ? " checked" : "") + ">";
+  html += "<span class='slider'></span>";
+  html += "</label>";
+  html += "</div>";
+  html += "<p style='font-size:0.85em;color:#666;margin-top:2px;margin-bottom:6px;'>YD/T 1053 (GB2312 with SI/SO shifts) for Chinese pagers. Leave off for other pagers.</p>";
 
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='savePocsagModemSettings()'>Save</button>";
@@ -226,7 +237,8 @@ String getModePocsagPageHTML()
   html += "  var body='dapnet_ric='+encodeURIComponent(document.getElementById('dapnet_ric').value)\n";
   html += "    +'&pocsag_freq='+encodeURIComponent(freqHz)\n";
   html += "    +'&pocsag_wlist='+encodeURIComponent(document.getElementById('pocsag_wlist').value)\n";
-  html += "    +'&pocsag_blist='+encodeURIComponent(document.getElementById('pocsag_blist').value);\n";
+  html += "    +'&pocsag_blist='+encodeURIComponent(document.getElementById('pocsag_blist').value)\n";
+  html += "    +'&pocsag_cn='+(document.getElementById('pocsag_cn').checked?'1':'0');\n";
   html += "  fetch('/api/save-pocsag-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})\n";
   html += "    .then(r=>r.text()).then(msg=>{document.getElementById('pocsagModemResult').innerHTML='<span style=\\'color:green\\'>'+msg+'</span>';})\n";
   html += "    .catch(function(){document.getElementById('pocsagModemResult').innerHTML='<span style=\\'color:red\\'>Save failed</span>';});\n";
@@ -308,7 +320,8 @@ String getModePocsagPageHTML()
   html += "    var body='pocsag_freq='+encodeURIComponent(freqHz)\n";
   html += "      +'&dapnet_ric='+encodeURIComponent(document.getElementById('dapnet_ric').value)\n";
   html += "      +'&pocsag_wlist='+encodeURIComponent(document.getElementById('pocsag_wlist').value)\n";
-  html += "      +'&pocsag_blist='+encodeURIComponent(document.getElementById('pocsag_blist').value);\n";
+  html += "      +'&pocsag_blist='+encodeURIComponent(document.getElementById('pocsag_blist').value)\n";
+  html += "      +'&pocsag_cn='+(document.getElementById('pocsag_cn').checked?'1':'0');\n";
   html += "    post('/api/mode-toggle','mode=pocsag&enable='+pocsagOn)\n";
   html += "      .then(function(){return post('/api/save-pocsag-settings',body);})\n";
   html += "      .then(function(){pocsagSaved('All POCSAG settings saved (no reboot needed).',pocsagOn);})\n";

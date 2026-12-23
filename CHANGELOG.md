@@ -4,6 +4,22 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-23
+
+- **Modem found more reliably at boot** (from fernandofatech's CE fork, issue #63): the five firmware-version tries
+  after the modem init never ran (the version starts as "Unknown", the loop only ran while it was empty), so one
+  missed answer left the version Unknown. Now all five run. A modem that answered but gave no version is initialised
+  again: three times 10 s apart, then every 45 s, six times at most, with the DMR reads held off meanwhile. With no
+  modem at all, the first three retries now come after 10 s instead of 45 s.
+- **POCSAG: Chinese pager encoding** (from fernandofatech's CE fork, PR #61, asked for by BD4TWO): a new switch on
+  the POCSAG page, off by default. For pagers that follow YD/T 1053: text pages go out as GB2312 with SI/SO shift
+  codes (ASCII runs get 0x0F, Chinese runs 0x0E and each character as GB2312 with the high bits removed; characters
+  GB2312 lacks become `?`). Applied just before the page goes on air, so DAPNET, the ESP-NOW relay, the test
+  message and `/api/send-pocsag` all get it, while the queue, MQTT, Telegram and the web history keep the readable
+  text. Leave it off for other pagers: they would show garbage. Saved as NVS key `pocsag_cn`; the GB2312 table
+  (7445 characters, `tools/make_gb2312_table.py`) adds about 29 KB of flash. Host test `test/test_yd1053.cpp` checks
+  the two messages BD4TWO confirmed on his pager.
+
 ## 2026-12-19
 
 - **UniversalMesh v2.0.0-beta.5** (PD8JO, commit a81f0ed, was beta.3): same packet format as beta.3, so beta.3
