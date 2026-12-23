@@ -11,6 +11,10 @@
 /*
  * Chinese pager text encoding for POCSAG (YD/T 1053-2000).
  *
+ * By Fernando Francisco Azevedo (fernandofatech), from his Community Edition fork
+ * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce, PR #61, asked for by BD4TWO), taken over
+ * unchanged with credit. All credit to him.
+ *
  * Chinese pagers start in Chinese mode and read the 7-bit alphanumeric codes in
  * pairs, each pair being one GB2312 character with the high bit of both bytes
  * removed. 0x0F (SI) switches to ASCII, 0x0E (SO) back to Chinese.

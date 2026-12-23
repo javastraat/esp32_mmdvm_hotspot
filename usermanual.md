@@ -227,7 +227,8 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 - **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status.
 - **Push:** brightness on the pages; open or change an item in the menu.
 - **Hold:** open the menu / go back.
-- **Menu:** System, Battery (charge, and "Battery is full" calibration when a full battery doesn't show 100 %; it also learns this by itself after a 3 h charge), Mode (DMR / YSF / D-Star / P25 / NXDN / M17 / Off, switched without a reboot), YSF reflectors (favourites, by country, all, unlink), Power, Brightness (remembered), Rotate 180, Radio setup, Disconnect talkgroups, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, About.
+- **Menu:** only what applies to the active mode, that first: Link TG (the talkgroup just heard, DMR), the reflector or talkgroup picker of the mode (DMR talkgroups from the BrandMeister list, YSF, D-Star and M17 reflectors, P25 / NXDN talkgroups), Mode (switched without a reboot), Disconnect talkgroups (DMR). Then System, Battery (charge, and "Battery is full" calibration when a full battery doesn't show 100 %; it also learns this by itself after a 3 h charge), Power, Brightness (remembered), Screen off, Rotate 180, Radio setup, Wi-Fi networks (search, type the password with the knob, then pick slot and name), Web page (QR code), Firmware update, Send CW ID, Restart hotspot (push twice), About, Back. Menu design from Fernando's Community Edition.
+- **Top bar:** STARTING (orange) is normal for the first seconds after switching on, while the modem starts; NO MODEM (red) means it did not answer at all.
 
 ---
 

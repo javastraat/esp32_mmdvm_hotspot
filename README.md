@@ -26,7 +26,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | Mode | Status | Notes |
 |------|--------|-------|
 | **DMR** | ✅ Implemented | BrandMeister, TGIF, FreeDMR, ADN, SystemX, DMR+ (server list downloaded from pistar.uk) or an XLX reflector (number + module), network→RF and RF→network, jitter buffer, call history with BER and packet loss, BrandMeister talkgroup names, SMS/GPS data, self only, Talker Alias, auto-reconnect. "WRONG PASSWORD" on screen when the master refuses the login, network changes apply without a restart, the modem is reset by itself if it stops transmitting. RF late entry is still in testing. Relay to other hotspots through UniversalMesh (see Network Connectivity). |
-| **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist. Switched on and off without a reboot; a page waits until no mode is busy (3 s after network traffic, 10 s after RF, as MMDVMHost) |
+| **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist. Switched on and off without a reboot; a page waits until no mode is busy (3 s after network traffic, 10 s after RF, as MMDVMHost). Optional Chinese pager encoding (YD/T 1053), from fernandofatech's Community Edition fork |
 | **DAPNET** | ✅ Implemented | TCP paging network (or pages from UniversalMesh), message history, RIC filtering, no reboot when the settings change |
 | **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns. From fernandofatech (PR #12) |
 | **M17** | ✅ New | M17 reflectors, from fernandofatech's Community Edition fork |
@@ -42,7 +42,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **NXDN > DMR** (cross mode) | ✅ New | An NXDN radio on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM > DMR and NXDN code. Not yet tested on the air. |
 | **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
 
-One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS and the BrandMeister talkgroup list come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
+One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS, the BrandMeister talkgroup list, the Chinese pager encoding, the modem start-up fixes for battery boards and the design of the knob menu (reflector and talkgroup pickers, Link TG) come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
 ### Cross modes
 
@@ -90,6 +90,7 @@ UniversalMesh: their pages say so in mesh mode.
   - *The AMBE+2 decoder is free for radio amateurs. Selling hardware with this firmware on it needs VA3BPF's own written permission for his part, on top of ours; it grants no patent rights (AMBE+2 is DVSI's). See `THIRD_PARTY_NOTICES.md`.*
 - Test reflector and test audio (`tools/test-reflector`, `test-audio`): play a recorded QSO to a hotspot over M17, P25, D-Star, YSF (DN or VW), DMR or NXDN, to hear the web player or your radio without anyone on the air
 - POCSAG transmitter with queue and whitelist/blacklist, DAPNET client; POCSAG and DAPNET switch on and off without a reboot, and a page waits until the other modes are quiet
+- Chinese pager encoding (YD/T 1053: GB2312 with SI/SO shift codes) for Chinese pagers, off by default (switch on the POCSAG page). From fernandofatech's Community Edition fork (PR #61, asked for by BD4TWO)
 - HamPager: send paging messages to a callsign from the web page
 - Country, name and flag lookup from the callsign (DMR database on the SD card of the ETH-Elite, online RadioID lookup, callsign prefix table)
 - MMDVM modem firmware (MMDVM_HS_Hat) can be flashed over the air from the web interface
@@ -136,7 +137,8 @@ UniversalMesh: their pages say so in mesh mode.
 ### Display & Indicators
 
 - 128×64 OLED (ETH-Elite and devkit; SSD1306 / SSD1308 or SH1106, chosen on the Hardware page with the Pi-Star / MMDVMHost OLED type numbers 3, 4 and 6) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
-- TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status; knob menu with battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), rotate, radio setup, disconnect talkgroups, Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID. See usermanual-full.md section 13
+- TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status. A state badge in the top bar: IDLE, TX / RX, OFFLINE, STARTING (the modem is starting) or NO MODEM
+- Knob menu that only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (**YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), screen off, rotate, radio setup, Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID, restart, about. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
 ### Monitoring & Logging

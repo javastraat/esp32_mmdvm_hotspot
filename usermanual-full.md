@@ -1449,27 +1449,53 @@ Turning the knob cycles through these pages:
 
 After 15 seconds without input the screen goes back to the main page by itself. Incoming calls and pages, updates and other system messages always take over the screen.
 
-Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge (TX / RX / IDLE / OFFLINE), battery and status icons (Wi-Fi, network, modem). The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
+Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
 
 ### Menu
-Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the right shows where you are.
+Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the right shows where you are. The list only offers what applies now: what belongs to the active mode comes first, items for other modes are hidden. Most labels show the current value (the linked reflector, the brightness, the battery charge). The design of this menu comes from Fernando's (PU2TQF) Community Edition.
+
+At the top, depending on the active mode:
+
+| Item | Shown | What it does |
+|---|---|---|
+| **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on, the menu opens on this item. |
+| **DMR talkgroups** | DMR on BrandMeister | Pick a talkgroup from the BrandMeister list (below) and link it. Not shown on the UniversalMesh relay, XLX or other networks (TGIF, FreeDMR, ...), whose talkgroup numbers differ. |
+| **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All reflectors (by name)**, add / remove the linked one as a favourite, or **Unlink**. |
+| **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, add / remove the linked one as a favourite, **Unlink**. |
+| **M17: …** | M17 | **Reflector list**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
+| **P25 TG: …** / **NXDN TG: …** | P25, NXDN, C4FM > P25, C4FM > NXDN, DMR > NXDN | **Favourites**, **All talkgroups**, add / remove the linked one as a favourite, **Unlink**. |
+| **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
+| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
+| **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
+
+Then, always:
 
 | Item | What it does |
 |---|---|
 | **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
-| **Battery: …** | Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
-| **Mode: …** | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17** or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
-| **YSF reflectors** | Pick a YSF reflector: **Favourites**, **By country**, **All reflectors (by name)**, add/remove the linked one as a favourite, or **Unlink**. In a list: turn to choose, push = link, hold = back. The label shows the linked reflector. |
+| **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
+| **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
-| **Disconnect TG …** | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
 | **Firmware update** | Online update without a computer (below). |
 | **Send CW ID** | Transmits your callsign in Morse now. |
+| **Restart hotspot** | Push once: the label says "Push again to restart"; push again within 5 seconds to restart. Turning away or waiting cancels it. |
 | **About** | Version, board, authors and license. |
+| **Back** | Closes the menu (the same as holding). |
+
+### Picking a reflector or talkgroup
+All pickers work the same way: **turn** to move, **push** to choose, **hold** to go back one step. The linked reflector or talkgroup is shown in green.
+
+- **Lists:** the reflector and talkgroup lists are the same ones the web pages use. They are downloaded once and kept on the hotspot (refreshed after a week); the first time a list opens it can say "Loading the list..." for a few seconds. "List download failed, push to retry" means there was no internet: push to try again. Long lists move ten rows at a time.
+- **D-Star and M17:** after choosing a reflector you pick the **module**: turn for A to Z, push to link. A D-Star favourite already has its module and links at once.
+- **DMR talkgroups** (and C4FM / NXDN > DMR): first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
+- After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
+
+The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages of Fernando's Community Edition, all credit to him.
 
 ### Joining a new Wi-Fi network with the knob
 1. Menu → **Wi-Fi networks**. You see your saved networks with their signal; push one to connect to it.
