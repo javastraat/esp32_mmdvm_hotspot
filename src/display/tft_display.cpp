@@ -62,7 +62,8 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
 #include "src/system/system_fwcheck.h"  // latest version on GitHub (Firmware update screen)
-#include "src/system/system_fwupdate.h" // requestDeviceFirmwareUpdate() (Firmware update screen)
+#include "src/system/system_fwupdate.h"
+#include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen) // requestDeviceFirmwareUpdate() (Firmware update screen)
 #include <esp_sleep.h>                  // empty battery: deep sleep, a button wakes it
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
@@ -1176,14 +1177,14 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_CALIB, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
 static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180",
-                                     "Radio setup", "Calibrate", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
+                                     "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 
@@ -2270,6 +2271,75 @@ static void drawCalibPage() {
   flush();
 }
 
+// ---- Snapshots: load a saved configuration from the knob --------------------------------------------
+// The snapshots saved on the web page (System Backup > Flash Configurations, /config/<name>.txt on
+// LittleFS). Loading one from here applies only its radio / network / mode settings: Wi-Fi, web login,
+// MQTT, the board's pins and the screen stay as they are (configKeyIsDevice()). Then a restart.
+// Turn = choose, push = arm ("push again to load"), push again = load, hold = back.
+static const int SNAP_MAX = 30, SNAP_ROWS = 5;
+static String snapNames[SNAP_MAX];
+static int snapCount = 0, snapSel = 0, snapTop = 0;
+static unsigned long snapArmedMs = 0;
+static bool snapArmed() { return snapArmedMs && millis() - snapArmedMs < 5000; }
+
+static void snapOpen() {
+  snapCount = 0; snapSel = 0; snapTop = 0; snapArmedMs = 0;
+  File dir = LittleFS.open("/config");
+  if (dir && dir.isDirectory()) {
+    for (File f = dir.openNextFile(); f && snapCount < SNAP_MAX; f = dir.openNextFile()) {
+      String n = f.name();
+      int slash = n.lastIndexOf('/');
+      if (slash >= 0) n = n.substring(slash + 1);
+      if (f.isDirectory() || n.startsWith(".") || !n.endsWith(".txt")) continue;
+      snapNames[snapCount++] = n.substring(0, n.length() - 4);
+    }
+  }
+  for (int i = 1; i < snapCount; i++)                    // alphabetical, as on the web page
+    for (int j = i; j > 0 && snapNames[j].compareTo(snapNames[j - 1]) < 0; j--) { String t = snapNames[j]; snapNames[j] = snapNames[j - 1]; snapNames[j - 1] = t; }
+}
+
+static void snapLoad(const String &name) {
+  File f = LittleFS.open("/config/" + name + ".txt", "r");
+  if (!f) { tftNotify("SNAPSHOTS", "Could not read", name.c_str(), 2500); return; }
+  String body = f.readString();
+  f.close();
+  int n = applyConfigString(body, true);
+  addLogMessage("[TFT Task] Snapshot '" + name + "' loaded from the menu: " + String(n) +
+                " radio / network settings applied (device settings kept) - restarting");
+  drawMessageScreen("SNAPSHOT", ("Loaded " + name).c_str(), "Restarting...");
+  delay(1200);
+  ESP.restart();
+}
+
+static void drawSnapPage() {
+  g->fillScreen(C_BG);
+  drawHeader("SNAPSHOTS");
+  if (!snapCount) {
+    centerText("No snapshots saved", 60, 1, C_MUTED);
+    centerText("Save one on the web page:", 80, 1, C_DIM);
+    centerText("System Backup > Save to Flash", 92, 1, C_DIM);
+    centerText("Push / Hold=back", g->height() - 12, 1, C_DIM);
+    flush();
+    return;
+  }
+  for (int r = 0; r < SNAP_ROWS && snapTop + r < snapCount; r++) {
+    int i = snapTop + r;
+    int16_t y = 26 + r * 22;
+    bool sel = i == snapSel;
+    if (sel) g->fillRoundRect(6, y - 2, g->width() - 18, 20, 4, sel && snapArmed() ? RGB565(110, 70, 10) : C_BAR);
+    String label = sel && snapArmed() ? "Push again: load " + snapNames[i] : snapNames[i];
+    printFit(label, 14, y + 1, 2, sel ? RGB565_WHITE : C_MUTED, (g->width() - 34) / 12);
+  }
+  if (snapCount > SNAP_ROWS) {                           // scroll bar
+    int16_t h = 5 * 22, bh = max(8, h * SNAP_ROWS / snapCount), by = 24 + (h - bh) * snapTop / (snapCount - SNAP_ROWS);
+    g->fillRect(g->width() - 6, 24, 3, h, C_BAR);
+    g->fillRect(g->width() - 6, by, 3, bh, C_MUTED);
+  }
+  centerText("Wi-Fi, login, screen stay. Restarts.", g->height() - 24, 1, C_DIM);
+  centerText("Turn=choose  Push twice=load  Hold=back", g->height() - 12, 1, C_DIM);
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -2286,6 +2356,7 @@ static void drawPage() {
     case ScreenMode::Pick:        drawPickPage();   return;
     case ScreenMode::Battery:     drawBatteryPage(); return;
     case ScreenMode::Calib:       drawCalibPage();  return;
+    case ScreenMode::Snap:        drawSnapPage();   return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -2691,6 +2762,22 @@ static bool wifiInput(uint8_t ev) {
 static bool modeSelectable(int i) {
   uint8_t m = modeChoices[i];
   return m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
+}
+
+// Knob on the Snapshots screen (drawn by drawSnapPage() above). True = back to the menu
+static bool snapInput(uint8_t ev) {
+  if (ev == EV_PUSH_LONG) return true;
+  if (!snapCount) return ev == EV_PUSH;
+  if (ev == EV_RIGHT || ev == EV_LEFT) {
+    snapArmedMs = 0;
+    snapSel = (snapSel + (ev == EV_RIGHT ? 1 : snapCount - 1)) % snapCount;
+    if (snapSel < snapTop) snapTop = snapSel;
+    if (snapSel >= snapTop + SNAP_ROWS) snapTop = snapSel - SNAP_ROWS + 1;
+  } else if (ev == EV_PUSH) {
+    if (!snapArmed()) snapArmedMs = millis();
+    else snapLoad(snapNames[snapSel]);
+  }
+  return false;
 }
 
 static bool modeInput(uint8_t ev) {
@@ -3438,6 +3525,7 @@ static void tftTask(void *) {
               }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
               case MI_CALIB:  mode = ScreenMode::Calib; calibOpen(); break;
+              case MI_SNAP:   mode = ScreenMode::Snap; snapOpen(); break;
               case MI_UNLINK:                            // an action: stays in the menu, label says "sent"
                 if (modeDmrEnabled) {
                   dmrRequestUnlink();
@@ -3475,6 +3563,12 @@ static void tftTask(void *) {
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
         }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Snap) {                  // Snapshots: turn = choose, push twice = load, hold = back
+        if (snapInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;

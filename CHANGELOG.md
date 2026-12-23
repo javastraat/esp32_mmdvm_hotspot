@@ -19,6 +19,12 @@ for what's actually running, and the Firmware page for an update check.
   settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
   screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
 
+- **Screen menu: Snapshots**: load a configuration snapshot saved on the web page (System Backup > Save to Flash)
+  from the knob, for a hotspot that moves between places or networks. Push arms ("Push again: load ..."), a second
+  push within 5 s loads it and restarts. From the knob only the radio, network and mode settings are applied;
+  Wi-Fi, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, NTP, the board's pins, the screen and the power
+  profile stay as they are. Loading on the web page still applies everything. Flash snapshots only.
+
 - **Screen menu: Calibrate (DMR)** (from fernandofatech's CE fork: idea, layout and flow): finds the modem's RX
   offset by the bit error rate (BER) of your own transmissions, like Pi-Star's MMDVMCal. Key up the radio, the BER
   shows live and each call is added to a list with its offset; turning moves the RX offset 25 Hz (a quick spin

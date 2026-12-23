@@ -138,7 +138,7 @@ UniversalMesh: their pages say so in mesh mode.
 
 - 128×64 OLED (ETH-Elite and devkit; SSD1306 / SSD1308 or SH1106, chosen on the Hardware page with the Pi-Star / MMDVMHost OLED type numbers 3, 4 and 6) or 1.9" colour TFT (call screen with world map and flags, status, system, paging)
 - TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status. A state badge in the top bar: IDLE, TX / RX, OFFLINE, STARTING (the modem is starting) or NO MODEM
-- Knob menu that only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (**YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), battery saver (on battery "full" shows as "mid", on by default), screen off, rotate, radio setup, **Calibrate** (DMR: find the modem's RX offset by the bit error rate of your own key-ups, like Pi-Star's MMDVMCal, from fernandofatech's Community Edition fork), Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID, restart, about. See usermanual-full.md section 13
+- Knob menu that only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (**YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), battery saver (on battery "full" shows as "mid", on by default), screen off, rotate, radio setup, **Calibrate** (DMR: find the modem's RX offset by the bit error rate of your own key-ups, like Pi-Star's MMDVMCal, from fernandofatech's Community Edition fork), **Snapshots** (load a configuration saved on the web page, for another place or network: only its radio / network / mode settings, Wi-Fi and login stay, then a restart), Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID, restart, about. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
 ### Monitoring & Logging
@@ -147,7 +147,7 @@ UniversalMesh: their pages say so in mesh mode.
 
 ### Configuration Management
 
-- Settings in NVS, export/import as text, named snapshots on flash or SD card, "Clean Start" (erase all settings at the next boot)
+- Settings in NVS, export/import as text, named snapshots on flash or SD card (flash snapshots can also be loaded from the knob menu on TFT boards), "Clean Start" (erase all settings at the next boot)
 
 
 ## Hardware Requirements

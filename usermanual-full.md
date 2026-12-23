@@ -1481,6 +1481,7 @@ Then, always:
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
+| **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
 | **Firmware update** | Online update without a computer (below). |
@@ -1514,6 +1515,19 @@ A modem that is slightly off frequency gives bit errors on your own calls (a hig
 - The offsets are the same ones as **RX/TX correction** on the web Modem page.
 
 The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
+
+### Snapshots: another setup from the knob
+For a hotspot that moves between places (home, car, holiday address), save a snapshot of each setup on the web page and switch between them with the knob:
+
+1. Set the hotspot up for that place (network, talkgroups, frequency, mode...).
+2. On the web page, **Menu > System Backup**, type a name under **Flash Configurations** (for example `home` or `car-tgif`) and push **Save to Flash**.
+3. On the hotspot: menu > **Snapshots**, turn to the one you want, **push**: the row says "Push again: load ...", **push again** within 5 seconds. The hotspot applies it and restarts.
+
+- From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, the modes and their reflectors, POCSAG, CW ID.
+- These stay as they are: **Wi-Fi networks**, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, time (NTP), the board's pins, the screen and the power profile. So a Wi-Fi network you added after saving the snapshot is kept.
+- Loading a snapshot on the web page (**Load**) still applies everything in it.
+- Only snapshots on flash are listed, not the ones on an SD card.
+- Hold goes back without loading.
 
 ### Joining a new Wi-Fi network with the knob
 1. Menu → **Wi-Fi networks**. You see your saved networks with their signal; push one to connect to it.

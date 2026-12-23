@@ -139,7 +139,20 @@ String generateConfigString()
 // Returns the number of keys written. Calls loadSettings() to sync globals.
 // Shared by the import-config HTTP route and the snapshot-load handler.
 // ---------------------------------------------------------------------------
-int applyConfigString(const String& body)
+// Device settings: kept as they are when a snapshot is loaded from the knob menu (radioOnly)
+bool configKeyIsDevice(const String& key)
+{
+    static const char *const PREFIX[] = {"wifi_", "web_", "eth_", "wg_", "ota_", "mqtt_", "mq_", "mdns_",
+                                         "dns_fb_", "ntp_", "oled_", "tft_", "i2c_", "spi_", "sd_", "sdcard_", "enc_"};
+    static const char *const EXACT[] = {"button_pin", "led_pin", "mmdvm_rst", "mmdvm_boot", "mmdvm_rx", "mmdvm_tx",
+                                        "mmdvm_wakeup", "mmdvm_baud", "initialized", "hs_height", "pwr_mode",
+                                        "fw_banner", "fw_chk_h"};
+    for (const char *p : PREFIX) if (key.startsWith(p)) return true;
+    for (const char *e : EXACT) if (key == e) return true;
+    return false;
+}
+
+int applyConfigString(const String& body, bool radioOnly)
 {
     nvs_handle_t handle;
     if (nvs_open("mmdvm", NVS_READWRITE, &handle) != ESP_OK) return 0;
@@ -172,6 +185,7 @@ int applyConfigString(const String& body)
         String typeName = keyType.substring(colon + 1);
 
         if (key.length() == 0 || key.length() > 15) continue;  // NVS key max 15 chars
+        if (radioOnly && configKeyIsDevice(key)) continue;
 
         esp_err_t err = ESP_FAIL;
         if      (typeName == "u8")  err = nvs_set_u8 (handle, key.c_str(), (uint8_t) val.toInt());

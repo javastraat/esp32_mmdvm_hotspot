@@ -28,6 +28,10 @@ void registerConfigRoutes();
 
 // Shared helpers — also used by the snapshot save/load handler.
 String generateConfigString();          // serialize all current settings → key=value text
-int    applyConfigString(const String& body); // parse key=value text → globals, returns count
+// parse key=value text → globals, returns count. radioOnly (knob menu "Snapshots"): skip the device
+// settings (Wi-Fi, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, NTP, board pins, screen,
+// power profile), so only the radio / network / mode part of a snapshot is applied.
+int    applyConfigString(const String& body, bool radioOnly = false);
+bool   configKeyIsDevice(const String& key);
 
 #endif // WEB_HANDLERS_CONFIG_H
