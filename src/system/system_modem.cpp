@@ -754,7 +754,7 @@ void setupMMDVM()
  * Restore modem to DMR/idle configuration after CW ID transmission.
  * Mirrors restoreModemAfterPocsag() in mmdvm_pocsag.cpp.
  */
-static void restoreModemAfterCwid()
+static void restoreModemAfterCwid(const char *logLine = "[MODEM Task] Modem restored after CW ID")
 {
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
   sendFrequency(dmrRxFreq, dmrTxFreq, dmrRfPower);
@@ -785,8 +785,10 @@ static void restoreModemAfterCwid()
   sendMMDVMCommand(CMD_SET_CONFIG, config, 23);
   waitForModemAck(1000);
   vTaskDelay(50 / portTICK_PERIOD_MS);
-  addLogMessage("[MODEM Task] Modem restored after CW ID");
+  if (logLine) addLogMessage(logLine);
 }
+
+volatile bool modemRetuneRequested = false;
 
 /*
  * TASK: MMDVM Modem Management
@@ -941,6 +943,23 @@ void modemTask(void *parameter)
       }
     }
 
-    vTaskDelay(1000 / portTICK_PERIOD_MS);
+    // New frequency offsets (Calibrate screen): sent to the running modem between transmissions, the
+    // same way the modem is set back after a CW ID (idle, SET_FREQ with the offsets, SET_CONFIG).
+    // From fernandofatech's CE fork.
+    if (modemRetuneRequested && mmdvmReady && !pocsagTxInProgress && !dmrTxActive && !dmrRfRxActive)
+    {
+      modemRetuneRequested = false;
+      pocsagTxInProgress = true;                 // gate the DMR serial reads meanwhile
+      while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
+      uint8_t idleMode = MODE_IDLE;
+      sendMMDVMCommand(CMD_SET_MODE, &idleMode, 1);
+      waitForModemAck(1000);
+      restoreModemAfterCwid(nullptr);            // SET_FREQ (with the offsets) + SET_CONFIG
+      pocsagTxInProgress = false;
+      addLogMessage("[MODEM Task] Frequency offsets applied: RX " + String(mmdvmRxOffset) + " Hz, TX " +
+                    String(mmdvmTxOffset) + " Hz");
+    }
+
+    vTaskDelay((dmrCalibActive ? 200 : 1000) / portTICK_PERIOD_MS);   // quicker while calibrating
   }
 }

@@ -19,6 +19,13 @@ for what's actually running, and the Firmware page for an update check.
   settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
   screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
 
+- **Screen menu: Calibrate (DMR)** (from fernandofatech's CE fork: idea, layout and flow): finds the modem's RX
+  offset by the bit error rate (BER) of your own transmissions, like Pi-Star's MMDVMCal. Key up the radio, the BER
+  shows live and each call is added to a list with its offset; turning moves the RX offset 25 Hz (a quick spin
+  100 Hz), sent to the modem between calls without a reboot. The TX offset moves by the same amount. Push saves,
+  hold or 3 minutes without input cancels (the old offsets come back). While the screen is open, calls from the
+  radio are not sent to the network. Only in the menu in DMR mode.
+
 - **Modem ready about 3 s sooner at boot**: the modem serial and the wakeup serial (GPIO 15 on the commercial 1.9"
   TFT board) now start before the modem's reset instead of after it. GPIO 15 floated during the reset, which is
   why the modem stayed silent until a second reset; with both lines steady first, it answers 2.1 s after the first

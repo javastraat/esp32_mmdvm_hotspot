@@ -78,6 +78,10 @@ extern bool modemPresent;
 // true while the modem has not answered yet but the start-up is still trying: the init is running or the
 // quick retries (10 s apart) are not over. Displays show "STARTING" / "Modem starting..." then, NO MODEM only after.
 bool modemSearching();
+
+// Set to send the frequencies (with the RX/TX offsets) to the running modem again: the modem task does
+// it between transmissions. Used by the Calibrate screen (from fernandofatech's CE fork).
+extern volatile bool modemRetuneRequested;
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 

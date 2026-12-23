@@ -1176,14 +1176,14 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_CALIB, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
 static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180",
-                                     "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
+                                     "Radio setup", "Calibrate", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 
@@ -1241,6 +1241,7 @@ static void menuBuild() {
     if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
     if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D) continue;
     if ((i == MI_BATTERY || i == MI_BATSAVER) && !BOARD.hasBattery) continue;
+    if (i == MI_CALIB && !(dmrActive && modeDmrEnabled)) continue;   // the BER is measured on DMR calls
     menuItems[menuCount++] = i;
   }
   menuItems[menuCount++] = MI_BACK;
@@ -2148,6 +2149,127 @@ static void drawBatteryPage() {
   flush();
 }
 
+// ---- Calibrate: RX offset by BER, like Pi-Star's MMDVMCal, on the knob ---------------------------
+// Ported from fernandofatech's CE fork (his Calibrate screen: idea, layout and flow).
+// The user keys up on the radio; the hotspot measures the BER of each transmission. Turning moves the
+// RX offset 25 Hz (a quick spin: 100 Hz); the modem gets it between transmissions. TX moves by the
+// same amount (same crystal on the MMDVM_HS boards; a difference set on purpose stays).
+// Push = save, hold = leave with the old values. While open, RF calls are not sent to the network.
+extern int32_t mmdvmRxOffset, mmdvmTxOffset;    // Hz, NVS rx_offset / tx_offset (.ino)
+static const int32_t CALIB_STEP_FINE = 25, CALIB_STEP_FAST = 100, CALIB_LIMIT = 100000;   // limit = web page range
+static int32_t calibClamp(int64_t hz) { return hz > CALIB_LIMIT ? CALIB_LIMIT : hz < -CALIB_LIMIT ? -CALIB_LIMIT : (int32_t)hz; }
+static int berLevel(float ber) { return ber < 0 ? -1 : ber < 1.0f ? 0 : ber < 3.0f ? 1 : 2; }   // good / fair / bad
+
+struct CalHist { int32_t off; float ber; };
+static CalHist calHist[6];
+static int calHistN = 0;
+static int32_t calRxStart = 0, calTxStart = 0;
+static int32_t calPending = 0, calApplied = 0, calCallOff = 0;
+static bool calDirty = false, calWaitApply = false, calOnAir = false;
+static unsigned long calChangedMs = 0, calLastInputMs = 0, calTurnMs[3] = {0, 0, 0};
+static uint32_t calSeq = 0;
+
+static void calibOpen() {
+  calRxStart = calApplied = calPending = calCallOff = mmdvmRxOffset;
+  calTxStart = mmdvmTxOffset;
+  calHistN = 0; calDirty = calWaitApply = calOnAir = false;
+  calSeq = dmrRfBerSeq();
+  calLastInputMs = millis();
+  memset(calTurnMs, 0, sizeof(calTurnMs));
+  dmrCalibActive = true;
+  addLogMessage("[TFT Task] Calibrate: RX offset " + String(mmdvmRxOffset) + " Hz, TX " + String(mmdvmTxOffset) + " Hz");
+}
+
+static void calibClose(bool save) {
+  dmrCalibActive = false;
+  if (save) {
+    extern void saveSettings();
+    saveSettings();
+    if (calDirty) modemRetuneRequested = true;
+    addLogMessage("[TFT Task] Calibrate: saved RX " + String(mmdvmRxOffset) + " Hz, TX " + String(mmdvmTxOffset) + " Hz");
+    tftNotify("CALIBRATE", "Offset saved", (String(mmdvmRxOffset) + " Hz").c_str(), 2000);
+  } else {
+    bool changed = mmdvmRxOffset != calRxStart || mmdvmTxOffset != calTxStart;
+    mmdvmRxOffset = calRxStart;
+    mmdvmTxOffset = calTxStart;
+    if (changed || calApplied != calRxStart || calWaitApply) modemRetuneRequested = true;   // back to what the modem had
+    addLogMessage("[TFT Task] Calibrate: cancelled, offsets unchanged");
+  }
+  calDirty = false;
+}
+
+static void calibTurn(int dir) {
+  unsigned long now = millis();
+  calTurnMs[0] = calTurnMs[1]; calTurnMs[1] = calTurnMs[2]; calTurnMs[2] = now;
+  uint8_t recent = 0;
+  for (int i = 0; i < 3; i++) if (calTurnMs[i] && now - calTurnMs[i] < 400) recent++;
+  mmdvmRxOffset = calibClamp((int64_t)mmdvmRxOffset + dir * (recent >= 3 ? CALIB_STEP_FAST : CALIB_STEP_FINE));
+  mmdvmTxOffset = calibClamp((int64_t)calTxStart + ((int64_t)mmdvmRxOffset - calRxStart));   // TX follows RX
+  calDirty = true;
+  calChangedMs = now;
+}
+
+// Called by the task loop while the screen is open: applies a new offset after the knob rests,
+// and adds each finished transmission to the history. True = redraw.
+static bool calibPoll() {
+  bool redraw = false;
+  if (calDirty && millis() - calChangedMs > 400 && calPending != mmdvmRxOffset) {
+    calPending = mmdvmRxOffset;
+    calWaitApply = true;
+    modemRetuneRequested = true;
+    redraw = true;
+  }
+  if (calWaitApply && !modemRetuneRequested) { calWaitApply = false; calApplied = calPending; redraw = true; }
+  bool onAir;
+  dmrRfBer(onAir);
+  if (onAir && !calOnAir) calCallOff = calApplied;    // this transmission is measured with that offset
+  calOnAir = onAir;
+  uint32_t seq = dmrRfBerSeq();
+  if (seq != calSeq) {
+    calSeq = seq;
+    float ber = dmrRfLastBer();
+    if (ber >= 0) {
+      if (calHistN == 6) { memmove(calHist, calHist + 1, sizeof(CalHist) * 5); calHistN = 5; }
+      calHist[calHistN++] = {calCallOff, ber};
+    }
+    redraw = true;
+  }
+  return redraw;
+}
+
+static uint16_t berColour(float ber) {
+  int l = berLevel(ber);
+  return l < 0 ? C_DIM : l == 0 ? C_GREEN : l == 1 ? C_ORANGE : RGB565_RED;
+}
+
+static String hzText(int32_t hz) { return (hz > 0 ? "+" : "") + String(hz) + " Hz"; }
+
+static void drawCalibPage() {
+  g->fillScreen(C_BG);
+  drawHeader("CALIBRATE");
+  g->setTextSize(1);
+  g->setTextColor(C_DIM);
+  g->setCursor(8, 27); g->print("RX offset");
+  g->setCursor(186, 27); g->print("BER");
+  bool applying = calWaitApply || (calDirty && calPending != mmdvmRxOffset);
+  printFit(hzText(mmdvmRxOffset), 8, 39, 3, applying ? C_ORANGE : RGB565_WHITE, 9);
+  bool onAir;
+  float ber = dmrRfBer(onAir);
+  printFit(ber < 0 ? String("--") : String(ber, 1) + "%", 186, 39, 3, berColour(ber), 7);
+  printFit(onAir ? "on the air" : ber < 0 ? "no call yet" : "last call", 186, 66, 1, onAir ? C_GREEN : C_MUTED, 22);
+  printFit("TX offset: " + hzText(mmdvmTxOffset) + " (follows RX)", 8, 78, 1, C_MUTED, 50);
+  printFit(applying ? String("applying after this call...") : String("step 25 Hz, spin fast: 100"), 8, 89, 1, C_DIM, 50);
+  for (int i = 0; i < calHistN; i++) {                 // newest first, 3 per row
+    const CalHist &h = calHist[calHistN - 1 - i];
+    int x = 8 + (i % 3) * 102, y = 103 + (i / 3) * 12;
+    printFit(hzText(h.off), x, y, 1, C_MUTED, 9);
+    printFit(String(h.ber, 1) + "%", x + 60, y, 1, berColour(h.ber), 6);
+  }
+  centerText("key up the radio, turn to adjust", g->height() - 24, 1, C_MUTED);
+  centerText("Push=save  Hold=cancel", g->height() - 12, 1, C_DIM);
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -2163,6 +2285,7 @@ static void drawPage() {
     case ScreenMode::Ysf:         drawYsfPage();    return;
     case ScreenMode::Pick:        drawPickPage();   return;
     case ScreenMode::Battery:     drawBatteryPage(); return;
+    case ScreenMode::Calib:       drawCalibPage();  return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -3314,6 +3437,7 @@ static void tftTask(void *) {
                 break;
               }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
+              case MI_CALIB:  mode = ScreenMode::Calib; calibOpen(); break;
               case MI_UNLINK:                            // an action: stays in the menu, label says "sent"
                 if (modeDmrEnabled) {
                   dmrRequestUnlink();
@@ -3351,6 +3475,14 @@ static void tftTask(void *) {
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
         }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Calib) {                 // Calibrate: turn = offset, push = save, hold = cancel
+        calLastInputMs = millis();
+        if (ev == EV_RIGHT || ev == EV_LEFT) calibTurn(ev == EV_RIGHT ? 1 : -1);
+        else if (ev == EV_PUSH || ev == EV_PUSH_LONG) { calibClose(ev == EV_PUSH); mode = ScreenMode::Menu; }
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -3459,6 +3591,13 @@ static void tftTask(void *) {
       if (wifiTick()) lastDraw = 0;
       if (wifiView >= WV_KEYS && millis() - wifiLastInputMs < 180000UL) lastButtonMs = millis();
     }
+    // Calibrate: keying up and listening takes a while - stay on the screen for up to 3 minutes without
+    // input (as in the CE fork), redraw the live BER; walked away: leave it with the old offsets
+    if (mode == ScreenMode::Calib) {
+      static unsigned long calRefresh = 0;
+      if (millis() - calLastInputMs < 180000UL) lastButtonMs = millis();
+      if (calibPoll() || millis() - calRefresh > 300) { calRefresh = millis(); lastDraw = 0; }
+    }
     if (mode == ScreenMode::Battery) {
       static unsigned long batRedraw = 0;
       float f, raw; int left;
@@ -3473,6 +3612,7 @@ static void tftTask(void *) {
         addLogMessage(String("[TFT Task] ") + kbSsid + " saved in the suggested slot (no choice made)");
       wifiView = WV_SAVED;
       page = 0;
+      if (mode == ScreenMode::Calib) calibClose(false);   // left alone: nothing changes
       mode = ScreenMode::Normal;   // don't leave the menu/System/About stuck on screen if walked away from
       lastDraw = 0;
     }

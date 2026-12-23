@@ -1480,6 +1480,7 @@ Then, always:
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
+| **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
 | **Firmware update** | Online update without a computer (below). |
@@ -1497,6 +1498,22 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 - After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
 
 The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages of Fernando's Community Edition, all credit to him.
+
+### Calibrate (DMR)
+A modem that is slightly off frequency gives bit errors on your own calls (a high BER in the call history) or does not hear your radio at all. **Calibrate** finds the RX offset with your radio, like Pi-Star's MMDVMCal:
+
+1. Open **Calibrate** in the menu (only shown in DMR mode).
+2. Key up your radio for a few seconds and let go. The screen shows the **BER** live while you transmit, and after the call it is added to the list below (the offset it was measured with, and its BER).
+3. Turn the knob to change the **RX offset**: 25 Hz per click, a quick spin moves 100 Hz. The new offset goes to the modem when the knob rests and no call is on (orange: "applying after this call...").
+4. Key up again, and repeat until the BER is lowest. Green is good (below 1 %), orange is fair (below 3 %), red is bad.
+5. **Push** to save the offset, or **hold** to cancel: the old offsets come back.
+
+- The **TX offset** moves by the same amount (RX and TX use the same crystal on MMDVM_HS boards); a difference between them that you set on purpose stays.
+- While the screen is open, your calls are measured but **not sent to the network**.
+- Walking away (3 minutes without input) cancels, nothing changes.
+- The offsets are the same ones as **RX/TX correction** on the web Modem page.
+
+The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
 
 ### Joining a new Wi-Fi network with the knob
 1. Menu → **Wi-Fi networks**. You see your saved networks with their signal; push one to connect to it.

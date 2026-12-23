@@ -109,4 +109,12 @@ void   dmrXlxOff(const char *from);          // back to the normal master
 extern volatile unsigned long dmrLastNetTxMs;
 extern volatile unsigned long dmrLastNetRxMs;
 
+// Calibrate screen (knob menu): from fernandofatech's CE fork. While dmrCalibActive is set, calls from
+// the radio are measured but not sent to the network. dmrRfBer(): the running BER of the call on the
+// air (onAir = true), else the BER of the last call (-1 = none yet). dmrRfBerSeq() counts finished calls.
+extern volatile bool dmrCalibActive;
+float    dmrRfBer(bool &onAir);
+uint32_t dmrRfBerSeq();
+float    dmrRfLastBer();
+
 #endif // MMDVM_DMR_H

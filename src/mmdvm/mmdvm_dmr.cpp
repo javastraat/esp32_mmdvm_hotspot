@@ -223,6 +223,20 @@ static void rfEmbeddedLcReset();
 static uint32_t rfQBits = 0, rfQErrs = 0, rfQBadHdr = 0;
 static uint32_t rfQSrc = 0;           // caller of the measured call
 static float    rfLastBer = -1.0f;    // result of the last report (for the rf_ended event), -1 = none
+static volatile float    rfFinalBer = -1.0f;   // last final BER, kept (Calibrate screen)
+static volatile uint32_t rfBerSeq = 0;        // +1 per final BER
+volatile bool dmrCalibActive = false;         // Calibrate screen open: RF calls are not sent to the network
+
+// Calibrate screen (from fernandofatech's CE fork)
+float dmrRfBer(bool &onAir) {
+  onAir = rfCallSrc[1] != 0 || rfCallSrc[2] != 0;
+  uint32_t bits = rfQBits, errs = rfQErrs;
+  if (onAir && bits >= 200) return 100.0f * errs / bits;   // running value once there is enough to say
+  onAir = false;
+  return rfFinalBer;
+}
+uint32_t dmrRfBerSeq() { return rfBerSeq; }
+float dmrRfLastBer() { return rfFinalBer; }
 
 static void rfQualityReset() {
   rfQBits = rfQErrs = rfQBadHdr = 0;
@@ -231,6 +245,8 @@ static void rfQualityReset() {
 static void rfQualityReport() {
   if (rfQBits == 0) { rfLastBer = -1.0f; return; }
   rfLastBer = 100.0f * rfQErrs / rfQBits;
+  rfFinalBer = rfLastBer;
+  rfBerSeq++;
   if (rfQSrc) setDmrLastCallBer(String(rfQSrc), rfLastBer);   // call history / web / TFT
   char line[128];
   int n = snprintf(line, sizeof(line), "[DMR] RF quality: BER %.1f%% (%lu/%lu bits)",
@@ -660,7 +676,7 @@ static void handleRfData(uint8_t slot, uint8_t dt, const uint8_t *burst) {
     rfCallDst[slot] = d.dst;
     rfCallGroup[slot] = d.group;
     bool allowed = rfSrcAllowed(d.src);
-    if (!rfNetActive && rfNetCanSend() && allowed) {
+    if (!rfNetActive && !dmrCalibActive && rfNetCanSend() && allowed) {
       rfNetActive = rfNetData = true;
       rfNetSlot = slot;
       rfNetSeq = 0;
@@ -730,7 +746,8 @@ static void handleRfFrame(uint8_t slot, const uint8_t *payload, uint8_t length) 
         bool allowed = rfSrcAllowed(lc.src);
         if (newCall && !allowed)
           addLogMessage("[DMR] RF user " + String(lc.src) + " rejected (self only), not sent to the network");
-        if (!rfNetActive && rfNetCanSend() && allowed) startRfToNet(slot);
+        if (newCall && dmrCalibActive) addLogMessage("[DMR] Calibrating: RF call not sent to the network");
+        if (!rfNetActive && !dmrCalibActive && rfNetCanSend() && allowed) startRfToNet(slot);
       }
       // Forward headers and the terminator of a running stream (a later header copy may have bit
       // errors: the network side checks it again; the data type itself is protected by the slot type)
