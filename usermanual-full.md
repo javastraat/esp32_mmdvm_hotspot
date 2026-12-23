@@ -1508,6 +1508,7 @@ Then, always:
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
 | **Boot logo** | Choose the colour logo shown at start-up, with a full-screen preview; downloads the logo pack first when there is none on the hotspot (below). |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
+| **Static talkgroups** | Only in DMR on BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
 | **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
@@ -1527,6 +1528,21 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 - After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
 
 The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages of Fernando's Community Edition, all credit to him.
+
+### Static talkgroups (BrandMeister / TGIF)
+Needs the API key saved on the DMR web page (**BrandMeister Manager** card); then the menu shows **Static talkgroups** in DMR mode.
+
+1. Menu > **Static talkgroups**. The hotspot asks the network for its list ("Asking the network...").
+2. **+ Add from the talkgroup list** (BrandMeister): choose the region, then the talkgroup; push adds it as a **static** talkgroup and you are back at the list ("Done" after a moment). (The DMR talkgroup picker itself links talkgroups **dynamically**, with a short key-up.)
+3. **+ Make linked TG … static** (shown while a talkgroup is linked that is not static yet): push makes it static.
+4. Push on a static talkgroup: "Remove it from the static list?", push again removes it, hold cancels.
+5. Hold goes back to the menu.
+
+- The linked talkgroup is shown in green.
+- On a **simplex** hotspot the talkgroup is added on **TS0**, the slot BrandMeister uses for simplex hotspots; a static on TS1 / TS2 says "(not used)". Duplex hotspots and TGIF use TS2.
+- Typing a talkgroup number, and dropping the dynamic ones, is on the web page.
+
+The static talkgroups screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
 
 ### Calibrate (DMR)
 A modem that is slightly off frequency gives bit errors on your own calls (a high BER in the call history) or does not hear your radio at all. **Calibrate** finds the RX offset with your radio, like Pi-Star's MMDVMCal:

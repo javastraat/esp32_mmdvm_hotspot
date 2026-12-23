@@ -65,6 +65,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_fwupdate.h"
 #include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
 #include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
+#include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
 #include "src/web/include/worldmap_svg.h"   // country outlines (map zoom), the same data as the web Live View
 extern "C" {
 #include "miniz.h"                           // ROM miniz: tinfl_decompress() (map zoom)
@@ -1478,13 +1479,13 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo, Static };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Boot logo",
                                      "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1495,6 +1496,8 @@ static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "ME
 // with a battery, Back last. menuIndex is the position in this list.
 static bool tgrLinkActive();
 static bool x2dActive();
+static bool staticActive();
+static void drawStaticPage();
 static void pkOpen(uint8_t kind);
 static void drawPickPage();
 static bool pickInput(uint8_t ev);
@@ -1537,11 +1540,12 @@ static void menuBuild() {
   if (mmdvmActiveMode == MMDVM_MODE_M17) menuItems[menuCount++] = MI_M17;
   if (tgrLinkActive()) menuItems[menuCount++] = MI_TGREFL;
   if (x2dActive()) menuItems[menuCount++] = MI_X2D;
+  if (staticActive()) menuItems[menuCount++] = MI_STATIC;
   menuItems[menuCount++] = MI_MODE;
   if (dmrActive && modeDmrEnabled) menuItems[menuCount++] = MI_UNLINK;
   for (int i = 0; i < MI_COUNT; i++) {
     if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
-    if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D) continue;
+    if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D || i == MI_STATIC) continue;
     if ((i == MI_BATTERY || i == MI_BATSAVER) && !BOARD.hasBattery) continue;
     if (i == MI_CALIB && !(dmrActive && modeDmrEnabled)) continue;   // the BER is measured on DMR calls
     menuItems[menuCount++] = i;
@@ -2859,6 +2863,7 @@ static void drawPage() {
     case ScreenMode::Calib:       drawCalibPage();  return;
     case ScreenMode::Snap:        drawSnapPage();   return;
     case ScreenMode::Logo:        drawLogoPage();   return;
+    case ScreenMode::Static:      drawStaticPage(); return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -3383,6 +3388,8 @@ static int pkCount = 0;
 static const void *pkFor = nullptr;            // the directory the list was built from (rebuilt after a refresh)
 static char pkPickName[8] = "";
 static char pkPickModule = 'C';
+static bool pkAddStatic = false;               // DMR list opened from Static talkgroups: push adds a static one
+static uint8_t stSlot();
 
 // P25 / NXDN: the talkgroup link of the network side of the active mode (nullptr when it has none)
 static TgReflLink *tgrLink() {
@@ -3541,6 +3548,7 @@ static void pkOpenList(int kind) {
 // Opened from the menu item of the active mode
 static void pkOpen(uint8_t kind) {
   pkKind = kind;
+  pkAddStatic = false;
   pkChooseSel = 0;
   pkGroupSel = 0;
   pkFor = nullptr;
@@ -3559,7 +3567,7 @@ static void drawPickPage() {
   if (pkKind == PK_TGR && !tgrLink()) { drawHeader(title); centerText("Mode not active", 70, 1, C_MUTED); flush(); return; }
   switch (pkView) {
     case PV_GROUPS: {                                  // C4FM / NXDN > DMR: Worldwide, the countries, Other
-      drawHeader(x2dTg() ? String(title) + " TG " + String(x2dTg()) : String(title));
+      drawHeader(pkAddStatic ? String("ADD STATIC TG") : x2dTg() ? String(title) + " TG " + String(x2dTg()) : String(title));
       const TgDirData *d = tgDirData();
       if (!d) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
       int n = d->groupCount;
@@ -3575,7 +3583,7 @@ static void drawPickPage() {
       String head = pkKind == PK_DSTAR ? (pkListKind == 0 ? "D-STAR FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
                   : pkKind == PK_M17 ? "M17 REFLECTORS"
                   : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TALKGROUPS" : " FAVS")
-                  : "DMR TALKGROUPS";
+                  : pkAddStatic ? "ADD STATIC TG" : "DMR TALKGROUPS";
       drawHeader(head);
       if (!pkDir()) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
@@ -3587,7 +3595,7 @@ static void drawPickPage() {
       for (int i = 0; i < 6 && first + i < pkCount; i++) rows[i] = pkRow(first + i, green[i]);
       drawYsfRows(rows, min(6, pkCount - first), pkListSel - first, green);
       bool linksNow = (pkKind == PK_DSTAR && pkListKind == 0) || pkKind == PK_TGR || pkKind == PK_X2D;
-      centerText(String(pkListSel + 1) + "/" + String(pkCount) + (linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"),
+      centerText(String(pkListSel + 1) + "/" + String(pkCount) + (pkAddStatic ? "   Push=add static  Hold=back" : linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"),
                  g->height() - 24, 1, C_DIM);
       break;
     }
@@ -3699,6 +3707,12 @@ static bool pickInput(uint8_t ev) {
           }
           default: {
             uint32_t tg = tgDirData()->entries[pkIdx[i]].tg;
+            if (pkAddStatic) {                         // from Static talkgroups: add it as a static one, back there
+              bmApiRequest(BMOP_ADD, tg, stSlot());
+              addLogMessage("[TFT Task] Add static TG " + String(tg) + " on TS" + String(stSlot()) + " from the list");
+              mode = ScreenMode::Static;
+              break;
+            }
             bool ok = true;
             if (mmdvmActiveMode == MMDVM_MODE_DMR) {
               dmrRequestLinkTg(tg);                    // a short key-up to it on TS2, as Link TG
@@ -3777,6 +3791,157 @@ static String menuX2dLabel() {
   if (mmdvmActiveMode == MMDVM_MODE_DMR) return "DMR talkgroups";   // "Disconnect TG <n>" shows the linked one
   return x2dTg() ? String(x2dName()) + ": TG " + String(x2dTg()) : String(x2dName()) + " TG";
 }
+// ---- Static talkgroups on BrandMeister / TGIF (system_bmapi.cpp, the DMR page's Manager card) ---------
+// From fernandofatech's CE fork (his static talkgroups screen: idea, layout and flow), all credit to him.
+// DMR on BrandMeister or TGIF with an API key saved: the static talkgroups of this hotspot; the first row
+// makes the linked talkgroup static, push on a static asks, then removes it. The calls run in the web
+// server task (bmApiRequest(), processBmApi()); this screen shows bmApiSnapshot().
+// Slot: a simplex hotspot is a DMO device for BrandMeister, whose statics live on slot 0 (tested: TS2
+// statics are stored but not used); duplex and TGIF use TS2.
+static BmApiState *stSnap = nullptr;               // PSRAM, refreshed at every drawing
+static int stSel = 0;
+static bool stConfirm = false;
+static BmTgSlot stPick = {0, 0};
+
+static bool staticActive() {
+  if (mmdvmActiveMode != MMDVM_MODE_DMR || !modeDmrEnabled) return false;
+  uint8_t net = bmApiNet();
+  return net != BMNET_OTHER && !dmrXlxActive() && bmApiKeySet(net);
+}
+static const char *stNet() { return bmApiNet() == BMNET_TGIF ? "TGIF" : "BM"; }
+static uint8_t stSlot() { extern uint32_t dmrRxFreq, dmrTxFreq; return bmApiNet() == BMNET_BM && dmrRxFreq == dmrTxFreq ? 0 : 2; }
+static int stListRow() { return bmApiNet() == BMNET_BM ? 1 : 0; }   // "+ Add from the list": BrandMeister numbers only
+static const char *stTgName(uint32_t tg) { return bmApiNet() == BMNET_BM ? tgDirName(tg) : ""; }   // TGIF numbers differ
+
+static const BmApiState *stState() {
+  if (!stSnap) {
+    stSnap = (BmApiState *)ps_malloc(sizeof(BmApiState));
+    if (!stSnap) stSnap = (BmApiState *)malloc(sizeof(BmApiState));
+    if (!stSnap) return nullptr;
+  }
+  bmApiSnapshot(stSnap);
+  return stSnap;
+}
+
+// The linked talkgroup (TS2), when it is not static yet: the first row offers to make it static
+static uint32_t stCandidate(const BmApiState *s) {
+  uint32_t tg = dmrLinkedTg[2];
+  if (!tg || !s->fetched || (tg >= 4000 && tg <= 5000)) return 0;
+  for (int i = 0; i < s->staticCount; i++) if (s->statics[i].tg == tg) return 0;
+  return tg;
+}
+
+static String stErrText(const BmApiState *s) {
+  switch (s->err) {
+    case BME_NO_KEY:     return "No API key (DMR web page)";
+    case BME_AUTH:       return "API key rejected (401)";
+    case BME_FORBIDDEN:  return "Key not allowed for this ID (403)";
+    case BME_NOT_FOUND:  return "The network does not know this ID";
+    case BME_OFFLINE:    return "Hotspot offline on TGIF (409)";
+    case BME_REJECTED:   return "Not accepted (TG, slot or limit)";
+    case BME_RATE:       return "Too many requests, try later";
+    case BME_NO_NETWORK: return "No internet connection";
+    case BME_CONNECT:
+    case BME_CLOCK:      return "API not reachable, try later";
+    default:             return "API error " + String(s->http);
+  }
+}
+
+static void staticOpen() {
+  stSel = 0;
+  stConfirm = false;
+  if (bmApiNet() == BMNET_BM) tgDirRequest();      // names (cached on flash)
+  bmApiRequest(BMOP_LIST);
+}
+
+static void drawStaticPage() {
+  g->fillScreen(C_BG);
+  drawHeader(String("STATIC TGS (") + stNet() + ")");
+  const BmApiState *s = stState();
+  if (!s) { flush(); return; }
+  if (stConfirm) {
+    centerText("TG " + String(stPick.tg) + "  TS" + String(stPick.slot), 44, 2, C_ORANGE);
+    const char *name = stTgName(stPick.tg);
+    if (*name) centerText(name, 70, 1, C_MUTED);
+    centerText("Remove it from the static list?", 92, 1, RGB565_WHITE);
+    centerText("Push=remove  Hold=cancel", g->height() - 24, 1, C_DIM);
+    flush();
+    return;
+  }
+  if (!s->fetched) {
+    if (s->busy) centerText("Asking the network...", 70, 1, C_ORANGE);
+    else if (s->err != BME_NONE) { centerText(stErrText(s), 70, 1, C_ORANGE); centerText("Push=try again  Hold=back", g->height() - 24, 1, C_DIM); }
+    flush();
+    return;
+  }
+  uint32_t cand = stCandidate(s);
+  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra;
+  if (stSel >= rows) stSel = max(0, rows - 1);
+  if (!s->staticCount) centerText("No static talkgroups", 32 + extra * 19 + 20, 1, C_MUTED);
+  bool simplexBm = stSlot() == 0;
+  String text[5];
+  bool green[5];
+  int first = max(0, min(stSel - 2, rows - 5)), shown = min(5, rows - first);
+  for (int i = 0; i < shown; i++) {
+    int r = first + i;
+    green[i] = false;
+    if (r < listRow) { text[i] = "+ Add from the talkgroup list (TS" + String(stSlot()) + ")"; continue; }
+    if (r < extra) { text[i] = "+ Make linked TG " + String(cand) + " static (TS" + String(stSlot()) + ")"; green[i] = true; continue; }
+    const BmTgSlot &t = s->statics[r - extra];
+    const char *name = stTgName(t.tg);
+    text[i] = "TG " + String(t.tg) + "  TS" + String(t.slot) + (*name ? String("  ") + name : String(""));
+    if (simplexBm && t.slot != 0) text[i] += "  (not used)";
+    green[i] = t.tg == dmrLinkedTg[2];
+  }
+  drawYsfRows(text, shown, stSel - first, green);
+  String status;
+  uint16_t sc = C_DIM;
+  if (s->busy) { status = "Asking the network..."; sc = C_ORANGE; }
+  else if (s->err != BME_NONE) { status = stErrText(s); sc = C_ORANGE; }
+  else if (s->lastOp != BMOP_LIST && s->doneMs && millis() - s->doneMs < 5000) { status = "Done"; sc = C_GREEN; }
+  if (status.length()) printFit(status, 12, 128, 1, sc, 50);
+  centerText(stSel < listRow ? "Push=choose  Hold=back" : stSel < extra ? "Push=make static  Hold=back" : "Push=remove  Hold=back",
+             g->height() - 24, 1, C_DIM);
+  flush();
+}
+
+// Knob on the static talkgroups screen. Returns true when it goes back to the menu.
+static bool staticInput(uint8_t ev) {
+  bool back = ev == EV_PUSH_LONG;
+  if (stConfirm) {
+    if (back) { stConfirm = false; return false; }
+    if (ev == EV_PUSH) {
+      bmApiRequest(BMOP_DEL, stPick.tg, stPick.slot);
+      addLogMessage("[TFT Task] Remove static TG " + String(stPick.tg) + " TS" + String(stPick.slot) + " (" + stNet() + ")");
+      stConfirm = false;
+    }
+    return false;
+  }
+  if (back) return true;
+  const BmApiState *s = stState();
+  if (!s || s->busy) return false;
+  if (!s->fetched) { if (ev == EV_PUSH) bmApiRequest(BMOP_LIST); return false; }   // try again
+  uint32_t cand = stCandidate(s);
+  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra;
+  if (!rows) return false;
+  if (ev == EV_RIGHT) stSel = (stSel + 1) % rows;
+  else if (ev == EV_LEFT) stSel = (stSel + rows - 1) % rows;
+  else if (ev == EV_PUSH) {
+    if (stSel < listRow) {                             // the BrandMeister list: country, then talkgroup
+      pkOpen(PK_X2D);
+      pkAddStatic = true;
+      mode = ScreenMode::Pick;
+    } else if (stSel < extra) {
+      bmApiRequest(BMOP_ADD, cand, stSlot());
+      addLogMessage("[TFT Task] Make TG " + String(cand) + " static on TS" + String(stSlot()) + " (" + stNet() + ")");
+    } else {
+      stPick = s->statics[stSel - extra];
+      stConfirm = true;
+    }
+  }
+  return false;
+}
+
 static_assert((int)PK_DSTAR_ == (int)PK_DSTAR && (int)PK_M17_ == (int)PK_M17 && (int)PK_TGR_ == (int)PK_TGR &&
               (int)PK_X2D_ == (int)PK_X2D, "PK_*_ must match PickKind");
 
@@ -4001,6 +4166,7 @@ static void tftTask(void *) {
               case MI_M17:    mode = ScreenMode::Pick; pkOpen(PK_M17_); break;
               case MI_TGREFL: mode = ScreenMode::Pick; pkOpen(PK_TGR_); break;
               case MI_X2D:    mode = ScreenMode::Pick; pkOpen(PK_X2D_); break;
+              case MI_STATIC: mode = ScreenMode::Static; staticOpen(); break;
               case MI_YSF:                               // YSF reflectors: favourites, by country, all
                 mode = ScreenMode::Ysf;
                 ysfView = YV_CHOOSER;
@@ -4088,6 +4254,12 @@ static void tftTask(void *) {
         lastDraw = 0;
         continue;
       }
+      if (mode == ScreenMode::Static) {                // Static talkgroups (BrandMeister / TGIF)
+        if (staticInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
       if (mode == ScreenMode::Logo) {                  // Boot logo: turn = preview, push twice = set, hold = back
         if (logoInput(ev)) { logoClose(); mode = ScreenMode::Menu; }
         lastButtonMs = millis();
@@ -4109,7 +4281,7 @@ static void tftTask(void *) {
         continue;
       }
       if (mode == ScreenMode::Pick) {                  // D-Star / M17 / P25 / NXDN / DMR talkgroup pickers
-        if (pickInput(ev) && mode == ScreenMode::Pick) mode = ScreenMode::Menu;
+        if (pickInput(ev) && mode == ScreenMode::Pick) mode = pkAddStatic ? ScreenMode::Static : ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -4211,6 +4383,12 @@ static void tftTask(void *) {
     if (mode == ScreenMode::Wifi) {
       if (wifiTick()) lastDraw = 0;
       if (wifiView >= WV_KEYS && millis() - wifiLastInputMs < 180000UL) lastButtonMs = millis();
+    }
+    // Static talkgroups: redraw while the network answers (and the "Done" after it)
+    if (mode == ScreenMode::Static) {
+      static unsigned long stRefresh = 0;
+      if (bmApiBusy()) lastButtonMs = millis();
+      if (millis() - stRefresh > 500) { stRefresh = millis(); lastDraw = 0; }
     }
     // Boot logo: stay while the pack downloads (can take a minute), redraw its progress
     if (mode == ScreenMode::Logo) {

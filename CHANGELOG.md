@@ -26,7 +26,9 @@ for what's actually running, and the Firmware page for an update check.
   checked. The key is stored as binary data: never sent back to the browser, and left out of the configuration
   export, the snapshots and the NVS viewer. On a simplex hotspot (RX = TX) TS0 is offered first: BrandMeister keeps
   the statics of a DMO device on slot 0 (a TS2 static is stored but not used, and SelfCare does not show it).
-  Knob menu part to follow.
+  Screen menu (knob): **Static talkgroups** in DMR mode once a key is saved: **+ Add from the talkgroup list**
+  (BrandMeister: region, then talkgroup, added as static), **+ Make linked TG static**, and push on a static asks
+  and removes it (his screen and flow). On a simplex hotspot statics go on TS0.
 
 - **TFT call screen: the map zooms in on callers near you**, like the web Live View (its zoom rules; country box and
   same-country zoom after fernandofatech's CE fork): within ~40° (about 4,400 km) the map shows home, the caller and
