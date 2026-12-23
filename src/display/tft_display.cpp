@@ -1155,15 +1155,45 @@ static int page = 0;
 
 enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery };
 static ScreenMode mode = ScreenMode::Normal;
-// Order shown in the menu; keep in sync with MENU_ITEMS below. About always last.
-// MI_POWER's label is built at draw time (shows the current profile) - see drawMenuPage().
-enum MenuItem { MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_ROTATE, MI_RADIO, MI_UNLINK, MI_WIFI, MI_QR, MI_FIRMWARE,
-                MI_CWID, MI_ABOUT, MI_COUNT };
-static const char *MENU_ITEMS[] = { "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Rotate 180", "Radio setup", "Disconnect talkgroups",
-                                     "Wi-Fi networks", "Web page (QR code)", "Firmware update", "Send CW ID", "About" };
-static const int MENU_COUNT = (int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0]));
-static_assert(MENU_COUNT == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
+// Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
+// current value) - see menuLabel().
+enum MenuItem { MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_UNLINK,
+                MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
+static const char *MENU_ITEMS[] = { "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Screen off", "Rotate 180",
+                                     "Radio setup", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
+                                     "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
+static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
+
+// The list is built each time it is shown, so it only offers what applies now (idea and approach from
+// fernandofatech's CE fork, his menuBuild()): what belongs to the active mode comes first (YSF reflectors
+// while the network is YSF, then Mode, "Disconnect talkgroups" only in DMR), Battery only on a board
+// with a battery, Back last. menuIndex is the position in this list.
+static uint8_t menuItems[MI_COUNT];
+static int menuCount = 0;
 static int menuIndex = 0;
+
+static bool ysfNetworkActive() {                          // the modes whose network side is a YSF reflector
+  return mmdvmActiveMode == MMDVM_MODE_YSF || mmdvmActiveMode == MMDVM_MODE_DMR2YSF ||
+         mmdvmActiveMode == MMDVM_MODE_NXDN2YSF || mmdvmActiveMode == MMDVM_MODE_P252YSF;
+}
+
+// Rebuilds the list; the selection stays on the same item when the list changes (another mode chosen)
+static void menuBuild() {
+  int had = (menuIndex >= 0 && menuIndex < menuCount) ? menuItems[menuIndex] : -1;
+  bool dmrActive = mmdvmActiveMode == MMDVM_MODE_DMR;
+  menuCount = 0;
+  if (ysfNetworkActive()) menuItems[menuCount++] = MI_YSF;
+  menuItems[menuCount++] = MI_MODE;
+  if (dmrActive && modeDmrEnabled) menuItems[menuCount++] = MI_UNLINK;
+  for (int i = 0; i < MI_COUNT; i++) {
+    if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
+    if (i == MI_BATTERY && !BOARD.hasBattery) continue;
+    menuItems[menuCount++] = i;
+  }
+  menuItems[menuCount++] = MI_BACK;
+  menuIndex = 0;
+  for (int i = 0; i < menuCount; i++) if (menuItems[i] == had) menuIndex = i;
+}
 
 static int pulsePhase = 0;
 static bool appliedFlip = false;   // rotation currently set on the panel (setting tftFlip may change)
@@ -1176,6 +1206,9 @@ static int menuTop = 0;                                   // first item shown
 // "Disconnect talkgroups" (a call to 4000, Fernando's dmrRequestUnlink() from PR #10): the label names
 // the TG it drops when known, and says "sent" for a few seconds after a push (stays in the menu)
 static unsigned long unlinkSentMs = 0;
+// "Restart hotspot" needs a second push within a few seconds (CE does the same)
+static unsigned long restartArmedMs = 0;
+static bool restartArmed() { return restartArmedMs && millis() - restartArmedMs < 5000; }
 static String menuLabel(int i) {
   if (i == MI_POWER) return String("Power: ") + powerModeName(powerMode);
   if (i == MI_BATTERY) {
@@ -1194,27 +1227,30 @@ static String menuLabel(int i) {
     if (unlinkSentMs && millis() - unlinkSentMs < 3000) return "Disconnect: sent (4000)";
     return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
   }
+  if (i == MI_RESTART && restartArmed()) return "Push again to restart";
   return MENU_ITEMS[i];
 }
 
 static void drawMenuPage() {
   g->fillScreen(C_BG);
   drawHeader("MENU");
+  menuBuild();
   if (menuIndex < menuTop) menuTop = menuIndex;           // keep the selection in view
   if (menuIndex >= menuTop + MENU_ROWS) menuTop = menuIndex - MENU_ROWS + 1;
   const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
-  for (int r = 0; r < MENU_ROWS && menuTop + r < MENU_COUNT; r++) {
+  if (menuTop > max(0, menuCount - MENU_ROWS)) menuTop = max(0, menuCount - MENU_ROWS);   // list got shorter
+  for (int r = 0; r < MENU_ROWS && menuTop + r < menuCount; r++) {
     int i = menuTop + r;
     int16_t y = Y0 + r * ROW_H;
     bool sel = (i == menuIndex);
     if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
-    String label = menuLabel(i);
+    String label = menuLabel(menuItems[i]);
     printFit(label, 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 23);
   }
-  if (MENU_COUNT > MENU_ROWS) {                           // scrollbar
+  if (menuCount > MENU_ROWS) {                            // scrollbar
     int16_t trackY = Y0 - 4, trackH = MENU_ROWS * ROW_H - 2;
-    int16_t thumbH = max(8, trackH * MENU_ROWS / MENU_COUNT);
-    int16_t thumbY = trackY + (trackH - thumbH) * menuTop / (MENU_COUNT - MENU_ROWS);
+    int16_t thumbH = max(8, trackH * MENU_ROWS / menuCount);
+    int16_t thumbY = trackY + (trackH - thumbH) * menuTop / (menuCount - MENU_ROWS);
     g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
     g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
   }
@@ -2723,11 +2759,14 @@ static void tftTask(void *) {
       }
 
       if (mode == ScreenMode::Menu) {                 // navigating the menu list
+        menuBuild();
+        if (ev != EV_PUSH) restartArmedMs = 0;          // turning away cancels "push again to restart"
         switch (ev) {
-          case EV_RIGHT: menuIndex = (menuIndex + 1) % MENU_COUNT; break;
-          case EV_LEFT:  menuIndex = (menuIndex + MENU_COUNT - 1) % MENU_COUNT; break;
+          case EV_RIGHT: menuIndex = (menuIndex + 1) % menuCount; break;
+          case EV_LEFT:  menuIndex = (menuIndex + menuCount - 1) % menuCount; break;
           case EV_PUSH:
-            switch ((MenuItem)menuIndex) {
+            if (menuItems[menuIndex] != MI_RESTART) restartArmedMs = 0;
+            switch ((MenuItem)menuItems[menuIndex]) {
               case MI_SYSTEM: mode = ScreenMode::System; break;
               case MI_BATTERY: mode = ScreenMode::Battery; batSel = 0; break;
               case MI_MODE:                              // active voice mode, switched without a reboot
@@ -2755,6 +2794,12 @@ static void tftTask(void *) {
                 setBacklight(BRIGHTNESS_STEPS[brightnessStep]);
                 addLogMessage("[TFT Task] Backlight " + String(BRIGHTNESS_STEPS[brightnessStep]) + " (menu)");
                 rememberBrightness();
+                break;
+              case MI_SCREEN_OFF:                        // backlight off now; any input (or a call) wakes it
+                mode = ScreenMode::Normal;
+                screenAsleep = true;
+                setBacklight(0);
+                addLogMessage("[TFT Task] Screen off (menu)");
                 break;
               case MI_ROTATE: {                          // same setting as the web page; the loop applies it
                 extern bool tftFlip;
@@ -2787,7 +2832,15 @@ static void tftTask(void *) {
                 addLogMessage("[TFT Task] CW ID triggered from the menu");
                 mode = ScreenMode::Normal;
                 break;
+              case MI_RESTART:                           // first push arms, the second restarts
+                if (!restartArmed()) { restartArmedMs = millis(); break; }
+                addLogMessage("[System] Restart requested from the device menu");
+                drawMessageScreen("SYSTEM", "Restarting...", "");
+                delay(800);
+                ESP.restart();
+                break;
               case MI_ABOUT: mode = ScreenMode::About; break;
+              case MI_BACK:  mode = ScreenMode::Normal; break;
               default: break;
             }
             break;
@@ -2865,7 +2918,9 @@ static void tftTask(void *) {
         case EV_PUSH_LONG:                             // hold: open the menu
           mode = ScreenMode::Menu;
           menuIndex = 0;
+          menuCount = 0;                               // fresh list: start on its first item
           menuTop = 0;
+          restartArmedMs = 0;
           addLogMessage("[TFT Task] Menu opened");
           break;
         case EV_RIGHT:                                 // next screen (manual mode for 15 s)

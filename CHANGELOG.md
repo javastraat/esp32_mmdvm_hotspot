@@ -6,6 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-23
 
+- **Screen menu (knob / buttons) only offers what applies now** (idea and approach from fernandofatech's CE fork):
+  what belongs to the active mode comes first: "YSF reflectors" only while the network is a YSF reflector (YSF,
+  DMR > YSF, NXDN > YSF, P25 > YSF), then Mode, "Disconnect talkgroups" only in DMR. Battery only on boards with a
+  battery. New items: **Screen off** (backlight off now, any button or a call wakes it), **Restart hotspot** (push
+  twice) and **Back** at the end of the list.
+
 - **Modem found more reliably at boot** (from fernandofatech's CE fork, issue #63): the five firmware-version tries
   after the modem init never ran (the version starts as "Unknown", the loop only ran while it was empty), so one
   missed answer left the version Unknown. Now all five run. A modem that answered but gave no version is initialised
