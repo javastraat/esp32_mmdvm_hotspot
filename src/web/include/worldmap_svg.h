@@ -5,7 +5,8 @@
  * - for the web Live View (src/web/pages/live.h). One SVG path per country (ISO
  * alpha-2 -> path); drawing them all together is both the land fill and the
  * borders, and one country can be redrawn on top, highlighted, while a call is in
- * progress - web-only, the TFT's screen is too small for that detail to read.
+ * progress. The TFT uses the same outlines for its map zoom (tft_display.cpp:
+ * mzLoad(), drawZoomedMap()); the whole-world view there stays the small bitmap.
  * Technique from fernandofatech's Community Edition fork
  * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), credited here and in live.h.
  *
@@ -26,7 +27,7 @@
 
 // evenodd fill; coordinates are plain (lon, -lat) degrees, so a viewBox in degrees
 // needs no further projection on the client. 132227 bytes raw, 49277 gzipped.
-static const uint8_t WORLDMAP_JS_GZ[] PROGMEM = {
+inline const uint8_t WORLDMAP_JS_GZ[] PROGMEM = {   // inline: one copy, also used by the TFT map zoom
   0x1f,0x8b,0x08,0x00,0x00,0x00,0x00,0x00,0x02,0xff,0x8c,0xbd,0xc9,0x8e,0x2e,0xcb,0x92,0x9d,0xf7,0x2a,
   0x42,0x8d,0x77,0x1e,0x84,0xf7,0xee,0x04,0x34,0xa8,0x62,0x5d,0x56,0xc3,0xff,0xb0,0xd8,0x14,0x51,0xe0,
   0x99,0x11,0x9a,0x68,0x24,0x01,0x14,0x25,0x40,0xd0,0xcb,0xcb,0xd7,0xfa,0xcc,0x23,0x23,0xf2,0x5e,0x0a,

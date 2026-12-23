@@ -19,6 +19,14 @@ for what's actually running, and the Firmware page for an update check.
   settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
   screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
 
+- **TFT call screen: the map zooms in on callers near you**, like the web Live View (its zoom rules; country box and
+  same-country zoom after fernandofatech's CE fork): within ~40° (about 4,400 km) the map shows home, the caller and
+  the caller's whole country, drawn from the country outlines the firmware already carries for the Live View
+  (Natural Earth 1:110m), with borders and the caller's country lit; a caller from your own country zooms to that
+  country. Farther callers keep the world map. The outlines are unpacked once into PSRAM (about 40 KB); the zoomed
+  map is drawn only when the caller changes. No extra map data in flash: `worldmap_svg.h` is now one shared copy
+  (`inline`) instead of one per file that includes it.
+
 - **Screen menu: Boot logo**: choose the colour start-up logo with the knob. Turning shows each logo of the pack
   full screen with its name; push arms, a second push within 5 s sets it (shown at the next start). First row
   **Default logo** (no colour logo). With no logos on the hotspot, a **Download the logo pack** row downloads it from

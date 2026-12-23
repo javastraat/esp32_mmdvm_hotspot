@@ -189,7 +189,8 @@ def write_svg_header(country_paths):
                " * - for the web Live View (src/web/pages/live.h). One SVG path per country (ISO\n"
                " * alpha-2 -> path); drawing them all together is both the land fill and the\n"
                " * borders, and one country can be redrawn on top, highlighted, while a call is in\n"
-               " * progress - web-only, the TFT's screen is too small for that detail to read.\n"
+               " * progress. The TFT uses the same outlines for its map zoom (tft_display.cpp:\n"
+               " * mzLoad(), drawZoomedMap()); the whole-world view there stays the small bitmap.\n"
                " * Technique from fernandofatech's Community Edition fork\n"
                " * (github.com/fernandofatech/esp32-mmdvm-hotspot-ce), credited here and in live.h.\n"
                " *\n * Stored as a gzipped script (`var countryPaths={...};`), served as /js/worldmap.js\n"
@@ -202,7 +203,7 @@ def write_svg_header(country_paths):
     out.append(f"#define WORLDMAP_JS_GZ_LEN {len(gz)}\n\n")
     out.append("// evenodd fill; coordinates are plain (lon, -lat) degrees, so a viewBox in degrees\n"
                f"// needs no further projection on the client. {len(js)} bytes raw, {len(gz)} gzipped.\n")
-    out.append("static const uint8_t WORLDMAP_JS_GZ[] PROGMEM = {\n")
+    out.append("inline const uint8_t WORLDMAP_JS_GZ[] PROGMEM = {   // inline: one copy, also used by the TFT map zoom\n")
     for i in range(0, len(gz), 20):
         out.append("  " + ",".join(f"0x{b:02x}" for b in gz[i:i + 20]) + ",\n")
     out.append("};\n\n#endif // WORLDMAP_SVG_H\n")

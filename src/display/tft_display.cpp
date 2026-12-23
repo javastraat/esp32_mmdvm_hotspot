@@ -64,7 +64,11 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_fwcheck.h"  // latest version on GitHub (Firmware update screen)
 #include "src/system/system_fwupdate.h"
 #include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
-#include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen) // requestDeviceFirmwareUpdate() (Firmware update screen)
+#include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
+#include "src/web/include/worldmap_svg.h"   // country outlines (map zoom), the same data as the web Live View
+extern "C" {
+#include "miniz.h"                           // ROM miniz: tinfl_decompress() (map zoom)
+} // requestDeviceFirmwareUpdate() (Firmware update screen)
 #include <esp_sleep.h>                  // empty battery: deep sleep, a button wakes it
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
@@ -735,9 +739,21 @@ static const int16_t MAP_X = 4, MAP_Y = 26;
 static const uint16_t C_GRID = RGB565(30, 55, 70);
 static const uint16_t C_LAND = RGB565(70, 120, 135);
 
+// The part of the world the map shows, in (lon, -lat) degrees like the web Live View's viewBox: the whole
+// world (the default, the same projection as the bitmap) or a zoomed box (mapZoomFor() below).
+static const float VIEW_WORLD[4] = {-180.0f, -WORLDMAP_LAT_TOP, 360.0f, WORLDMAP_LAT_TOP - WORLDMAP_LAT_BOTTOM};
+static float mapView[4] = {-180.0f, -WORLDMAP_LAT_TOP, 360.0f, WORLDMAP_LAT_TOP - WORLDMAP_LAT_BOTTOM};
+
 static void mapProject(float lat, float lon, float &x, float &y) {
-  x = MAP_X + (lon + 180.0f) / 360.0f * WORLDMAP_W;
-  y = MAP_Y + (WORLDMAP_LAT_TOP - lat) / (WORLDMAP_LAT_TOP - WORLDMAP_LAT_BOTTOM) * WORLDMAP_H;
+  float cx = mapView[0] + mapView[2] / 2;
+  while (lon - cx > 180.0f) lon -= 360.0f;            // the copy of the point nearest the view
+  while (cx - lon > 180.0f) lon += 360.0f;
+  x = MAP_X + (lon - mapView[0]) / mapView[2] * WORLDMAP_W;
+  y = MAP_Y + (-lat - mapView[1]) / mapView[3] * WORLDMAP_H;
+}
+
+static bool mapOnMap(float x, float y) {
+  return x >= MAP_X && x < MAP_X + WORLDMAP_W && y >= MAP_Y && y < MAP_Y + WORLDMAP_H;
 }
 
 static bool mapInside(float lat) {
@@ -793,6 +809,278 @@ static int drawWorldMap(const char *litIso = nullptr, uint16_t litCol = 0, uint1
     memcpy(prev, cur, sizeof(prev));
   }
   return litPixels;
+}
+
+
+// ---- Map zoom: the country outlines of the web Live View, drawn on the TFT ---------------------------
+// When home and the caller are close (the same region), the whole-world map puts both dots next to each
+// other; then the map zooms to fit both and the caller's whole country, as the web Live View does (its
+// zoom rules: computeZoomBox() in live_js.h; country box and same-country zoom after fernandofatech's
+// CE fork). The outlines are the ones already in the firmware for the Live View (worldmap_svg.h,
+// Natural Earth 1:110m, gzipped): unpacked once with the ROM's miniz into PSRAM, kept as points in
+// 1/100 degree, the text freed. The zoomed map is drawn into its own buffer, redrawn only when the view
+// or the lit country changes. Anything failing: the world map as before.
+struct MzRing { uint32_t first; uint16_t count; int16_t box[4]; float area; };   // box: x0, y0, x1, y1 (1/100 deg)
+struct MzCountry { char iso[2]; uint16_t firstRing, rings; };
+static int16_t   *mzPts = nullptr;          // x, y pairs: lon * 100, -lat * 100
+static MzRing    *mzRings = nullptr;
+static MzCountry *mzCountries = nullptr;
+static int mzNCountries = 0, mzState = -1;  // -1 = not loaded yet, 0 = failed, 1 = ready
+static uint16_t *mzBuf = nullptr;           // WORLDMAP_W x WORLDMAP_H, the zoomed map
+static float mzBufView[4] = {0, 0, 0, 0};
+static char mzBufIso[3] = "";
+static uint16_t mzBufLit = 0;
+
+static bool mzLoad() {
+  if (mzState >= 0) return mzState == 1;
+  mzState = 0;
+  unsigned long t0 = millis();
+  const uint8_t *gz = WORLDMAP_JS_GZ;
+  size_t gzLen = WORLDMAP_JS_GZ_LEN;
+  if (gzLen < 18 || gz[0] != 0x1f || gz[1] != 0x8b || gz[2] != 8) return false;
+  size_t pos = 10;                                      // gzip header, optional fields (RFC 1952)
+  uint8_t flg = gz[3];
+  if (flg & 4) pos += 2 + (gz[pos] | (gz[pos + 1] << 8));
+  if (flg & 8) while (pos < gzLen && gz[pos++]) {}
+  if (flg & 16) while (pos < gzLen && gz[pos++]) {}
+  if (flg & 2) pos += 2;
+  size_t textLen = gz[gzLen - 4] | (gz[gzLen - 3] << 8) | (gz[gzLen - 2] << 16) | ((size_t)gz[gzLen - 1] << 24);
+  char *text = (char *)ps_malloc(textLen + 1);
+  tinfl_decompressor *dec = (tinfl_decompressor *)ps_malloc(sizeof(tinfl_decompressor));
+  bool ok = false;
+  if (text && dec) {
+    tinfl_init(dec);
+    size_t inBytes = gzLen - pos - 8, outBytes = textLen;
+    ok = tinfl_decompress(dec, gz + pos, &inBytes, (uint8_t *)text, (uint8_t *)text, &outBytes,
+                          TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF) == TINFL_STATUS_DONE && outBytes == textLen;
+  }
+  free(dec);
+  if (!ok) { free(text); addLogMessage("[TFT Task] Map zoom: could not unpack the outlines"); return false; }
+  text[textLen] = 0;
+  // Count first: countries ("XX":"), rings (M), points (commas)
+  int nc = 0, nr = 0, np = 0;
+  for (size_t i = 0; i < textLen; i++) {
+    char c = text[i];
+    if (c == 'M') nr++;
+    else if (c == ',') np++;
+    else if (c == ':' && i >= 3 && text[i - 1] == '"' && text[i - 4] == '"') nc++;
+  }
+  mzPts = (int16_t *)ps_malloc((size_t)np * 4);
+  mzRings = (MzRing *)ps_malloc((size_t)nr * sizeof(MzRing));
+  mzCountries = (MzCountry *)ps_malloc((size_t)nc * sizeof(MzCountry));
+  if (!mzPts || !mzRings || !mzCountries) {
+    free(text); free(mzPts); free(mzRings); free(mzCountries);
+    mzPts = nullptr; mzRings = nullptr; mzCountries = nullptr;
+    return false;
+  }
+  int ci = -1, ri = -1;
+  uint32_t pi = 0;
+  const char *q = text;
+  while (*q) {
+    if (q[0] == '"' && q[1] && q[2] && q[3] == '"' && q[4] == ':' && ci + 1 < nc) {   // "XX": a new country
+      ci++;
+      mzCountries[ci] = {{q[1], q[2]}, (uint16_t)(ri + 1), 0};
+      q += 5;
+      continue;
+    }
+    if (*q == 'M' && ci >= 0 && ri + 1 < nr) {          // a new ring
+      ri++;
+      mzRings[ri] = {pi, 0, {32767, 32767, -32768, -32768}, 0};
+      mzCountries[ci].rings++;
+      q++;
+    }
+    if (ri >= 0 && (*q == '-' || (*q >= '0' && *q <= '9')) && pi < (uint32_t)np) {     // "x,y"
+      char *e;
+      float x = strtof(q, &e);
+      if (*e != ',') { q = e; continue; }
+      float y = strtof(e + 1, &e);
+      q = e;
+      int16_t ix = (int16_t)lroundf(x * 100), iy = (int16_t)lroundf(y * 100);
+      mzPts[pi * 2] = ix; mzPts[pi * 2 + 1] = iy;
+      MzRing &r = mzRings[ri];
+      r.count++;
+      pi++;
+      if (ix < r.box[0]) r.box[0] = ix;
+      if (iy < r.box[1]) r.box[1] = iy;
+      if (ix > r.box[2]) r.box[2] = ix;
+      if (iy > r.box[3]) r.box[3] = iy;
+      continue;
+    }
+    q++;
+  }
+  free(text);
+  mzNCountries = ci + 1;
+  for (int r = 0; r <= ri; r++) {                       // ring area (shoelace), for the country box
+    const MzRing &g0 = mzRings[r];
+    float a = 0;
+    for (uint16_t i = 0; i < g0.count; i++) {
+      uint32_t j = g0.first + i, k = g0.first + (i + 1) % g0.count;
+      a += (float)mzPts[j * 2] * mzPts[k * 2 + 1] - (float)mzPts[k * 2] * mzPts[j * 2 + 1];
+    }
+    mzRings[r].area = fabsf(a) / 2;
+  }
+  mzState = 1;
+  addLogMessage("[TFT Task] Map zoom: " + String(mzNCountries) + " countries, " + String(ri + 1) + " rings, " +
+                String(pi) + " points (" + String(millis() - t0) + " ms)");
+  return true;
+}
+
+static const MzCountry *mzFind(const char *iso) {
+  if (!iso || !iso[0]) return nullptr;
+  for (int i = 0; i < mzNCountries; i++)
+    if (mzCountries[i].iso[0] == iso[0] && mzCountries[i].iso[1] == iso[1]) return &mzCountries[i];
+  return nullptr;
+}
+
+// Box (degrees, x0 y0 x1 y1) of a country's significant pieces (>= 20 % of its largest), each moved
+// next to lonRef - so Alaska or Russia is not cut off. Same idea as countryBox() in live_js.h / the CE fork.
+static bool mzCountryBox(const MzCountry *c, float lonRef, float box[4]) {
+  if (!c) return false;
+  float big = 0;
+  for (int r = 0; r < c->rings; r++) big = max(big, mzRings[c->firstRing + r].area);
+  bool have = false;
+  for (int r = 0; r < c->rings; r++) {
+    const MzRing &g0 = mzRings[c->firstRing + r];
+    if (g0.area < big * 0.2f) continue;
+    float b0 = g0.box[0] / 100.0f, b1 = g0.box[1] / 100.0f, b2 = g0.box[2] / 100.0f, b3 = g0.box[3] / 100.0f;
+    float k = roundf((lonRef - (b0 + b2) / 2) / 360.0f) * 360.0f;
+    if (!have) { box[0] = b0 + k; box[1] = b1; box[2] = b2 + k; box[3] = b3; have = true; }
+    else { box[0] = min(box[0], b0 + k); box[1] = min(box[1], b1); box[2] = max(box[2], b2 + k); box[3] = max(box[3], b3); }
+  }
+  return have;
+}
+
+static float angularSepDeg(float lat1, float lon1, float lat2, float lon2) {
+  float a1 = radians(lat1), a2 = radians(lat2), d = radians(lon2 - lon1);
+  return degrees(acosf(constrain(sinf(a1) * sinf(a2) + cosf(a1) * cosf(a2) * cosf(d), -1.0f, 1.0f)));
+}
+
+// The view for home + caller, or false = the whole world (far apart, or no outlines). The rules and
+// numbers of computeZoomBox() in live_js.h.
+static bool mapZoomFor(float oLat, float oLon, float cLat, float cLon, const char *iso, float view[4]) {
+  const float THRESHOLD = 40, MIN_SPAN = 12, PADDING = 2.4f, SAME_PADDING = 1.3f, SAME_MIN_SPAN = 3;
+  const float aspect = (float)WORLDMAP_W / WORLDMAP_H;
+  if (angularSepDeg(oLat, oLon, cLat, cLon) > THRESHOLD || !mzLoad()) return false;
+  float lon2 = cLon;
+  if (fabsf(lon2 - oLon) > 180) lon2 += lon2 < oLon ? 360 : -360;
+  float minX = min(oLon, lon2), maxX = max(oLon, lon2), minY = min(-oLat, -cLat), maxY = max(-oLat, -cLat);
+  float cb[4];
+  bool same = false;
+  if (mzCountryBox(mzFind(iso), lon2, cb)) {
+    minX = min(minX, cb[0]); minY = min(minY, cb[1]); maxX = max(maxX, cb[2]); maxY = max(maxY, cb[3]);
+    float ob[4];                                        // home inside the caller's country (its box)
+    same = mzCountryBox(mzFind(iso), oLon, ob) && oLon >= ob[0] && oLon <= ob[2] && -oLat >= ob[1] && -oLat <= ob[3];
+  }
+  float cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, sx;
+  if (same) sx = max(max(maxX - minX, SAME_MIN_SPAN) * SAME_PADDING, max(maxY - minY, SAME_MIN_SPAN / aspect) * SAME_PADDING * aspect);
+  else      sx = max(max(maxX - minX, MIN_SPAN) * PADDING, max(maxY - minY, MIN_SPAN / aspect) * PADDING * aspect);
+  view[0] = cx - sx / 2; view[1] = cy - sx / aspect / 2; view[2] = sx; view[3] = sx / aspect;
+  return true;
+}
+
+// Line into the map buffer (borders)
+static void mzLine(int x0, int y0, int x1, int y1, uint16_t c) {
+  int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
+  if (dx > 2 * WORLDMAP_W || -dy > 2 * WORLDMAP_H) return;   // nonsense (a wrapped edge): skip
+  for (;;) {
+    if (x0 >= 0 && x0 < WORLDMAP_W && y0 >= 0 && y0 < WORLDMAP_H) mzBuf[y0 * WORLDMAP_W + x0] = c;
+    if (x0 == x1 && y0 == y1) break;
+    int e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+
+// One country into the buffer, at a longitude shift (-360 / 0 / +360): even-odd scanline fill of all its
+// rings, then their outlines. Returns the filled pixels.
+static int mzDrawCountry(const MzCountry &c, float shift, uint16_t fill, uint16_t edge) {
+  const float sx = WORLDMAP_W / mapView[2], sy = WORLDMAP_H / mapView[3];
+  float bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;   // country box in pixels: skip it when outside
+  for (int r = 0; r < c.rings; r++) {
+    const MzRing &g0 = mzRings[c.firstRing + r];
+    bx0 = min(bx0, (g0.box[0] / 100.0f + shift - mapView[0]) * sx); bx1 = max(bx1, (g0.box[2] / 100.0f + shift - mapView[0]) * sx);
+    by0 = min(by0, (g0.box[1] / 100.0f - mapView[1]) * sy);         by1 = max(by1, (g0.box[3] / 100.0f - mapView[1]) * sy);
+  }
+  if (bx1 < 0 || by1 < 0 || bx0 >= WORLDMAP_W || by0 >= WORLDMAP_H) return 0;
+  int filled = 0;
+  int y0 = max(0, (int)floorf(by0)), y1 = min(WORLDMAP_H - 1, (int)ceilf(by1));
+  static float xs[256];
+  for (int y = y0; y <= y1; y++) {
+    float yc = y + 0.5f;
+    int n = 0;
+    for (int r = 0; r < c.rings && n < 256; r++) {
+      const MzRing &g0 = mzRings[c.firstRing + r];
+      if ((g0.box[1] / 100.0f - mapView[1]) * sy > yc || (g0.box[3] / 100.0f - mapView[1]) * sy < yc) continue;
+      for (uint16_t i = 0; i < g0.count && n < 256; i++) {
+        uint32_t a = g0.first + i, b = g0.first + (i + 1) % g0.count;
+        float ay = (mzPts[a * 2 + 1] / 100.0f - mapView[1]) * sy, by = (mzPts[b * 2 + 1] / 100.0f - mapView[1]) * sy;
+        if ((ay > yc) == (by > yc)) continue;
+        float ax = (mzPts[a * 2] / 100.0f + shift - mapView[0]) * sx, bx = (mzPts[b * 2] / 100.0f + shift - mapView[0]) * sx;
+        xs[n++] = ax + (yc - ay) / (by - ay) * (bx - ax);
+      }
+    }
+    for (int i = 1; i < n; i++) for (int j = i; j > 0 && xs[j] < xs[j - 1]; j--) { float t = xs[j]; xs[j] = xs[j - 1]; xs[j - 1] = t; }
+    for (int i = 0; i + 1 < n; i += 2) {
+      int xa = max(0, (int)lroundf(xs[i])), xb = min(WORLDMAP_W - 1, (int)lroundf(xs[i + 1]) - 1);
+      for (int x = xa; x <= xb; x++) mzBuf[y * WORLDMAP_W + x] = fill;
+      if (xb >= xa) filled += xb - xa + 1;
+    }
+  }
+  for (int r = 0; r < c.rings; r++) {                   // outlines (the borders between countries)
+    const MzRing &g0 = mzRings[c.firstRing + r];
+    for (uint16_t i = 0; i < g0.count; i++) {
+      uint32_t a = g0.first + i, b = g0.first + (i + 1) % g0.count;
+      mzLine((int)floorf((mzPts[a * 2] / 100.0f + shift - mapView[0]) * sx), (int)floorf((mzPts[a * 2 + 1] / 100.0f - mapView[1]) * sy),
+             (int)floorf((mzPts[b * 2] / 100.0f + shift - mapView[0]) * sx), (int)floorf((mzPts[b * 2 + 1] / 100.0f - mapView[1]) * sy), edge);
+    }
+  }
+  return filled;
+}
+
+// Zoomed map (mapView) with one country lit; drawn into mzBuf only when something changed. Returns the
+// lit pixels (as drawWorldMap()), -1 = could not draw (the caller falls back to the world map).
+static int mzLitPixels = 0;
+static int drawZoomedMap(const char *litIso, uint16_t litCol, uint16_t litEdge) {
+  if (!mzBuf) mzBuf = (uint16_t *)ps_malloc(WORLDMAP_W * WORLDMAP_H * 2);
+  if (!mzBuf) return -1;
+  bool same = memcmp(mzBufView, mapView, sizeof(mapView)) == 0 && mzBufLit == litCol &&
+              strncmp(mzBufIso, litIso ? litIso : "", 2) == 0;
+  if (!same) {
+    unsigned long t0 = millis();
+    for (int i = 0; i < WORLDMAP_W * WORLDMAP_H; i++) mzBuf[i] = C_BG;
+    float step = mapView[2] > 60 ? 30 : mapView[2] > 20 ? 10 : 5;   // grid: like the world map, finer when zoomed
+    for (float lon = ceilf(mapView[0] / step) * step; lon < mapView[0] + mapView[2]; lon += step) {
+      int x = (int)((lon - mapView[0]) / mapView[2] * WORLDMAP_W);
+      for (int y = 0; y < WORLDMAP_H; y++) if (x >= 0 && x < WORLDMAP_W) mzBuf[y * WORLDMAP_W + x] = C_GRID;
+    }
+    for (float yy = ceilf(mapView[1] / step) * step; yy < mapView[1] + mapView[3]; yy += step) {
+      int y = (int)((yy - mapView[1]) / mapView[3] * WORLDMAP_H);
+      for (int x = 0; x < WORLDMAP_W; x++) if (y >= 0 && y < WORLDMAP_H) mzBuf[y * WORLDMAP_W + x] = C_GRID;
+    }
+    const MzCountry *lit = mzFind(litIso);
+    mzLitPixels = 0;
+    for (int pass = 0; pass < 2; pass++)                // the lit country last, on top of its neighbours' borders
+      for (int i = 0; i < mzNCountries; i++) {
+        bool isLit = &mzCountries[i] == lit;
+        if (isLit != (pass == 1)) continue;
+        for (int k = -1; k <= 1; k++) {
+          int px = mzDrawCountry(mzCountries[i], k * 360.0f, isLit ? litCol : C_LAND, isLit ? litEdge : C_BORDER);
+          if (isLit) mzLitPixels += px;
+        }
+      }
+    memcpy(mzBufView, mapView, sizeof(mapView));
+    mzBufLit = litCol;
+    strncpy(mzBufIso, litIso ? litIso : "", 2);
+    mzBufIso[2] = 0;
+    static unsigned long lastLog = 0;
+    if (millis() - lastLog > 10000) {
+      lastLog = millis();
+      addLogMessage("[TFT Task] Map zoom: " + String(mapView[2], 1) + " x " + String(mapView[3], 1) + " deg on " +
+                    String(litIso ? litIso : "-") + ", drawn in " + String(millis() - t0) + " ms");
+    }
+  }
+  g->draw16bitRGBBitmap(MAP_X, MAP_Y, mzBuf, WORLDMAP_W, WORLDMAP_H);
+  return mzLitPixels;
 }
 
 // Country name (from the DMR user database, same as the web flags) -> label point.
@@ -853,7 +1141,8 @@ static void drawGreatCircle(float lat1, float lon1, float lat2, float lon2, uint
     float lat = degrees(asinf(constrain(v[2], -1.0f, 1.0f))), lon = degrees(atan2f(v[1], v[0]));
     float x, y;
     mapProject(constrain(lat, WORLDMAP_LAT_BOTTOM, WORLDMAP_LAT_TOP), lon, x, y);
-    if (i > 0 && (i / 3) % 2 == 0 && fabsf(x - px) < WORLDMAP_W / 2)   // dashes; skip date-line jump
+    if (i > 0 && (i / 3) % 2 == 0 && fabsf(x - px) < WORLDMAP_W / 2 &&   // dashes; skip date-line jump
+        mapOnMap(px, py) && mapOnMap(x, y))                               // zoomed: only inside the map
       g->drawLine((int16_t)px, (int16_t)py, (int16_t)x, (int16_t)y, colour);
     px = x; py = y;
   }
@@ -901,21 +1190,30 @@ static void drawCallView(const CallView &v, int pulse) {
   const char *callerIso = nullptr;
   bool haveCaller = !v.empty && findCountry(v.country, cLat, cLon, &callerIso) && mapInside(cLat);
   int litPixels = 0;
-  if (!haveCaller) drawWorldMap();
-  else if (!v.live) litPixels = drawWorldMap(callerIso, RGB565(112, 98, 62), RGB565(84, 74, 48));
-  else if (v.fromRf) litPixels = drawWorldMap(callerIso, RGB565(52, 150, 88), RGB565(36, 108, 64));
-  else litPixels = drawWorldMap(callerIso, RGB565(196, 120, 42), RGB565(150, 90, 30));
+  uint16_t litCol = !v.live ? RGB565(112, 98, 62) : v.fromRf ? RGB565(52, 150, 88) : RGB565(196, 120, 42);
+  uint16_t litEdge = !v.live ? RGB565(84, 74, 48) : v.fromRf ? RGB565(36, 108, 64) : RGB565(150, 90, 30);
+  // Zoomed in when home and the caller are close (the web Live View's rules), else the whole world
+  memcpy(mapView, VIEW_WORLD, sizeof(mapView));
+  bool zoomed = haveOwn && haveCaller && mapZoomFor(oLat, oLon, cLat, cLon, callerIso, mapView);
+  if (zoomed && (litPixels = drawZoomedMap(callerIso, litCol, litEdge)) < 0) {
+    zoomed = false;
+    litPixels = 0;
+    memcpy(mapView, VIEW_WORLD, sizeof(mapView));
+  }
+  if (!zoomed) litPixels = haveCaller ? drawWorldMap(callerIso, litCol, litEdge) : drawWorldMap();
   uint16_t accent = v.live ? C_ORANGE : RGB565(180, 140, 60);
   if (haveOwn && haveCaller) drawGreatCircle(oLat, oLon, cLat, cLon, accent);
   if (haveOwn) {
     mapProject(oLat, oLon, ox, oy);
-    g->fillCircle((int16_t)ox, (int16_t)oy, 3, C_GREEN);
+    if (mapOnMap(ox, oy)) g->fillCircle((int16_t)ox, (int16_t)oy, 3, C_GREEN);
   }
   if (haveCaller) {
     mapProject(cLat, cLon, cx, cy);
-    if (v.live) g->drawCircle((int16_t)cx, (int16_t)cy, 4 + pulse, RGB565(120, 90, 30));
-    if (litPixels >= 3) g->fillCircle((int16_t)cx, (int16_t)cy, 1, RGB565_WHITE);   // the lit country shows
-    else g->fillCircle((int16_t)cx, (int16_t)cy, 3, accent);                          // too small to see lit
+    if (mapOnMap(cx, cy)) {
+      if (v.live) g->drawCircle((int16_t)cx, (int16_t)cy, 4 + pulse, RGB565(120, 90, 30));
+      if (litPixels >= 3) g->fillCircle((int16_t)cx, (int16_t)cy, 1, RGB565_WHITE);   // the lit country shows
+      else g->fillCircle((int16_t)cx, (int16_t)cy, 3, accent);                          // too small to see lit
+    }
   }
 
   // Under the map: network + mode, talkgroup + slot (or connection state when empty)
