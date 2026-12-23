@@ -282,6 +282,31 @@ void setupMMDVM()
 
   addLogMessage("[MODEM Task] Initializing MMDVM...");
 
+  // CRITICAL: Initialize main MMDVM serial FIRST (per working hotspot code)
+  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, mmdvmRxPin, mmdvmTxPin);
+  vTaskDelay(100 / portTICK_PERIOD_MS);
+  addLogMessage("[MODEM Task] Serial2 initialized on GPIO " + String(mmdvmTxPin) + "/" + String(mmdvmRxPin));
+  publishMqtt(mqttModemTaskTopic.c_str(),
+              "{\"event\":\"serial_ready\",\"tx_pin\":" + String(mmdvmTxPin) +
+              ",\"rx_pin\":" + String(mmdvmRxPin) + "}");
+
+  // Start the wakeup serial on the wakeup pin (ETH-Elite: GPIO 13) BEFORE the reset, and KEEP IT ACTIVE.
+  // On the commercial 1.9" TFT board this pin (GPIO 15) floated until here: a reset that came before
+  // it was steady left the modem silent for ~20 s after a power-on. Now the line idles high first.
+  // The modem needs continuous UART activity to stay awake. Boards without a wakeup line skip this.
+  if (mmdvmWakeupPin >= 0) {
+    addLogMessage("[MODEM Task] Starting MMDVM wakeup serial on GPIO " + String(mmdvmWakeupPin) + "...");
+    publishMqtt(mqttModemTaskTopic.c_str(),
+                "{\"event\":\"wakeup_serial_starting\",\"pin\":" + String(mmdvmWakeupPin) + "}");
+    // Send only (RX = -1): the receive pin was GPIO 1, which never received anything on our hardware
+    // and is encoder B on the commercial TFT board.
+    MMDVMWakeup.begin(115200, SERIAL_8N1, -1, mmdvmWakeupPin);
+    mmdvmWakeupActive = true;
+    vTaskDelay(200 / portTICK_PERIOD_MS);          // let the line settle before the reset
+  } else {
+    addLogMessage("[MODEM Task] No wakeup pin set - using the modem serial only");
+  }
+
   // Reset the modem by its pins on every start. A restart of the ESP32 alone (OTA, reboot from the
   // knob or the web) does not reset the STM32, which could stay stuck mid-frame and not answer until
   // a power cycle. BOOT0 low first, so it starts its firmware and not the bootloader.
@@ -297,29 +322,6 @@ void setupMMDVM()
   publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"initializing\"}");
 
   unsigned long modemResetMs = millis();   // the modem starts its firmware from here
-
-  // CRITICAL: Initialize main MMDVM serial FIRST (per working hotspot code)
-  MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, mmdvmRxPin, mmdvmTxPin);
-  vTaskDelay(100 / portTICK_PERIOD_MS);
-  addLogMessage("[MODEM Task] Serial2 initialized on GPIO " + String(mmdvmTxPin) + "/" + String(mmdvmRxPin));
-  publishMqtt(mqttModemTaskTopic.c_str(),
-              "{\"event\":\"serial_ready\",\"tx_pin\":" + String(mmdvmTxPin) +
-              ",\"rx_pin\":" + String(mmdvmRxPin) + "}");
-
-  // Now start wakeup serial on the wakeup pin (ETH-Elite: GPIO 13) and KEEP IT ACTIVE
-  // The modem needs continuous UART activity to stay awake. Boards without a wakeup line skip this.
-  if (mmdvmWakeupPin >= 0) {
-    addLogMessage("[MODEM Task] Starting MMDVM wakeup serial on GPIO " + String(mmdvmWakeupPin) + "...");
-    publishMqtt(mqttModemTaskTopic.c_str(),
-                "{\"event\":\"wakeup_serial_starting\",\"pin\":" + String(mmdvmWakeupPin) + "}");
-    // Send only (RX = -1): the receive pin was GPIO 1, which never received anything on our hardware
-    // and is encoder B on the commercial TFT board.
-    MMDVMWakeup.begin(115200, SERIAL_8N1, -1, mmdvmWakeupPin);
-    mmdvmWakeupActive = true;
-    vTaskDelay(100 / portTICK_PERIOD_MS);
-  } else {
-    addLogMessage("[MODEM Task] No wakeup pin set - using the modem serial only");
-  }
 
   // Send wakeup commands and try to get version
   uint8_t wakeCmd[] = {MMDVM_FRAME_START, 0x03, CMD_GET_VERSION};
