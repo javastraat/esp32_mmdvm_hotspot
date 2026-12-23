@@ -1479,6 +1479,7 @@ Then, always:
 | **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
+| **Boot logo** | Choose the colour logo shown at start-up, with a full-screen preview; downloads the logo pack first when there is none on the hotspot (below). |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
 | **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
@@ -1515,6 +1516,15 @@ A modem that is slightly off frequency gives bit errors on your own calls (a hig
 - The offsets are the same ones as **RX/TX correction** on the web Modem page.
 
 The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
+
+### Boot logo
+1. Menu > **Boot logo**. The first row is **Default logo** (no colour logo at start-up).
+2. No logos on the hotspot yet: turn to **Download the logo pack** and push. The hotspot downloads the pack from GitHub (about 1.6 MB on flash, needs Wi-Fi) and shows the progress. When the flash does not have enough room, it says so and writes nothing.
+3. Turn: each logo is shown full screen, with its name at the bottom; the one in use says "(in use)".
+4. **Push**, then **push again** within 5 seconds: that logo (or Default) is set. You see it at the next start.
+5. **Hold** goes back.
+
+The logo pack is the same one as on the web page (**System Extras > Bootlogos**); it is kept in `/bootlogos_tft` on flash. A logo set from the file browser that is not in the pack shows no "(in use)".
 
 ### Snapshots: another setup from the knob
 For a hotspot that moves between places (home, car, holiday address), save a snapshot of each setup on the web page and switch between them with the knob:

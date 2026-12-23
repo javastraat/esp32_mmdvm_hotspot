@@ -207,6 +207,34 @@ static void extractBootlogosZip(uint8_t *zipBuf, size_t zipSize, bool toLittleFS
     free(zipBuf); bootlogosInstallActive = false; return;
   }
 
+  // Enough room on LittleFS? Sum of the unpacked files (a file already there is overwritten, so its
+  // size counts as free) plus one 4 KB block per file and 64 KB to spare. Checked before writing, so a
+  // full flash never ends with half a logo pack and no room for the lists and settings.
+  if (toLittleFS) {
+    size_t need = 64 * 1024, freeB = LittleFS.totalBytes() - LittleFS.usedBytes();
+    uint32_t p = cdOffset;
+    for (uint16_t e = 0; e < numEntries && p + 46 <= zipSize && LE32(zipBuf + p) == ZIP_SIG_CDIR; e++) {
+      uint32_t usz = LE32(zipBuf + p + 24);
+      uint16_t fl = LE16(zipBuf + p + 28), xl = LE16(zipBuf + p + 30), cl = LE16(zipBuf + p + 32);
+      char fn[128] = {};
+      memcpy(fn, zipBuf + p + 46, min<size_t>(fl, sizeof(fn) - 1));
+      p += 46 + fl + xl + cl;
+      size_t n = strlen(fn);
+      const char *b = strrchr(fn, '/');
+      b = b ? b + 1 : fn;
+      if (!n || fn[n - 1] == '/' || !b[0] || b[0] == '.') continue;
+      need += usz + 4096;
+      File old = LittleFS.open(String(BOOTLOGOS_DEST_DIR) + "/" + b, "r");
+      if (old) { freeB += old.size(); old.close(); }
+    }
+    if (need > freeB) {
+      bootlogosInstallStatus = "ERROR: not enough space on flash: needs " + String(need / 1024) + " KB, " +
+                               String(freeB / 1024) + " KB free";
+      addLogMessage("[Bootlogos] " + bootlogosInstallStatus);
+      free(zipBuf); bootlogosInstallActive = false; return;
+    }
+  }
+
   // Walk central directory entries — they always carry correct compSize/uncompSize
   uint32_t cdPos = cdOffset;
   for (uint16_t entry = 0; entry < numEntries && cdPos + 46 <= zipSize; entry++) {

@@ -63,7 +63,8 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
 #include "src/system/system_fwcheck.h"  // latest version on GitHub (Firmware update screen)
 #include "src/system/system_fwupdate.h"
-#include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen) // requestDeviceFirmwareUpdate() (Firmware update screen)
+#include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
+#include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen) // requestDeviceFirmwareUpdate() (Firmware update screen)
 #include <esp_sleep.h>                  // empty battery: deep sleep, a button wakes it
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
@@ -450,12 +451,12 @@ static bool loadTftLogo() {
   return tftLogoState == 1;
 }
 
-static void drawTftLogo() {
+static void drawRleLogo(const uint8_t *data, size_t len) {   // RLE RGB565 body of a "TL01" file
   const int w = g->width(), total = g->width() * g->height();
   int px = 0;
-  for (size_t i = 0; i + 2 < tftLogoLen && px < total; i += 3) {
-    int run = tftLogo[i];
-    uint16_t colour = tftLogo[i + 1] | (tftLogo[i + 2] << 8);
+  for (size_t i = 0; i + 2 < len && px < total; i += 3) {
+    int run = data[i];
+    uint16_t colour = data[i + 1] | (data[i + 2] << 8);
     while (run > 0 && px < total) {                    // a run may continue on the next row
       int col = px % w, n = min(run, w - col);
       g->drawFastHLine(col, px / w, n, colour);
@@ -464,6 +465,8 @@ static void drawTftLogo() {
     }
   }
 }
+
+static void drawTftLogo() { drawRleLogo(tftLogo, tftLogoLen); }
 
 static void drawBootScreen(const char *line) {
   g->fillScreen(C_BG);
@@ -1177,13 +1180,13 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Boot logo",
                                      "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -2340,6 +2343,206 @@ static void drawSnapPage() {
   flush();
 }
 
+// ---- Boot logo: choose the colour logo shown at start-up, with a full-screen preview ------------------
+// The logos of the pack in /bootlogos_tft on LittleFS (installed from the web page, or from here: when
+// there are none, push downloads the pack from GitHub, like System Extras > Bootlogos). Row 0 is
+// "Default logo" (no /bootlogo_tft.bin: the built-in text boot screen). Turning shows each logo full
+// screen with its name in a strip at the bottom; push arms, a second push within 5 s sets it (copied to
+// /bootlogo_tft.bin, as the file browser does), hold = back.
+static const char *LOGO_DIR = "/bootlogos_tft";
+static const int LOGO_MAX = 40;
+static String logoNames[LOGO_MAX];                       // file names without the directory
+static int logoCount = 0, logoSel = 0, logoShown = -1, logoInUse = 0;   // logoInUse: row, 0 = default
+static uint8_t *logoBuf = nullptr;                       // preview of logoShown (RLE body), PSRAM
+static size_t logoBufLen = 0;
+static unsigned long logoArmedMs = 0, logoMsgMs = 0;
+static String logoMsg;
+static bool logoDownloading = false;
+static bool logoArmed() { return logoArmedMs && millis() - logoArmedMs < 5000; }
+
+static String logoTitle(const String &file) {            // "bootlogo_tft_dmr_brandmeister.bin" -> "dmr brandmeister"
+  String n = file;
+  if (n.startsWith("bootlogo_tft_")) n = n.substring(13);
+  if (n.endsWith(".bin")) n = n.substring(0, n.length() - 4);
+  n.replace('_', ' ');
+  return n;
+}
+
+static uint32_t logoFileSum(const String &path, size_t &len) {   // size + simple checksum: which one is in use
+  len = 0;
+  File f = LittleFS.open(path, "r");
+  if (!f) return 0;
+  len = f.size();
+  uint32_t sum = 0;
+  uint8_t buf[512];
+  size_t n;
+  while ((n = f.read(buf, sizeof(buf))) > 0) for (size_t i = 0; i < n; i++) sum = sum * 31 + buf[i];
+  f.close();
+  return sum;
+}
+
+static void logoFreePreview() { free(logoBuf); logoBuf = nullptr; logoBufLen = 0; logoShown = -1; }
+
+static void logoScan() {
+  logoCount = 0;
+  File dir = LittleFS.open(LOGO_DIR);
+  if (dir && dir.isDirectory()) {
+    for (File f = dir.openNextFile(); f && logoCount < LOGO_MAX; f = dir.openNextFile()) {
+      String n = f.name();
+      int slash = n.lastIndexOf('/');
+      if (slash >= 0) n = n.substring(slash + 1);
+      if (!f.isDirectory() && !n.startsWith(".") && n.endsWith(".bin")) logoNames[logoCount++] = n;
+    }
+  }
+  for (int i = 1; i < logoCount; i++)
+    for (int j = i; j > 0 && logoNames[j].compareTo(logoNames[j - 1]) < 0; j--) { String t = logoNames[j]; logoNames[j] = logoNames[j - 1]; logoNames[j - 1] = t; }
+  logoInUse = 0;                                          // which row is /bootlogo_tft.bin now
+  size_t curLen;
+  uint32_t cur = logoFileSum("/bootlogo_tft.bin", curLen);
+  if (curLen) {
+    logoInUse = -1;                                       // a logo set from elsewhere (file browser)
+    for (int i = 0; i < logoCount; i++) {
+      File f = LittleFS.open(String(LOGO_DIR) + "/" + logoNames[i], "r");
+      size_t len = f ? f.size() : 0;
+      if (f) f.close();
+      if (len != curLen) continue;
+      size_t l2;
+      if (logoFileSum(String(LOGO_DIR) + "/" + logoNames[i], l2) == cur) { logoInUse = i + 1; break; }
+    }
+  }
+}
+
+static void logoOpen() {
+  logoFreePreview();
+  logoArmedMs = 0; logoMsg = ""; logoDownloading = false;
+  logoScan();
+  logoSel = logoInUse > 0 ? logoInUse : 0;
+}
+
+static void logoClose() { logoFreePreview(); }
+
+// Loads the selected logo for the preview (once per selection). False = not a logo for this screen.
+static bool logoLoadPreview() {
+  if (logoSel == logoShown) return logoBuf != nullptr;
+  logoFreePreview();
+  logoShown = logoSel;
+  if (logoSel == 0) return false;
+  File f = LittleFS.open(String(LOGO_DIR) + "/" + logoNames[logoSel - 1], "r");
+  if (!f) return false;
+  size_t len = f.size();
+  uint8_t hdr[8];
+  if (len > 8 && len < 120000 && f.read(hdr, 8) == 8 && memcmp(hdr, "TL01", 4) == 0 &&
+      (hdr[4] | (hdr[5] << 8)) == g->width() && (hdr[6] | (hdr[7] << 8)) == g->height()) {
+    logoBuf = (uint8_t *)ps_malloc(len - 8);
+    if (logoBuf && f.read(logoBuf, len - 8) == len - 8) logoBufLen = len - 8;
+    else { free(logoBuf); logoBuf = nullptr; }
+  }
+  f.close();
+  return logoBuf != nullptr;
+}
+
+static void logoSet() {
+  bool ok;
+  String what;
+  if (logoSel == 0) {
+    ok = !LittleFS.exists("/bootlogo_tft.bin") || LittleFS.remove("/bootlogo_tft.bin");
+    what = "default";
+  } else {
+    what = logoTitle(logoNames[logoSel - 1]);
+    File src = LittleFS.open(String(LOGO_DIR) + "/" + logoNames[logoSel - 1], "r");
+    ok = false;
+    if (src) {
+      if (LittleFS.exists("/bootlogo_tft.bin")) LittleFS.remove("/bootlogo_tft.bin");
+      File dst = LittleFS.open("/bootlogo_tft.bin", "w");
+      if (dst) {
+        uint8_t chunk[512];
+        size_t total = 0, n;
+        while ((n = src.read(chunk, sizeof(chunk))) > 0) total += dst.write(chunk, n);
+        ok = total == src.size();
+        dst.close();
+      }
+      src.close();
+      if (!ok) LittleFS.remove("/bootlogo_tft.bin");
+    }
+  }
+  if (ok) logoInUse = logoSel;
+  logoMsg = ok ? "Set: " + what + " (shown at the next start)" : String("Could not write (flash full?)");
+  logoMsgMs = millis();
+  addLogMessage("[TFT Task] Boot logo " + (ok ? "set to " + what : "not set (write failed): " + what) + " from the menu");
+}
+
+static void logoDownload() {
+  if (bootlogosInstallRequested || bootlogosInstallActive) return;
+  if (WiFi.status() != WL_CONNECTED) { logoMsg = "No network: connect Wi-Fi first"; logoMsgMs = millis(); return; }
+  bootlogosInstallTarget = "littlefs";
+  bootlogosInstallStatus = "Connecting...";
+  bootlogosInstallRequested = true;
+  logoDownloading = true;
+  addLogMessage("[TFT Task] Boot logo pack download from the menu");
+}
+
+// Task loop while the screen is open: follows the download, true = redraw
+static bool logoPoll() {
+  if (!logoDownloading) return logoMsg.length() && millis() - logoMsgMs > 4000 ? (logoMsg = "", true) : false;
+  if (bootlogosInstallRequested || bootlogosInstallActive) return true;   // progress
+  logoDownloading = false;                                                // done or failed
+  logoScan();
+  logoSel = logoCount ? 1 : 0;
+  logoFreePreview();
+  logoMsg = bootlogosInstallStatus;
+  logoMsgMs = millis();
+  return true;
+}
+
+static void drawLogoPage() {
+  bool busy = logoDownloading;
+  if (!busy && logoCount && logoLoadPreview()) {          // full-screen preview, strip at the bottom
+    drawRleLogo(logoBuf, logoBufLen);
+    g->fillRect(0, g->height() - 22, g->width(), 22, C_BG);
+    String name = logoTitle(logoNames[logoSel - 1]);
+    if (logoSel == logoInUse) name += " (in use)";
+    uint16_t c = logoSel == logoInUse ? C_GREEN : RGB565_WHITE;
+    if (logoArmed()) { name = "Push again: set " + logoTitle(logoNames[logoSel - 1]); c = C_ORANGE; }
+    if (logoMsg.length()) { name = logoMsg; c = C_GREEN; }
+    printFit(String(logoSel) + "/" + String(logoCount) + "  " + name, 6, g->height() - 20, 1, c, 52);
+    printFit("Turn=next  Push twice=set  Hold=back", 6, g->height() - 9, 1, C_DIM, 52);
+    flush();
+    return;
+  }
+  g->fillScreen(C_BG);
+  drawHeader("BOOT LOGO");
+  if (busy) {
+    int pct = bootlogosInstallProgress;
+    centerText("Downloading the logo pack...", 50, 1, C_MUTED);
+    g->drawRoundRect(30, 70, g->width() - 60, 14, 3, C_MUTED);
+    g->fillRoundRect(32, 72, (g->width() - 64) * constrain(pct, 0, 100) / 100, 10, 2, C_GREEN);
+    centerText(bootlogosInstallStatus, 96, 1, C_DIM);
+  } else if (logoSel == 0) {                               // Default logo row
+    centerText("Default logo", 44, 2, logoInUse == 0 ? C_GREEN : RGB565_WHITE);
+    centerText(logoInUse == 0 ? "(in use)" : "no colour logo at start-up", 66, 1, logoInUse == 0 ? C_GREEN : C_MUTED);
+    if (!logoCount) {
+      size_t freeKB = (LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024;
+      centerText("No logos on flash yet.", 88, 1, C_MUTED);
+      centerText("Turn: download the pack (~1.6 MB, " + String(freeKB) + " KB free)", 100, 1, C_DIM);
+    } else {
+      centerText("Turn to see the " + String(logoCount) + " logos", 90, 1, C_MUTED);
+    }
+    if (logoArmed()) centerText("Push again: use the default", 116, 1, C_ORANGE);
+    if (logoMsg.length()) centerText(logoMsg, 116, 1, logoMsg.startsWith("Set") ? C_GREEN : RGB565_RED);
+    centerText("Push twice=set  Hold=back", g->height() - 12, 1, C_DIM);
+  } else if (logoSel > logoCount) {                       // the download row (no logos yet)
+    centerText("Download the logo pack", 44, 2, RGB565_WHITE);
+    centerText("from GitHub (~1.6 MB on flash)", 66, 1, C_MUTED);
+    if (logoMsg.length()) centerText(logoMsg, 90, 1, logoMsg.startsWith("Done") ? C_GREEN : RGB565_RED);
+    centerText("Push=download  Hold=back", g->height() - 12, 1, C_DIM);
+  } else {
+    centerText(logoTitle(logoNames[logoSel - 1]), 60, 2, RGB565_WHITE);
+    centerText("not a logo for this screen", 90, 1, RGB565_RED);
+    centerText("Turn=next  Hold=back", g->height() - 12, 1, C_DIM);
+  }
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -2357,6 +2560,7 @@ static void drawPage() {
     case ScreenMode::Battery:     drawBatteryPage(); return;
     case ScreenMode::Calib:       drawCalibPage();  return;
     case ScreenMode::Snap:        drawSnapPage();   return;
+    case ScreenMode::Logo:        drawLogoPage();   return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -2762,6 +2966,24 @@ static bool wifiInput(uint8_t ev) {
 static bool modeSelectable(int i) {
   uint8_t m = modeChoices[i];
   return m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
+}
+
+// Knob on the Boot logo screen (drawn by drawLogoPage() above). Rows: 0 = default, 1..logoCount =
+// logos; with no logos a row 1 "Download the logo pack". True = back to the menu.
+static bool logoInput(uint8_t ev) {
+  if (ev == EV_PUSH_LONG) return true;
+  if (logoDownloading) return false;
+  int rows = 1 + (logoCount ? logoCount : 1);
+  if (ev == EV_RIGHT || ev == EV_LEFT) {
+    logoArmedMs = 0;
+    logoMsg = "";
+    logoSel = (logoSel + (ev == EV_RIGHT ? 1 : rows - 1)) % rows;
+  } else if (ev == EV_PUSH) {
+    if (!logoCount && logoSel == 1) { logoDownload(); return false; }
+    if (!logoArmed()) logoArmedMs = millis();
+    else { logoArmedMs = 0; logoSet(); }
+  }
+  return false;
 }
 
 // Knob on the Snapshots screen (drawn by drawSnapPage() above). True = back to the menu
@@ -3526,6 +3748,7 @@ static void tftTask(void *) {
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
               case MI_CALIB:  mode = ScreenMode::Calib; calibOpen(); break;
               case MI_SNAP:   mode = ScreenMode::Snap; snapOpen(); break;
+              case MI_LOGO:   mode = ScreenMode::Logo; logoOpen(); break;
               case MI_UNLINK:                            // an action: stays in the menu, label says "sent"
                 if (modeDmrEnabled) {
                   dmrRequestUnlink();
@@ -3563,6 +3786,12 @@ static void tftTask(void *) {
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
         }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Logo) {                  // Boot logo: turn = preview, push twice = set, hold = back
+        if (logoInput(ev)) { logoClose(); mode = ScreenMode::Menu; }
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -3685,6 +3914,12 @@ static void tftTask(void *) {
       if (wifiTick()) lastDraw = 0;
       if (wifiView >= WV_KEYS && millis() - wifiLastInputMs < 180000UL) lastButtonMs = millis();
     }
+    // Boot logo: stay while the pack downloads (can take a minute), redraw its progress
+    if (mode == ScreenMode::Logo) {
+      static unsigned long logoRefresh = 0;
+      if (logoDownloading) lastButtonMs = millis();
+      if (millis() - logoRefresh > 500) { logoRefresh = millis(); if (logoPoll()) lastDraw = 0; }
+    }
     // Calibrate: keying up and listening takes a while - stay on the screen for up to 3 minutes without
     // input (as in the CE fork), redraw the live BER; walked away: leave it with the old offsets
     if (mode == ScreenMode::Calib) {
@@ -3707,6 +3942,7 @@ static void tftTask(void *) {
       wifiView = WV_SAVED;
       page = 0;
       if (mode == ScreenMode::Calib) calibClose(false);   // left alone: nothing changes
+      if (mode == ScreenMode::Logo) logoClose();          // frees the preview
       mode = ScreenMode::Normal;   // don't leave the menu/System/About stuck on screen if walked away from
       lastDraw = 0;
     }

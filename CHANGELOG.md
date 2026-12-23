@@ -19,6 +19,13 @@ for what's actually running, and the Firmware page for an update check.
   settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
   screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
 
+- **Screen menu: Boot logo**: choose the colour start-up logo with the knob. Turning shows each logo of the pack
+  full screen with its name; push arms, a second push within 5 s sets it (shown at the next start). First row
+  **Default logo** (no colour logo). With no logos on the hotspot, a **Download the logo pack** row downloads it from
+  GitHub (~1.6 MB, as System Extras > Bootlogos) with a progress bar.
+- **Boot logo pack install checks the free space first** (web page and knob): when the unpacked logos do not fit on
+  flash with room to spare, it says how much is needed and writes nothing, instead of filling the flash.
+
 - **Screen menu: Snapshots**: load a configuration snapshot saved on the web page (System Backup > Save to Flash)
   from the knob, for a hotspot that moves between places or networks. Push arms ("Push again: load ..."), a second
   push within 5 s loads it and restarts. From the knob only the radio, network and mode settings are applied;
