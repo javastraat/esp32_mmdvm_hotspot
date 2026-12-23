@@ -542,7 +542,8 @@ static void bootScreenWithRecovery() {
 // State badge centred in the top bar (Pi-Star style). Returns its left x.
 //   TX      = hotspot transmitting on RF (network traffic, e.g. a call on TG 91)
 //   RX      = hotspot receiving the user's radio (RF → network)
-//   NO MODEM = the modem gave no answer at init (not connected / wrong pins in Modem Settings)
+//   STARTING = no answer from the modem yet, the start-up still tries (init, quick retries)
+//   NO MODEM = the modem gave no answer at init and the retries (not connected / wrong pins in Modem Settings)
 //   IDLE    = connected, nobody talking;  OFFLINE = DMR enabled but not logged in (YSF: no reflector linked)
 static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
   const char *state;
@@ -551,6 +552,8 @@ static int16_t drawStateBadge(bool live, bool fromRf, bool draw) {
     state = "RX";      bg = RGB565(40, 170, 80);   fg = RGB565_WHITE;
   } else if (live) {
     state = "TX";      bg = RGB565(230, 40, 40);   fg = RGB565_WHITE;
+  } else if (modemSearching()) {                  // not answered yet, the start-up still tries
+    state = "STARTING"; bg = C_ORANGE;             fg = RGB565_BLACK;
   } else if (mmdvmReady && !modemPresent) {
     state = "NO MODEM"; bg = RGB565(220, 50, 50);  fg = RGB565_WHITE;
   } else if ((modeDmrEnabled && !dmrLoggedIn) || (mmdvmActiveMode == MMDVM_MODE_YSF && !ysfLinked())) {

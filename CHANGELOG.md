@@ -6,6 +6,14 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-23
 
+- **Modem found at boot on the commercial 1.9" TFT board, no more NO MODEM at start-up**: after a power-on its
+  modem stayed silent for about 20 s, so it missed its version request and its configuration; the screen said NO
+  MODEM until the first call, and that call stalled until the modem was set up again. Now the hotspot waits until
+  the modem answers before it configures it (12 s at most), and resets it once more when it is still silent 4 s
+  after the first reset: it then answers within a second (its wakeup line is also the TFT power line, which
+  settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
+  screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
+
 - **Screen menu (knob / buttons) only offers what applies now** (idea and approach from fernandofatech's CE fork):
   what belongs to the active mode comes first: "YSF reflectors" only while the network is a YSF reflector (YSF,
   DMR > YSF, NXDN > YSF, P25 > YSF), then Mode, "Disconnect talkgroups" only in DMR. Battery only on boards with a

@@ -29,6 +29,9 @@ uint8_t modemTxLevelByte() { return (uint8_t)constrain(mmdvmTxLevel, 0, 255); }
 bool mmdvmReady = false;
 bool mmdvmWakeupActive = false;
 bool modemPresent = false;          // see system_modem.h
+// Modem inits again from the modem task (no answer, or no version); the first three are 10 s apart
+static uint8_t modemInitRetries = 0;
+bool modemSearching() { return !modemPresent && (!mmdvmReady || modemInitRetries < 3); }
 TaskHandle_t modemTaskHandle = NULL;
 
 // Set to true by the /api/test-cwid handler to trigger an immediate CW ID.
@@ -293,6 +296,8 @@ void setupMMDVM()
   }
   publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"initializing\"}");
 
+  unsigned long modemResetMs = millis();   // the modem starts its firmware from here
+
   // CRITICAL: Initialize main MMDVM serial FIRST (per working hotspot code)
   MMDVM_SERIAL.begin(MMDVM_SERIAL_BAUD, SERIAL_8N1, mmdvmRxPin, mmdvmTxPin);
   vTaskDelay(100 / portTICK_PERIOD_MS);
@@ -392,6 +397,46 @@ void setupMMDVM()
   while (MMDVM_SERIAL.available())
   {
     MMDVM_SERIAL.read();
+  }
+
+  // Wait until the modem answers at all. Some modems (the commercial 1.9" TFT board) stay silent for
+  // several seconds after their reset: everything sent before that, the configuration included, was
+  // lost, the screen said NO MODEM and the first call stalled until the modem was set up again.
+  // GET_VERSION every 250 ms until any byte comes back, at most MODEM_ANSWER_WAIT_MS after the reset.
+  if (!versionFromWakeup)
+  {
+    // Still silent 4 s after the reset: reset it once more. Seen on the commercial 1.9" TFT board after a
+    // power-on: the first reset comes before its wakeup line (which there is also the TFT power line, GPIO 15)
+    // has settled, and the modem stays silent for ~20 s; a second reset, once that line is steady, gets
+    // an answer within about 2 s (the same as the retry from the modem task).
+    const unsigned long MODEM_ANSWER_WAIT_MS = 12000, MODEM_SECOND_RESET_MS = 4000;
+    unsigned long waitStart = modemResetMs;
+    bool heard = false, secondReset = false;
+    while (!heard && millis() - waitStart < MODEM_ANSWER_WAIT_MS)
+    {
+      if (!secondReset && mmdvmResetPin >= 0 && millis() - modemResetMs >= MODEM_SECOND_RESET_MS)
+      {
+        secondReset = true;
+        digitalWrite(mmdvmResetPin, LOW);
+        vTaskDelay(100 / portTICK_PERIOD_MS);
+        digitalWrite(mmdvmResetPin, HIGH);
+        modemResetMs = millis();
+        addLogMessage("[MODEM Task] No answer 4 s after the reset - resetting the modem once more");
+      }
+      while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
+      MMDVM_SERIAL.write(wakeCmd, 3);
+      MMDVM_SERIAL.flush();
+      unsigned long until = millis() + 250;
+      while (millis() < until)
+      {
+        if (MMDVM_SERIAL.available()) { heard = true; break; }
+        vTaskDelay(10 / portTICK_PERIOD_MS);
+      }
+    }
+    vTaskDelay(100 / portTICK_PERIOD_MS);          // let the rest of that reply arrive, then clear it below
+    addLogMessage(heard ? "[MODEM Task] Modem answered " + String((millis() - modemResetMs) / 1000.0, 1) + " s after its " +
+                              (secondReset ? "second reset" : "reset")
+                        : "[MODEM Task] Modem silent for " + String((millis() - waitStart) / 1000) + " s after its reset");
   }
 
   // Now modem is awake - send GET_VERSION on main serial and wait for response
@@ -766,7 +811,6 @@ void modemTask(void *parameter)
   const unsigned long MODEM_RETRY_INTERVAL_MS = 45000;
   const unsigned long MODEM_QUICK_RETRY_MS = 10000;   // first three retries
   const uint8_t MODEM_VERSION_RETRY_MAX = 6;          // modem answers, version never comes: give up after this
-  uint8_t modemVersionRetries = 0;
 
   // MQTT is typically not connected yet when setupMMDVM() runs during boot.
   // Track whether we have successfully published the firmware version so we
@@ -876,8 +920,8 @@ void modemTask(void *parameter)
     // have taken either. Init again a few times, quickly at first, with the DMR reads held off.
     // By Fernando Francisco Azevedo (fernandofatech), esp32-mmdvm-hotspot-ce issue #63.
     const bool versionUnknown = modemFirmwareVersion.isEmpty() || modemFirmwareVersion == "Unknown";
-    const unsigned long retryEvery = (modemVersionRetries < 3) ? MODEM_QUICK_RETRY_MS : MODEM_RETRY_INTERVAL_MS;
-    if ((!modemPresent || (versionUnknown && modemVersionRetries < MODEM_VERSION_RETRY_MAX)) &&
+    const unsigned long retryEvery = (modemInitRetries < 3) ? MODEM_QUICK_RETRY_MS : MODEM_RETRY_INTERVAL_MS;
+    if ((!modemPresent || (versionUnknown && modemInitRetries < MODEM_VERSION_RETRY_MAX)) &&
         millis() - lastModemRetryMs >= retryEvery)
     {
       lastModemRetryMs = millis();
@@ -885,9 +929,9 @@ void modemTask(void *parameter)
       // port and re-sending config would glitch a live transmission.
       if (!dmrTxActive && !dmrRfRxActive && !pocsagTxInProgress)
       {
-        if (modemVersionRetries < 255) modemVersionRetries++;
+        if (modemInitRetries < 255) modemInitRetries++;
         addLogMessage(modemPresent ? "[MODEM Task] Modem answered but gave no version - init again (" +
-                                         String(modemVersionRetries) + "/" + String(MODEM_VERSION_RETRY_MAX) + ")"
+                                         String(modemInitRetries) + "/" + String(MODEM_VERSION_RETRY_MAX) + ")"
                                    : String("[MODEM Task] Still no modem - retrying init"));
         pocsagTxInProgress = true;   // gate the DMR serial reads while the handshake runs
         setupMMDVM();

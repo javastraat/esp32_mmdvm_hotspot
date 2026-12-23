@@ -33,6 +33,7 @@ extern String dnsFallbackIp;
 
 // MMDVM / Modem
 extern bool mmdvmReady;
+bool modemSearching();   // system_modem.cpp: no answer yet, the start-up still tries
 extern bool modemPresent;   // false = no answer from the modem at init
 extern String modemFirmwareVersion;
 extern uint32_t dmrRxFreq;
@@ -391,9 +392,10 @@ String getSystemStatusPageHTML()
   // MMDVM Hardware Status Card
   html += "<div class='card'>";
   html += "<h3>MMDVM Hardware Status</h3>";
-  bool noModem = mmdvmReady && !modemPresent;
-  String mmdvmClass = (mmdvmReady && !noModem) ? "connected" : "disconnected";
-  html += "<div class='status " + mmdvmClass + "'>Status: " + (noModem ? "No modem" : (mmdvmReady ? "Ready" : "Not Ready")) + "</div>";
+  bool searching = modemSearching();
+  bool noModem = mmdvmReady && !modemPresent && !searching;
+  String mmdvmClass = (mmdvmReady && modemPresent) ? "connected" : "disconnected";
+  html += "<div class='status " + mmdvmClass + "'>Status: " + (searching ? "Modem starting..." : noModem ? "No modem" : (mmdvmReady ? "Ready" : "Not Ready")) + "</div>";
   html += "<div class='metric'><span class='metric-label'>RX Frequency:</span><span class='metric-value'>" + String(dmrRxFreq / 1000000.0, 4) + " MHz</span></div>";
   html += "<div class='metric'><span class='metric-label'>TX Frequency:</span><span class='metric-value'>" + String(dmrTxFreq / 1000000.0, 4) + " MHz</span></div>";
   html += "<div class='metric'><span class='metric-label'>Color Code:</span><span class='metric-value'>" + String(dmrColorCode) + "</span></div>";

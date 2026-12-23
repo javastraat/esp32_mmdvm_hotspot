@@ -75,6 +75,9 @@ extern bool mmdvmReady;
 // false = the modem gave no answer at all during init (not connected / no power / wrong pins):
 // the hotspot keeps running without RF; web, TFT and OLED show "NO MODEM"
 extern bool modemPresent;
+// true while the modem has not answered yet but the start-up is still trying: the init is running or the
+// quick retries (10 s apart) are not over. Displays show "STARTING" / "Modem starting..." then, NO MODEM only after.
+bool modemSearching();
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 
