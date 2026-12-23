@@ -19,6 +19,12 @@ for what's actually running, and the Firmware page for an update check.
   settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
   screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
 
+- **Modem ready about 3 s sooner at boot**: the modem serial and the wakeup serial (GPIO 15 on the commercial 1.9"
+  TFT board) now start before the modem's reset instead of after it. GPIO 15 floated during the reset, which is
+  why the modem stayed silent until a second reset; with both lines steady first, it answers 2.1 s after the first
+  reset, after a power-on and after a restart, and is set up 5 s after boot (was 8 s). The second reset stays as a
+  fallback.
+
 - **Screen menu (knob / buttons) only offers what applies now** (idea and approach from fernandofatech's CE fork):
   what belongs to the active mode comes first: "YSF reflectors" only while the network is a YSF reflector (YSF,
   DMR > YSF, NXDN > YSF, P25 > YSF), then Mode, "Disconnect talkgroups" only in DMR. Battery only on boards with a
