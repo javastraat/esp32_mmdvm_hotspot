@@ -265,11 +265,13 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
 static void espnowMeshTask(void* param) {
   uint8_t tmpMac[6];
   int waitMs = 0;
-  while (esp_wifi_get_mac(WIFI_IF_STA, tmpMac) != ESP_OK && waitMs < 10000) {
+  // 20 s: the Wi-Fi task waits up to 10 s for the modem init before it starts the radio, so a
+  // 10 s wait here could run out just as the driver comes up.
+  while (esp_wifi_get_mac(WIFI_IF_STA, tmpMac) != ESP_OK && waitMs < 20000) {
     vTaskDelay(100 / portTICK_PERIOD_MS);
     waitMs += 100;
   }
-  if (waitMs >= 10000) {
+  if (waitMs >= 20000) {
     addLogMessage("[MESH] WiFi driver not ready — aborting");
     vTaskDelete(nullptr);
     return;

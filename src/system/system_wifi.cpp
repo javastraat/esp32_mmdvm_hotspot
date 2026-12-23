@@ -507,6 +507,18 @@ void wifiTask(void *parameter)
   extern uint8_t wifiMaxRetries;
   int retryCount = 0;
 
+  // Let the modem start first. Starting the Wi-Fi radio and associating draws current peaks of
+  // several hundred mA; on a battery or a weak USB supply that lands on the modem reset and handshake
+  // and the version read failed. The modem task sets mmdvmReady when its init is done (about 5 s,
+  // 10 s at most here). Boards without a modem get there too: mmdvmReady is set even with no answer.
+  // By Fernando Francisco Azevedo (fernandofatech), esp32-mmdvm-hotspot-ce issue #63.
+  {
+    extern bool mmdvmReady;
+    unsigned long t0 = millis();
+    while (!mmdvmReady && millis() - t0 < 10000) vTaskDelay(pdMS_TO_TICKS(100));
+    addLogMessage("[WiFi Task] Starting after the modem init (" + String((millis() - t0) / 1000.0, 1) + " s)");
+  }
+
   WiFi.mode(WIFI_STA);
 
   // Initial connection - try all slots

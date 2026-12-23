@@ -11,6 +11,10 @@ for what's actually running, and the Firmware page for an update check.
   missed answer left the version Unknown. Now all five run. A modem that answered but gave no version is initialised
   again: three times 10 s apart, then every 45 s, six times at most, with the DMR reads held off meanwhile. With no
   modem at all, the first three retries now come after 10 s instead of 45 s.
+  Wi-Fi now starts after the modem init (about 5 s, 10 s at most): the current peaks of the Wi-Fi radio
+  associating landed on the modem reset and handshake, which on a battery or a weak USB supply made the version read
+  fail. The web interface comes up a few seconds later at boot. The UniversalMesh task now waits up to 20 s (was
+  10 s) for the Wi-Fi driver, so it cannot give up just as the radio starts.
 - **POCSAG: Chinese pager encoding** (from fernandofatech's CE fork, PR #61, asked for by BD4TWO): a new switch on
   the POCSAG page, off by default. For pagers that follow YD/T 1053: text pages go out as GB2312 with SI/SO shift
   codes (ASCII runs get 0x0F, Chinese runs 0x0E and each character as GB2312 with the high bits removed; characters
