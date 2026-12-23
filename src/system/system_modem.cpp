@@ -400,7 +400,10 @@ void setupMMDVM()
     uint8_t mainRxBuffer[256];
     int mainRxPtr = 0;
 
-    for (int vAttempt = 0; vAttempt < 5 && modemFirmwareVersion.isEmpty(); vAttempt++)
+    // setupMMDVM() starts with "Unknown", so isEmpty() alone was never true and these five tries
+    // never ran: detection hung on the single post-init try below.
+    // Fix by Fernando Francisco Azevedo (fernandofatech), esp32-mmdvm-hotspot-ce issue #63.
+    for (int vAttempt = 0; vAttempt < 5 && (modemFirmwareVersion.isEmpty() || modemFirmwareVersion == "Unknown"); vAttempt++)
     {
       // Clear buffer
       while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
@@ -761,6 +764,9 @@ void modemTask(void *parameter)
   // without going through here.
   unsigned long lastModemRetryMs = millis();
   const unsigned long MODEM_RETRY_INTERVAL_MS = 45000;
+  const unsigned long MODEM_QUICK_RETRY_MS = 10000;   // first three retries
+  const uint8_t MODEM_VERSION_RETRY_MAX = 6;          // modem answers, version never comes: give up after this
+  uint8_t modemVersionRetries = 0;
 
   // MQTT is typically not connected yet when setupMMDVM() runs during boot.
   // Track whether we have successfully published the firmware version so we
@@ -865,16 +871,27 @@ void modemTask(void *parameter)
       }
     }
 
-    if (!modemPresent && millis() - lastModemRetryMs >= MODEM_RETRY_INTERVAL_MS)
+    // Modem that answered something but never gave its version (e.g. a battery-powered board where
+    // the Wi-Fi association current peak lands on the modem start-up): its configuration may not
+    // have taken either. Init again a few times, quickly at first, with the DMR reads held off.
+    // By Fernando Francisco Azevedo (fernandofatech), esp32-mmdvm-hotspot-ce issue #63.
+    const bool versionUnknown = modemFirmwareVersion.isEmpty() || modemFirmwareVersion == "Unknown";
+    const unsigned long retryEvery = (modemVersionRetries < 3) ? MODEM_QUICK_RETRY_MS : MODEM_RETRY_INTERVAL_MS;
+    if ((!modemPresent || (versionUnknown && modemVersionRetries < MODEM_VERSION_RETRY_MAX)) &&
+        millis() - lastModemRetryMs >= retryEvery)
     {
       lastModemRetryMs = millis();
       // Never while DMR is mid-call or POCSAG owns the UART - resetting the serial
-      // port and re-sending config would glitch a live transmission. If one of these
-      // is set, modemPresent is almost certainly already true anyway (see dmrTask).
+      // port and re-sending config would glitch a live transmission.
       if (!dmrTxActive && !dmrRfRxActive && !pocsagTxInProgress)
       {
-        addLogMessage("[MODEM Task] Still no modem - retrying init");
+        if (modemVersionRetries < 255) modemVersionRetries++;
+        addLogMessage(modemPresent ? "[MODEM Task] Modem answered but gave no version - init again (" +
+                                         String(modemVersionRetries) + "/" + String(MODEM_VERSION_RETRY_MAX) + ")"
+                                   : String("[MODEM Task] Still no modem - retrying init"));
+        pocsagTxInProgress = true;   // gate the DMR serial reads while the handshake runs
         setupMMDVM();
+        pocsagTxInProgress = false;
       }
     }
 
