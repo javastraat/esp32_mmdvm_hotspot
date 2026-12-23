@@ -1096,6 +1096,33 @@ You change DMR frequency; update the field and click Save to apply.
 
 ---
 
+#### DMR Page: BrandMeister Manager / TGIF Manager Card
+**Header:** `<h3>BrandMeister Manager</h3>` (or **TGIF Manager**). Only shown when the DMR network is BrandMeister or TGIF.
+**Purpose:** See and change the **static talkgroups** of your hotspot on the network, like the BM Manager of Pi-Star / WPSD, without the network's SelfCare page. A static talkgroup stays linked until you remove it, also after a reboot or a quiet night (a talkgroup linked by a key-up is dynamic and drops after a while).
+**Fields:**
+- **ID:** the ID the hotspot logs in with (your DMR ID, or DMR ID + ESSID).
+- **Static talkgroups:** the list on the network, each with its time slot (and its name on BrandMeister); ✕ removes one.
+- **Add static:** a talkgroup number and a time slot. BrandMeister: on a **simplex** hotspot (RX = TX frequency) use **TS0**, offered first: BrandMeister treats it as a DMO device and only TS0 statics are shown in SelfCare and reach it (a TS1 / TS2 static there gets a note in the list). On a duplex hotspot TS2 or TS1. TGIF: the slots your device supports.
+- **Dynamic talkgroups** (BrandMeister only): what is linked dynamically now, and **Drop dynamic talkgroups**.
+- **Refresh:** reads the lists again.
+- **API key:** the key of your account (BrandMeister) or the token of this device (TGIF).
+**Step-by-Step Usage:**
+1. **BrandMeister:** in SelfCare go to Profile settings > API keys > Add. BrandMeister shows the long key only once: copy all of it. **TGIF:** in TGIF Self Care, Static Talkgroups & API Tokens, create a token for exactly the ID shown on the card (with the ESSID).
+2. Open **API key** on the card, paste it and click **Save key**. The list is read at once.
+3. Type a talkgroup, choose the slot, click **Add static**. The list shows the new state.
+**Troubleshooting:**
+- "API key rejected (401)": the key is wrong, expired or removed: create a new one.
+- "This key may not change this hotspot (403)": the key belongs to another account, or the ID / ESSID differs from what the network knows.
+- "The network does not know this hotspot ID": the hotspot has not logged in to that network yet.
+- "The clock is not set yet": wait a minute after a start (the certificate check needs the time).
+**Good to know:**
+- The key is stored on the hotspot only: it is never sent back to the browser, and the configuration export, the snapshots and the NVS viewer leave it out. **Remove key** deletes it; **Reset All Settings** does too.
+- Reading the BrandMeister list needs no key; adding, removing and dropping do. TGIF needs the token for everything.
+- The calls go over HTTPS with the certificate checked (Let's Encrypt).
+- From Fernando's (PU2TQF) Community Edition, all credit to him.
+
+---
+
 #### DMR Page: XLX Reflector Card
 **Header:** `<h3>XLX Reflector</h3>`
 **Purpose:** Use an XLX reflector as the DMR network, by number and module, instead of typing a custom server.

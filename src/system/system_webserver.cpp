@@ -123,6 +123,8 @@
 #include "src/web/handlers/web_handlers_espnow_settings.h"
 #include "src/web/pages/service_espnow.h"
 #include "src/web/handlers/web_handlers_bootlogos.h"
+#include "src/web/handlers/web_handlers_bmapi.h"   // BrandMeister / TGIF Manager (from fernandofatech's CE fork)
+#include "src/system/system_bmapi.h"
 
 extern "C"
 {
@@ -684,6 +686,7 @@ void webServerTask(void *parameter) {
   registerNvsRoutes();
   registerSnapshotRoutes();
   registerBootlogosRoutes();
+  registerBmApiRoutes();           // BrandMeister / TGIF Manager, static talkgroups (DMR page; from fernandofatech's CE fork)
   registerModeRoutes();            // multi-mode core + YSF (src/mmdvm/MODES.md)
   registerM17Routes();             // M17 (from fernandofatech's CE fork)
   registerListsRoutes();           // Server Lists page (downloaded lists, refresh)
@@ -736,6 +739,8 @@ void webServerTask(void *parameter) {
     processDmrHostDirectory();
     // BrandMeister talkgroup names (call list, DMR page), same reason
     processTgDirectory();
+    // BrandMeister / TGIF Manager requests from the screen (HTTPS needs this task's stack), same reason
+    processBmApi();
     // XLX reflector list (DMR network XLX), same reason
     processXlxDirectory();
     // Web player's voice decoder into LittleFS, asked for by the player, same reason

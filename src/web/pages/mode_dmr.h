@@ -26,6 +26,7 @@
 #include "src/web/include/bm_servers.h"
 #include "src/system/system_dmrhostdir.h"   // downloaded master list (built-in list as fallback)
 #include "src/system/system_tgdir.h"        // BrandMeister talkgroup names
+#include "src/web/pages/mode_dmr_bm.h"     // BrandMeister / TGIF Manager card (static talkgroups)
 
 extern String dmrServer;
 extern String dmrPassword;
@@ -154,6 +155,10 @@ String getModeDmrPageHTML()
   html += "<p style='font-size:0.85em;opacity:0.8;'>Only calls from your own DMR ID (" + String(userDmrId) +
           ") go from the radio to the network; other radios near the hotspot are not sent on (as SelfOnly in MMDVMHost).</p>";
   html += "</div>";
+
+  // Card: BrandMeister / TGIF Manager, static talkgroups (only with a BrandMeister or TGIF master), from
+  // fernandofatech's Community Edition fork
+  html += getBmManagerCardHTML();
 
   // Card: BrandMeister talkgroup list (system_tgdir.cpp, from fernandofatech's Community Edition fork)
   html += "<div class='card'>";

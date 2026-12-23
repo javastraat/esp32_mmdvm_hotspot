@@ -42,7 +42,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **NXDN > DMR** (cross mode) | ✅ New | An NXDN radio on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM > DMR and NXDN code. Not yet tested on the air. |
 | **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
 
-One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS, the BrandMeister talkgroup list, the Chinese pager encoding, the modem start-up fixes for battery boards, the design of the knob menu (reflector and talkgroup pickers, Link TG) and its Calibrate screen come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
+One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS, the BrandMeister talkgroup list, the BrandMeister / TGIF Manager (static talkgroups), the Chinese pager encoding, the modem start-up fixes for battery boards, the design of the knob menu (reflector and talkgroup pickers, Link TG) and its Calibrate screen come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
 ### Cross modes
 
@@ -251,7 +251,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | Live View | `/live` | World map with the caller, distance and recent callers, full-screen |
 | Web player | `/player` | Plays the current DMR, M17, P25, D-Star, YSF (DN and VW) or NXDN call in the browser (🔊 button in the top bar) |
 | Setup Wizard | `/setup` | Step-by-step first setup: station, your radio and where to talk (= the active mode), BrandMeister (DMR talkgroups only), frequency and colour code / RAN / NAC, board, location |
-| DMR | `/mode-dmr` | Network (BrandMeister and others) and hotspot password, talkgroups, BrandMeister talkgroup list, XLX reflector, test transmission, mode bar |
+| DMR | `/mode-dmr` | Network (BrandMeister and others) and hotspot password, talkgroups, BrandMeister / TGIF Manager (static talkgroups, API key), BrandMeister talkgroup list, XLX reflector, test transmission, mode bar |
 | D-Star | `/mode-dstar` | Reflector (DCS / XRF / XLX) and module, reflector list, own host, mode bar |
 | YSF / C4FM | `/mode-ysf` | YSF reflectors and FCS rooms, public lists with search and favourites, mode bar |
 | M17 | `/mode-m17` | M17 reflector and module, public list with search and favourites, mode bar |

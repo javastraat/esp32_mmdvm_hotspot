@@ -19,6 +19,15 @@ for what's actually running, and the Firmware page for an update check.
   settles only after the first reset). While the modem has not answered yet and the start-up still tries, the
   screens and the web status page say "STARTING" / "Modem starting..." instead of NO MODEM.
 
+- **DMR page: BrandMeister Manager / TGIF Manager, static talkgroups** (from fernandofatech's CE fork, all credit to
+  him): like the BM Manager of Pi-Star / WPSD. With the API key of your BrandMeister account or the token of your
+  TGIF device, see the static talkgroups of the hotspot, add and remove them per time slot, and on BrandMeister see
+  and drop the dynamic ones. Only shown when the DMR network is BrandMeister or TGIF. HTTPS with the certificate
+  checked. The key is stored as binary data: never sent back to the browser, and left out of the configuration
+  export, the snapshots and the NVS viewer. On a simplex hotspot (RX = TX) TS0 is offered first: BrandMeister keeps
+  the statics of a DMO device on slot 0 (a TS2 static is stored but not used, and SelfCare does not show it).
+  Knob menu part to follow.
+
 - **TFT call screen: the map zooms in on callers near you**, like the web Live View (its zoom rules; country box and
   same-country zoom after fernandofatech's CE fork): within ~40° (about 4,400 km) the map shows home, the caller and
   the caller's whole country, drawn from the country outlines the firmware already carries for the Live View
