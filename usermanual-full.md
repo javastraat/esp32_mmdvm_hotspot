@@ -137,7 +137,7 @@ If you need to change your callsign or DMR ID later, revisit this card via the s
 
 **Fields:**
 - **On Air Badge**: Visual indicator of transmission state.
-- **On Air Info**: Details about the current or last transmission.
+- **On Air Info**: Details about the current or last transmission: callsign, flag, name and location ("city, state, country"; the state is left out when it is the same as the city or the country, and filler words such as Region or District are dropped).
 - **Timer**: Shows how long the transmission has been active.
 
 **Example Scenario:**
@@ -153,9 +153,12 @@ Use this card to monitor live activity and troubleshoot transmission issues.
 - Includes detailed columns:
 	- **Time**: Timestamp of each call.
 	- **Duration**: Length of transmission.
-	- **Callsign**: Station identifier.
+	- **Dur. / BER / Loss**: Length of the transmission, bit error rate and (network calls) lost voice packets.
+	- **Callsign**: Station identifier, with its country flag.
 	- **Name**: Operator’s name (from DMR database).
-	- **City/Country**: Location info (from DMR database).
+	- **City**: City and state/province, e.g. "Fairfield, California" (from DMR database; the state is left out when it is the same as the city or the country).
+	- **Country**: Country (from DMR database).
+	- **TG**: Talkgroup (with its BrandMeister name) or reflector, and RF (your own radio) or NET (from the network).
 - Includes a **duration filter** dropdown to focus on longer transmissions.
 
 **Fields:**
@@ -310,7 +313,7 @@ Use this card to troubleshoot service connectivity and automate system events.
 - **DMR:** both time slots, one call at a time (the first slot with voice, until it has been quiet for a second).
 - Calls from a reflector and from your own radio are both played.
 - **Encrypted calls stay silent**: P25 - the first quarter of a second of every call waits until the hotspot knows whether the call is encrypted, so not even a burst of noise comes through. DMR - a call whose header has the privacy bit set is left out (the player shows "no sound (encrypted call?)"). NXDN - the same for a call whose header (VCALL) gives a cipher type.
-- The card shows the caller, flag, name, city and mode/talkgroup (the same data as Live View), with **ON AIR** while a call is on.
+- The card shows the caller, flag, name, location (city, state, country) and mode/talkgroup (the same data as Live View), with **ON AIR** while a call is on.
 
 **How to use it:**
 1. Log in to the hotspot (the player uses your login).

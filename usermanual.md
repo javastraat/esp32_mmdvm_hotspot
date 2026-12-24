@@ -78,8 +78,8 @@ All pins are configurable via the web interface.
 ### Dashboard Cards: Detailed Explanations
 
 #### Home Page Cards
-- **On Air Status:** Shows current transmission state, active mode, and last heard station.
-- **Last 15 Calls:** List of recent DMR calls with callsign, name, city, country, and time.
+- **On Air Status:** Shows current transmission state, active mode, and last heard station (callsign, name, city, state, country).
+- **Last 15 Calls:** List of recent calls: time, duration, BER, loss, callsign, name, city and state, country, and talkgroup (last column).
 - **Modes:** the Active mode list (grouped by radio), the active mode with its state (CONNECTED etc.), and the other modes grouped by the radio they are for: DMR radio, Yaesu C4FM, NXDN radio, P25 radio, D-Star / M17. Click one to make it active (you confirm first). POCSAG is listed apart: it runs next to any voice mode.
 - **DAPNET Messages:** Recent paging messages received via DAPNET.
 - **POCSAG Queue:** Current queue of POCSAG messages waiting for transmission.

@@ -6,6 +6,13 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-24
 
+- **Web: the caller's state (province, region) on the home page, in the player and in Live View**: the location
+  now reads "city, state, country" on the On Air card, in the player and in Live View (current call and recent
+  callers), and "city, state" in the City column of **Last 15 Calls**. As on the TFT, filler words at the end of a
+  region name (Region, Province, District, ...) are left out, and the state is left out when it is the same as the
+  city or the country ("Al Salam, Kuwait", not "Al Salam, Kuwait, Kuwait"). **Last 15 Calls** columns are now
+  Time, Dur., BER, Loss, Callsign, Name, City, Country, TG: the talkgroup moved to the end.
+
 - **TFT: big text call screen** (menu **Call screen: map / big text**, saved as NVS key `tft_bigcall`, map by
   default): the live call and the last heard station without the map, in large type that reads from a distance.
   The callsign at size 5 (size 4 when it is longer than 7 characters, such as a DMR ID), the caller's flag three

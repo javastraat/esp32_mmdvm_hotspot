@@ -127,6 +127,12 @@ inline String getCountryFlagJS() {
   js += "var iso=countryISO[name];if(!iso)return '\xF0\x9F\x8C\x8D';";
   js += "var f=iso.split('').map(function(c){return String.fromCodePoint(c.charCodeAt(0)+0x1F1A5);}).join('');";
   js += "return flagFont?'<span class=\"flagf\">'+f+'</span>':f;}";
+  // "City, State, Country" for a caller: filler words dropped from the end of the state,
+  // the state left out when it is the same as the city or the country; noCountry leaves the country out
+  js += "function placeStr(o,noCountry){";
+  js += "var c=o.city||'',s=(o.state||'').replace(/ (Region|Province|Prefecture|Oblast|Governorate|District|Voivodeship|Krai|Department)$/,'');";
+  js += "var p=[c];var sl=s.toLowerCase();if(s&&sl!==c.toLowerCase()&&sl!==(o.country||'').toLowerCase())p.push(s);if(!noCountry)p.push(o.country||'');";
+  js += "return p.filter(Boolean).join(', ');}";
   return js;
 }
 

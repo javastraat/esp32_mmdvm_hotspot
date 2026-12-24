@@ -529,7 +529,7 @@ function info(){
     document.getElementById('pl-call').textContent=cur.callsign||'?';
     document.getElementById('pl-call').style.color=live?'#28a745':'var(--text-primary)';
     document.getElementById('pl-flag').innerHTML=countryFlag(cur.country||'');
-    document.getElementById('pl-sub').textContent=[cur.name,[cur.city,cur.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
+    document.getElementById('pl-sub').textContent=[cur.name,placeStr(cur)].filter(Boolean).join(' · ')||(live?'':'Last heard '+(cur.time||'').substring(0,5));
     var XN={ysf2dmr:'C4FM > DMR',dmr2ysf:'DMR > YSF',nxdn2dmr:'NXDN > DMR',dmr2nxdn:'DMR > NXDN',ysf2nxdn:'C4FM > NXDN',nxdn2ysf:'NXDN > YSF'};   // cross modes: AMBE+2 like DMR
     var XI={ysf2p25:'C4FM > P25',p252ysf:'P25 > YSF'};   // cross modes: IMBE like P25 and YSF VW
     var route=mode!=='dmr' ? (XN[mode]||XI[mode]||mode.toUpperCase())+' '+(cur.dest||'') : ((cur.group?'TG ':'PRIV ')+(cur.tg||''));

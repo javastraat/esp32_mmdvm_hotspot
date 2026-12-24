@@ -275,7 +275,7 @@ function renderLiveHistory(history,ownLat,ownLon){
     rows += '<div class="live-hist-row">';
     rows += '<span class="live-hist-time">'+(h.time||'').substring(0,5)+'</span>';
     rows += '<span class="live-hist-call">'+(flag?flag+' ':'')+(h.callsign||'')+'</span>';
-    rows += '<div class="live-hist-sub">'+[h.name,[h.city,h.country].filter(Boolean).join(', ')].filter(Boolean).join(' &middot; ')+'</div>';
+    rows += '<div class="live-hist-sub">'+[h.name,placeStr(h)].filter(Boolean).join(' &middot; ')+'</div>';
     // How long the station transmitted (" · ⏱ 1:44"), after the distance; nothing while the call is still on
     // air (duration 0). Idea from fernandofatech's Community Edition (CE commit ea842a6).
     var dur = h.duration>0 ? ' &middot; &#9201; '+fmtSec(h.duration) : '';
@@ -310,7 +310,7 @@ function pollLive(){
       routeEl.textContent=''; routeEl.style.opacity='1';
     } else {
       callEl.textContent=cur.callsign||'?'; callEl.style.color = live ? '#28a745' : 'var(--text-primary)';
-      var loc=[cur.city,cur.state,cur.country].filter(Boolean).join(', ');
+      var loc=placeStr(cur);
       var dt=distText(ownLat,ownLon,cur.lat,cur.lon,cur.country||'');
       subEl.innerHTML=[cur.name, loc ? loc+dt : dt.replace(/^ &middot; /,'')].filter(Boolean).join('<br>');
       flagEl.innerHTML=countryFlag(cur.country||'');

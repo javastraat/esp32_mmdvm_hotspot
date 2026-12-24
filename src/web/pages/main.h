@@ -175,10 +175,10 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);' title='Bit error rate (AMBE errors, as MMDVMHost)'>BER</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);' title='Network calls: voice packets that did not arrive'>Loss</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Callsign</th>";
-    html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>TG</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Name</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>City</th>";
     html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>Country</th>";
+    html += "<th style='text-align:left;padding:4px 6px;color:var(--text-secondary);'>TG</th>";
     html += "</tr></thead>";
     html += "<tbody id='call-history-body'><tr><td colspan='9' style='padding:8px 6px;color:var(--text-secondary);'>Loading...</td></tr></tbody>";
     html += "</table></div></div>";
@@ -581,10 +581,10 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    var tg = (h.mode && h.mode !== 'dmr') ? '<span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-right:4px;\">' + h.mode.toUpperCase() + '</span>' + (h.dest||'') : h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";
   // BrandMeister talkgroup name (system_tgdir.cpp), cut to keep the column narrow; full name on hover
   html += "    if (h.tgn) { var te = function(x){return String(x).replace(/[&<>\"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c];});}; tg += ' <span title=\"' + te(h.tgn) + '\" style=\"opacity:0.7;\">' + (h.tgn.length > 18 ? te(h.tgn.substring(0, 17)) + '&hellip;' : te(h.tgn)) + '</span>'; }";
-  html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + tg + dir + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.name||'') + '</td>';";
-  html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.city||'') + '</td>';";
+  html += "    rows += '<td style=\"padding:4px 6px;\">' + placeStr(h,true) + '</td>';";
   html += "    rows += '<td style=\"padding:4px 6px;\">' + (h.country||'') + '</td>';";
+  html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + tg + dir + '</td>';";
   html += "    rows += '</tr>';";
   html += "  }";
   html += "  tbody.innerHTML = rows;";
@@ -625,7 +625,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "      var timer=document.getElementById('onair-timer'); if(timer)timer.textContent='';";
   html += "    }";
   // Current call info — card glow + info line
-  html += "    var loc = [c.city, c.country].filter(Boolean).join(', ');";
+  html += "    var loc = placeStr(c);";
   html += "    var card = document.getElementById('onair-card');";
   html += "    if(card) {";
   html += "      var gc = (d.active && c.rf) ? '#28a745' : '#dc3545', gs = (d.active && c.rf) ? 'rgba(40,167,69,0.25)' : 'rgba(220,53,69,0.25)';";
