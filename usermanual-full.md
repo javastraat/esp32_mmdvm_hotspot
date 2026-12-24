@@ -274,6 +274,7 @@ The settings of each mode (reflector, talkgroup, NAC, RAN) are on its own page u
 - Lists all enabled system services:
 	- **MQTT**: For automation and event publishing.
 	- **WireGuard**: For secure VPN access.
+	- **UniversalMesh**: **CONNECTED** once the hotspot is registered in a Wijk, **NOT CONNECTED** while it still searches for a coordinator. Unread mesh messages change the badge to **N NEW** (orange), or **112 NEW** (red) when an unread 112 is among them; that row then moves to the top of the list. Opening the UniversalMesh page reads them.
 - Shows status indicators for each service (connected/disconnected, active/inactive).
 - Provides configuration links to service settings pages.
 

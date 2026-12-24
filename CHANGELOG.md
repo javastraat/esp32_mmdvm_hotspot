@@ -33,6 +33,9 @@ for what's actually running, and the Firmware page for an update check.
   - **Ch 1 on the screen: on / off** (Mesh Messages card or the UniversalMesh menu, applies at once, NVS key
     `mesh_ch1_ntf`, on by default): off = Ch 1 messages no longer show on the screen, they are still logged and in
     the inbox. A 112 always shows.
+- **Home page Services card: UniversalMesh row**: **CONNECTED** once the hotspot is registered in a Wijk, **NOT
+  CONNECTED** while it searches for a coordinator, **DISABLED** when UniversalMesh is off. Unread messages show as
+  **N NEW** (orange) or **112 NEW** (red, an unread 112 among them), and that row moves to the top of the card.
 - **UniversalMesh 112 to Telegram and MQTT**: a received 112 goes to Telegram (when Telegram is on) with the text,
   sender, Wijk, time and the hotspot that received it. Received and sent 112s are published on MQTT topic
   `mmdvm/mesh/112` as JSON (`dir` in / out, `from`, `wijk`, `text`, `time`, `by`). Each has its own switch, on by

@@ -51,6 +51,7 @@
 #include "src/mmdvm/mmdvm_ysf.h"       // ysfLinked()
 #include "src/mmdvm/mmdvm_dapnet.h"    // pocsagDapnetApply(): POCSAG / DAPNET on/off without a reboot
 #include "src/display/tft_display.h"     // battery calibration (TFT boards)
+#include "src/services/system_espnow.h"  // UniversalMesh row of the Services card
 
 // Forward declaration only — the page headers define functions in the header body,
 // so including them in multiple .cpp files causes duplicate symbol errors at link time.
@@ -75,6 +76,7 @@ extern volatile bool dmrLoggedIn;
 bool dmrAuthRefused();                    // mmdvm_dmr.cpp: master refused the hotspot password
 extern volatile bool dapnetLoggedIn;
 extern bool dmrServerEspNow;
+extern bool pocsagServerEspNow;
 
 // Service status variables
 extern bool ethEnabled;
@@ -296,7 +298,17 @@ void registerAdminRoutes()
 #endif
     json += "{\"id\":\"dapnet\",\"label\":\"DAPNET\",\"enabled\":" + String(dapnetEnabled ? "true" : "false") + ",\"connected\":" + String(dapnetLoggedIn ? "true" : "false") + "},";
     json += "{\"id\":\"telegram\",\"label\":\"Telegram\",\"enabled\":" + String(telegramEnabled ? "true" : "false") + "},";
-    json += "{\"id\":\"mdns\",\"label\":\"mDNS\",\"enabled\":" + String(mdnsEnabled ? "true" : "false") + "}";
+    json += "{\"id\":\"mdns\",\"label\":\"mDNS\",\"enabled\":" + String(mdnsEnabled ? "true" : "false") + "},";
+    // UniversalMesh: on as at boot (sender or a relay), connected = registered in a Wijk; unread / unread112
+    // turn the badge into "N NEW" (orange) or "112 NEW" (red), as the envelope on the TFT
+    {
+      bool meshOn = espnowSenderEnabled || dmrServerEspNow || pocsagServerEspNow;
+      MeshInfo mi;
+      bool meshReg = espnowMeshInfo(mi) && mi.registered;
+      json += "{\"id\":\"mesh\",\"label\":\"UniversalMesh\",\"enabled\":" + String(meshOn ? "true" : "false") +
+              ",\"connected\":" + String(meshReg ? "true" : "false") +
+              ",\"unread\":" + String(espnowInboxUnread()) + ",\"unread112\":" + String(espnowInboxUnread112() ? "true" : "false") + "}";
+    }
     json += "]";
     server.send(200, "application/json", json); });
 
