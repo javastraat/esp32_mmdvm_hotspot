@@ -589,7 +589,6 @@ static void espnowMeshTask(void* param) {
             (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
 
   unsigned long lastHeartbeat = 0;
-  unsigned long lastStackLog = 0;                   // TEMP: stack headroom check (8192 bytes)
 
   for (;;) {
     meshObj->update();
@@ -615,12 +614,6 @@ static void espnowMeshTask(void* param) {
       lastHeartbeat = now;
       meshObj->send(_coordinatorMac, MESH_TYPE_DATA, MESH_APP_ANNOUNCE,
                 (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
-    }
-
-    // TEMP: smallest free stack seen so far, once a minute (to settle the stack size)
-    if (now - lastStackLog >= 60000) {
-      lastStackLog = now;
-      addLogMessage("[MESH] Stack free (min): " + String(uxTaskGetStackHighWaterMark(nullptr)) + " of 8192 bytes");
     }
 
     vTaskDelay(10 / portTICK_PERIOD_MS);
