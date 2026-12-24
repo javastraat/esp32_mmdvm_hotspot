@@ -4,6 +4,58 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-24
+
+- **UniversalMesh: Channel 1 chat and 112 emergency messages, with an inbox**: the hotspot now receives the chat
+  (Ch 1) and 112 emergency messages of the mesh and keeps the last 20 in an inbox: time, sender, its Wijk (by name
+  when known), channel and text. Every message gets a log line. The library already drops repeated and flooding
+  112s, and a node never repeats a 112.
+  - **Web page** (UniversalMesh page, **Mesh Messages** card, below the settings): the inbox (newest first, 112 in
+    red, sent messages in blue, new ones marked, refreshes every 5 s), a **delete button (×) on every message** and
+    **Clear messages**. A send box: **Send Ch 1** (to your own Wijk or all Wijks) and **Send 112** (always to every
+    Wijk, after a confirmation). The same 112 cannot be sent twice within a minute (the library blocks it).
+  - **TFT screen**: a received 112 is a red full screen (blinking border, the message, sender, Wijk and time) over
+    everything but updates and reboots, until a push (2 minutes at most); the screen wakes at full brightness and
+    goes back to its own brightness afterwards. A Ch 1 message shows as a short notice (8 s) once no call is on.
+    An **envelope in the top bar** shows unread messages: orange, red when an unread 112 is among them.
+  - **OLED screen**: the same: a 112 shows inverted until the button is pressed (it also switches a display that
+    is off on), a Ch 1 message after the call.
+  - **Screen menu: UniversalMesh** (only while UniversalMesh is on): **Inbox** (newest first; push reads a message,
+    turn goes to older / newer; push on an open message: **Back / Delete / Delete all**, Delete all asks for a
+    second push), **Send Ch 1** and **Send 112** (ready-made texts with your callsign, or type one with the
+    on-screen keyboard; a confirm screen, for a 112 red and push twice within 5 s, that shows the result),
+    **Mesh info** (coordinator, Wijk, packet counters, and the known Wijks with route, signal, distance, clients
+    and age) and **Ch 1 on screen: on / off**. With unread messages the item says "UniversalMesh (N new)" and is
+    the **first row of the menu**.
+  - **Kept across a reboot**: the inbox is saved to `/mesh_inbox.bin` on flash a few seconds after a change, and
+    comes back at start-up with its read state (not announced or forwarded again). Messages from before the reboot
+    without a clock time say "before the last reboot".
+  - **Ch 1 on the screen: on / off** (Mesh Messages card or the UniversalMesh menu, applies at once, NVS key
+    `mesh_ch1_ntf`, on by default): off = Ch 1 messages no longer show on the screen, they are still logged and in
+    the inbox. A 112 always shows.
+- **UniversalMesh 112 to Telegram and MQTT**: a received 112 goes to Telegram (when Telegram is on) with the text,
+  sender, Wijk, time and the hotspot that received it. Received and sent 112s are published on MQTT topic
+  `mmdvm/mesh/112` as JSON (`dir` in / out, `from`, `wijk`, `text`, `time`, `by`). Each has its own switch, on by
+  default, applied at once: **Forward 112** on the Telegram page (NVS `tg_112_fwd`) and **Publish 112** on the MQTT
+  page (NVS `mqtt_112_fwd`).
+- **Fixed: reboots with UniversalMesh on** ("Stack canary watchpoint triggered (espnow_mesh)"): the UniversalMesh
+  task got more work (the inbox on flash, the forwarding, the screen notices) and ran out of its 4 KB stack, at
+  random moments. It now has 8 KB; measured, it uses about 4.1 KB at most, also after a 112 and a Ch 1 message.
+- **Boot Screen Maker** (System Extras; TFT version from fernandofatech's CE fork, all credit to him, OLED version
+  added): make your own boot logo in the browser, from your callsign (prefilled, with an optional second line) or a
+  picture (fitted or cropped). TFT boards: a 320x170 colour logo with your own text and background colours (the
+  bottom strip with the credits and version stays), shown for 3 s right away. OLED boards: a 128x64 black-and-white
+  logo (threshold or dithered, optional invert), shown at the next boot. The hotspot checks the file while it
+  arrives and only replaces the logo with a complete, valid one. **Default** goes back to the normal boot screen.
+  Each logo is also kept in the logo folder under a **name** (follows the callsign or the picture's file name until
+  you type one; the same name replaces it), so it stays in the screen menu's **Boot logo** list and the file browser
+  after you choose another one. When the flash is nearly full that copy is skipped and the page says why. A colour
+  logo set from the LittleFS file browser now also shows at once.
+- **Fixed: the TFT boot logo "espmmdvm" did not show** (it was 560 bytes over the 120,000-byte limit, so the
+  default boot screen came up): reconverted with one colour bit less per channel, no visible difference.
+  `make_tft_logo.py` now does this by itself when a logo would be too large, and stops with an error when it still
+  does not fit.
+
 ## 2026-12-23
 
 - **Battery saver on TFT boards with a battery** (from fernandofatech's CE fork): on battery (USB unplugged), the

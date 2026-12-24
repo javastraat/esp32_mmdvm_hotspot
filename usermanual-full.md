@@ -915,6 +915,25 @@ You want to archive log files; download them from SD card and delete old entries
 **Example Scenario:**
 You want to display your club logo on startup; download and install the custom bootlogo pack.
 
+#### Boot Screen Maker Card
+**Where:** System Extras page (`/system-extra`).
+**Purpose:** Make your own boot logo in the browser, from your callsign or a picture. The TFT version comes from Fernando's (PU2TQF) Community Edition, all credit to him; the OLED version was added here.
+**Fields:**
+- **Text:** your callsign (filled in already) and an optional second line. Or choose a **picture**: fitted in, or cropped to fill the screen.
+- **TFT boards:** text and background colour. The logo is 320x170 in colour; the bottom strip with the credits and the version stays.
+- **OLED boards:** threshold or dithered, and invert. The logo is 128x64 in black and white.
+- **Name:** the name the logo is kept under. It follows the callsign / first line, or the picture's file name, until you type one.
+- **Save:** the browser makes the logo file and sends it to the hotspot. **Default** goes back to the normal boot screen.
+**Step-by-Step Usage:**
+1. Open System Extras and go to Boot Screen Maker.
+2. Check the callsign, add a second line or choose a picture, and set the colours.
+3. Check the preview and the name, then click Save.
+4. TFT: the logo shows for 3 seconds right away, and at every start. OLED: you see it at the next boot.
+**Good to know:**
+- The hotspot checks the file while it comes in, and only replaces the logo with a complete, valid file. A failed upload leaves the old logo in place.
+- Each logo is also kept in the logo folder under its name (`/bootlogos_tft` on TFT boards, `/bootlogos` on OLED boards). It stays in the screen menu's **Boot logo** list (section 13) and in the file browser after you choose another logo. Saving again under the same name replaces it.
+- When the flash is nearly full, that copy is skipped (the logo itself is still saved) and the page says why.
+
 ---
 
 ## 10. Serial Monitor Page (Detailed)
@@ -1376,6 +1395,31 @@ You change network settings; reboot device to apply changes.
 **Example Scenario:**
 You set up home automation; connect device to MQTT broker and monitor events.
 
+#### MQTT and Telegram: UniversalMesh 112
+- **MQTT page, UniversalMesh 112 card:** **Publish 112** (on by default). Received and sent 112 emergency messages are published on topic `mmdvm/mesh/112` as JSON: `dir` (`in` / `out`), `from`, `wijk`, `text`, `time`, `by` (the hotspot).
+- **Telegram page, UniversalMesh 112 > Telegram card:** **Forward 112** (on by default). A received 112 is sent to your Telegram chat with the text, the sender, its Wijk, the time and the hotspot that received it. Needs Telegram to be on.
+- Both switches apply at once, no reboot.
+
+#### UniversalMesh Page: Mesh Messages Card
+**Header:** `<h3>Mesh Messages</h3>` (below the three settings cards of the UniversalMesh page)
+**Purpose:** The Channel 1 chat and 112 emergency messages of the mesh: read them, send them, delete them.
+**Fields:**
+- **Inbox:** the last 20 messages, newest first, with channel, sender and its Wijk (by name when known), time and text. 112 is red, messages sent by this hotspot are blue, unread ones say **new**. Refreshes every 5 seconds. The header shows how many are new.
+- **× on a message:** deletes that message.
+- **Clear messages:** deletes all of them (after a confirmation).
+- **Send box:** type a text, choose **own Wijk** or **all Wijks**, and click **Send Ch 1**. **Send 112** always goes to every Wijk, after a confirmation.
+- **Ch 1 messages on the screen:** show Channel 1 messages on the hotspot's screen or not (on by default). A 112 always shows.
+**Step-by-Step Usage:**
+1. Open the UniversalMesh page; the inbox loads by itself. What you see counts as read.
+2. To chat, type a message, pick own Wijk or all Wijks, and click Send Ch 1. The result shows under the box, and the message is added to the inbox as sent.
+3. For an emergency, type the message and click Send 112, then confirm. Every hotspot and display in the mesh gets a red alarm.
+4. Click × to delete a message you no longer need, or Clear messages to empty the inbox.
+**Good to know:**
+- The inbox is kept across a reboot. Messages from before the reboot that came in without a clock time say "before the last reboot".
+- The same 112 cannot be sent twice within a minute: the mesh blocks it, and the page says so.
+- When you delete a message on the device and then click × on the page before it reloads, the page says "that message is no longer in the inbox" and nothing else is deleted.
+- Received 112s can also go to Telegram and MQTT (above).
+
 #### WireGuard Status Card
 **Header:** `<h3>WireGuard Status</h3>`
 **Purpose:** Show tunnel state, endpoint, allowed IPs, and DNS.
@@ -1476,7 +1520,7 @@ Turning the knob cycles through these pages:
 
 After 15 seconds without input the screen goes back to the main page by itself. Incoming calls and pages, updates and other system messages always take over the screen.
 
-Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
+Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, red when an unread 112 is among them. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
 
 ### Menu
 Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the right shows where you are. The list only offers what applies now: what belongs to the active mode comes first, items for other modes are hidden. Most labels show the current value (the linked reflector, the brightness, the battery charge). The design of this menu comes from Fernando's (PU2TQF) Community Edition.
@@ -1499,6 +1543,7 @@ Then, always:
 
 | Item | What it does |
 |---|---|
+| **UniversalMesh** | Only while UniversalMesh is on. The chat / 112 inbox, send a Ch 1 or 112 message, mesh info (below). With unread messages it says **UniversalMesh (N new)** and is the **first row of the menu**, above Link TG. |
 | **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
 | **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
@@ -1567,7 +1612,23 @@ The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credi
 4. **Push**, then **push again** within 5 seconds: that logo (or Default) is set. You see it at the next start.
 5. **Hold** goes back.
 
-The logo pack is the same one as on the web page (**System Extras > Bootlogos**); it is kept in `/bootlogos_tft` on flash. A logo set from the file browser that is not in the pack shows no "(in use)".
+The logo pack is the same one as on the web page (**System Extras > Bootlogos**); it is kept in `/bootlogos_tft` on flash. Logos you made with the **Boot Screen Maker** (section 9) are in the same list, under the name you gave them. A logo set from the file browser that is not in the pack shows no "(in use)".
+
+### UniversalMesh messages
+Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
+
+- **Inbox:** the last 20 Channel 1 and 112 messages, newest first (112 red, Ch 1 green, sent ones blue; an orange dot for the ones that were new). Opening it marks them as read. Push to read a message; turn to go to an older or newer one.
+- **Push on an open message:** a small menu with **Back** (the cursor starts here), **Delete** (removes this message) and **Delete all** (the row turns red: push again within 5 seconds to delete them all; turning cancels). Hold goes straight back to the inbox.
+- **Send Ch 1:** **To:** own Wijk or all Wijks, then a ready-made text with your callsign (CQ, QRV, Test, 73) or **Type a message...** with the on-screen keyboard. A confirm screen shows the text: push sends it and shows the result.
+- **Send 112:** the same, with emergency texts. It always goes to every Wijk. The confirm screen is red: push twice within 5 seconds to send.
+- **Mesh info:** the coordinator, your Wijk and the name you are registered under, packet counters, and the Wijks heard, with route, signal, distance, clients and age. Turn to scroll.
+- **Ch 1 on screen: on / off:** show Channel 1 messages on the screen or not (also on the web page). A 112 always shows.
+
+When a message comes in:
+- **112:** a red full screen with a blinking border, the message, the sender, its Wijk and the time. It stays over everything (except updates and a reboot) until you push, for 2 minutes at most. The screen wakes at full brightness and goes back to its own brightness afterwards.
+- **Ch 1:** a short notice (8 seconds) once no call is on.
+
+The inbox is kept across a reboot. On OLED boards a 112 shows inverted until the button is pressed, and a Ch 1 message after the call.
 
 ### Snapshots: another setup from the knob
 For a hotspot that moves between places (home, car, holiday address), save a snapshot of each setup on the web page and switch between them with the knob:

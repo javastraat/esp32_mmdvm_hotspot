@@ -42,7 +42,7 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **NXDN > DMR** (cross mode) | ✅ New | An NXDN radio on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM > DMR and NXDN code. Not yet tested on the air. |
 | **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
 
-One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS, the BrandMeister talkgroup list, the BrandMeister / TGIF Manager (static talkgroups), the Chinese pager encoding, the modem start-up fixes for battery boards, the design of the knob menu (reflector and talkgroup pickers, Link TG) and its Calibrate screen come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
+One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS, the BrandMeister talkgroup list, the BrandMeister / TGIF Manager (static talkgroups), the Chinese pager encoding, the modem start-up fixes for battery boards, the design of the knob menu (reflector and talkgroup pickers, Link TG), its Calibrate screen and the Boot Screen Maker (TFT) come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
 ### Cross modes
 
@@ -99,7 +99,7 @@ UniversalMesh: their pages say so in mesh mode.
 
 - WiFi with 6 stored networks and a setup access point, Ethernet (W5500, ETH-Elite board), mDNS
 - WireGuard VPN, MQTT, Telegram notifications (and POCSAG pages forwarded to Telegram)
-- **UniversalMesh** ([johestephan/UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO, v2): share DMR and POCSAG with other hotspots in your neighbourhood (Wijk) over ESP-NOW, without internet on the receiving side. One hotspot forwards its BrandMeister traffic into the mesh, the others choose UniversalMesh as their DMR / DAPNET source and send RF calls back the same way. The hotspot is a mesh node: it finds the Wijk's coordinator or LoRa WTW gateway by itself and registers there under its callsign, with its location. Its web page shows the coordinator, the Wijk, where the DMR comes from and the packet counters. Calls and pages also reach small satellite displays (for example a T-Watch)
+- **UniversalMesh** ([johestephan/UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO, v2): share DMR and POCSAG with other hotspots in your neighbourhood (Wijk) over ESP-NOW, without internet on the receiving side. One hotspot forwards its BrandMeister traffic into the mesh, the others choose UniversalMesh as their DMR / DAPNET source and send RF calls back the same way. The hotspot is a mesh node: it finds the Wijk's coordinator or LoRa WTW gateway by itself and registers there under its callsign, with its location. Its web page shows the coordinator, the Wijk, where the DMR comes from and the packet counters. Calls and pages also reach small satellite displays (for example a T-Watch). **Chat and 112 emergency messages**: Channel 1 chat and 112 messages are received into an inbox (the last 20, kept across a reboot) and can be sent from the web page and the knob menu; a 112 takes over the screen in red until a push, and can be forwarded to Telegram and MQTT. Messages can be deleted one by one or all at once, on the web page and on the device
 
 ### Time & Synchronisation
 
@@ -138,7 +138,7 @@ UniversalMesh: their pages say so in mesh mode.
 
 - 128×64 OLED (ETH-Elite and devkit; SSD1306 / SSD1308 or SH1106, chosen on the Hardware page with the Pi-Star / MMDVMHost OLED type numbers 3, 4 and 6) or 1.9" colour TFT (call screen with world map and flags, zooming in on callers near you with the Live View's country outlines, status, system, paging)
 - TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status. A state badge in the top bar: IDLE, TX / RX, OFFLINE, STARTING (the modem is starting) or NO MODEM
-- Knob menu that only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (**YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), battery saver (on battery "full" shows as "mid", on by default), screen off, rotate, **Boot logo** (full-screen preview, push twice to set, Default; downloads the logo pack first when there is none), radio setup, **Static talkgroups** (BrandMeister / TGIF with an API key: add from the talkgroup list, make the linked talkgroup static, remove statics, from fernandofatech's Community Edition fork), **Calibrate** (DMR: find the modem's RX offset by the bit error rate of your own key-ups, like Pi-Star's MMDVMCal, from fernandofatech's Community Edition fork), **Snapshots** (load a configuration saved on the web page, for another place or network: only its radio / network / mode settings, Wi-Fi and login stay, then a restart), Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID, restart, about. See usermanual-full.md section 13
+- Knob menu that only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (**YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), battery saver (on battery "full" shows as "mid", on by default), screen off, rotate, **Boot logo** (full-screen preview, push twice to set, Default; downloads the logo pack first when there is none), radio setup, **UniversalMesh** (while it is on: the chat / 112 inbox, send Ch 1 or 112, delete messages, mesh info; the first row of the menu while there are unread messages, and an envelope in the top bar: orange, red for an unread 112), **Static talkgroups** (BrandMeister / TGIF with an API key: add from the talkgroup list, make the linked talkgroup static, remove statics, from fernandofatech's Community Edition fork), **Calibrate** (DMR: find the modem's RX offset by the bit error rate of your own key-ups, like Pi-Star's MMDVMCal, from fernandofatech's Community Edition fork), **Snapshots** (load a configuration saved on the web page, for another place or network: only its radio / network / mode settings, Wi-Fi and login stay, then a restart), Wi-Fi (search and type a new password with the knob), web page QR code, firmware update, CW ID, restart, about. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID), rotary encoder and battery gauge on supported boards
 
 ### Monitoring & Logging
@@ -269,11 +269,11 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | WiFi Config | `/system-wifi` | 6 stored networks, setup access point, WiFi scan |
 | Network Config | `/system-network` | Hostname and network, time zone, web login (on/off, port, password), Ethernet |
 | WireGuard VPN | `/service-wireguard` | Keys, endpoint, DNS, allowed IPs |
-| UniversalMesh | `/service-espnow` | Forward BrandMeister into the mesh, DMR / POCSAG forwarding, coordinator, Wijk registration, DMR source, packet counters |
+| UniversalMesh | `/service-espnow` | Forward BrandMeister into the mesh, DMR / POCSAG forwarding, coordinator, Wijk registration, DMR source, packet counters, Mesh Messages (Ch 1 / 112 inbox, send, delete, Ch 1 on the screen on / off) |
 | DAPNET | `/service-dapnet` | DAPNET server and login, source (DAPNET or UniversalMesh), received messages |
 | HamPager | `/service-hampager` | Account and sending paging messages |
-| Telegram | `/service-telegram` | Bot settings, test message, POCSAG pages forwarded to Telegram |
-| MQTT | `/service-mqtt` | Broker, authentication, topics, hardware interval, command token |
+| Telegram | `/service-telegram` | Bot settings, test message, POCSAG pages forwarded to Telegram, UniversalMesh 112 forwarded to Telegram |
+| MQTT | `/service-mqtt` | Broker, authentication, topics, hardware interval, command token, UniversalMesh 112 on `mmdvm/mesh/112` |
 | Hotspot Config | `/system-hotspot` | Callsign, DMR ID, SSID, hotspot location |
 | Modem Settings | `/system-modem` | RX/TX frequency, colour code, RF power, board preset, modem pins and baud rate, CW ID |
 | Hardware Settings | `/system-hardware` | Display (OLED screen type, TFT), buttons and battery, LED, SD card |
@@ -283,7 +283,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | Server Lists | `/system-lists` | Downloaded server and reflector lists (DMR, YSF, FCS, M17, NXDN, P25, D-Star) with refresh |
 | Firmware | `/system-firmware` | OTA update for the ESP32 and the modem, partitions, ArduinoOTA |
 | Backup/Restore | `/system-backup` | Export / import settings, snapshots on flash and SD card |
-| Extras | `/system-extra` | Boot logo packs |
+| Extras | `/system-extra` | Boot logo packs, Boot Screen Maker (your own boot logo from your callsign or a picture) |
 | Administration | `/system-admin` | Reboot, service restart, factory reset / Clean Start, NVS usage, power profile |
 | System Status | `/system-status` | Station, WiFi, Ethernet, modem, WireGuard, MQTT, SD card |
 | System Info | `/system-info` | Hardware, memory, task stacks, storage, software, modem, network, battery calibration |
@@ -388,7 +388,7 @@ Every `#include` uses a path from the repository root (for example `"src/system/
 - **Navigation**: Sidebar/menu for all pages.
 - **Live Status**: Real-time cards for radio activity, hardware, and network.
 - **File Management**: Upload, download, delete, and organize files on both flash and SD card.
-- **Bootlogos**: Download and install logo packs directly from the web UI.
+- **Bootlogos**: Download and install logo packs directly from the web UI, or make your own with the **Boot Screen Maker** (callsign or picture, TFT colour or OLED black-and-white).
 - **Hardware Settings**: Configure pins and peripherals with instant feedback.
 - **OTA Updates**: Update firmware for both ESP32 and modem from the browser.
 - **Snapshots**: Save/load full configuration snapshots to flash or SD card.

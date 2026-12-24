@@ -27,6 +27,85 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 	}
 	```
 
+## Boot Screen Maker
+
+### POST `/api/bootlogo-maker?name=<name>`
+- **Description:** Upload a boot logo made in the browser (System Extras > Boot Screen Maker). TFT boards: a
+  `TL01` colour logo (header `TL01`, width and height little-endian, then runs of `[count 1..255][lo][hi]` RGB565),
+  at most 120,000 bytes, saved as `/bootlogo_tft.bin` and shown for 3 s at once. OLED boards: a 128x64 1-bit logo
+  (1024 bytes), saved as `/bootlogo.bin`, shown at the next boot.
+- **Request:** Multipart file upload. Optional query param `name` (lower case letters, digits, `-` and `_`): the
+  logo is also kept as `/bootlogos_tft/bootlogo_tft_<name>.bin` (OLED: `/bootlogos/bootlogo_<name>.bin`); the same
+  name replaces that copy. Skipped when the flash is nearly full (the logo itself is still saved).
+- **Response:** Plain text: `OK: saved, shown now for 3 seconds and at every boot` (TFT) or
+  `OK: saved, shown at the next boot` (OLED), plus where the copy was kept or why it was skipped.
+  `ERROR: <reason>` (400) when the file is not a valid logo or too large; it is checked while it arrives, and the
+  old logo stays until a complete, valid file is in.
+
+### POST `/api/bootlogo-maker/reset`
+- **Description:** Back to the default boot screen (removes the custom logo).
+- **Response:** Plain text: `OK: default boot screen restored`
+
+## UniversalMesh Messages
+
+Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages and is kept across a reboot.
+
+### GET `/api/mesh/inbox?read=1`
+- **Description:** The inbox, newest first. With `read=1` the listed messages count as read (the web page does
+  this while it is open).
+- **Response:**
+	```json
+	{
+		"on": true,
+		"unread": 1,
+		"msgs": [
+			{ "id": 7, "k": 2771034618, "ago": 42, "t": 1766591405, "from": "BC:E8:4C", "wijk": "Wijk-3",
+			  "ch": "112", "e": true, "out": false, "old": false, "all": false, "new": true, "text": "test alert" }
+		]
+	}
+	```
+	`id`: number in the inbox (renumbered after a delete). `k`: key of the message (from its text and time), sent
+	back with a delete. `ago`: seconds since it came in (0 for a message from before the reboot). `t`: Unix time,
+	0 when the clock was not set. `from` / `wijk`: the sender's short MAC and its Wijk (name when known). `ch`:
+	`"1"`, `"112"` or a channel slot. `e`: 112. `out`: sent by this hotspot (`all`: to all Wijks). `old`: from
+	before the last reboot. `new`: not read yet. `on` is `false` while UniversalMesh is off.
+
+### POST `/api/mesh/send`
+- **Description:** Send a message into the mesh. Waits for the result (normally ~10 ms, at most 1.5 s).
+- **Request:** Form params: `ch` (`1` or `112`), `to` (`own` or `all`, Ch 1 only; a 112 always goes to every
+  Wijk), `text`.
+- **Response:** Plain text: `OK: sent`, `OK: 112 sent to all Wijks`, `OK: queued (the mesh is busy)`, or
+  `ERROR: <reason>` (400 / 500), for example when the same 112 was sent less than a minute ago.
+
+### POST `/api/mesh/inbox/delete`
+- **Description:** Delete one message.
+- **Request:** Form params: `id` and `k` of the message, as `/api/mesh/inbox` gave them. Deleted only when both
+  still match, so a page that has not reloaded since a delete elsewhere cannot delete a different message.
+- **Response:** Plain text: `OK`, or `ERROR: that message is no longer in the inbox` (409).
+
+### POST `/api/mesh/inbox/clear`
+- **Description:** Delete all messages.
+- **Response:** Plain text: `OK`
+
+### POST `/api/mesh/ch1-notice`
+- **Description:** Show Channel 1 messages on the hotspot's screen or not (a 112 always shows). Applies at once.
+- **Request:** Form param: `on` (`1` or `0`).
+- **Response:** Plain text with the new state.
+
+### POST `/api/save-telegram-112`
+- **Description:** Forward received 112 messages to Telegram (when Telegram is on). Applies at once.
+- **Request:** Form param: `on` (`1` or `0`).
+- **Response:** Plain text with the new state.
+
+### POST `/api/save-mqtt-112`
+- **Description:** Publish received and sent 112 messages on MQTT topic `mmdvm/mesh/112`. Applies at once.
+- **Request:** Form param: `on` (`1` or `0`).
+- **Response:** Plain text with the new state.
+- **MQTT payload:**
+	```json
+	{ "dir": "in", "from": "A1:40:21", "wijk": "Roof-East", "text": "...", "time": 1766586145, "by": "PD2EMC-99" }
+	```
+
 ## Snapshots
 
 ### GET `/api/snapshots/list?storage=sd|flash`
