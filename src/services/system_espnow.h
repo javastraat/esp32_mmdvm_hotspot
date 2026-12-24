@@ -84,4 +84,21 @@ void initEspNowDiscovery();
 // ── Per-peer status (always compiled — used by web status endpoint) ──────────
 String espnowGetPeerStatusJson();
 
+// ── Mesh inbox: Channel 1 chat and 112 emergency messages (UniversalMesh v2) ──
+// Always compiled. JSON for the web page (newest first); markRead = what is listed counts as seen.
+#define MESH_INBOX_SIZE 20
+struct MeshInboxMsg {
+  uint32_t id;            // running number since boot
+  uint32_t ms;            // millis() when received
+  uint32_t epoch;         // Unix time when received, 0 = clock not set
+  uint8_t  src[6];        // sending client / node
+  uint8_t  wijk[6];       // its Wijk (origin coordinator)
+  char     wijkName[20];  // Wijk name from the Wijk discovery, "" = unknown
+  bool     is112;         // emergency channel 112
+  int8_t   slot;          // channel slot: 0 = public channel 1, 1 = 112, 2-4 = custom, -1 = unknown
+  char     text[189];     // printable text (max payload 188 bytes)
+};
+String espnowGetInboxJson(bool markRead);
+void   espnowClearInbox();
+
 #endif  // SYSTEM_ESPNOW_H

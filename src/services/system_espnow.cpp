@@ -48,6 +48,12 @@
 #include "src/system/system_eth.h"
 #include "src/system/system_wifi.h"
 #include "src/system/system_dmrhostdir.h"   // dmrNetworkName(): told to the nodes at every call
+#include <time.h>
+#if BOARD_HAS_TFT
+#include "src/display/tft_display.h"        // tftNotify(): 112 alerts on the screen
+#else
+#include "src/system/system_oled.h"         // oledNotify(): 112 alerts on the screen
+#endif
 
 extern String   userCallsign;
 extern uint8_t  userDmrSsid;
@@ -261,6 +267,84 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
   }
 }
 
+// ── Mesh inbox: Channel 1 chat and 112 emergency messages (v2) ─────────────
+// The library hands every v2 message for this node to onReceiveV2 (112 always, chat when addressed to
+// our Wijk and to everyone or us), after its own 112 repeat/flood guard. We keep the last
+// MESH_INBOX_SIZE chat / 112 messages in RAM (PSRAM when the board has it; lost at reboot). The mesh
+// task logs new ones and puts 112 alerts on the screen; the web page reads them (/api/mesh/inbox).
+// A node never repeats 112 (library default), so the hotspot adds nothing to a 112 storm.
+static MeshInboxMsg*     _inbox      = nullptr;      // ring buffer, MESH_INBOX_SIZE entries
+static SemaphoreHandle_t _inboxMutex = nullptr;
+static uint32_t          _inboxSeq   = 0;            // messages received so far (id of the next one)
+static uint32_t          _inboxRead  = 0;            // ids below this were seen on the web page
+static uint32_t          _inboxLogged = 0;           // ids below this were logged / shown by the mesh task
+
+static bool inboxIsText(uint8_t t) { return t == UM_PAYLOAD_CHAT_TEXT || t == UM_PAYLOAD_EMERGENCY_TEXT; }
+
+static void onMeshReceiveV2(const MeshPacketV2* pkt, const uint8_t* plain, size_t plainLen,
+                            bool is112, const uint8_t* senderMac) {
+  // Chat and 112 only (sensor data and the like have their own users)
+  if (!_inbox || !(is112 || inboxIsText(pkt->payloadType))) return;
+  if (xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(20)) != pdTRUE) return;
+  MeshInboxMsg& m = _inbox[_inboxSeq % MESH_INBOX_SIZE];
+  memset(&m, 0, sizeof(m));
+  m.id    = _inboxSeq;
+  m.ms    = millis();
+  time_t now = time(nullptr);
+  m.epoch = now > 1700000000 ? (uint32_t)now : 0;     // 0 = clock not set (no NTP yet)
+  memcpy(m.src, pkt->srcMac, 6);
+  memcpy(m.wijk, pkt->originWijkMac, 6);
+  m.is112 = is112;
+  m.slot  = is112 ? 1 : (int8_t)meshObj->findChannelSlotByHash(pkt->channelHash);
+  // Wijk name, when the Wijk discovery knows it
+  const UMWijkEntry* w = meshObj->wijkDirectory().find(pkt->originWijkMac);
+  if (w && w->wijkName[0]) strlcpy(m.wijkName, w->wijkName, sizeof(m.wijkName));
+  // Text: printable only (a binary payload, e.g. a biometric 112, shows as its size)
+  if (inboxIsText(pkt->payloadType)) {
+    size_t n = 0;
+    for (size_t i = 0; i < plainLen && n < sizeof(m.text) - 1; i++) {
+      uint8_t c = plain[i];
+      if (c >= 0x20 && c != 0x7F) m.text[n++] = (char)c;   // UTF-8 bytes (>= 0x80) are kept
+      else if (c == '\n' || c == '\t') m.text[n++] = ' ';
+    }
+  } else {
+    snprintf(m.text, sizeof(m.text), "[%u bytes, type 0x%02X]", (unsigned)plainLen, pkt->payloadType);
+  }
+  _inboxSeq++;
+  xSemaphoreGive(_inboxMutex);
+}
+
+// "A1:40:21" (last 3 bytes), the short form the UniversalMesh pages use
+static void meshShortMac(const uint8_t* mac, char* out) {
+  snprintf(out, 9, "%02X:%02X:%02X", mac[3], mac[4], mac[5]);
+}
+
+// Mesh task: log new messages, 112 on the screen
+static void inboxAnnounceNew() {
+  while (_inbox && _inboxLogged < _inboxSeq) {
+    MeshInboxMsg m;
+    if (xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(20)) != pdTRUE) return;
+    if (_inboxSeq - _inboxLogged > MESH_INBOX_SIZE) _inboxLogged = _inboxSeq - MESH_INBOX_SIZE;   // overwritten
+    m = _inbox[_inboxLogged % MESH_INBOX_SIZE];
+    _inboxLogged++;
+    xSemaphoreGive(_inboxMutex);
+    char src[9], wijk[9];
+    meshShortMac(m.src, src);
+    meshShortMac(m.wijk, wijk);
+    String from = String(src) + " @ " + (m.wijkName[0] ? String(m.wijkName) : String(wijk));
+    String ch = m.is112 ? "112" : (m.slot == 0 ? "1" : "slot " + String(m.slot));
+    addLogMessage(String(m.is112 ? "[MESH] 112 ALERT " : "[MESH] Chat Ch ") + (m.is112 ? "" : ch + " ") +
+                  "from " + from + ": " + m.text);
+    if (m.is112) {
+#if BOARD_HAS_TFT
+      tftNotify("112 EMERGENCY", m.text, ("from " + from).c_str(), 20000);
+#else
+      oledNotify("112 EMERGENCY", m.text, ("from " + from).c_str(), 20000);
+#endif
+    }
+  }
+}
+
 // ── Background mesh task ───────────────────────────────────────────────────
 static void espnowMeshTask(void* param) {
   uint8_t tmpMac[6];
@@ -304,6 +388,12 @@ static void espnowMeshTask(void* param) {
     return;
   }
   meshObj->onReceive(onMeshReceive);
+  // Chat / 112 inbox (v2): PSRAM when the board has it
+  _inboxMutex = xSemaphoreCreateMutex();
+  _inbox = (MeshInboxMsg*)heap_caps_calloc(MESH_INBOX_SIZE, sizeof(MeshInboxMsg), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!_inbox) _inbox = (MeshInboxMsg*)heap_caps_calloc(MESH_INBOX_SIZE, sizeof(MeshInboxMsg), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (_inbox && _inboxMutex) meshObj->onReceiveV2(onMeshReceiveV2);
+  else addLogMessage("[MESH] Not enough memory for the chat / 112 inbox");
   _meshReady = true;
 
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
@@ -317,6 +407,7 @@ static void espnowMeshTask(void* param) {
 
   for (;;) {
     meshObj->update();
+    inboxAnnounceNew();
     unsigned long now = millis();
 
     // The library can catch the coordinator's PONG itself: take its result over, once
@@ -473,5 +564,62 @@ String espnowGetPeerStatusJson() {
   return json;
   #else
   return "[]";
+  #endif
+}
+
+// ── Mesh inbox JSON ──────────────────────────────────────────────────────────
+// {"on":bool,"unread":n,"msgs":[{id,ago,t,from,wijk,ch,e,text}, ...]} newest first. markRead: everything
+// listed now counts as seen. Always compiled (UniversalMesh off or not built: "on":false).
+static void jsonEsc(String& out, const char* s) {
+  for (; *s; s++) {
+    unsigned char c = (unsigned char)*s;
+    if (c == '"' || c == '\\') { out += '\\'; out += (char)c; }
+    else if (c < 0x20) out += ' ';
+    else out += (char)c;
+  }
+}
+
+String espnowGetInboxJson(bool markRead) {
+  #if ESPNOW_SENDER
+  if (!_meshReady || !_inbox) return "{\"on\":false,\"unread\":0,\"msgs\":[]}";
+  String json;
+  json.reserve(MESH_INBOX_SIZE * 260 + 64);
+  uint32_t seq, first;
+  if (xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(200)) != pdTRUE) return "{\"on\":true,\"unread\":0,\"msgs\":[]}";
+  seq = _inboxSeq;
+  first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
+  uint32_t unread = seq - max(_inboxRead, first);
+  json = "{\"on\":true,\"unread\":" + String(unread) + ",\"msgs\":[";
+  uint32_t nowMs = millis();
+  for (uint32_t id = seq; id > first; id--) {
+    const MeshInboxMsg& m = _inbox[(id - 1) % MESH_INBOX_SIZE];
+    char src[9], wijk[9];
+    meshShortMac(m.src, src);
+    meshShortMac(m.wijk, wijk);
+    if (id != seq) json += ",";
+    json += "{\"id\":" + String(m.id) + ",\"ago\":" + String((nowMs - m.ms) / 1000) + ",\"t\":" + String(m.epoch) +
+            ",\"from\":\"" + src + "\",\"wijk\":\"";
+    jsonEsc(json, m.wijkName[0] ? m.wijkName : wijk);
+    json += "\",\"ch\":\"" + String(m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot))) +
+            "\",\"e\":" + (m.is112 ? "true" : "false") + ",\"new\":" + (m.id >= _inboxRead ? "true" : "false") + ",\"text\":\"";
+    jsonEsc(json, m.text);
+    json += "\"}";
+  }
+  if (markRead) _inboxRead = seq;
+  xSemaphoreGive(_inboxMutex);
+  json += "]}";
+  return json;
+  #else
+  (void)markRead;
+  return "{\"on\":false,\"unread\":0,\"msgs\":[]}";
+  #endif
+}
+
+void espnowClearInbox() {
+  #if ESPNOW_SENDER
+  if (!_inbox || xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(200)) != pdTRUE) return;
+  _inboxRead = _inboxLogged = _inboxSeq = 0;
+  memset(_inbox, 0, MESH_INBOX_SIZE * sizeof(MeshInboxMsg));
+  xSemaphoreGive(_inboxMutex);
   #endif
 }

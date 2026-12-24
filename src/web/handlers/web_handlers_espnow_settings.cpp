@@ -89,4 +89,14 @@ void registerEspnowSettingsRoutes()
   server.on("/api/espnow-peer-status", HTTP_GET, []() {
     server.send(200, "application/json", espnowGetPeerStatusJson());
   });
+
+  // ── Mesh inbox: Channel 1 chat and 112 emergency messages ─────────────────
+  // GET ?read=1: what is listed counts as seen (the page does this while it is open)
+  server.on("/api/mesh/inbox", HTTP_GET, []() {
+    server.send(200, "application/json; charset=utf-8", espnowGetInboxJson(server.arg("read") == "1"));
+  });
+  server.on("/api/mesh/inbox/clear", HTTP_POST, []() {
+    espnowClearInbox();
+    server.send(200, "text/plain", "OK");
+  });
 }

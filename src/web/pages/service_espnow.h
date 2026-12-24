@@ -32,6 +32,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/services/system_espnow.h"   // MESH_INBOX_SIZE
 
 extern bool   espnowSenderEnabled;
 extern bool   espnowDebug;
@@ -102,6 +103,18 @@ String getServiceEspnowPageHTML()
     html += "</div>";
   }
   html += "<p style='font-size:0.8em;color:var(--text-muted);margin-top:8px;'>Refreshes every 5 s.</p>";
+  html += "</div>";
+
+  // ── Card: Mesh messages (Channel 1 chat and 112) ──────────────────────────
+  html += "<div class='card' style='grid-column:1/-1;'>";
+  html += "<h3>Mesh Messages <span id='inbox-unread' style='font-size:0.7em;'></span></h3>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Channel 1 chat and 112 emergency messages "
+          "that reach this hotspot, newest first. The last " + String(MESH_INBOX_SIZE) + " are kept until a reboot. "
+          "A 112 also shows on the hotspot's screen.</p>";
+  html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
+  html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
+  html += "<button class='btn btn-danger' onclick='clearInbox()'>Clear messages</button>";
+  html += "</div>";
   html += "</div>";
 
   // ── Card 3: Forward to the mesh ───────────────────────────────────────────
@@ -258,6 +271,26 @@ String getServiceEspnowPageHTML()
   html += "}).catch(function(){});";
   html += "}";
   html += "updateDots();setInterval(updateDots,5000);";
+  html += R"MI(
+function inboxEsc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function inboxWhen(m){if(m.t){var d=new Date(m.t*1000);return d.toLocaleDateString()+' '+d.toLocaleTimeString();}
+var a=m.ago;return a<60?a+' s ago':a<3600?Math.floor(a/60)+' min ago':Math.floor(a/3600)+' h ago';}
+function loadInbox(){fetch('/api/mesh/inbox?read=1').then(function(r){return r.json();}).then(function(d){
+var el=document.getElementById('inbox-list'),u=document.getElementById('inbox-unread');
+if(!d.on){el.innerHTML='<p style="color:var(--text-muted)">UniversalMesh is off.</p>';u.textContent='';return;}
+u.textContent=d.unread?'('+d.unread+' new)':'';
+if(!d.msgs.length){el.innerHTML='<p style="color:var(--text-muted)">No messages yet.</p>';return;}
+el.innerHTML=d.msgs.map(function(m){
+var bg=m.e?'rgba(198,40,40,0.22)':'rgba(128,128,128,0.10)',bd=m.e?'#e53935':'#4CAF50';
+return '<div style="border-left:4px solid '+bd+';background:'+bg+';padding:6px 10px;margin-bottom:6px;border-radius:4px;">'+
+'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':'Ch '+inboxEsc(m.ch))+
+' &middot; '+inboxEsc(m.from)+' @ '+inboxEsc(m.wijk)+' &middot; '+inboxWhen(m)+(m.new?' &middot; <b>new</b>':'')+'</div>'+
+'<div style="margin-top:2px;word-break:break-word;">'+inboxEsc(m.text)+'</div></div>';}).join('');
+}).catch(function(){});}
+function clearInbox(){if(!confirm('Clear all mesh messages on the hotspot?'))return;
+fetch('/api/mesh/inbox/clear',{method:'POST'}).then(loadInbox);}
+loadInbox();setInterval(loadInbox,5000);
+)MI";
 
   html += "</script>";
 

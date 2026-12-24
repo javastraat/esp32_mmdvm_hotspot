@@ -78,6 +78,8 @@ static bool oledBeginDisplay() {
 
 static void oledClear() { if (oledSh1106Display) oledSh1106Display->clearDisplay(); else if (oledSsd1306Display) oledSsd1306Display->clearDisplay(); }
 static void oledShow()  { if (oledSh1106Display) oledSh1106Display->display();      else if (oledSsd1306Display) oledSsd1306Display->display(); }
+static bool oledNotifyShowing();   // oledNotify() notice, see below
+static void displayNotify();
 
 uint8_t *getOledBuffer() {
   if (oledSh1106Display) return oledSh1106Display->getBuffer();
@@ -863,6 +865,9 @@ void oledTask(void *parameter)
       else if (firmwareReadyMessageActive) {
         displayFirmwareReadyMessage();
       }
+      else if (oledNotifyShowing()) {
+        displayNotify();
+      }
       else if (getPocsagTxInfo().active) {
         PocsagTxInfo page = getPocsagTxInfo();
         drawPocsagTxInfo(page);
@@ -885,6 +890,69 @@ void oledTask(void *parameter)
 
     vTaskDelay(OLED_UPDATE_INTERVAL / portTICK_PERIOD_MS);
   }
+}
+
+// Notices from other tasks (oledNotify), e.g. a UniversalMesh 112 alert
+static char oledNotifyTitle[24], oledNotifyText[128], oledNotifyBottom[32];
+static volatile unsigned long oledNotifyUntil = 0;
+static volatile bool oledNotifyWake = false;
+
+void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms) {
+  oledNotifyUntil = 0;                         // not drawn while the texts change
+  strlcpy(oledNotifyTitle, title ? title : "", sizeof(oledNotifyTitle));
+  strlcpy(oledNotifyText, text ? text : "", sizeof(oledNotifyText));
+  strlcpy(oledNotifyBottom, bottom ? bottom : "", sizeof(oledNotifyBottom));
+  oledNotifyWake = true;
+  oledNotifyUntil = millis() + ms;
+}
+
+static bool oledNotifyShowing() {
+  unsigned long until = oledNotifyUntil;
+  if (!until) return false;
+  if ((long)(until - millis()) <= 0) { oledNotifyUntil = 0; return false; }
+  return true;
+}
+
+static void displayNotify() {
+  if (oledNotifyWake) {                        // the display may be off (button): an alert turns it on
+    oledNotifyWake = false;
+    if (!oledDisplayOn) {
+      oledDisplayOn = true;
+      oledContrast = 255;
+      oledSendCommand(SSD1306_DISPLAYON);
+      oledSendCommand(SSD1306_SETCONTRAST);
+      oledSendCommand(255);
+    }
+  }
+  oledClear();
+  display->fillRect(0, 0, 128, 11, SSD1306_WHITE);   // title bar
+  display->setTextSize(1);
+  display->setTextColor(SSD1306_BLACK);
+  int16_t x1, y1;
+  uint16_t w, h;
+  display->getTextBounds(oledNotifyTitle, 0, 0, &x1, &y1, &w, &h);
+  display->setCursor(w < 128 ? (128 - w) / 2 : 0, 2);
+  display->print(oledNotifyTitle);
+  display->setTextColor(SSD1306_WHITE);
+  // text: 21 characters a line, 5 lines (y 14..53), broken at spaces where possible
+  const char *t = oledNotifyText;
+  for (int line = 0; line < 5 && *t; line++) {
+    int n = strlen(t);
+    if (n > 21) {
+      n = 21;
+      for (int i = 21; i > 10; i--) if (t[i] == ' ') { n = i; break; }
+    }
+    char buf[22];
+    memcpy(buf, t, n);
+    buf[n] = 0;
+    display->setCursor(0, 14 + line * 8);
+    display->print(buf);
+    t += n;
+    while (*t == ' ') t++;
+  }
+  display->setCursor(0, 56);
+  display->print(oledNotifyBottom);
+  oledShow();
 }
 
 void displaySystemInfo()
