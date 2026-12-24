@@ -3035,6 +3035,7 @@ static String meshWhen(const MeshInboxMsg &m) {  // "15:22" (today), "24/12 15:2
     else snprintf(buf, sizeof(buf), "%02d/%02d %02d:%02d", a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min);
     return buf;
   }
+  if (m.restored) return "before reboot";
   uint32_t ago = (millis() - m.ms) / 1000;
   return ago < 60 ? String(ago) + " s ago" : ago < 3600 ? String(ago / 60) + " min ago" : String(ago / 3600) + " h ago";
 }

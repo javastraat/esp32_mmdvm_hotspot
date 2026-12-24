@@ -51,6 +51,7 @@
 #include <time.h>
 #include "src/services/service_telegram.h"   // sendTelegramMessage(): 112 forwarded to Telegram
 #include "src/services/service_mqtt.h"       // publishMqtt(): 112 on MQTT_MESH_112_TOPIC
+#include <LittleFS.h>                        // the inbox is kept across a reboot
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"        // tftNotify(): 112 alerts on the screen
 #else
@@ -280,6 +281,8 @@ static SemaphoreHandle_t _inboxMutex = nullptr;
 static uint32_t          _inboxSeq   = 0;            // messages received so far (id of the next one)
 static uint32_t          _inboxRead  = 0;            // ids below this were seen on the web page
 static uint32_t          _inboxLogged = 0;           // ids below this were logged / shown by the mesh task
+static volatile uint32_t _inboxDirtyMs = 0;          // changed at (millis() | 1); 0 = saved
+static void inboxDirty() { _inboxDirtyMs = millis() | 1; }
 
 // Sending: requests from the web / TFT tasks go through a queue, so only the mesh task talks to the
 // library. One result is kept: the last request handled.
@@ -322,6 +325,7 @@ static void onMeshReceiveV2(const MeshPacketV2* pkt, const uint8_t* plain, size_
     snprintf(m.text, sizeof(m.text), "[%u bytes, type 0x%02X]", (unsigned)plainLen, pkt->payloadType);
   }
   _inboxSeq++;
+  inboxDirty();
   xSemaphoreGive(_inboxMutex);
 }
 
@@ -392,6 +396,88 @@ static void inboxAnnounceNew() {
   }
 }
 
+// ── Inbox on flash: /mesh_inbox.bin ─────────────────────────────────────────
+// Header "MIB1", uint16 entry size, uint16 count, uint16 unread, then the entries oldest first.
+// Written by the mesh task a few seconds after a change (messages are rare: little flash wear), to a
+// temp file renamed over the old one. A file from another firmware (other entry size) is ignored.
+static const char* INBOX_FILE = "/mesh_inbox.bin";
+static const char* INBOX_TMP  = "/mesh_inbox.tmp";
+
+static void inboxLoad() {
+  File f = LittleFS.open(INBOX_FILE, "r");
+  if (!f) return;
+  uint8_t hdr[10];
+  uint16_t size = 0, count = 0, unread = 0;
+  bool ok = f.read(hdr, sizeof(hdr)) == sizeof(hdr) && memcmp(hdr, "MIB1", 4) == 0;
+  if (ok) {
+    size = hdr[4] | (hdr[5] << 8);
+    count = hdr[6] | (hdr[7] << 8);
+    unread = hdr[8] | (hdr[9] << 8);
+    ok = size == sizeof(MeshInboxMsg) && count <= MESH_INBOX_SIZE && unread <= count &&
+         f.size() == sizeof(hdr) + (size_t)count * size;
+  }
+  int n = 0;
+  if (ok) {
+    for (; n < count; n++) {
+      MeshInboxMsg& m = _inbox[n];
+      if (f.read((uint8_t*)&m, sizeof(m)) != sizeof(m)) break;
+      m.id = n;
+      m.ms = 0;
+      m.restored = true;
+      m.text[sizeof(m.text) - 1] = 0;
+      m.wijkName[sizeof(m.wijkName) - 1] = 0;
+    }
+  }
+  f.close();
+  if (!ok || n != count) {
+    memset(_inbox, 0, MESH_INBOX_SIZE * sizeof(MeshInboxMsg));
+    addLogMessage("[MESH] Saved inbox not readable (other firmware?) - starting empty");
+    return;
+  }
+  _inboxSeq = _inboxLogged = n;                       // not announced again
+  _inboxRead = n - unread;                            // the unread ones stay new
+  addLogMessage("[MESH] Inbox: " + String(n) + " message(s) from before the reboot" +
+                (unread ? ", " + String(unread) + " new" : String("")));
+}
+
+static void inboxSaveIfDirty() {
+  uint32_t d = _inboxDirtyMs;
+  if (!d || millis() - d < 3000) return;              // wait for a quiet moment (several changes = one write)
+  if (xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(20)) != pdTRUE) return;
+  uint32_t seq = _inboxSeq, first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
+  uint16_t count = seq - first;
+  uint16_t unread = seq - max(_inboxRead, first);
+  size_t bytes = (size_t)count * sizeof(MeshInboxMsg);
+  // copy out under the lock, write without it (the receive callback must not wait for the flash)
+  uint8_t* buf = bytes ? (uint8_t*)heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : nullptr;
+  if (bytes && !buf) buf = (uint8_t*)malloc(bytes);
+  if (bytes && !buf) { xSemaphoreGive(_inboxMutex); return; }   // try again next time
+  for (uint32_t id = first, i = 0; id < seq; id++, i++)
+    memcpy(buf + i * sizeof(MeshInboxMsg), &_inbox[id % MESH_INBOX_SIZE], sizeof(MeshInboxMsg));
+  if (_inboxDirtyMs == d) _inboxDirtyMs = 0;          // a change after this copy keeps it dirty
+  xSemaphoreGive(_inboxMutex);
+
+  if (!count) {
+    LittleFS.remove(INBOX_FILE);
+    return;
+  }
+  uint8_t hdr[10] = {'M', 'I', 'B', '1',
+                     (uint8_t)(sizeof(MeshInboxMsg) & 0xFF), (uint8_t)(sizeof(MeshInboxMsg) >> 8),
+                     (uint8_t)(count & 0xFF), (uint8_t)(count >> 8), (uint8_t)(unread & 0xFF), (uint8_t)(unread >> 8)};
+  File f = LittleFS.open(INBOX_TMP, "w");
+  bool ok = f && f.write(hdr, sizeof(hdr)) == sizeof(hdr) && f.write(buf, bytes) == bytes;
+  if (f) f.close();
+  free(buf);
+  if (ok) {
+    LittleFS.remove(INBOX_FILE);
+    ok = LittleFS.rename(INBOX_TMP, INBOX_FILE);
+  }
+  if (!ok) {
+    LittleFS.remove(INBOX_TMP);
+    addLogMessage("[MESH] Could not save the inbox (LittleFS full?)");
+  }
+}
+
 // Mesh task: send what the web page / device menu asked for, and keep it in the inbox
 static void meshSendPending() {
   MeshSendReq r;
@@ -430,6 +516,7 @@ static void meshSendPending() {
       strlcpy(m.text, r.text, sizeof(m.text));
       _inboxSeq++;
       if (allRead) _inboxRead = _inboxSeq;          // our own message is never "new"
+      inboxDirty();
       MeshInboxMsg copy = m;
       xSemaphoreGive(_inboxMutex);
       if (copy.is112) forward112(copy, "this hotspot");   // MQTT only (Telegram: received ones)
@@ -486,6 +573,7 @@ static void espnowMeshTask(void* param) {
   _inboxMutex = xSemaphoreCreateMutex();
   _inbox = (MeshInboxMsg*)heap_caps_calloc(MESH_INBOX_SIZE, sizeof(MeshInboxMsg), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!_inbox) _inbox = (MeshInboxMsg*)heap_caps_calloc(MESH_INBOX_SIZE, sizeof(MeshInboxMsg), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (_inbox && _inboxMutex) inboxLoad();            // messages from before the reboot
   if (_inbox && _inboxMutex) meshObj->onReceiveV2(onMeshReceiveV2);
   else addLogMessage("[MESH] Not enough memory for the chat / 112 inbox");
   _sendQ = xQueueCreate(2, sizeof(MeshSendReq));     // Ch 1 / 112 sending (web page, device menu)
@@ -504,6 +592,7 @@ static void espnowMeshTask(void* param) {
     meshObj->update();
     inboxAnnounceNew();
     meshSendPending();
+    if (_inbox) inboxSaveIfDirty();
     unsigned long now = millis();
 
     // The library can catch the coordinator's PONG itself: take its result over, once
@@ -693,16 +782,16 @@ String espnowGetInboxJson(bool markRead) {
     meshShortMac(m.src, src);
     meshShortMac(m.wijk, wijk);
     if (id != seq) json += ",";
-    json += "{\"id\":" + String(m.id) + ",\"ago\":" + String((nowMs - m.ms) / 1000) + ",\"t\":" + String(m.epoch) +
+    json += "{\"id\":" + String(m.id) + ",\"ago\":" + String(m.restored ? 0 : (nowMs - m.ms) / 1000) + ",\"t\":" + String(m.epoch) +
             ",\"from\":\"" + src + "\",\"wijk\":\"";
     jsonEsc(json, m.wijkName[0] ? m.wijkName : wijk);
     json += "\",\"ch\":\"" + String(m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot))) +
-            "\",\"e\":" + (m.is112 ? "true" : "false") + ",\"out\":" + (m.out ? "true" : "false") +
+            "\",\"e\":" + (m.is112 ? "true" : "false") + ",\"out\":" + (m.out ? "true" : "false") + ",\"old\":" + (m.restored ? "true" : "false") +
             ",\"all\":" + (m.allWijks ? "true" : "false") + ",\"new\":" + (m.id >= _inboxRead ? "true" : "false") + ",\"text\":\"";
     jsonEsc(json, m.text);
     json += "\"}";
   }
-  if (markRead) _inboxRead = seq;
+  if (markRead && _inboxRead != seq) { _inboxRead = seq; inboxDirty(); }
   xSemaphoreGive(_inboxMutex);
   json += "]}";
   return json;
@@ -717,6 +806,7 @@ void espnowClearInbox() {
   if (!_inbox || xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(200)) != pdTRUE) return;
   _inboxRead = _inboxLogged = _inboxSeq = 0;
   memset(_inbox, 0, MESH_INBOX_SIZE * sizeof(MeshInboxMsg));
+  inboxDirty();
   xSemaphoreGive(_inboxMutex);
   #endif
 }
@@ -767,7 +857,7 @@ bool espnowInboxGet(int newest, MeshInboxMsg &out) {
 
 void espnowInboxMarkRead() {
   #if ESPNOW_SENDER
-  _inboxRead = _inboxSeq;
+  if (_inboxRead != _inboxSeq) { _inboxRead = _inboxSeq; inboxDirty(); }
   #endif
 }
 

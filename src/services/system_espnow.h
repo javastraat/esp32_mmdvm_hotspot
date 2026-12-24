@@ -86,6 +86,7 @@ String espnowGetPeerStatusJson();
 
 // ── Mesh inbox: Channel 1 chat and 112 emergency messages (UniversalMesh v2) ──
 // Always compiled. JSON for the web page (newest first); markRead = what is listed counts as seen.
+// Kept across a reboot in /mesh_inbox.bin on LittleFS (saved a few seconds after each change).
 #define MESH_INBOX_SIZE 20
 struct MeshInboxMsg {
   uint32_t id;            // running number since boot
@@ -97,6 +98,7 @@ struct MeshInboxMsg {
   bool     is112;         // emergency channel 112
   bool     out;           // sent by this hotspot (src = us)
   bool     allWijks;      // sent: to all Wijks (else own Wijk only)
+  bool     restored;      // from before the last reboot (loaded from flash): ms is meaningless then
   int8_t   slot;          // channel slot: 0 = public channel 1, 1 = 112, 2-4 = custom, -1 = unknown
   char     text[189];     // printable text (max payload 188 bytes)
 };

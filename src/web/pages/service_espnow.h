@@ -283,7 +283,7 @@ String getServiceEspnowPageHTML()
   html += R"MI(
 function inboxEsc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function inboxWhen(m){if(m.t){var d=new Date(m.t*1000);return d.toLocaleDateString()+' '+d.toLocaleTimeString();}
-var a=m.ago;return a<60?a+' s ago':a<3600?Math.floor(a/60)+' min ago':Math.floor(a/3600)+' h ago';}
+if(m.old)return 'before the last reboot';var a=m.ago;return a<60?a+' s ago':a<3600?Math.floor(a/60)+' min ago':Math.floor(a/3600)+' h ago';}
 function loadInbox(){fetch('/api/mesh/inbox?read=1').then(function(r){return r.json();}).then(function(d){
 var el=document.getElementById('inbox-list'),u=document.getElementById('inbox-unread');
 if(!d.on){el.innerHTML='<p style="color:var(--text-muted)">UniversalMesh is off.</p>';u.textContent='';return;}
