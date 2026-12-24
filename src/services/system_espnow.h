@@ -100,5 +100,33 @@ struct MeshInboxMsg {
 };
 String espnowGetInboxJson(bool markRead);
 void   espnowClearInbox();
+// For the device menu (UniversalMesh screen). Safe from any task.
+bool   espnowMeshReady();                       // UniversalMesh on and started
+int    espnowInboxCount();                      // messages kept (max MESH_INBOX_SIZE)
+int    espnowInboxUnread();
+bool   espnowInboxGet(int newest, MeshInboxMsg &out);   // 0 = newest
+void   espnowInboxMarkRead();
+
+struct MeshInfo {
+  bool     coordFound;
+  uint8_t  coordMac[6];
+  bool     registered;           // registered in a Wijk
+  char     wijkName[20];         // its name, "" = none / unknown
+  char     nodeName[24];         // the name we are registered under
+  uint32_t tx, rx, relayed, e112;
+  int      wijks;                // known Wijks (Wijk discovery)
+};
+bool espnowMeshInfo(MeshInfo &out);             // false = UniversalMesh off
+
+struct MeshWijkInfo {
+  char     name[20];
+  uint8_t  mac[6];
+  uint8_t  hops;                 // 0 = local (ESP-NOW), 1 = direct LoRa, 2-3 = via other Wijks
+  int16_t  rssi;
+  float    lat, lon;             // 0, 0 = unknown
+  uint8_t  clients;
+  uint32_t ageS;                 // since last heard
+};
+int espnowMeshWijks(MeshWijkInfo *out, int maxN);   // known Wijks, number copied
 
 #endif  // SYSTEM_ESPNOW_H

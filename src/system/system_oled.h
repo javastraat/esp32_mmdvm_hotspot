@@ -58,9 +58,13 @@ void displayDownloadProgress();
 void displayFirmwareUpdateProgress();
 void displayRebootMessage();
 void displayFirmwareReadyMessage();
-// Short notice on the OLED for ms milliseconds (title bar, wrapped text, a small bottom line), from any
-// task; it wakes the display. Updates, downloads and reboot still come first. Like tftNotify() on TFT.
-void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms);
+// Notice on the OLED (title bar, wrapped text, a small bottom line), from any task. Updates, downloads
+// and reboot still come first.
+//   alarm = true:  inverted (white screen), shown at once, over calls, and it turns a switched-off display
+//                  on; stays until the button is pressed (that press does nothing else) or ms pass.
+//   alarm = false: shown for ms once no call / page is on (the time starts when it shows); dropped when
+//                  it could not show within a minute. A newer notice replaces an older one.
+void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms, bool alarm = false);
 void displayArduinoOtaProgress();
 
 // Firmware update progress tracking (defined in modem_flasher.cpp and system_firmware.cpp)

@@ -78,7 +78,8 @@ static bool oledBeginDisplay() {
 
 static void oledClear() { if (oledSh1106Display) oledSh1106Display->clearDisplay(); else if (oledSsd1306Display) oledSsd1306Display->clearDisplay(); }
 static void oledShow()  { if (oledSh1106Display) oledSh1106Display->display();      else if (oledSsd1306Display) oledSsd1306Display->display(); }
-static bool oledNotifyShowing();   // oledNotify() notice, see below
+static bool oledNotifyShowing(bool alarm);   // oledNotify() notice, see below
+static bool oledAlarmDismiss();
 static void displayNotify();
 
 uint8_t *getOledBuffer() {
@@ -803,7 +804,12 @@ void oledTask(void *parameter)
       }
     }
 
-    // Short press → cycle brightness
+    // Short press → cycle brightness (or close a 112 alarm on screen: that press does nothing else)
+    if (buttonPressed && oledAlarmDismiss())
+    {
+      buttonPressed = false;
+      addLogMessage("[OLED Task] 112 alarm closed by the button");
+    }
     if (buttonPressed)
     {
       buttonPressed = false;
@@ -865,7 +871,7 @@ void oledTask(void *parameter)
       else if (firmwareReadyMessageActive) {
         displayFirmwareReadyMessage();
       }
-      else if (oledNotifyShowing()) {
+      else if (oledNotifyShowing(true)) {         // UniversalMesh 112: over calls, until the button
         displayNotify();
       }
       else if (getPocsagTxInfo().active) {
@@ -883,6 +889,9 @@ void oledTask(void *parameter)
           clearDmrTxUserInfo();
         }
       }
+      else if (oledNotifyShowing(false)) {        // UniversalMesh Ch 1 message: after the call
+        displayNotify();
+      }
       else {
         displaySystemInfo();
       }
@@ -892,29 +901,47 @@ void oledTask(void *parameter)
   }
 }
 
-// Notices from other tasks (oledNotify), e.g. a UniversalMesh 112 alert
+// Notices from other tasks (oledNotify): UniversalMesh 112 alarms and Ch 1 messages
 static char oledNotifyTitle[24], oledNotifyText[128], oledNotifyBottom[32];
-static volatile unsigned long oledNotifyUntil = 0;
+static volatile unsigned long oledNotifyUntil = 0;    // 0 = none / not shown yet
+static volatile unsigned long oledNotifySetMs = 0;    // when it was set (0 = no notice)
+static volatile uint32_t oledNotifyMs = 0;
+static volatile bool oledNotifyAlarm = false;
 static volatile bool oledNotifyWake = false;
 
-void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms) {
-  oledNotifyUntil = 0;                         // not drawn while the texts change
+void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms, bool alarm) {
+  if (!alarm && oledNotifyAlarm && oledNotifySetMs) return;   // an alarm on screen is not replaced by chat
+  oledNotifySetMs = 0;                         // not drawn while the texts change
   strlcpy(oledNotifyTitle, title ? title : "", sizeof(oledNotifyTitle));
   strlcpy(oledNotifyText, text ? text : "", sizeof(oledNotifyText));
   strlcpy(oledNotifyBottom, bottom ? bottom : "", sizeof(oledNotifyBottom));
-  oledNotifyWake = true;
-  oledNotifyUntil = millis() + ms;
+  oledNotifyMs = ms;
+  oledNotifyAlarm = alarm;
+  oledNotifyWake = alarm;
+  oledNotifyUntil = alarm ? millis() + ms : 0;   // a plain notice starts its time when it shows
+  oledNotifySetMs = millis() | 1;
 }
 
-static bool oledNotifyShowing() {
+// alarm = which kind is asked for (the OLED loop checks alarms before calls, plain notices after them)
+static bool oledNotifyShowing(bool alarm) {
+  if (!oledNotifySetMs || oledNotifyAlarm != alarm) return false;
   unsigned long until = oledNotifyUntil;
-  if (!until) return false;
-  if ((long)(until - millis()) <= 0) { oledNotifyUntil = 0; return false; }
+  if (!until) {                                // plain notice, first time it can show
+    if (millis() - oledNotifySetMs > 60000UL) { oledNotifySetMs = 0; return false; }   // too old now
+    oledNotifyUntil = until = millis() + oledNotifyMs;
+  }
+  if ((long)(until - millis()) <= 0) { oledNotifySetMs = 0; return false; }
+  return true;
+}
+
+static bool oledAlarmDismiss() {               // button pressed while an alarm shows: close it
+  if (!oledNotifySetMs || !oledNotifyAlarm) return false;
+  oledNotifySetMs = 0;
   return true;
 }
 
 static void displayNotify() {
-  if (oledNotifyWake) {                        // the display may be off (button): an alert turns it on
+  if (oledNotifyWake) {                        // the display may be off (button): an alarm turns it on
     oledNotifyWake = false;
     if (!oledDisplayOn) {
       oledDisplayOn = true;
@@ -924,16 +951,19 @@ static void displayNotify() {
       oledSendCommand(255);
     }
   }
+  bool inv = oledNotifyAlarm;                  // alarm: black on white, title bar black
+  uint16_t fg = inv ? SSD1306_BLACK : SSD1306_WHITE, bg = inv ? SSD1306_WHITE : SSD1306_BLACK;
   oledClear();
-  display->fillRect(0, 0, 128, 11, SSD1306_WHITE);   // title bar
+  if (inv) display->fillRect(0, 0, 128, 64, SSD1306_WHITE);
+  display->fillRect(0, 0, 128, 11, fg);        // title bar
   display->setTextSize(1);
-  display->setTextColor(SSD1306_BLACK);
+  display->setTextColor(bg);
   int16_t x1, y1;
   uint16_t w, h;
   display->getTextBounds(oledNotifyTitle, 0, 0, &x1, &y1, &w, &h);
   display->setCursor(w < 128 ? (128 - w) / 2 : 0, 2);
   display->print(oledNotifyTitle);
-  display->setTextColor(SSD1306_WHITE);
+  display->setTextColor(fg);
   // text: 21 characters a line, 5 lines (y 14..53), broken at spaces where possible
   const char *t = oledNotifyText;
   for (int line = 0; line < 5 && *t; line++) {

@@ -29,6 +29,9 @@ void initTftTask();
 // It shows instead of the normal screen; system messages (updates, reboot) still come first.
 // From fernandofatech's CE fork.
 void tftNotify(const char *title, const char *line1, const char *line2, uint32_t ms);
+// UniversalMesh message for the screen, from any task. is112: red alarm screen until a push (max 2 min),
+// over calls. Otherwise (Ch 1 chat): a short notice once no call is on.
+void tftMeshMessage(bool is112, const char *ch, const char *from, const char *text);
 // Boot logo (/bootlogo_tft.bin or /bootlogo.bin) changed or removed: the TFT task reads it again;
 // preview = show the boot screen for 3 s right away. Any task. From fernandofatech's CE fork.
 void tftReloadBootLogo(bool preview);

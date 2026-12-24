@@ -66,6 +66,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
 #include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
 #include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
+#include "src/services/system_espnow.h"            // UniversalMesh inbox / mesh info (UniversalMesh screen)
 #include "src/web/include/worldmap_svg.h"   // country outlines (map zoom), the same data as the web Live View
 extern "C" {
 #include "miniz.h"                           // ROM miniz: tinfl_decompress() (map zoom)
@@ -1431,6 +1432,104 @@ void tftNotify(const char *title, const char *line1, const char *line2, uint32_t
   notifyUntil = millis() + ms;
 }
 
+// ---- UniversalMesh messages on the screen (tftMeshMessage, from the mesh task) -----------------------
+// 112: red alarm screen with the message, over everything but updates / reboot, until a push (or 2 min);
+// the screen wakes and goes to full brightness while it shows. Ch 1: a short notice (8 s) once no call
+// or page is on, dropped when it could not show within a minute.
+static char alarmText[189], alarmFrom[48], alarmWhen[8];
+static volatile bool alarmActive = false;
+static volatile bool alarmFresh = false;          // just raised: the TFT task wakes the screen
+static volatile unsigned long alarmSetMs = 0;
+static const unsigned long ALARM_MAX_MS = 120000;
+static char chatText[189], chatFrom[48], chatCh[8], chatWhen[8];
+static volatile unsigned long chatSetMs = 0, chatUntil = 0;   // chatSetMs 0 = no notice
+
+static void clockHHMM(char *out, size_t n) {      // "15:22", "" when the clock is not set yet
+  time_t now = time(nullptr);
+  out[0] = 0;
+  if (now < 1700000000) return;
+  struct tm t;
+  localtime_r(&now, &t);
+  snprintf(out, n, "%02d:%02d", t.tm_hour, t.tm_min);
+}
+
+void tftMeshMessage(bool is112, const char *ch, const char *from, const char *text) {
+  if (is112) {
+    alarmActive = false;                          // not drawn while the texts change
+    strlcpy(alarmText, text ? text : "", sizeof(alarmText));
+    strlcpy(alarmFrom, from ? from : "", sizeof(alarmFrom));
+    clockHHMM(alarmWhen, sizeof(alarmWhen));
+    alarmSetMs = millis();
+    alarmFresh = true;
+    alarmActive = true;
+  } else {
+    chatSetMs = 0;
+    strlcpy(chatText, text ? text : "", sizeof(chatText));
+    strlcpy(chatFrom, from ? from : "", sizeof(chatFrom));
+    strlcpy(chatCh, ch ? ch : "", sizeof(chatCh));
+    clockHHMM(chatWhen, sizeof(chatWhen));
+    chatUntil = 0;
+    chatSetMs = millis() | 1;
+  }
+}
+
+// Text broken at spaces into lines of perLine characters (centred), at most maxLines; "..." when cut
+static void drawWrapped(const char *t, int16_t y, uint8_t size, uint16_t colour, int perLine, int maxLines, int16_t lineH) {
+  for (int line = 0; line < maxLines && *t; line++) {
+    int n = strlen(t);
+    bool more = false;
+    if (n > perLine) {
+      n = perLine;
+      for (int i = perLine; i > perLine / 2; i--) if (t[i] == ' ') { n = i; break; }
+      more = true;
+    }
+    String part = String(t).substring(0, n);
+    t += n;
+    while (*t == ' ') t++;
+    if (more && line == maxLines - 1 && *t) part = part.substring(0, max(0, perLine - 3)) + "...";
+    centerText(part, y + line * lineH, size, colour);
+  }
+}
+
+static bool alarmShowing() {
+  if (!alarmActive) return false;
+  if (millis() - alarmSetMs > ALARM_MAX_MS) { alarmActive = false; return false; }
+  return true;
+}
+
+static void drawAlarmScreen() {
+  const int16_t W = g->width(), H = g->height();
+  bool blink = (millis() / 500) % 2;
+  g->fillScreen(RGB565(150, 0, 0));
+  uint16_t border = blink ? RGB565_WHITE : C_ORANGE;
+  for (int i = 0; i < 4; i++) g->drawRect(i, i, W - 2 * i, H - 2 * i, border);
+  centerText("112 EMERGENCY", 10, 3, RGB565_WHITE);
+  // size 2 (25 characters a line, 5 lines) when it fits, else size 1 (50 a line, 10 lines)
+  if (strlen(alarmText) <= 110) drawWrapped(alarmText, 44, 2, RGB565_WHITE, 25, 5, 18);
+  else                          drawWrapped(alarmText, 40, 1, RGB565_WHITE, 50, 10, 10);
+  String from = String("from ") + alarmFrom + (alarmWhen[0] ? String("  ") + alarmWhen : String(""));
+  centerText(from, H - 30, 1, C_ORANGE);
+  centerText("Push = OK", H - 16, 1, RGB565_WHITE);
+  flush();
+}
+
+static bool drawChatNotice() {                     // Ch 1 message: once no call is on, for 8 s
+  if (!chatSetMs) return false;
+  if (!chatUntil) {
+    if (millis() - chatSetMs > 60000UL) { chatSetMs = 0; return false; }   // too old by now
+    chatUntil = millis() + 8000;
+  }
+  if ((long)(chatUntil - millis()) <= 0) { chatSetMs = 0; return false; }
+  g->fillScreen(C_BG);
+  drawHeader(String("MESH Ch ") + chatCh);
+  if (strlen(chatText) <= 110) drawWrapped(chatText, 36, 2, RGB565_WHITE, 25, 5, 18);
+  else                         drawWrapped(chatText, 32, 1, RGB565_WHITE, 50, 10, 10);
+  String from = String("from ") + chatFrom + (chatWhen[0] ? String("  ") + chatWhen : String(""));
+  centerText(from, g->height() - 14, 1, C_MUTED);
+  flush();
+  return true;
+}
+
 // System messages (updates, downloads, reboot) always come first: the device is busy.
 static bool drawSystemMessageScreen() {
   applyBootLogoReload();
@@ -1455,6 +1554,10 @@ static bool drawSystemMessageScreen() {
   }
   if (firmwareReadyMessageActive) {   // input: push = reboot now, hold = later (see tftTask)
     drawMessageScreen("FIRMWARE", "Firmware ready", "Push=reboot now   Hold=later");
+    return true;
+  }
+  if (alarmShowing()) {                        // UniversalMesh 112 (push = OK)
+    drawAlarmScreen();
     return true;
   }
   if (bootPreviewUntil) {                      // new boot screen from the web interface: show it
@@ -1505,13 +1608,13 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo, Static };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo, Static, Mesh };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Boot logo",
                                      "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1567,12 +1670,15 @@ static void menuBuild() {
   if (tgrLinkActive()) menuItems[menuCount++] = MI_TGREFL;
   if (x2dActive()) menuItems[menuCount++] = MI_X2D;
   if (staticActive()) menuItems[menuCount++] = MI_STATIC;
+  bool meshUnread = espnowMeshReady() && espnowInboxUnread() > 0;   // new mesh messages: near the top
+  if (meshUnread) menuItems[menuCount++] = MI_MESH;
   menuItems[menuCount++] = MI_MODE;
   if (dmrActive && modeDmrEnabled) menuItems[menuCount++] = MI_UNLINK;
   for (int i = 0; i < MI_COUNT; i++) {
     if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
     if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D || i == MI_STATIC) continue;
     if ((i == MI_BATTERY || i == MI_BATSAVER) && !BOARD.hasBattery) continue;
+    if (i == MI_MESH && (meshUnread || !espnowMeshReady())) continue;   // only while UniversalMesh is on
     if (i == MI_CALIB && !(dmrActive && modeDmrEnabled)) continue;   // the BER is measured on DMR calls
     menuItems[menuCount++] = i;
   }
@@ -1617,6 +1723,10 @@ static String menuLabel(int i) {
     return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
   }
   if (i == MI_RESTART && restartArmed()) return "Push again to restart";
+  if (i == MI_MESH) {
+    int u = espnowInboxUnread();
+    return u ? "UniversalMesh (" + String(u) + " new)" : String(MENU_ITEMS[i]);
+  }
   if (i == MI_LINK_HEARD) return "Link TG " + String(heardTg) + (heardCall.length() ? " (" + heardCall + ")" : String(""));
   if (i == MI_DSTAR && dstarSettings.reflName[0]) return "D-Star: " + dstarLinkedName();
   if (i == MI_M17 && m17Settings.reflName[0]) return "M17: " + m17LinkedName();
@@ -2871,6 +2981,184 @@ static void drawLogoPage() {
   flush();
 }
 
+// ---- UniversalMesh: the chat / 112 inbox and the mesh state ------------------------------------------
+// Top list: Inbox, Mesh info, Back. Inbox: newest first (112 red, Ch 1 green); push = read the message,
+// turn there = older / newer. Mesh info: coordinator, Wijk, counters and the known Wijks (turn scrolls).
+// Hold = one level back. Opening the inbox marks its messages as read (web page too).
+enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO };
+static uint8_t meshView = MV_TOP;
+static int meshSel = 0, meshTop = 0, meshMsg = 0, meshInfoTop = 0;
+static int meshNewAtOpen = 0;                    // unread when the inbox was opened: those rows get a dot
+static unsigned long meshLastInputMs = 0;
+static int meshInfoMaxTop = 0;                   // last scroll position of Mesh info (set when drawn)
+
+static void meshOpen() { meshView = MV_TOP; meshSel = 0; meshLastInputMs = millis(); }
+
+static String meshWhen(const MeshInboxMsg &m) {  // "15:22" (today), "24/12 15:22", else "3 min ago"
+  if (m.epoch) {
+    time_t t = m.epoch, now = time(nullptr);
+    struct tm a, b;
+    localtime_r(&t, &a);
+    localtime_r(&now, &b);
+    char buf[16];
+    if (a.tm_yday == b.tm_yday && a.tm_year == b.tm_year) snprintf(buf, sizeof(buf), "%02d:%02d", a.tm_hour, a.tm_min);
+    else snprintf(buf, sizeof(buf), "%02d/%02d %02d:%02d", a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min);
+    return buf;
+  }
+  uint32_t ago = (millis() - m.ms) / 1000;
+  return ago < 60 ? String(ago) + " s ago" : ago < 3600 ? String(ago / 60) + " min ago" : String(ago / 3600) + " h ago";
+}
+
+static String meshMac3(const uint8_t *mac) {
+  char b[9];
+  snprintf(b, sizeof(b), "%02X:%02X:%02X", mac[3], mac[4], mac[5]);
+  return b;
+}
+
+static String meshFrom(const MeshInboxMsg &m) {
+  return meshMac3(m.src) + " @ " + (m.wijkName[0] ? String(m.wijkName) : meshMac3(m.wijk));
+}
+
+static void meshScrollbar(int top, int rows, int count, int16_t y0, int16_t rowH) {
+  if (count <= rows) return;
+  const int16_t BAR_X = g->width() - 6, trackY = y0 - 4, trackH = rows * rowH - 2;
+  int16_t thumbH = max(8, trackH * rows / count);
+  int16_t thumbY = trackY + (trackH - thumbH) * top / (count - rows);
+  g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
+  g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
+}
+
+static double meshDistanceKm(float lat, float lon) {   // from this hotspot (settings), -1 = unknown
+  float myLat = hotspotLatitude.toFloat(), myLon = hotspotLongitude.toFloat();
+  if ((myLat == 0 && myLon == 0) || (lat == 0 && lon == 0)) return -1;
+  const double R = 6371.0, d2r = M_PI / 180.0;
+  double dLat = (lat - myLat) * d2r, dLon = (lon - myLon) * d2r;
+  double a = sin(dLat / 2) * sin(dLat / 2) + cos(myLat * d2r) * cos(lat * d2r) * sin(dLon / 2) * sin(dLon / 2);
+  return 2 * R * atan2(sqrt(a), sqrt(1 - a));
+}
+
+static void drawMeshTop() {
+  g->fillScreen(C_BG);
+  drawHeader("UNIVERSALMESH");
+  int n = espnowInboxCount(), u = espnowInboxUnread();
+  String rows[3] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")", "Mesh info", "Back" };
+  for (int r = 0; r < 3; r++) {
+    int16_t y = 32 + r * 30;
+    bool sel = r == meshSel;
+    if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 26, 3, C_BAR);
+    printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 24);
+  }
+  centerText("Push=open  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawMeshInbox() {
+  g->fillScreen(C_BG);
+  int n = espnowInboxCount();
+  drawHeader("INBOX (" + String(n) + ")");
+  const int ROWS = 5;
+  const int16_t ROW_H = 26, Y0 = 28;
+  if (!n) {
+    centerText("No messages yet", 60, 2, C_MUTED);
+    centerText("Ch 1 and 112 messages show here", 90, 1, C_DIM);
+  } else {
+    if (meshSel >= n) meshSel = n - 1;
+    if (meshSel < meshTop) meshTop = meshSel;
+    if (meshSel >= meshTop + ROWS) meshTop = meshSel - ROWS + 1;
+    for (int r = 0; r < ROWS && meshTop + r < n; r++) {
+      int i = meshTop + r;
+      MeshInboxMsg m;
+      if (!espnowInboxGet(i, m)) break;
+      int16_t y = Y0 + r * ROW_H;
+      bool sel = i == meshSel;
+      if (sel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+      // tag: 112 red, channel green; a dot for messages that were new when the inbox opened
+      String tag = m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot));
+      g->fillRoundRect(8, y - 1, 28, 16, 3, m.is112 ? RGB565(170, 30, 35) : RGB565(20, 70, 45));
+      g->setTextSize(1);
+      g->setTextColor(RGB565_WHITE);
+      g->setCursor(22 - (int16_t)tag.length() * 3, y + 3);
+      g->print(tag);
+      if (i < meshNewAtOpen) g->fillCircle(42, y + 7, 3, C_ORANGE);
+      printFit(m.text, 50, y, 2, sel ? RGB565_WHITE : C_MUTED, 21);
+    }
+    meshScrollbar(meshTop, ROWS, n, Y0, ROW_H);
+  }
+  centerText("Push=read  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawMeshMessage() {
+  MeshInboxMsg m;
+  int n = espnowInboxCount();
+  if (meshMsg >= n) meshMsg = n - 1;
+  if (meshMsg < 0 || !espnowInboxGet(meshMsg, m)) { meshView = MV_INBOX; drawMeshInbox(); return; }
+  g->fillScreen(m.is112 ? RGB565(90, 0, 0) : C_BG);
+  drawHeader(m.is112 ? String("112 EMERGENCY") : "Ch " + String(m.slot == 0 ? "1" : String(m.slot)));
+  if (strlen(m.text) <= 110) drawWrapped(m.text, 32, 2, RGB565_WHITE, 25, 5, 18);
+  else                       drawWrapped(m.text, 28, 1, RGB565_WHITE, 50, 10, 10);
+  centerText(meshFrom(m) + "  " + meshWhen(m), g->height() - 26, 1, m.is112 ? C_ORANGE : C_MUTED);
+  centerText(String(meshMsg + 1) + "/" + String(n) + "  Turn=older/newer  Push=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawMeshInfo() {
+  g->fillScreen(C_BG);
+  drawHeader("MESH INFO");
+  MeshInfo mi;
+  if (!espnowMeshInfo(mi)) {
+    centerText("UniversalMesh is off", 70, 2, C_MUTED);
+    flush();
+    return;
+  }
+  // fixed lines, then one line per known Wijk; turn scrolls the whole list
+  static MeshWijkInfo wk[12];
+  int nw = espnowMeshWijks(wk, 12);
+  struct Line { String label, value; uint16_t colour; };
+  Line lines[5 + 12];
+  int nl = 0;
+  char mac[18];
+  snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X", mi.coordMac[0], mi.coordMac[1], mi.coordMac[2],
+           mi.coordMac[3], mi.coordMac[4], mi.coordMac[5]);
+  lines[nl++] = {"Coordinator", mi.coordFound ? String(mac) : String("searching..."), (uint16_t)(mi.coordFound ? C_GREEN : C_ORANGE)};
+  lines[nl++] = {"Wijk", mi.registered ? (mi.wijkName[0] ? String(mi.wijkName) : String("(no name)")) + " as " + mi.nodeName
+                                       : String("not registered yet"), (uint16_t)(mi.registered ? C_GREEN : C_ORANGE)};
+  lines[nl++] = {"Packets", "TX " + String(mi.tx) + "  RX " + String(mi.rx) + "  relayed " + String(mi.relayed), RGB565_WHITE};
+  lines[nl++] = {"112 seen", String(mi.e112) + "   inbox " + String(espnowInboxCount()), RGB565_WHITE};
+  lines[nl++] = {"Wijks", nw ? String(mi.wijks) + " known" : String("none heard yet"), RGB565_WHITE};
+  for (int i = 0; i < nw; i++) {
+    const MeshWijkInfo &w = wk[i];
+    String hops = w.hops == 0 ? "local" : w.hops == 1 ? "direct" : String(w.hops) + " hops";
+    double km = meshDistanceKm(w.lat, w.lon);
+    String dist = km < 0 ? String("") : km < 1 ? "  " + String((int)(km * 1000)) + " m" : "  " + String(km, 1) + " km";
+    String age = w.ageS < 60 ? String(w.ageS) + "s" : String(w.ageS / 60) + "m";
+    String v = hops + (w.hops ? "  " + String(w.rssi) + " dBm" : String("")) + dist + "  " + String(w.clients) + " cl  " + age;
+    lines[nl++] = {String("  ") + (w.name[0] ? String(w.name) : meshMac3(w.mac)), v, C_MUTED};
+  }
+  const int ROWS = 8;
+  meshInfoMaxTop = max(0, nl - ROWS);
+  if (meshInfoTop > meshInfoMaxTop) meshInfoTop = meshInfoMaxTop;
+  int16_t y = 28;
+  for (int r = 0; r < ROWS && meshInfoTop + r < nl; r++) {
+    const Line &l = lines[meshInfoTop + r];
+    printFit(l.label, 6, y, 1, C_MUTED, 14);
+    printFit(l.value, 92, y, 1, l.colour, 36);
+    y += 15;
+  }
+  meshScrollbar(meshInfoTop, ROWS, nl, 32, 15);
+  centerText(nl > ROWS ? "Turn=scroll  Hold=back" : "Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawMeshPage() {
+  switch (meshView) {
+    case MV_INBOX: drawMeshInbox();   break;
+    case MV_MSG:   drawMeshMessage(); break;
+    case MV_INFO:  drawMeshInfo();    break;
+    default:       drawMeshTop();     break;
+  }
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -2890,6 +3178,7 @@ static void drawPage() {
     case ScreenMode::Snap:        drawSnapPage();   return;
     case ScreenMode::Logo:        drawLogoPage();   return;
     case ScreenMode::Static:      drawStaticPage(); return;
+    case ScreenMode::Mesh:        drawMeshPage();   return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -3172,6 +3461,46 @@ static void screenTimeoutCheck() {
 // ---- Input events: buttons, rotary encoder and the web buttons all end up here --------------
 // One channel, so screens / menus only need to know "left / right / push", not where it came from.
 enum InputEvent : uint8_t { EV_LEFT = 1, EV_RIGHT, EV_PUSH, EV_PUSH_LONG };
+
+// UniversalMesh screen input (screens above, after drawMeshPage)
+// true = leave the screen (back to the menu)
+static bool meshInput(uint8_t ev) {
+  meshLastInputMs = millis();
+  int n = espnowInboxCount();
+  switch (meshView) {
+    case MV_TOP:
+      if (ev == EV_RIGHT) meshSel = (meshSel + 1) % 3;
+      else if (ev == EV_LEFT) meshSel = (meshSel + 2) % 3;
+      else if (ev == EV_PUSH_LONG) return true;
+      else if (ev == EV_PUSH) {
+        if (meshSel == 0) {
+          meshNewAtOpen = espnowInboxUnread();
+          espnowInboxMarkRead();
+          meshView = MV_INBOX; meshSel = 0; meshTop = 0;
+        } else if (meshSel == 1) { meshView = MV_INFO; meshInfoTop = 0; }
+        else return true;
+      }
+      return false;
+    case MV_INBOX:
+      if (ev == EV_PUSH_LONG) { meshView = MV_TOP; meshSel = 0; }
+      else if (n && ev == EV_RIGHT) meshSel = (meshSel + 1) % n;
+      else if (n && ev == EV_LEFT) meshSel = (meshSel + n - 1) % n;
+      else if (n && ev == EV_PUSH) { meshMsg = meshSel; meshView = MV_MSG; }
+      return false;
+    case MV_MSG:
+      if (ev == EV_PUSH || ev == EV_PUSH_LONG) { meshSel = meshMsg; meshView = MV_INBOX; }
+      else if (n && ev == EV_RIGHT) meshMsg = (meshMsg + 1) % n;          // older
+      else if (n && ev == EV_LEFT) meshMsg = (meshMsg + n - 1) % n;        // newer
+      return false;
+    case MV_INFO:
+      if (ev == EV_PUSH_LONG || ev == EV_PUSH) { meshView = MV_TOP; meshSel = 1; }
+      else if (ev == EV_RIGHT) meshInfoTop = meshInfoTop >= meshInfoMaxTop ? 0 : meshInfoTop + 1;   // wraps (2-button boards)
+      else if (ev == EV_LEFT && meshInfoTop > 0) meshInfoTop--;
+      return false;
+  }
+  return false;
+}
+
 
 // ---- Wi-Fi networks: knob input and background results (fernandofatech's CE fork, adapted) ------
 static void wifiConnectSlot(int slot) {      // a saved network: connect now (nothing is saved)
@@ -4132,6 +4461,29 @@ static void tftTask(void *) {
       rememberBrightness();
       lastDraw = 0;
     }
+    // UniversalMesh 112 alarm: wake the screen at full brightness while it shows, then back to the
+    // brightness from before (unless it was changed meanwhile)
+    static bool alarmBoosted = false, alarmSavedOff = false;
+    static int alarmSavedStep = 0;
+    if (alarmFresh) {
+      alarmFresh = false;
+      if (!alarmBoosted) { alarmSavedStep = brightnessStep; alarmSavedOff = screenOffByMenu; alarmBoosted = true; }
+      screenOffByMenu = false;
+      wakeScreen();
+      brightnessStep = 0;
+      applyBacklight();
+      lastDraw = 0;
+    }
+    if (alarmBoosted && !alarmShowing()) {
+      alarmBoosted = false;
+      if (brightnessStep == 0) {                       // not changed meanwhile (web / button)
+        brightnessStep = alarmSavedStep;
+        screenOffByMenu = alarmSavedOff;
+        if (screenOffByMenu) setBacklight(0); else applyBacklight();
+      }
+      lastDraw = 0;
+    }
+
     // Buttons become events too: button 1 short = push, long = push-long, button 2 = right
     int b1 = pollButton(button1);
     int b2 = pollButton(button2);
@@ -4152,6 +4504,15 @@ static void tftTask(void *) {
         continue;
       }
       if (wakeScreen()) { lastDraw = 0; continue; }   // asleep: the first input only wakes the screen
+
+      if (alarmShowing()) {                            // 112 alarm on screen: a push closes it, nothing else
+        if (ev == EV_PUSH || ev == EV_PUSH_LONG) {
+          alarmActive = false;
+          addLogMessage("[TFT Task] 112 alarm closed by a push");
+        }
+        lastDraw = 0;
+        continue;
+      }
 
       if (firmwareReadyMessageActive && espFirmwareReadyToFlash) {   // "Firmware ready" on screen (web or menu)
         if (ev == EV_PUSH) fwRebootNow();
@@ -4270,6 +4631,7 @@ static void tftTask(void *) {
                 ESP.restart();
                 break;
               case MI_ABOUT: mode = ScreenMode::About; break;
+              case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
               case MI_BACK:  mode = ScreenMode::Normal; break;
               default: break;
             }
@@ -4282,6 +4644,12 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Static) {                // Static talkgroups (BrandMeister / TGIF)
         if (staticInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Mesh) {                  // UniversalMesh: inbox / message / mesh info
+        if (meshInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -4416,6 +4784,13 @@ static void tftTask(void *) {
       if (bmApiBusy()) lastButtonMs = millis();
       if (millis() - stRefresh > 500) { stRefresh = millis(); lastDraw = 0; }
     }
+    // UniversalMesh: reading takes a while - stay up to a minute without input; redraw each second
+    // (new messages, mesh counters)
+    if (mode == ScreenMode::Mesh) {
+      static unsigned long meshRefresh = 0;
+      if (millis() - meshLastInputMs < 60000UL) lastButtonMs = millis();
+      if (millis() - meshRefresh > 1000) { meshRefresh = millis(); lastDraw = 0; }
+    }
     // Boot logo: stay while the pack downloads (can take a minute), redraw its progress
     if (mode == ScreenMode::Logo) {
       static unsigned long logoRefresh = 0;
@@ -4460,6 +4835,7 @@ static void tftTask(void *) {
         shown = true;
       } else if (!manual) {
         shown = drawVoiceActivityScreen(pulsePhase);
+        if (!shown) shown = drawChatNotice();          // UniversalMesh Ch 1 message, after the call
       } else {
         expireActivity();
         shown = (page == 0 && getDmrCallInfo().active);   // live call page keeps animating

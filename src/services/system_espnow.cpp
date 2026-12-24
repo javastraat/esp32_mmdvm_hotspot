@@ -335,13 +335,13 @@ static void inboxAnnounceNew() {
     String ch = m.is112 ? "112" : (m.slot == 0 ? "1" : "slot " + String(m.slot));
     addLogMessage(String(m.is112 ? "[MESH] 112 ALERT " : "[MESH] Chat Ch ") + (m.is112 ? "" : ch + " ") +
                   "from " + from + ": " + m.text);
-    if (m.is112) {
+    // On the screen: 112 = red alarm screen until a button push; Ch 1 = short notice when no call is on
 #if BOARD_HAS_TFT
-      tftNotify("112 EMERGENCY", m.text, ("from " + from).c_str(), 20000);
+    tftMeshMessage(m.is112, ch.c_str(), from.c_str(), m.text);
 #else
-      oledNotify("112 EMERGENCY", m.text, ("from " + from).c_str(), 20000);
+    if (m.is112) oledNotify("112 EMERGENCY", m.text, ("from " + from).c_str(), 120000, true);
+    else         oledNotify(("Mesh Ch " + ch).c_str(), m.text, from.c_str(), 8000, false);
 #endif
-    }
   }
 }
 
@@ -621,5 +621,106 @@ void espnowClearInbox() {
   _inboxRead = _inboxLogged = _inboxSeq = 0;
   memset(_inbox, 0, MESH_INBOX_SIZE * sizeof(MeshInboxMsg));
   xSemaphoreGive(_inboxMutex);
+  #endif
+}
+
+// ── Device menu API (UniversalMesh screen) ──────────────────────────────────
+// The Wijk directory belongs to the mesh task; it is read without a lock (small fixed-size entries:
+// at worst one row shows a half-updated value once). Strings are always terminated here.
+bool espnowMeshReady() {
+  #if ESPNOW_SENDER
+  return _meshReady;
+  #else
+  return false;
+  #endif
+}
+
+int espnowInboxCount() {
+  #if ESPNOW_SENDER
+  if (!_inbox) return 0;
+  return _inboxSeq > MESH_INBOX_SIZE ? MESH_INBOX_SIZE : (int)_inboxSeq;
+  #else
+  return 0;
+  #endif
+}
+
+int espnowInboxUnread() {
+  #if ESPNOW_SENDER
+  if (!_inbox) return 0;
+  uint32_t seq = _inboxSeq, first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
+  return (int)(seq - max(_inboxRead, first));
+  #else
+  return 0;
+  #endif
+}
+
+bool espnowInboxGet(int newest, MeshInboxMsg &out) {
+  #if ESPNOW_SENDER
+  if (!_inbox || newest < 0 || xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(100)) != pdTRUE) return false;
+  uint32_t seq = _inboxSeq, n = seq > MESH_INBOX_SIZE ? MESH_INBOX_SIZE : seq;
+  bool ok = (uint32_t)newest < n;
+  if (ok) out = _inbox[(seq - 1 - newest) % MESH_INBOX_SIZE];
+  xSemaphoreGive(_inboxMutex);
+  return ok;
+  #else
+  (void)newest; (void)out;
+  return false;
+  #endif
+}
+
+void espnowInboxMarkRead() {
+  #if ESPNOW_SENDER
+  _inboxRead = _inboxSeq;
+  #endif
+}
+
+bool espnowMeshInfo(MeshInfo &out) {
+  memset(&out, 0, sizeof(out));
+  #if ESPNOW_SENDER
+  if (!_meshReady) return false;
+  out.coordFound = _coordinatorFound;
+  memcpy(out.coordMac, _coordinatorMac, 6);
+  out.registered = meshObj->isRegisteredWithWijk();
+  strlcpy(out.wijkName, meshObj->homeWijkName(), sizeof(out.wijkName));
+  strlcpy(out.nodeName, meshObj->nodeName(), sizeof(out.nodeName));
+  const UMMeshStats &st = meshObj->stats();
+  out.tx = st.txPackets;
+  out.rx = st.rxPackets;
+  out.relayed = st.forwardedMesh;
+  out.e112 = st.emergency112;
+  out.wijks = espnowMeshWijks(nullptr, 0);
+  return true;
+  #else
+  return false;
+  #endif
+}
+
+int espnowMeshWijks(MeshWijkInfo *out, int maxN) {
+  #if ESPNOW_SENDER
+  if (!_meshReady) return 0;
+  const WijkDirectory &dir = meshObj->wijkDirectory();
+  int n = 0;
+  uint32_t now = millis();
+  for (size_t i = 0; i < dir.count(); i++) {
+    const UMWijkEntry *e = dir.at(i);
+    if (!e || !e->valid) continue;
+    if (out && n < maxN) {
+      MeshWijkInfo &w = out[n];
+      memcpy(w.name, e->wijkName, sizeof(w.name));
+      w.name[sizeof(w.name) - 1] = 0;
+      memcpy(w.mac, e->wijkMac, 6);
+      w.hops = e->hops;
+      w.rssi = e->rssi;
+      w.lat = e->latitude();
+      w.lon = e->longitude();
+      w.clients = e->clientCount;
+      w.ageS = (now - e->lastSeenMs) / 1000;
+    }
+    n++;
+  }
+  return out ? (n < maxN ? n : maxN) : n;
+  #else
+  (void)out; (void)maxN;
+  return 0;
   #endif
 }
