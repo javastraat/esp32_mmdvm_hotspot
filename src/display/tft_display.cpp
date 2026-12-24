@@ -1679,6 +1679,8 @@ static void menuBuild() {
   bool dmrActive = mmdvmActiveMode == MMDVM_MODE_DMR;
   menuCount = 0;
   heardTgUpdate();
+  bool meshUnread = espnowMeshReady() && espnowInboxUnread() > 0;   // new mesh messages: first row
+  if (meshUnread) menuItems[menuCount++] = MI_MESH;
   if (dmrActive && modeDmrEnabled && heardTg) menuItems[menuCount++] = MI_LINK_HEARD;
   if (ysfNetworkActive()) menuItems[menuCount++] = MI_YSF;
   if (mmdvmActiveMode == MMDVM_MODE_DSTAR) menuItems[menuCount++] = MI_DSTAR;
@@ -1686,8 +1688,6 @@ static void menuBuild() {
   if (tgrLinkActive()) menuItems[menuCount++] = MI_TGREFL;
   if (x2dActive()) menuItems[menuCount++] = MI_X2D;
   if (staticActive()) menuItems[menuCount++] = MI_STATIC;
-  bool meshUnread = espnowMeshReady() && espnowInboxUnread() > 0;   // new mesh messages: near the top
-  if (meshUnread) menuItems[menuCount++] = MI_MESH;
   menuItems[menuCount++] = MI_MODE;
   if (dmrActive && modeDmrEnabled) menuItems[menuCount++] = MI_UNLINK;
   for (int i = 0; i < MI_COUNT; i++) {
