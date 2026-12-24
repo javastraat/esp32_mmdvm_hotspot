@@ -108,6 +108,13 @@ void registerEspnowSettingsRoutes()
     else if (res == 0) server.send(200, "text/plain", "OK: queued (the mesh is busy)");
     else server.send(500, "text/plain", String("ERROR: ") + espnowMeshSendError());
   });
+  // POST on=1|0: Ch 1 messages on the hotspot's screen (112 always shows). Applies at once.
+  server.on("/api/mesh/ch1-notice", HTTP_POST, []() {
+    meshCh1Notice = server.arg("on") == "1";
+    saveSettings();
+    addLogMessage(String("[MESH] Ch 1 messages on the screen: ") + (meshCh1Notice ? "on" : "off"));
+    server.send(200, "text/plain", meshCh1Notice ? "Ch 1 messages show on the screen" : "Ch 1 messages no longer show on the screen");
+  });
   server.on("/api/mesh/inbox/clear", HTTP_POST, []() {
     espnowClearInbox();
     server.send(200, "text/plain", "OK");

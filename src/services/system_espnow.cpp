@@ -387,6 +387,7 @@ static void inboxAnnounceNew() {
                   "from " + from + ": " + m.text);
     if (m.is112) forward112(m, from);
     // On the screen: 112 = red alarm screen until a button push; Ch 1 = short notice when no call is on
+    if (!m.is112 && !meshCh1Notice) continue;        // Ch 1 on the screen switched off (still logged / in the inbox)
 #if BOARD_HAS_TFT
     tftMeshMessage(m.is112, ch.c_str(), from.c_str(), m.text);
 #else

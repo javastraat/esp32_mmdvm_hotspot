@@ -37,6 +37,7 @@ extern bool   espnowDebug;
 extern bool   espnowDmrEnabled;
 extern bool   espnowPocsagEnabled;
 extern uint8_t espnowDmrHops;   // mesh TTL for DMR frames (0-4), read at every send
+extern bool   meshCh1Notice;    // Ch 1 messages on the screen (112 always shows); read at every message
 
 #if ESPNOW_SENDER
 

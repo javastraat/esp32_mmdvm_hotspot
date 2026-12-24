@@ -2987,7 +2987,7 @@ static void drawLogoPage() {
 // Hold = one level back. Opening the inbox marks its messages as read (web page too).
 enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO, MV_PICK, MV_KEYS, MV_CONFIRM };
 // Top list rows
-enum : uint8_t { MT_INBOX, MT_SEND1, MT_SEND112, MT_INFO, MT_BACK, MT_COUNT };
+enum : uint8_t { MT_INBOX, MT_SEND1, MT_SEND112, MT_INFO, MT_CH1NTF, MT_BACK, MT_COUNT };
 static uint8_t meshView = MV_TOP;
 static int meshSel = 0, meshTop = 0, meshMsg = 0, meshInfoTop = 0;
 static int meshNewAtOpen = 0;                    // unread when the inbox was opened: those rows get a dot
@@ -3073,11 +3073,12 @@ static void drawMeshTop() {
   drawHeader("UNIVERSALMESH");
   int n = espnowInboxCount(), u = espnowInboxUnread();
   String rows[MT_COUNT] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")",
-                            "Send Ch 1", "Send 112", "Mesh info", "Back" };
+                            "Send Ch 1", "Send 112", "Mesh info",
+                            String("Ch 1 on screen: ") + (meshCh1Notice ? "on" : "off"), "Back" };
   for (int r = 0; r < MT_COUNT; r++) {
-    int16_t y = 30 + r * 26;
+    int16_t y = 28 + r * 22;
     bool sel = r == meshSel;
-    if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, 24, 3, r == MT_SEND112 ? RGB565(120, 20, 25) : C_BAR);
+    if (sel) g->fillRoundRect(4, y - 3, g->width() - 8, 21, 3, r == MT_SEND112 ? RGB565(120, 20, 25) : C_BAR);
     printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : (r == MT_SEND112 ? RGB565(230, 90, 90) : C_MUTED), 24);
   }
   centerText("Push=open  Hold=back", g->height() - 11, 1, C_DIM);
@@ -3600,6 +3601,12 @@ static bool meshInput(uint8_t ev) {
         } else if (meshSel == MT_SEND1 || meshSel == MT_SEND112) {
           meshSendOpen(meshSel == MT_SEND112);
         } else if (meshSel == MT_INFO) { meshView = MV_INFO; meshInfoTop = 0; }
+        else if (meshSel == MT_CH1NTF) {                   // Ch 1 messages on the screen: on / off
+          meshCh1Notice = !meshCh1Notice;
+          extern void saveSettings();
+          saveSettings();
+          addLogMessage(String("[TFT Task] Ch 1 messages on the screen: ") + (meshCh1Notice ? "on" : "off"));
+        }
         else return true;
       }
       return false;

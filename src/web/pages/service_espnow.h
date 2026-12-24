@@ -120,6 +120,10 @@ String getServiceEspnowPageHTML()
   html += "<button class='btn btn-danger' onclick=\"meshSend('112')\">Send 112</button>";
   html += "</div>";
   html += "<p id='mesh-send-status' style='font-size:0.85em;margin:-4px 0 10px;'></p>";
+  html += "<div class='metric'><span class='metric-label'>Ch 1 messages on the screen:</span>"
+          "<label class='switch'><input type='checkbox' id='mesh-ch1-ntf'" + String(meshCh1Notice ? " checked" : "") +
+          " onchange='meshCh1Ntf(this)'><span class='slider'></span></label></div>";
+  html += "<p style='font-size:0.8em;color:var(--text-muted);margin:-4px 0 12px;'>A short notice after a call. A 112 always shows (red, until a push). Applies at once.</p>";
   html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
   html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
   html += "<button class='btn btn-danger' onclick='clearInbox()'>Clear messages</button>";
@@ -306,6 +310,10 @@ fetch('/api/mesh/send',{method:'POST',headers:{'Content-Type':'application/x-www
 body:'ch='+ch+'&to='+to+'&text='+encodeURIComponent(txt)}).then(function(r){return r.text().then(function(x){
 st.textContent=x.replace(/^(OK|ERROR): /,'');st.style.color=r.ok?'#2e7d32':'#c62828';if(r.ok){t.value='';loadInbox();}});})
 .catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
+function meshCh1Ntf(el){var st=document.getElementById('mesh-send-status');
+fetch('/api/mesh/ch1-notice',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})
+.then(function(r){return r.text().then(function(x){st.textContent=x;st.style.color=r.ok?'#2e7d32':'#c62828';});})
+.catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}
 function clearInbox(){if(!confirm('Clear all mesh messages on the hotspot?'))return;
 fetch('/api/mesh/inbox/clear',{method:'POST'}).then(loadInbox);}
 loadInbox();setInterval(loadInbox,5000);

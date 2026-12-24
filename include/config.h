@@ -220,6 +220,7 @@ const int WEB_SERVER_PORT = 80;
 #define ESPNOW_DEBUG false                              // Default: suppress No ACK log spam
 #define ESPNOW_DMR true
 #define ESPNOW_POCSAG false
+#define MESH_CH1_NOTICE true                            // Default: UniversalMesh Ch 1 messages show on the screen (112 always does)
 #define ESPNOW_DMR_HOPS 0                               // Mesh hops for DMR (TTL): 0 = heard by every node in range, repeated by none
 
 // Alternative APIs:
