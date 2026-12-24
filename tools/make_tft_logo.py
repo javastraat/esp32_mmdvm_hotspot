@@ -31,6 +31,10 @@ from PIL import Image
 
 W, H = 320, 170
 LOGO_AREA_H = 150          # bottom 20 px: version + "Press 3x for recovery"
+MAX_BYTES = 120000         # the firmware only loads smaller files (loadTftLogo() in tft_display.cpp)
+# Too big? Drop the lowest colour bits until it fits (fewer colours = longer runs). Same steps as the
+# Boot Screen Maker in the web interface.
+MASKS = [0xFFFF, 0xF7DE, 0xE79C, 0xC718, 0x8610]
 OUT_DIR = "images/bootlogos_tft"
 
 
@@ -72,8 +76,16 @@ def main():
         img = src.resize((round(src.width * scale), round(src.height * scale)), Image.LANCZOS)
         canvas.paste(img, ((W - img.width) // 2, (LOGO_AREA_H - img.height) // 2))
 
-    pixels = [rgb565(r, g, b) for r, g, b in canvas.getdata()]
-    data = b"TL01" + struct.pack("<HH", W, H) + rle(pixels)
+    full = [rgb565(r, g, b) for r, g, b in canvas.getdata()]
+    for mask in MASKS:
+        pixels = [p & mask for p in full]
+        data = b"TL01" + struct.pack("<HH", W, H) + rle(pixels)
+        if len(data) < MAX_BYTES:
+            break
+    if len(data) >= MAX_BYTES:
+        raise SystemExit(f"too much detail: {len(data)} bytes even with fewer colours (max {MAX_BYTES - 1})")
+    if mask != 0xFFFF:
+        print(f"note: fewer colour bits (mask {mask:04X}) to stay under {MAX_BYTES} bytes")
 
     os.makedirs(OUT_DIR, exist_ok=True)
     base = os.path.join(OUT_DIR, "bootlogo_tft_" + args.name)
