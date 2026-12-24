@@ -3001,7 +3001,11 @@ static void drawLogoPage() {
 // Top list: Inbox, Mesh info, Back. Inbox: newest first (112 red, Ch 1 green); push = read the message,
 // turn there = older / newer. Mesh info: coordinator, Wijk, counters and the known Wijks (turn scrolls).
 // Hold = one level back. Opening the inbox marks its messages as read (web page too).
-enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO, MV_PICK, MV_KEYS, MV_CONFIRM };
+enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO, MV_PICK, MV_KEYS, MV_CONFIRM, MV_MSGMENU };
+// Open message, push: Back / Delete / Delete all (Delete all asks for a second push)
+enum : uint8_t { MM_BACK, MM_DELETE, MM_DELALL, MM_COUNT };
+static int meshMenuSel = 0;
+static uint32_t meshMenuId = 0;                  // MeshInboxMsg.id of the message the menu is for
 // Top list rows
 enum : uint8_t { MT_INBOX, MT_SEND1, MT_SEND112, MT_INFO, MT_CH1NTF, MT_BACK, MT_COUNT };
 static uint8_t meshView = MV_TOP;
@@ -3148,7 +3152,28 @@ static void drawMeshMessage() {
   else                       drawWrapped(m.text, 28, 1, RGB565_WHITE, 50, 10, 10);
   String who = m.out ? String("sent by this hotspot to ") + (m.allWijks ? "all Wijks" : "own Wijk") : meshFrom(m);
   centerText(who + "  " + meshWhen(m), g->height() - 26, 1, m.is112 ? C_ORANGE : C_MUTED);
-  centerText(String(meshMsg + 1) + "/" + String(n) + "  Turn=older/newer  Push=back", g->height() - 11, 1, C_DIM);
+  centerText(String(meshMsg + 1) + "/" + String(n) + "  Turn=older/newer  Push=options", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawMeshMsgMenu() {
+  MeshInboxMsg m;
+  int n = espnowInboxCount();
+  if (meshMsg >= n || !espnowInboxGet(meshMsg, m)) { meshView = MV_INBOX; drawMeshInbox(); return; }
+  g->fillScreen(C_BG);
+  drawHeader("MESSAGE " + String(meshMsg + 1) + "/" + String(n));
+  printFit(m.out ? String("> ") + m.text : String(m.text), 8, 30, 1, C_MUTED, 50);
+  const int16_t ROW_H = 26, Y0 = 52;
+  for (int i = 0; i < MM_COUNT; i++) {
+    int16_t y = Y0 + i * ROW_H;
+    bool sel = i == meshMenuSel;
+    if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, ROW_H - 2, 3, C_BAR);
+    String label = i == MM_BACK ? "Back" : i == MM_DELETE ? "Delete" : "Delete all";
+    uint16_t c = sel ? RGB565_WHITE : C_MUTED;
+    if (i == MM_DELALL && meshArmed()) { label = "Push again: delete all " + String(n); c = RGB565(230, 60, 60); }
+    printFit(label, 12, y, 2, c, 24);
+  }
+  centerText("Push=choose  Hold=back", g->height() - 11, 1, C_DIM);
   flush();
 }
 
@@ -3291,6 +3316,7 @@ static void drawMeshPage() {
     case MV_CONFIRM: drawMeshConfirm(); break;
     case MV_INBOX: drawMeshInbox();   break;
     case MV_MSG:   drawMeshMessage(); break;
+    case MV_MSGMENU: drawMeshMsgMenu(); break;
     case MV_INFO:  drawMeshInfo();    break;
     default:       drawMeshTop();     break;
   }
@@ -3699,9 +3725,38 @@ static bool meshInput(uint8_t ev) {
       else if (n && ev == EV_PUSH) { meshMsg = meshSel; meshView = MV_MSG; }
       return false;
     case MV_MSG:
-      if (ev == EV_PUSH || ev == EV_PUSH_LONG) { meshSel = meshMsg; meshView = MV_INBOX; }
+      if (ev == EV_PUSH_LONG) { meshSel = meshMsg; meshView = MV_INBOX; }
+      else if (n && ev == EV_PUSH) {                     // options: Back / Delete / Delete all
+        MeshInboxMsg m;
+        if (espnowInboxGet(meshMsg, m)) { meshMenuId = m.id; meshMenuSel = MM_BACK; meshArmedMs = 0; meshView = MV_MSGMENU; }
+      }
       else if (n && ev == EV_RIGHT) meshMsg = (meshMsg + 1) % n;          // older
       else if (n && ev == EV_LEFT) meshMsg = (meshMsg + n - 1) % n;        // newer
+      return false;
+    case MV_MSGMENU:
+      if (ev == EV_PUSH_LONG) { meshArmedMs = 0; meshView = MV_MSG; }
+      else if (ev == EV_RIGHT) { meshArmedMs = 0; meshMenuSel = (meshMenuSel + 1) % MM_COUNT; }
+      else if (ev == EV_LEFT)  { meshArmedMs = 0; meshMenuSel = (meshMenuSel + MM_COUNT - 1) % MM_COUNT; }
+      else if (ev == EV_PUSH) {
+        if (meshMenuSel == MM_BACK) { meshView = MV_MSG; }
+        else if (meshMenuSel == MM_DELETE) {
+          if (espnowInboxDelete(meshMenuId)) {
+            if (meshMsg < meshNewAtOpen) meshNewAtOpen--;  // the "new" dots stay on the right rows
+            addLogMessage("[TFT Task] Mesh message deleted from the menu");
+          }
+          meshSel = meshMsg;                             // the next (older) one takes its row
+          meshView = MV_INBOX;
+        } else if (!meshArmed()) {
+          meshArmedMs = millis();                        // Delete all: first of two pushes
+        } else {
+          meshArmedMs = 0;
+          espnowClearInbox();
+          meshNewAtOpen = 0;
+          addLogMessage("[TFT Task] Mesh inbox cleared from the menu");
+          meshSel = 0; meshTop = 0;
+          meshView = MV_INBOX;
+        }
+      }
       return false;
     case MV_INFO:
       if (ev == EV_PUSH_LONG || ev == EV_PUSH) { meshView = MV_TOP; meshSel = MT_INFO; }

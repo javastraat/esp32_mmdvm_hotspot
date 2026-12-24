@@ -112,6 +112,7 @@ int    espnowInboxUnread();
 bool   espnowInboxUnread112();                  // an unread 112 among them (top bar envelope red)
 bool   espnowInboxGet(int newest, MeshInboxMsg &out);   // 0 = newest
 void   espnowInboxMarkRead();
+bool   espnowInboxDelete(uint32_t id);             // one message, by MeshInboxMsg.id (device menu)
 
 struct MeshInfo {
   bool     coordFound;

@@ -49,6 +49,7 @@
 #include "src/system/system_wifi.h"
 #include "src/system/system_dmrhostdir.h"   // dmrNetworkName(): told to the nodes at every call
 #include <time.h>
+#include <algorithm>                          // std::rotate (inbox delete)
 #include "src/services/service_telegram.h"   // sendTelegramMessage(): 112 forwarded to Telegram
 #include "src/services/service_mqtt.h"       // publishMqtt(): 112 on MQTT_MESH_112_TOPIC
 #include <LittleFS.h>                        // the inbox is kept across a reboot
@@ -867,6 +868,37 @@ bool espnowInboxGet(int newest, MeshInboxMsg &out) {
   return ok;
   #else
   (void)newest; (void)out;
+  return false;
+  #endif
+}
+
+// One message out (device menu). By its id, so a message that came in meanwhile (positions move) is
+// never the one deleted. The newer ones move up a place; read / logged counters follow. A wrapped ring
+// is first renumbered from 0 (oldest in slot 0), so the slot freed at the end is outside the inbox.
+bool espnowInboxDelete(uint32_t id) {
+  #if ESPNOW_SENDER
+  if (!_inbox || xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(200)) != pdTRUE) return false;
+  uint32_t seq = _inboxSeq, first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
+  if (id < first || id >= seq) { xSemaphoreGive(_inboxMutex); return false; }   // gone (overwritten)
+  if (first) {
+    std::rotate(_inbox, _inbox + first % MESH_INBOX_SIZE, _inbox + MESH_INBOX_SIZE);
+    _inboxRead   = _inboxRead   > first ? _inboxRead   - first : 0;
+    _inboxLogged = _inboxLogged > first ? _inboxLogged - first : 0;
+    id  -= first;
+    seq -= first;
+  }
+  for (uint32_t i = id; i + 1 < seq; i++) _inbox[i] = _inbox[i + 1];
+  seq--;
+  memset(&_inbox[seq], 0, sizeof(MeshInboxMsg));
+  if (_inboxRead > id) _inboxRead--;
+  if (_inboxLogged > id) _inboxLogged--;
+  for (uint32_t i = 0; i < seq; i++) _inbox[i].id = i;
+  _inboxSeq = seq;
+  inboxDirty();
+  xSemaphoreGive(_inboxMutex);
+  return true;
+  #else
+  (void)id;
   return false;
   #endif
 }
