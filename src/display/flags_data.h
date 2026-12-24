@@ -12,7 +12,10 @@
 #define FLAG_W 24
 #define FLAG_H 18
 
+#ifndef FLAG_ENTRY_DEFINED
+#define FLAG_ENTRY_DEFINED
 struct FlagEntry { const char iso[3]; uint32_t offset; uint16_t length; };
+#endif
 static const FlagEntry FLAG_INDEX[246] = {
   {"AD", 0, 420},
   {"AE", 420, 162},

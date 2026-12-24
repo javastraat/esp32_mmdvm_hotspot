@@ -137,7 +137,7 @@ If you need to change your callsign or DMR ID later, revisit this card via the s
 
 **Fields:**
 - **On Air Badge**: Visual indicator of transmission state.
-- **On Air Info**: Details about the current or last transmission: callsign, flag, name and location ("city, state, country"; the state is left out when it is the same as the city or the country, and filler words such as Region or District are dropped).
+- **On Air Info**: Details about the current or last transmission: callsign, flag, name and location ("city, state, country"; the state is left out when it is the same as the city or the country, or is "All Regions", and filler words such as Region or District are dropped).
 - **Timer**: Shows how long the transmission has been active.
 
 **Example Scenario:**
@@ -156,7 +156,7 @@ Use this card to monitor live activity and troubleshoot transmission issues.
 	- **Dur. / BER / Loss**: Length of the transmission, bit error rate and (network calls) lost voice packets.
 	- **Callsign**: Station identifier, with its country flag.
 	- **Name**: Operator’s name (from DMR database).
-	- **City**: City and state/province, e.g. "Fairfield, California" (from DMR database; the state is left out when it is the same as the city or the country).
+	- **City**: City and state/province, e.g. "Fairfield, California" (from DMR database; the state is left out when it is the same as the city or the country, or is "All Regions").
 	- **Country**: Country (from DMR database).
 	- **TG**: Talkgroup (with its BrandMeister name) or reflector, and RF (your own radio) or NET (from the network).
 - Includes a **duration filter** dropdown to focus on longer transmissions.
@@ -1518,7 +1518,7 @@ During the boot screen, **press 3 times** for recovery: a confirmation screen fo
 ### Pages
 Turning the knob cycles through these pages:
 1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard. When the caller is close to you (within about 4,400 km, so most of Europe from the Netherlands), the map **zooms in** to show you and the caller's whole country with borders, the same way as the web Live View; a caller from your own country zooms to that country. Farther callers show the whole world. Needs your location (Hotspot Config latitude / longitude).
-   With **Call screen: big text** (menu) this page shows the caller without the map, in large, smooth type that reads from a distance: the callsign, the flag three times as large top right, the name, then "city, state" and the country, the talkgroup bottom left and the call's duration bottom right ("LAST HEARD" and the time when it is quiet). The slot (TS1 / TS2) only shows on a duplex hotspot; a simplex hotspot is always TS2. A "city, state" too long for the large text shows in smaller text; words like "Region" or "Province" at the end of a region name are left out, and so is a state with the same name as the city or the country. Names and places with accented letters (Kraków, São Paulo) show their accents.
+   With **Call screen: big text** (menu) this page shows the caller without the map, in large, smooth type that reads from a distance: the callsign, the flag (large and sharp) top right, the name, then "city, state" and the country, the talkgroup bottom left and the call's duration bottom right ("LAST HEARD" and the time when it is quiet). The slot (TS1 / TS2) only shows on a duplex hotspot; a simplex hotspot is always TS2. A "city, state" too long for the large text shows in smaller text; words like "Region" or "Province" at the end of a region name are left out, and so is a state with the same name as the city or the country, or one that says nothing ("All Regions"). Names and places with accented letters (Kraków, São Paulo) show their accents.
 2. **Recent Calls:** the last 5 calls in big rows: callsign, flag, first name, talkgroup and how long ago.
 3. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
 4. **Status:** your callsign, the DMR network (connected or not, and the server), which modes are on, Wi-Fi network with signal and IP address, and your location.

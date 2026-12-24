@@ -10,21 +10,23 @@ for what's actually running, and the Firmware page for an update check.
   now reads "city, state, country" on the On Air card, in the player and in Live View (current call and recent
   callers), and "city, state" in the City column of **Last 15 Calls**. As on the TFT, filler words at the end of a
   region name (Region, Province, District, ...) are left out, and the state is left out when it is the same as the
-  city or the country ("Al Salam, Kuwait", not "Al Salam, Kuwait, Kuwait"). **Last 15 Calls** columns are now
+  city or the country ("Al Salam, Kuwait", not "Al Salam, Kuwait, Kuwait") or says nothing ("All Regions"). **Last 15 Calls** columns are now
   Time, Dur., BER, Loss, Callsign, Name, City, Country, TG: the talkgroup moved to the end.
 
 - **TFT: big text call screen** (menu **Call screen: map / big text**, saved as NVS key `tft_bigcall`, map by
   default): the live call and the last heard station without the map, in large type that reads from a distance.
   Drawn with u8g2 fonts at their own size instead of the scaled 5x7 font, so the large text has clean edges: the
-  callsign in Logisoso 32 px, the caller's flag three times as large (72x54) top right, the name in Helvetica bold
+  callsign in Logisoso 32 px, the caller's flag at 72x54 top right (its own flag set, rendered at that size, so stars,
+  crosses and circles stay sharp; the map screen keeps the 24x18 flags), the name in Helvetica bold
   18, then "city, state" and the country in Helvetica 14, the talkgroup bottom left (with the slot only on a duplex
   hotspot: a simplex hotspot is always TS2) and the call's duration bottom right in Helvetica bold 14 ("LAST HEARD
   hh:mm" when it is quiet). Text is cut by its width in pixels, never inside a letter; accented letters of Latin-1
   (Kraków, São Paulo) are drawn. A "city, state" too wide for Helvetica 14 shows in Helvetica 10; filler words at
   the end of a region name (Region, Province, Prefecture, Oblast, ...) are left out, and so is a state that is the
-  same as the city or the country. Same top bar, page dots and footer as the map screen; every mode. The fonts come
+  same as the city or the country, or says nothing ("All Regions", also on the map screen). Same top bar, page dots and footer as the map screen; every mode. The fonts come
   from the U8g2 library (olikraus), added to the TFT builds: its presence switches on the u8g2 font support of
-  Arduino_GFX (see THIRD_PARTY_NOTICES.md).
+  Arduino_GFX (see THIRD_PARTY_NOTICES.md). The 72x54 flags (`src/display/flags_data_big.h`, made by
+  `tools/make_flags.py ... big`) add about 292 KB to the TFT builds.
 
 - **UniversalMesh: Channel 1 chat and 112 emergency messages, with an inbox**: the hotspot now receives the chat
   (Ch 1) and 112 emergency messages of the mesh and keeps the last 20 in an inbox: time, sender, its Wijk (by name
