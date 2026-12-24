@@ -288,16 +288,20 @@ String getServiceEspnowPageHTML()
 function inboxEsc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function inboxWhen(m){if(m.t){var d=new Date(m.t*1000);return d.toLocaleDateString()+' '+d.toLocaleTimeString();}
 if(m.old)return 'before the last reboot';var a=m.ago;return a<60?a+' s ago':a<3600?Math.floor(a/60)+' min ago':Math.floor(a/3600)+' h ago';}
+var inboxMsgs=[];
 function loadInbox(){fetch('/api/mesh/inbox?read=1').then(function(r){return r.json();}).then(function(d){
 var el=document.getElementById('inbox-list'),u=document.getElementById('inbox-unread');
 if(!d.on){el.innerHTML='<p style="color:var(--text-muted)">UniversalMesh is off.</p>';u.textContent='';return;}
 u.textContent=d.unread?'('+d.unread+' new)':'';
+inboxMsgs=d.msgs;
 if(!d.msgs.length){el.innerHTML='<p style="color:var(--text-muted)">No messages yet.</p>';return;}
-el.innerHTML=d.msgs.map(function(m){
+el.innerHTML=d.msgs.map(function(m,i){
 var bg=m.e?'rgba(198,40,40,0.22)':'rgba(128,128,128,0.10)',bd=m.e?'#e53935':(m.out?'#1e88e5':'#4CAF50');
 var who=m.out?'sent by this hotspot to '+(m.all?'all Wijks':'own Wijk'):inboxEsc(m.from)+' @ '+inboxEsc(m.wijk);
-return '<div style="border-left:4px solid '+bd+';background:'+bg+';padding:6px 10px;margin-bottom:6px;border-radius:4px;">'+
-'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':'Ch '+inboxEsc(m.ch))+
+return '<div style="border-left:4px solid '+bd+';background:'+bg+';padding:6px 10px;margin-bottom:6px;border-radius:4px;position:relative;">'+
+'<button onclick="inboxDel('+i+')" title="Delete this message" style="position:absolute;top:4px;right:6px;border:none;background:none;'+
+'color:var(--text-muted);font-size:1.1em;cursor:pointer;padding:0 4px;">&times;</button>'+
+'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);padding-right:20px;">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':'Ch '+inboxEsc(m.ch))+
 ' &middot; '+who+' &middot; '+inboxWhen(m)+(m.new?' &middot; <b>new</b>':'')+'</div>'+
 '<div style="margin-top:2px;word-break:break-word;">'+inboxEsc(m.text)+'</div></div>';}).join('');
 }).catch(function(){});}
@@ -314,6 +318,10 @@ function meshCh1Ntf(el){var st=document.getElementById('mesh-send-status');
 fetch('/api/mesh/ch1-notice',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})
 .then(function(r){return r.text().then(function(x){st.textContent=x;st.style.color=r.ok?'#2e7d32':'#c62828';});})
 .catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}
+function inboxDel(i){var m=inboxMsgs[i];if(!m)return;
+fetch('/api/mesh/inbox/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+body:'id='+m.id+'&k='+m.k}).then(function(r){if(!r.ok)r.text().then(function(x){alert(x.replace(/^ERROR: /,''));});loadInbox();})
+.catch(function(){alert('Network error');});}
 function clearInbox(){if(!confirm('Clear all mesh messages on the hotspot?'))return;
 fetch('/api/mesh/inbox/clear',{method:'POST'}).then(loadInbox);}
 loadInbox();setInterval(loadInbox,5000);

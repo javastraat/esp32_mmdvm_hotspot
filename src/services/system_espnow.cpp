@@ -758,6 +758,15 @@ String espnowGetPeerStatusJson() {
 // ── Mesh inbox JSON ──────────────────────────────────────────────────────────
 // {"on":bool,"unread":n,"msgs":[{id,ago,t,from,wijk,ch,e,text}, ...]} newest first. markRead: everything
 // listed now counts as seen. Always compiled (UniversalMesh off or not built: "on":false).
+// Text key of a message (FNV-1a over its text and time; never 0): the web page sends it back with a
+// delete. Not the text itself: a text cut in the middle of a UTF-8 character comes back changed.
+static uint32_t inboxKey(const MeshInboxMsg& m) {
+  uint32_t h = 2166136261u;
+  for (const char* p = m.text; *p; p++) { h ^= (uint8_t)*p; h *= 16777619u; }
+  h ^= m.epoch; h *= 16777619u;
+  return h ? h : 1;
+}
+
 static void jsonEsc(String& out, const char* s) {
   for (; *s; s++) {
     unsigned char c = (unsigned char)*s;
@@ -785,7 +794,7 @@ String espnowGetInboxJson(bool markRead) {
     meshShortMac(m.src, src);
     meshShortMac(m.wijk, wijk);
     if (id != seq) json += ",";
-    json += "{\"id\":" + String(m.id) + ",\"ago\":" + String(m.restored ? 0 : (nowMs - m.ms) / 1000) + ",\"t\":" + String(m.epoch) +
+    json += "{\"id\":" + String(m.id) + ",\"k\":" + String(inboxKey(m)) + ",\"ago\":" + String(m.restored ? 0 : (nowMs - m.ms) / 1000) + ",\"t\":" + String(m.epoch) +
             ",\"from\":\"" + src + "\",\"wijk\":\"";
     jsonEsc(json, m.wijkName[0] ? m.wijkName : wijk);
     json += "\",\"ch\":\"" + String(m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot))) +
@@ -875,11 +884,18 @@ bool espnowInboxGet(int newest, MeshInboxMsg &out) {
 // One message out (device menu). By its id, so a message that came in meanwhile (positions move) is
 // never the one deleted. The newer ones move up a place; read / logged counters follow. A wrapped ring
 // is first renumbered from 0 (oldest in slot 0), so the slot freed at the end is outside the inbox.
-bool espnowInboxDelete(uint32_t id) {
+// key (web page): deleted only when the message still has this text key (inboxKey, "k" in the JSON);
+// ids are renumbered by a delete, so a page that has not reloaded since a delete elsewhere could
+// otherwise hit a different message. 0 = no check (device menu).
+bool espnowInboxDelete(uint32_t id, uint32_t key) {
   #if ESPNOW_SENDER
   if (!_inbox || xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(200)) != pdTRUE) return false;
   uint32_t seq = _inboxSeq, first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
-  if (id < first || id >= seq) { xSemaphoreGive(_inboxMutex); return false; }   // gone (overwritten)
+  if (id < first || id >= seq ||                                       // gone (overwritten)
+      (key && inboxKey(_inbox[id % MESH_INBOX_SIZE]) != key)) {           // not that message any more
+    xSemaphoreGive(_inboxMutex);
+    return false;
+  }
   if (first) {
     std::rotate(_inbox, _inbox + first % MESH_INBOX_SIZE, _inbox + MESH_INBOX_SIZE);
     _inboxRead   = _inboxRead   > first ? _inboxRead   - first : 0;
@@ -898,7 +914,7 @@ bool espnowInboxDelete(uint32_t id) {
   xSemaphoreGive(_inboxMutex);
   return true;
   #else
-  (void)id;
+  (void)id; (void)key;
   return false;
   #endif
 }

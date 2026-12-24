@@ -115,6 +115,18 @@ void registerEspnowSettingsRoutes()
     addLogMessage(String("[MESH] Ch 1 messages on the screen: ") + (meshCh1Notice ? "on" : "off"));
     server.send(200, "text/plain", meshCh1Notice ? "Ch 1 messages show on the screen" : "Ch 1 messages no longer show on the screen");
   });
+  // POST id=<id>&k=<its key>: one message out. The key must still match (see espnowInboxDelete).
+  server.on("/api/mesh/inbox/delete", HTTP_POST, []() {
+    if (!server.hasArg("id")) { server.send(400, "text/plain", "ERROR: no id"); return; }
+    uint32_t id = (uint32_t)strtoul(server.arg("id").c_str(), nullptr, 10);
+    uint32_t key = (uint32_t)strtoul(server.arg("k").c_str(), nullptr, 10);
+    if (!key || !espnowInboxDelete(id, key)) {
+      server.send(409, "text/plain", "ERROR: that message is no longer in the inbox");
+      return;
+    }
+    addLogMessage("[MESH] Message deleted from the web page");
+    server.send(200, "text/plain", "OK");
+  });
   server.on("/api/mesh/inbox/clear", HTTP_POST, []() {
     espnowClearInbox();
     server.send(200, "text/plain", "OK");
