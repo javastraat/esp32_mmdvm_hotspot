@@ -109,8 +109,17 @@ String getServiceEspnowPageHTML()
   html += "<div class='card' style='grid-column:1/-1;'>";
   html += "<h3>Mesh Messages <span id='inbox-unread' style='font-size:0.7em;'></span></h3>";
   html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Channel 1 chat and 112 emergency messages "
-          "that reach this hotspot, newest first. The last " + String(MESH_INBOX_SIZE) + " are kept until a reboot. "
+          "that reach this hotspot, and the ones it sent, newest first. The last " + String(MESH_INBOX_SIZE) + " are kept until a reboot. "
           "A 112 also shows on the hotspot's screen.</p>";
+  // Send: Ch 1 to the own Wijk or all Wijks; 112 (always all Wijks) behind a confirmation
+  html += "<div style='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;'>";
+  html += "<input type='text' id='mesh-text' maxlength='" + String(MESH_SEND_MAX) + "' placeholder='Message' style='flex:1;min-width:200px;' "
+          "onkeydown=\"if(event.key==='Enter')meshSend('1')\">";
+  html += "<select id='mesh-to'><option value='own'>Own Wijk</option><option value='all'>All Wijks</option></select>";
+  html += "<button class='btn btn-success' onclick=\"meshSend('1')\">Send Ch 1</button>";
+  html += "<button class='btn btn-danger' onclick=\"meshSend('112')\">Send 112</button>";
+  html += "</div>";
+  html += "<p id='mesh-send-status' style='font-size:0.85em;margin:-4px 0 10px;'></p>";
   html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
   html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
   html += "<button class='btn btn-danger' onclick='clearInbox()'>Clear messages</button>";
@@ -281,12 +290,22 @@ if(!d.on){el.innerHTML='<p style="color:var(--text-muted)">UniversalMesh is off.
 u.textContent=d.unread?'('+d.unread+' new)':'';
 if(!d.msgs.length){el.innerHTML='<p style="color:var(--text-muted)">No messages yet.</p>';return;}
 el.innerHTML=d.msgs.map(function(m){
-var bg=m.e?'rgba(198,40,40,0.22)':'rgba(128,128,128,0.10)',bd=m.e?'#e53935':'#4CAF50';
+var bg=m.e?'rgba(198,40,40,0.22)':'rgba(128,128,128,0.10)',bd=m.e?'#e53935':(m.out?'#1e88e5':'#4CAF50');
+var who=m.out?'sent by this hotspot to '+(m.all?'all Wijks':'own Wijk'):inboxEsc(m.from)+' @ '+inboxEsc(m.wijk);
 return '<div style="border-left:4px solid '+bd+';background:'+bg+';padding:6px 10px;margin-bottom:6px;border-radius:4px;">'+
 '<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':'Ch '+inboxEsc(m.ch))+
-' &middot; '+inboxEsc(m.from)+' @ '+inboxEsc(m.wijk)+' &middot; '+inboxWhen(m)+(m.new?' &middot; <b>new</b>':'')+'</div>'+
+' &middot; '+who+' &middot; '+inboxWhen(m)+(m.new?' &middot; <b>new</b>':'')+'</div>'+
 '<div style="margin-top:2px;word-break:break-word;">'+inboxEsc(m.text)+'</div></div>';}).join('');
 }).catch(function(){});}
+function meshSend(ch){var t=document.getElementById('mesh-text'),st=document.getElementById('mesh-send-status');
+var txt=t.value.trim();if(!txt){st.textContent='Type a message first.';st.style.color='#c62828';return;}
+if(ch==='112'&&!confirm('Send a 112 EMERGENCY to every Wijk?\n\n"'+txt+'"'))return;
+var to=ch==='112'?'all':document.getElementById('mesh-to').value;
+st.textContent='Sending...';st.style.color='';
+fetch('/api/mesh/send',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+body:'ch='+ch+'&to='+to+'&text='+encodeURIComponent(txt)}).then(function(r){return r.text().then(function(x){
+st.textContent=x.replace(/^(OK|ERROR): /,'');st.style.color=r.ok?'#2e7d32':'#c62828';if(r.ok){t.value='';loadInbox();}});})
+.catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
 function clearInbox(){if(!confirm('Clear all mesh messages on the hotspot?'))return;
 fetch('/api/mesh/inbox/clear',{method:'POST'}).then(loadInbox);}
 loadInbox();setInterval(loadInbox,5000);

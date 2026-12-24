@@ -95,6 +95,19 @@ void registerEspnowSettingsRoutes()
   server.on("/api/mesh/inbox", HTTP_GET, []() {
     server.send(200, "application/json; charset=utf-8", espnowGetInboxJson(server.arg("read") == "1"));
   });
+  // POST ch=1|112, to=own|all (Ch 1 only; 112 always goes to every Wijk), text. Waits for the mesh task
+  // (normally ~10 ms, at most 1.5 s) so the page gets the result.
+  server.on("/api/mesh/send", HTTP_POST, []() {
+    bool is112 = server.arg("ch") == "112";
+    int req = espnowMeshSend(is112, server.arg("to") == "all", server.arg("text").c_str());
+    if (!req) { server.send(400, "text/plain", String("ERROR: ") + espnowMeshSendError()); return; }
+    unsigned long start = millis();
+    int res = 0;
+    while ((res = espnowMeshSendResult(req)) == 0 && millis() - start < 1500) delay(10);
+    if (res > 0) server.send(200, "text/plain", is112 ? "OK: 112 sent to all Wijks" : "OK: sent");
+    else if (res == 0) server.send(200, "text/plain", "OK: queued (the mesh is busy)");
+    else server.send(500, "text/plain", String("ERROR: ") + espnowMeshSendError());
+  });
   server.on("/api/mesh/inbox/clear", HTTP_POST, []() {
     espnowClearInbox();
     server.send(200, "text/plain", "OK");

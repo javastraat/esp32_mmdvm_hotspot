@@ -2985,12 +2985,42 @@ static void drawLogoPage() {
 // Top list: Inbox, Mesh info, Back. Inbox: newest first (112 red, Ch 1 green); push = read the message,
 // turn there = older / newer. Mesh info: coordinator, Wijk, counters and the known Wijks (turn scrolls).
 // Hold = one level back. Opening the inbox marks its messages as read (web page too).
-enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO };
+enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO, MV_PICK, MV_KEYS, MV_CONFIRM };
+// Top list rows
+enum : uint8_t { MT_INBOX, MT_SEND1, MT_SEND112, MT_INFO, MT_BACK, MT_COUNT };
 static uint8_t meshView = MV_TOP;
 static int meshSel = 0, meshTop = 0, meshMsg = 0, meshInfoTop = 0;
 static int meshNewAtOpen = 0;                    // unread when the inbox was opened: those rows get a dot
 static unsigned long meshLastInputMs = 0;
 static int meshInfoMaxTop = 0;                   // last scroll position of Mesh info (set when drawn)
+
+// Sending: Send Ch 1 / Send 112 -> pick a ready-made text or type one (keyboard of the Wi-Fi screen) ->
+// confirm (112: push twice) -> the mesh task sends it, the result shows on the confirm screen.
+static bool meshIs112 = false;                   // what is being sent
+static bool meshAll = false;                     // Ch 1: to all Wijks (else own Wijk)
+static char meshText[MESH_SEND_MAX + 1];
+static int  meshTextLen = 0;
+static int  meshPickSel = 0, meshPickTop = 0;
+static unsigned long meshArmedMs = 0;            // 112: first push of two
+static int  meshReq = 0;                         // request sent (0 = not yet)
+static bool meshArmed() { return meshArmedMs && millis() - meshArmedMs < 5000; }
+
+// Ready-made texts, with the callsign so the other side knows who it is (they only see a MAC)
+static const char *const MESH_QUICK_1[]   = {"CQ de ", "QRV de ", "Test de ", "73 de "};
+static const char *const MESH_QUICK_112[] = {"Need help - ", "Medical emergency - ", "Fire - ", "Power outage - ",
+                                             "Test 112, please ignore - "};
+static int meshQuickCount() { return meshIs112 ? 5 : 4; }
+static String meshQuick(int i) { return String(meshIs112 ? MESH_QUICK_112[i] : MESH_QUICK_1[i]) + userCallsign; }
+// Pick list rows: Ch 1 = [To: ...] [Type...] quick texts; 112 = [Type...] quick texts
+static int meshPickRows() { return (meshIs112 ? 1 : 2) + meshQuickCount(); }
+
+static void meshSendOpen(bool is112) {
+  meshIs112 = is112;
+  meshPickSel = meshPickTop = 0;
+  meshReq = 0;
+  meshArmedMs = 0;
+  meshView = MV_PICK;
+}
 
 static void meshOpen() { meshView = MV_TOP; meshSel = 0; meshLastInputMs = millis(); }
 
@@ -3041,12 +3071,13 @@ static void drawMeshTop() {
   g->fillScreen(C_BG);
   drawHeader("UNIVERSALMESH");
   int n = espnowInboxCount(), u = espnowInboxUnread();
-  String rows[3] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")", "Mesh info", "Back" };
-  for (int r = 0; r < 3; r++) {
-    int16_t y = 32 + r * 30;
+  String rows[MT_COUNT] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")",
+                            "Send Ch 1", "Send 112", "Mesh info", "Back" };
+  for (int r = 0; r < MT_COUNT; r++) {
+    int16_t y = 30 + r * 26;
     bool sel = r == meshSel;
-    if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 26, 3, C_BAR);
-    printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 24);
+    if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, 24, 3, r == MT_SEND112 ? RGB565(120, 20, 25) : C_BAR);
+    printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : (r == MT_SEND112 ? RGB565(230, 90, 90) : C_MUTED), 24);
   }
   centerText("Push=open  Hold=back", g->height() - 11, 1, C_DIM);
   flush();
@@ -3074,13 +3105,13 @@ static void drawMeshInbox() {
       if (sel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
       // tag: 112 red, channel green; a dot for messages that were new when the inbox opened
       String tag = m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot));
-      g->fillRoundRect(8, y - 1, 28, 16, 3, m.is112 ? RGB565(170, 30, 35) : RGB565(20, 70, 45));
+      g->fillRoundRect(8, y - 1, 28, 16, 3, m.is112 ? RGB565(170, 30, 35) : m.out ? RGB565(25, 60, 110) : RGB565(20, 70, 45));
       g->setTextSize(1);
       g->setTextColor(RGB565_WHITE);
       g->setCursor(22 - (int16_t)tag.length() * 3, y + 3);
       g->print(tag);
       if (i < meshNewAtOpen) g->fillCircle(42, y + 7, 3, C_ORANGE);
-      printFit(m.text, 50, y, 2, sel ? RGB565_WHITE : C_MUTED, 21);
+      printFit(m.out ? String("> ") + m.text : String(m.text), 50, y, 2, sel ? RGB565_WHITE : C_MUTED, 21);
     }
     meshScrollbar(meshTop, ROWS, n, Y0, ROW_H);
   }
@@ -3097,7 +3128,8 @@ static void drawMeshMessage() {
   drawHeader(m.is112 ? String("112 EMERGENCY") : "Ch " + String(m.slot == 0 ? "1" : String(m.slot)));
   if (strlen(m.text) <= 110) drawWrapped(m.text, 32, 2, RGB565_WHITE, 25, 5, 18);
   else                       drawWrapped(m.text, 28, 1, RGB565_WHITE, 50, 10, 10);
-  centerText(meshFrom(m) + "  " + meshWhen(m), g->height() - 26, 1, m.is112 ? C_ORANGE : C_MUTED);
+  String who = m.out ? String("sent by this hotspot to ") + (m.allWijks ? "all Wijks" : "own Wijk") : meshFrom(m);
+  centerText(who + "  " + meshWhen(m), g->height() - 26, 1, m.is112 ? C_ORANGE : C_MUTED);
   centerText(String(meshMsg + 1) + "/" + String(n) + "  Turn=older/newer  Push=back", g->height() - 11, 1, C_DIM);
   flush();
 }
@@ -3150,8 +3182,95 @@ static void drawMeshInfo() {
   flush();
 }
 
+static void drawMeshPick() {
+  g->fillScreen(C_BG);
+  drawHeader(meshIs112 ? "SEND 112" : "SEND Ch 1");
+  const int ROWS = 5, n = meshPickRows();
+  const int16_t ROW_H = 26, Y0 = 28;
+  if (meshPickSel < meshPickTop) meshPickTop = meshPickSel;
+  if (meshPickSel >= meshPickTop + ROWS) meshPickTop = meshPickSel - ROWS + 1;
+  for (int r = 0; r < ROWS && meshPickTop + r < n; r++) {
+    int i = meshPickTop + r;
+    int16_t y = Y0 + r * ROW_H;
+    bool sel = i == meshPickSel;
+    if (sel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+    String label;
+    uint16_t c = sel ? RGB565_WHITE : C_MUTED;
+    int q = i - (meshIs112 ? 1 : 2);
+    if (!meshIs112 && i == 0) { label = String("To: ") + (meshAll ? "all Wijks" : "own Wijk"); c = sel ? RGB565_WHITE : C_GREEN; }
+    else if (q < 0) label = "Type a message...";
+    else label = meshQuick(q);
+    printFit(label, 12, y, 2, c, 24);
+  }
+  meshScrollbar(meshPickTop, ROWS, n, Y0, ROW_H);
+  centerText(meshIs112 ? "112 goes to every Wijk   Push=choose  Hold=back" : "Push=choose  Hold=back", g->height() - 11, 1,
+             meshIs112 ? RGB565(230, 90, 90) : C_DIM);
+  flush();
+}
+
+static void drawMeshKeys() {                     // same keyboard as the Wi-Fi password (kbMode / kbSel)
+  g->fillScreen(C_BG);
+  drawHeader(meshIs112 ? "112 MESSAGE" : "Ch 1 MESSAGE");
+  printFit(String(meshTextLen) + "/" + String(MESH_SEND_MAX) + "   OK = next, hold = back", 6, 24, 1, C_MUTED, 52);
+  g->drawRoundRect(2, 34, g->width() - 4, 20, 3, C_DIM);
+  const int fit = (g->width() - 16) / 12;
+  String shown = meshText;
+  if ((int)shown.length() > fit) shown = shown.substring(shown.length() - fit);
+  printFit(shown, 7, 37, 2, RGB565_WHITE, fit);
+  if ((millis() / 500) % 2) g->fillRect(7 + shown.length() * 12, 37, 2, 15, C_GREEN);   // cursor
+  static const char *const ACT[] = {"aA", "#+=", "space", "del", "clear", "OK"};
+  int n = kbKeyCount();
+  for (int k = 0; k < n; k++) {
+    int act; int16_t x, y, w;
+    char c = kbKey(k, act, x, y, w);
+    bool sel = k == kbSel;
+    uint16_t face = sel ? C_GREEN : act == KA_OK ? RGB565(25, 80, 50) : C_BAR;
+    g->fillRoundRect(x, y, w, KB_KEY_H, 3, face);
+    uint16_t ink = sel ? C_BG : RGB565_WHITE;
+    if (act < 0) {
+      g->setTextSize(2); g->setTextColor(ink);
+      g->setCursor(x + (w - 12) / 2, y + 2); g->print(c);
+    } else {
+      String t = act == KA_CASE ? (kbMode == 1 ? "abc" : "ABC") : act == KA_SYM ? (kbMode == 2 ? "abc" : "#+=") : String(ACT[act]);
+      g->setTextSize(1); g->setTextColor(ink);
+      g->setCursor(x + (w - (int)t.length() * 6) / 2, y + 6); g->print(t);
+    }
+  }
+  flush();
+}
+
+static void drawMeshConfirm() {
+  bool e = meshIs112;
+  g->fillScreen(e ? RGB565(110, 0, 0) : C_BG);
+  drawHeader(e ? "SEND 112" : "SEND Ch 1");
+  if (meshTextLen <= 110) drawWrapped(meshText, 30, 2, RGB565_WHITE, 25, 4, 18);
+  else                    drawWrapped(meshText, 28, 1, RGB565_WHITE, 50, 8, 10);
+  String to = e ? "to ALL Wijks - every screen gets a red alarm" : meshAll ? "to all Wijks" : "to own Wijk";
+  centerText(to, g->height() - 40, 1, e ? C_ORANGE : C_MUTED);
+  String hint;
+  uint16_t hc = C_DIM;
+  if (meshReq) {
+    int res = espnowMeshSendResult(meshReq);
+    if (res == 0)      { hint = "Sending...";                                   hc = C_ORANGE; }
+    else if (res > 0)  { hint = e ? "112 sent   Push=done" : "Sent   Push=done"; hc = C_GREEN; }
+    else               { hint = String(espnowMeshSendError()) + "   Push=done";    hc = RGB565_RED; }
+    printFit(hint, 6, g->height() - 26, 1, hc, 52);
+    hint = "";
+  } else if (e) {
+    hint = meshArmed() ? "PUSH AGAIN TO SEND 112   Hold=back" : "Push twice to send   Hold=back";
+    hc = meshArmed() ? RGB565_WHITE : C_ORANGE;
+  } else {
+    hint = "Push=send   Hold=back";
+  }
+  if (hint.length()) centerText(hint, g->height() - 22, 1, hc);
+  flush();
+}
+
 static void drawMeshPage() {
   switch (meshView) {
+    case MV_PICK:    drawMeshPick();    break;
+    case MV_KEYS:    drawMeshKeys();    break;
+    case MV_CONFIRM: drawMeshConfirm(); break;
     case MV_INBOX: drawMeshInbox();   break;
     case MV_MSG:   drawMeshMessage(); break;
     case MV_INFO:  drawMeshInfo();    break;
@@ -3469,16 +3588,84 @@ static bool meshInput(uint8_t ev) {
   int n = espnowInboxCount();
   switch (meshView) {
     case MV_TOP:
-      if (ev == EV_RIGHT) meshSel = (meshSel + 1) % 3;
-      else if (ev == EV_LEFT) meshSel = (meshSel + 2) % 3;
+      if (ev == EV_RIGHT) meshSel = (meshSel + 1) % MT_COUNT;
+      else if (ev == EV_LEFT) meshSel = (meshSel + MT_COUNT - 1) % MT_COUNT;
       else if (ev == EV_PUSH_LONG) return true;
       else if (ev == EV_PUSH) {
-        if (meshSel == 0) {
+        if (meshSel == MT_INBOX) {
           meshNewAtOpen = espnowInboxUnread();
           espnowInboxMarkRead();
           meshView = MV_INBOX; meshSel = 0; meshTop = 0;
-        } else if (meshSel == 1) { meshView = MV_INFO; meshInfoTop = 0; }
+        } else if (meshSel == MT_SEND1 || meshSel == MT_SEND112) {
+          meshSendOpen(meshSel == MT_SEND112);
+        } else if (meshSel == MT_INFO) { meshView = MV_INFO; meshInfoTop = 0; }
         else return true;
+      }
+      return false;
+    case MV_PICK: {
+      int n = meshPickRows();
+      if (ev == EV_PUSH_LONG) { meshView = MV_TOP; meshSel = meshIs112 ? MT_SEND112 : MT_SEND1; }
+      else if (ev == EV_RIGHT) meshPickSel = (meshPickSel + 1) % n;
+      else if (ev == EV_LEFT) meshPickSel = (meshPickSel + n - 1) % n;
+      else if (ev == EV_PUSH) {
+        int q = meshPickSel - (meshIs112 ? 1 : 2);
+        if (!meshIs112 && meshPickSel == 0) meshAll = !meshAll;          // To: own Wijk / all Wijks
+        else if (q < 0) { kbSel = 0; kbMode = 0; meshView = MV_KEYS; }   // type (keeps what was typed)
+        else {
+          String t = meshQuick(q);
+          strlcpy(meshText, t.c_str(), sizeof(meshText));
+          meshTextLen = strlen(meshText);
+          meshReq = 0; meshArmedMs = 0;
+          meshView = MV_CONFIRM;
+        }
+      }
+      return false;
+    }
+    case MV_KEYS: {
+      if (ev == EV_PUSH_LONG) { meshView = MV_PICK; return false; }
+      int n = kbKeyCount();
+      if (ev == EV_RIGHT) kbSel = (kbSel + 1) % n;
+      else if (ev == EV_LEFT) kbSel = (kbSel + n - 1) % n;
+      else if (ev == EV_PUSH) {
+        int act; int16_t x, y, w;
+        char c = kbKey(kbSel, act, x, y, w);
+        if (act < 0 || act == KA_SPACE) {
+          if (meshTextLen < MESH_SEND_MAX) { meshText[meshTextLen++] = act < 0 ? c : ' '; meshText[meshTextLen] = 0; }
+        } else if (act == KA_DEL) {
+          if (meshTextLen) meshText[--meshTextLen] = 0;
+        } else if (act == KA_CASE || act == KA_SYM) {
+          int before = n - KA_COUNT;                     // keep the cursor on the same action key
+          kbMode = act == KA_CASE ? (kbMode == 1 ? 0 : 1) : (kbMode == 2 ? 0 : 2);
+          kbSel = kbKeyCount() - KA_COUNT + (kbSel - before);
+        } else if (act == KA_SHOW) {                     // "clear" here
+          meshTextLen = 0; meshText[0] = 0;
+        } else if (act == KA_OK && meshTextLen) {
+          meshReq = 0; meshArmedMs = 0;
+          meshView = MV_CONFIRM;
+        }
+      }
+      return false;
+    }
+    case MV_CONFIRM:
+      if (meshReq) {                                     // sent (or failed): any push / hold = done
+        if (ev == EV_PUSH || ev == EV_PUSH_LONG) {
+          bool ok = espnowMeshSendResult(meshReq) > 0;
+          if (ok) { meshTextLen = 0; meshText[0] = 0; }
+          meshReq = 0;
+          meshView = MV_TOP; meshSel = MT_INBOX;
+        }
+        return false;
+      }
+      if (ev == EV_PUSH_LONG) { meshArmedMs = 0; meshView = MV_PICK; }
+      else if (ev == EV_PUSH) {
+        if (meshIs112 && !meshArmed()) { meshArmedMs = millis(); return false; }   // first of two pushes
+        meshArmedMs = 0;
+        meshReq = espnowMeshSend(meshIs112, meshAll, meshText);
+        if (!meshReq) meshReq = -1;                     // refused at once: shows espnowMeshSendError()
+        addLogMessage(String("[TFT Task] ") + (meshIs112 ? "112" : "Ch 1") + " message from the menu" +
+                      (meshReq > 0 ? "" : String(" refused: ") + espnowMeshSendError()));
+      } else {
+        meshArmedMs = 0;                                 // turning cancels the first 112 push
       }
       return false;
     case MV_INBOX:
@@ -3493,7 +3680,7 @@ static bool meshInput(uint8_t ev) {
       else if (n && ev == EV_LEFT) meshMsg = (meshMsg + n - 1) % n;        // newer
       return false;
     case MV_INFO:
-      if (ev == EV_PUSH_LONG || ev == EV_PUSH) { meshView = MV_TOP; meshSel = 1; }
+      if (ev == EV_PUSH_LONG || ev == EV_PUSH) { meshView = MV_TOP; meshSel = MT_INFO; }
       else if (ev == EV_RIGHT) meshInfoTop = meshInfoTop >= meshInfoMaxTop ? 0 : meshInfoTop + 1;   // wraps (2-button boards)
       else if (ev == EV_LEFT && meshInfoTop > 0) meshInfoTop--;
       return false;

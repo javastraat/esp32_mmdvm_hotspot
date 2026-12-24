@@ -279,6 +279,15 @@ static uint32_t          _inboxSeq   = 0;            // messages received so far
 static uint32_t          _inboxRead  = 0;            // ids below this were seen on the web page
 static uint32_t          _inboxLogged = 0;           // ids below this were logged / shown by the mesh task
 
+// Sending: requests from the web / TFT tasks go through a queue, so only the mesh task talks to the
+// library. One result is kept: the last request handled.
+struct MeshSendReq { uint32_t req; bool is112; bool all; char text[MESH_SEND_MAX + 1]; };
+static QueueHandle_t     _sendQ = nullptr;
+static volatile uint32_t _sendReqSeq = 0;           // last request number handed out
+static volatile uint32_t _sendDone = 0;             // last request number handled
+static volatile bool     _sendOk = false;           // its result
+static char              _sendErr[64] = "";
+
 static bool inboxIsText(uint8_t t) { return t == UM_PAYLOAD_CHAT_TEXT || t == UM_PAYLOAD_EMERGENCY_TEXT; }
 
 static void onMeshReceiveV2(const MeshPacketV2* pkt, const uint8_t* plain, size_t plainLen,
@@ -328,6 +337,7 @@ static void inboxAnnounceNew() {
     m = _inbox[_inboxLogged % MESH_INBOX_SIZE];
     _inboxLogged++;
     xSemaphoreGive(_inboxMutex);
+    if (m.out) continue;                              // sent by us: logged when it was sent
     char src[9], wijk[9];
     meshShortMac(m.src, src);
     meshShortMac(m.wijk, wijk);
@@ -343,6 +353,51 @@ static void inboxAnnounceNew() {
     else         oledNotify(("Mesh Ch " + ch).c_str(), m.text, from.c_str(), 8000, false);
 #endif
   }
+}
+
+// Mesh task: send what the web page / device menu asked for, and keep it in the inbox
+static void meshSendPending() {
+  MeshSendReq r;
+  if (!_sendQ || xQueueReceive(_sendQ, &r, 0) != pdTRUE) return;
+  size_t len = strlen(r.text);
+  bool ok;
+  if (r.is112) {
+    ok = meshObj->sendEmergency112(UM_PAYLOAD_EMERGENCY_TEXT, (const uint8_t*)r.text, len, 0x01);
+  } else {
+    uint8_t target[6];
+    memset(target, r.all ? 0xFF : 0x00, 6);         // FF..FF = all Wijks, 00..00 = own Wijk only
+    ok = meshObj->sendV2Dial(UM_CHANNEL_1_NAME, target, nullptr, UM_PAYLOAD_CHAT_TEXT, 0x01,
+                             (const uint8_t*)r.text, len, false, 4);
+  }
+  if (!ok) {
+    strlcpy(_sendErr, r.is112 ? "not sent: the same 112 was sent less than a minute ago"
+                              : "not sent: the mesh refused it", sizeof(_sendErr));
+    addLogMessage(String("[MESH] ") + (r.is112 ? "112" : "Ch 1") + " " + _sendErr);
+  } else {
+    addLogMessage(String(r.is112 ? "[MESH] 112 SENT to all Wijks: " : (r.all ? "[MESH] Ch 1 sent to all Wijks: " : "[MESH] Ch 1 sent to own Wijk: ")) + r.text);
+    if (_inbox && xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+      bool allRead = _inboxRead == _inboxSeq;
+      MeshInboxMsg& m = _inbox[_inboxSeq % MESH_INBOX_SIZE];
+      memset(&m, 0, sizeof(m));
+      m.id = _inboxSeq;
+      m.ms = millis();
+      time_t now = time(nullptr);
+      m.epoch = now > 1700000000 ? (uint32_t)now : 0;
+      memcpy(m.src, meshObj->localMac(), 6);
+      memcpy(m.wijk, meshObj->homeWijkMac(), 6);
+      strlcpy(m.wijkName, meshObj->homeWijkName(), sizeof(m.wijkName));
+      m.is112 = r.is112;
+      m.slot = r.is112 ? 1 : 0;
+      m.out = true;
+      m.allWijks = r.is112 || r.all;
+      strlcpy(m.text, r.text, sizeof(m.text));
+      _inboxSeq++;
+      if (allRead) _inboxRead = _inboxSeq;          // our own message is never "new"
+      xSemaphoreGive(_inboxMutex);
+    }
+  }
+  _sendOk = ok;
+  _sendDone = r.req;
 }
 
 // ── Background mesh task ───────────────────────────────────────────────────
@@ -394,6 +449,7 @@ static void espnowMeshTask(void* param) {
   if (!_inbox) _inbox = (MeshInboxMsg*)heap_caps_calloc(MESH_INBOX_SIZE, sizeof(MeshInboxMsg), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (_inbox && _inboxMutex) meshObj->onReceiveV2(onMeshReceiveV2);
   else addLogMessage("[MESH] Not enough memory for the chat / 112 inbox");
+  _sendQ = xQueueCreate(2, sizeof(MeshSendReq));     // Ch 1 / 112 sending (web page, device menu)
   _meshReady = true;
 
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
@@ -408,6 +464,7 @@ static void espnowMeshTask(void* param) {
   for (;;) {
     meshObj->update();
     inboxAnnounceNew();
+    meshSendPending();
     unsigned long now = millis();
 
     // The library can catch the coordinator's PONG itself: take its result over, once
@@ -601,7 +658,8 @@ String espnowGetInboxJson(bool markRead) {
             ",\"from\":\"" + src + "\",\"wijk\":\"";
     jsonEsc(json, m.wijkName[0] ? m.wijkName : wijk);
     json += "\",\"ch\":\"" + String(m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot))) +
-            "\",\"e\":" + (m.is112 ? "true" : "false") + ",\"new\":" + (m.id >= _inboxRead ? "true" : "false") + ",\"text\":\"";
+            "\",\"e\":" + (m.is112 ? "true" : "false") + ",\"out\":" + (m.out ? "true" : "false") +
+            ",\"all\":" + (m.allWijks ? "true" : "false") + ",\"new\":" + (m.id >= _inboxRead ? "true" : "false") + ",\"text\":\"";
     jsonEsc(json, m.text);
     json += "\"}";
   }
@@ -722,5 +780,57 @@ int espnowMeshWijks(MeshWijkInfo *out, int maxN) {
   #else
   (void)out; (void)maxN;
   return 0;
+  #endif
+}
+
+// ── Sending (web page, device menu) ─────────────────────────────────────────
+int espnowMeshSend(bool is112, bool allWijks, const char *text) {
+  #if ESPNOW_SENDER
+  if (!_meshReady || !_sendQ) { strlcpy(_sendErr, "UniversalMesh is off", sizeof(_sendErr)); return 0; }
+  MeshSendReq r = {};
+  // printable text only (UTF-8 kept), spaces trimmed, at most MESH_SEND_MAX bytes (not cut inside a character)
+  size_t n = 0;
+  const char *p = text ? text : "";
+  for (; *p && n < MESH_SEND_MAX; p++) {
+    unsigned char c = (unsigned char)*p;
+    if (c < 0x20 || c == 0x7F) c = ' ';
+    if (c == ' ' && (n == 0 || r.text[n - 1] == ' ')) continue;
+    r.text[n++] = (char)c;
+  }
+  if (*p && ((unsigned char)*p & 0xC0) == 0x80) {    // cut inside a UTF-8 character: drop it whole
+    while (n && ((unsigned char)r.text[n - 1] & 0xC0) == 0x80) n--;
+    if (n && ((unsigned char)r.text[n - 1] & 0xC0) == 0xC0) n--;
+  }
+  while (n && r.text[n - 1] == ' ') n--;
+  r.text[n] = 0;
+  if (!n) { strlcpy(_sendErr, "empty message", sizeof(_sendErr)); return 0; }
+  r.is112 = is112;
+  r.all = allWijks;
+  r.req = ++_sendReqSeq;
+  if (xQueueSend(_sendQ, &r, pdMS_TO_TICKS(100)) != pdTRUE) { strlcpy(_sendErr, "busy, try again", sizeof(_sendErr)); return 0; }
+  return (int)r.req;
+  #else
+  (void)is112; (void)allWijks; (void)text;
+  return 0;
+  #endif
+}
+
+int espnowMeshSendResult(int req) {
+  #if ESPNOW_SENDER
+  if (req <= 0) return -1;
+  if ((uint32_t)req > _sendDone) return 0;
+  if ((uint32_t)req < _sendDone) return 1;          // an older request: long done (result not kept)
+  return _sendOk ? 1 : -1;
+  #else
+  (void)req;
+  return -1;
+  #endif
+}
+
+const char *espnowMeshSendError() {
+  #if ESPNOW_SENDER
+  return _sendErr;
+  #else
+  return "UniversalMesh is not built in";
   #endif
 }

@@ -95,6 +95,8 @@ struct MeshInboxMsg {
   uint8_t  wijk[6];       // its Wijk (origin coordinator)
   char     wijkName[20];  // Wijk name from the Wijk discovery, "" = unknown
   bool     is112;         // emergency channel 112
+  bool     out;           // sent by this hotspot (src = us)
+  bool     allWijks;      // sent: to all Wijks (else own Wijk only)
   int8_t   slot;          // channel slot: 0 = public channel 1, 1 = 112, 2-4 = custom, -1 = unknown
   char     text[189];     // printable text (max payload 188 bytes)
 };
@@ -128,5 +130,13 @@ struct MeshWijkInfo {
   uint32_t ageS;                 // since last heard
 };
 int espnowMeshWijks(MeshWijkInfo *out, int maxN);   // known Wijks, number copied
+
+// Sending (web page, device menu). The mesh task sends it within ~10 ms; the message then also goes
+// into the inbox (marked as sent). 112 always goes to every Wijk; Ch 1 to the own Wijk or to all.
+// Returns a request number (> 0), or 0 when refused at once (see espnowMeshSendError()).
+#define MESH_SEND_MAX 160                       // bytes of text (the payload limit is 188)
+int  espnowMeshSend(bool is112, bool allWijks, const char *text);
+int  espnowMeshSendResult(int req);             // 0 = still sending, 1 = sent, -1 = not sent
+const char *espnowMeshSendError();              // why the last one was refused / not sent
 
 #endif  // SYSTEM_ESPNOW_H
