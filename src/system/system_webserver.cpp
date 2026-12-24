@@ -123,6 +123,7 @@
 #include "src/web/handlers/web_handlers_espnow_settings.h"
 #include "src/web/pages/service_espnow.h"
 #include "src/web/handlers/web_handlers_bootlogos.h"
+#include "src/web/handlers/web_handlers_bootlogo_maker.h"
 #include "src/web/handlers/web_handlers_bmapi.h"   // BrandMeister / TGIF Manager (from fernandofatech's CE fork)
 #include "src/system/system_bmapi.h"
 
@@ -686,6 +687,7 @@ void webServerTask(void *parameter) {
   registerNvsRoutes();
   registerSnapshotRoutes();
   registerBootlogosRoutes();
+  registerBootlogoMakerRoutes();    // Boot Screen Maker (System Extras; TFT version from fernandofatech's CE fork)
   registerBmApiRoutes();           // BrandMeister / TGIF Manager, static talkgroups (DMR page; from fernandofatech's CE fork)
   registerModeRoutes();            // multi-mode core + YSF (src/mmdvm/MODES.md)
   registerM17Routes();             // M17 (from fernandofatech's CE fork)

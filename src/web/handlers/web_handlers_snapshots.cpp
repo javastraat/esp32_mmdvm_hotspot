@@ -53,6 +53,8 @@ static void deleteRecursiveLFS(const char *path) {
 #include "src/system/system_webserver.h"       // extern WebServer server
 #include "src/system/system_logger.h"          // addLogMessage()
 #include "src/system/system_sdcard.h"          // sdCardMounted, sdCardMutex
+#include "include/config.h"
+#include "src/display/tft_display.h"           // tftReloadBootLogo() (TFT boards)
 #include <SD.h>
 #include <LittleFS.h>
 
@@ -794,7 +796,12 @@ static void handleLfsSetBootlogo()
       return;
     }
     addLogMessage("[LittleFS] Colour boot logo set from: " + path);
+#if BOARD_HAS_TFT
+    tftReloadBootLogo(true);                      // read again and shown on the screen for 3 s (CE fork)
+    server.send(200, "text/plain", "Colour boot logo set to: " + path);
+#else
     server.send(200, "text/plain", "Colour boot logo set to: " + path + " (shown on TFT boards after a reboot)");
+#endif
     return;
   }
   src.seek(0);

@@ -513,6 +513,23 @@ static void freeBootLogos() {
   tftLogoState = -1;
 }
 
+// New logo from the web interface (Boot Screen Maker, file browser) or removed: the TFT task drops the
+// copies in PSRAM and reads the files again; with preview it shows the boot screen for 3 s.
+// From fernandofatech's CE fork.
+static volatile bool bootLogoReload = false;
+static volatile unsigned long bootPreviewUntil = 0;
+
+void tftReloadBootLogo(bool preview) {
+  bootLogoReload = true;                       // first: the task reloads before it shows the preview
+  if (preview) bootPreviewUntil = millis() + 3000;
+}
+
+static void applyBootLogoReload() {            // TFT task only (it owns the buffers and the display)
+  if (!bootLogoReload) return;
+  bootLogoReload = false;
+  freeBootLogos();                             // read again at the next drawBootScreen()
+}
+
 static void drawRecoveryScreen(const char *l1, const char *l2, const char *l3) {
   g->fillScreen(RGB565(60, 0, 0));
   centerText("=== RECOVERY ===", 20, 2, RGB565_WHITE);
@@ -1416,6 +1433,7 @@ void tftNotify(const char *title, const char *line1, const char *line2, uint32_t
 
 // System messages (updates, downloads, reboot) always come first: the device is busy.
 static bool drawSystemMessageScreen() {
+  applyBootLogoReload();
   if (arduinoOtaUpdateActive) {
     drawProgressScreen("ARDUINO OTA", arduinoOtaProgress, "Do not power off");
     return true;
@@ -1438,6 +1456,14 @@ static bool drawSystemMessageScreen() {
   if (firmwareReadyMessageActive) {   // input: push = reboot now, hold = later (see tftTask)
     drawMessageScreen("FIRMWARE", "Firmware ready", "Push=reboot now   Hold=later");
     return true;
+  }
+  if (bootPreviewUntil) {                      // new boot screen from the web interface: show it
+    if ((long)(bootPreviewUntil - millis()) > 0) {
+      drawBootScreen("");
+      return true;
+    }
+    bootPreviewUntil = 0;
+    freeBootLogos();                           // only needed on the boot screen
   }
   unsigned long until = notifyUntil;
   if (until && (long)(until - millis()) > 0) {

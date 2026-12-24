@@ -29,6 +29,9 @@ void initTftTask();
 // It shows instead of the normal screen; system messages (updates, reboot) still come first.
 // From fernandofatech's CE fork.
 void tftNotify(const char *title, const char *line1, const char *line2, uint32_t ms);
+// Boot logo (/bootlogo_tft.bin or /bootlogo.bin) changed or removed: the TFT task reads it again;
+// preview = show the boot screen for 3 s right away. Any task. From fernandofatech's CE fork.
+void tftReloadBootLogo(bool preview);
 // Current screen image for the web interface (RGB565, little-endian, row by row), or nullptr if
 // the display is not ready. Read-only; may change while it is being read (small tearing is fine).
 const uint16_t *tftFramebuffer(int &width, int &height);
