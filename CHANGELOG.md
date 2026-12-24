@@ -15,12 +15,16 @@ for what's actually running, and the Firmware page for an update check.
 
 - **TFT: big text call screen** (menu **Call screen: map / big text**, saved as NVS key `tft_bigcall`, map by
   default): the live call and the last heard station without the map, in large type that reads from a distance.
-  The callsign at size 5 (size 4 when it is longer than 7 characters, such as a DMR ID), the caller's flag three
-  times as large (72x54) top right, the name at size 3, then "city, state" and the country at size 2, the talkgroup
-  bottom left (with the slot only on a duplex hotspot: a simplex hotspot is always TS2) and the call's duration bottom
-  right ("LAST HEARD hh:mm" when it is quiet). A "city, state" too long for size 2 shows in full at size 1; filler
-  words at the end of a region name (Region, Province, Prefecture, Oblast, ...) are left out there, so more places
-  fit at size 2. Same top bar, page dots and footer as the map screen; every mode.
+  Drawn with u8g2 fonts at their own size instead of the scaled 5x7 font, so the large text has clean edges: the
+  callsign in Logisoso 32 px, the caller's flag three times as large (72x54) top right, the name in Helvetica bold
+  18, then "city, state" and the country in Helvetica 14, the talkgroup bottom left (with the slot only on a duplex
+  hotspot: a simplex hotspot is always TS2) and the call's duration bottom right in Helvetica bold 14 ("LAST HEARD
+  hh:mm" when it is quiet). Text is cut by its width in pixels, never inside a letter; accented letters of Latin-1
+  (Kraków, São Paulo) are drawn. A "city, state" too wide for Helvetica 14 shows in Helvetica 10; filler words at
+  the end of a region name (Region, Province, Prefecture, Oblast, ...) are left out, and so is a state that is the
+  same as the city or the country. Same top bar, page dots and footer as the map screen; every mode. The fonts come
+  from the U8g2 library (olikraus), added to the TFT builds: its presence switches on the u8g2 font support of
+  Arduino_GFX (see THIRD_PARTY_NOTICES.md).
 
 - **UniversalMesh: Channel 1 chat and 112 emergency messages, with an inbox**: the hotspot now receives the chat
   (Ch 1) and 112 emergency messages of the mesh and keeps the last 20 in an inbox: time, sender, its Wijk (by name

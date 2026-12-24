@@ -1322,15 +1322,56 @@ static void drawCallView(const CallView &v, int pulse) {
 //   city, state (size 2, size 1 when too long)
 //   country (size 2)
 //   TG 91  TS2 (bottom left, size 2)       duration (size 2) or "LAST HEARD hh:mm" (bottom right)
+// ---- Big text call screen: u8g2 fonts (U8g2 library by olikraus, BSD; Logisoso by Mathieu Gabiot,
+// Adobe Helvetica from X11), drawn at their own size instead of the scaled
+// 5x7 font, so the large text has clean edges. Text is UTF-8: the _tf fonts have the accented letters of
+// Latin-1 (Kraków, São Paulo); letters outside it are left out. y is the baseline for these fonts.
+static int16_t u8W(const String &s) {
+  int16_t x1, y1;
+  uint16_t w, h;
+  g->getTextBounds(s, 0, 0, &x1, &y1, &w, &h);
+  return (int16_t)w;
+}
+
+// Cut from the end until it fits maxW pixels, never inside a UTF-8 letter
+static String u8Cut(String s, int16_t maxW) {
+  while (s.length() && u8W(s) > maxW) {
+    int n = s.length() - 1;
+    while (n > 0 && ((uint8_t)s[n] & 0xC0) == 0x80) n--;
+    s.remove(n);
+  }
+  s.trim();
+  return s;
+}
+
+static void u8Print(const String &s, int16_t x, int16_t base, const uint8_t *font, uint16_t colour, int16_t maxW) {
+  g->setFont(font);
+  g->setTextSize(1);
+  g->setTextColor(colour);
+  g->setCursor(x, base);
+  g->print(u8Cut(s, maxW));
+}
+
+static void u8Center(const String &s, int16_t base, const uint8_t *font, uint16_t colour) {
+  g->setFont(font);
+  g->setTextSize(1);
+  g->setTextColor(colour);
+  String t = u8Cut(s, g->width() - 12);
+  int16_t x = (g->width() - u8W(t)) / 2;
+  g->setCursor(x < 0 ? 0 : x, base);
+  g->print(t);
+}
+
 static void drawCallViewBig(const CallView &v) {
   g->fillScreen(C_BG);
   String station = (userCallsign.length() ? userCallsign : String("NOCALL"));
   station.toUpperCase();
   drawHeader(station);
   const int16_t W = g->width();
+  g->setUTF8Print(true);
 
   if (v.empty) {
-    centerText("LISTENING", 44, 4, C_MUTED);
+    u8Center("LISTENING", 70, u8g2_font_helvB24_tr, C_MUTED);
     uint8_t viewMode = (uint8_t)mmdvmActiveMode;
     String state;
     uint16_t c;
@@ -1343,8 +1384,8 @@ static void drawCallViewBig(const CallView &v) {
       state = !modeDmrEnabled ? "DMR off" : connected ? "CONNECTED" : badPass ? "WRONG PASSWORD" : "connecting...";
       c = connected ? C_GREEN : badPass ? RGB565(255, 90, 80) : C_ORANGE;
     }
-    centerText(state, 96, 2, c);
-    centerText("Waiting for the first call", 122, 1, C_DIM);
+    u8Center(state, 110, u8g2_font_helvB14_tf, c);
+    u8Center("Waiting for the first call", 134, u8g2_font_helvR10_tf, C_DIM);
   } else {
     uint16_t main = v.live ? C_GREEN : RGB565(150, 200, 165);
     uint16_t text = v.live ? RGB565_WHITE : C_MUTED;
@@ -1357,18 +1398,14 @@ static void drawCallViewBig(const CallView &v) {
     bool flag = findCountry(v.country, la, lo, &iso) && iso && drawFlag(iso, W - 6 - FW, 24, 3);
     int16_t textW = W - 12 - (flag ? FW + 8 : 0);           // width left of the flag
 
-    // Callsign: size 5 up to 7 characters, else size 4; never into the flag
-    uint8_t cs = v.callsign.length() <= 7 ? 5 : 4;
-    if ((int)v.callsign.length() > textW / 30) cs = 4;
-    printFit(v.callsign, 6, cs == 5 ? 24 : 28, cs, main, textW / (6 * cs));
-
-    printFit(v.name, 6, 70, 3, text, textW / 18);
+    // Callsign (Logisoso 32 px), name (Helvetica bold 18) left of the flag
+    u8Print(v.callsign, 6, 60, u8g2_font_logisoso32_tr, main, textW);
+    u8Print(v.name, 6, 88, u8g2_font_helvB18_tf, text, textW);
 
     // Place and country over the full width, both in the text colour: "city, state" (once when they
-    // are the same), size 2 when it fits, else size 1; the country under it
-    int fit = (W - 12) / 12;
+    // are the same), Helvetica 14 when it fits, else 10; the country under it
     // RadioID region names often end in a word that adds nothing next to the country ("Central Anatolia
-    // Region", "Osaka Prefecture"): left out, so more places fit at size 2
+    // Region", "Osaka Prefecture"): left out, so more places fit the larger font
     String st = v.state;
     static const char *const FILLER[] = {" Region", " Province", " Prefecture", " Oblast", " Governorate",
                                          " District", " Voivodeship", " Krai", " Department"};
@@ -1378,38 +1415,47 @@ static void drawCallViewBig(const CallView &v) {
     }
     st.trim();
     String place = v.city;
-    if (st.length() && !st.equalsIgnoreCase(v.city))
+    if (st.length() && !st.equalsIgnoreCase(v.city) && !st.equalsIgnoreCase(v.country))
       place = place.length() ? place + ", " + st : st;
+    const int16_t fullW = W - 12;
     if (place.length()) {                                    // place first, the country under it
-      if ((int)place.length() <= fit) printFit(place, 6, 100, 2, text, fit);
-      else printFit(place, 6, 104, 1, text, (W - 12) / 6);    // too long for size 2: smaller, complete
-      printFit(v.country, 6, 118, 2, text, fit);
+      g->setFont(u8g2_font_helvR14_tf);
+      if (u8W(place) <= fullW) u8Print(place, 6, 112, u8g2_font_helvR14_tf, text, fullW);
+      else u8Print(place, 6, 110, u8g2_font_helvR10_tf, text, fullW);   // too long: smaller
+      u8Print(v.country, 6, 134, u8g2_font_helvR14_tf, text, fullW);
     } else {
-      printFit(v.country, 6, 100, 2, text, fit);
+      u8Print(v.country, 6, 112, u8g2_font_helvR14_tf, text, fullW);
     }
 
     // Bottom left: talkgroup (and the slot on a duplex hotspot), or the mode and its reflector; up to
-    // the page dots (11 characters at size 2): the slot is left out when both do not fit
+    // the page dots: the slot is left out when both do not fit
     String r1, r2;
     if (v.talkgroup) r1 = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
     else if (v.mode != MMDVM_MODE_DMR) { r1 = mmdvmModeName(v.mode); r2 = v.dest; }
     extern uint32_t dmrRxFreq, dmrTxFreq;
     if (v.slot && dmrRxFreq != dmrTxFreq) r2 = "TS" + String(v.slot);   // slot on a duplex hotspot only (simplex: always TS2)
+    const int16_t leftW = W / 2 - 30;                        // up to the page dots
+    g->setFont(u8g2_font_helvB14_tf);
     String route = r1;
-    if (r2.length()) route = route.length() + 2 + r2.length() <= 11 ? (route.length() ? route + "  " : String("")) + r2 : route;
-    if (!route.length()) route = r2;
-    printFit(route, 6, 140, 2, accent, 11);
+    if (r2.length()) {
+      String both = route.length() ? route + "  " + r2 : r2;
+      if (u8W(both) <= leftW || !route.length()) route = both;
+    }
+    u8Print(route, 6, 157, u8g2_font_helvB14_tf, accent, leftW);
 
-    // Bottom right: the duration (live, size 2), or "LAST HEARD hh:mm" / "RF hh:mm BER x%" (size 1);
-    // the page dots stay in the middle
-    if (v.live) {
-      String d = v.bottomLine.length() > 6 ? v.bottomLine.substring(0, 6) : v.bottomLine;
-      printFit(d, W - 6 - (int16_t)d.length() * 12, 140, 2, C_GREEN, 6);
-    } else if (v.bottomLine.length()) {
-      String d = v.bottomLine.length() > 23 ? v.bottomLine.substring(0, 23) : v.bottomLine;
-      printFit(d, W - 6 - (int16_t)d.length() * 6, 142, 1, C_DIM, 23);
+    // Bottom right: the duration (live, Helvetica bold 14), or "LAST HEARD hh:mm" / "RF hh:mm BER x%"
+    // (Helvetica 10); the page dots stay in the middle
+    if (v.bottomLine.length()) {
+      const uint8_t *f = v.live ? u8g2_font_helvB14_tf : u8g2_font_helvR10_tf;
+      g->setFont(f);
+      String d = u8Cut(v.bottomLine, W / 2 - 30);
+      u8Print(d, W - 6 - u8W(d), v.live ? 157 : 156, f, v.live ? C_GREEN : C_DIM, W / 2 - 30);
     }
   }
+
+  // Back to the built-in font for the rest of the screen and every other screen
+  g->setUTF8Print(false);
+  g->setFont((const GFXfont *)nullptr);
 
   // Footer: as on the map screen
   g->setTextSize(1);
