@@ -16,7 +16,8 @@
  *   OLED boards: 128x64 1-bit logo, 1024 bytes       -> /bootlogo.bin
  *
  * Routes:
- *   POST /api/bootlogo-maker         multipart upload of the logo file
+ *   POST /api/bootlogo-maker?name=x  multipart upload of the logo file; a copy is kept as
+ *                                    /bootlogos_tft/bootlogo_tft_x.bin (OLED: /bootlogos/bootlogo_x.bin)
  *   POST /api/bootlogo-maker/reset   back to the built-in boot screen (removes the file)
  *
  * TFT version from fernandofatech's CE fork (custom boot screen from the web page); OLED version added here.

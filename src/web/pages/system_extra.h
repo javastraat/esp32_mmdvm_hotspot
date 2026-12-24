@@ -99,7 +99,7 @@ String getSystemExtraPageHTML()
 <label><input type='radio' name='blMode' value='txt' checked onchange='bmDraw()'> Callsign / text</label>
 <label style='margin-left:12px;'><input type='radio' name='blMode' value='img' onchange='bmDraw()'> Image</label></span></div>
 <div id='bmTxtBox'>
-<div class='metric'><span class='metric-label'>Text:</span><input type='text' id='bmT1' maxlength='16' placeholder='Callsign' oninput='bmDraw()' style='width:160px;'></div>
+<div class='metric'><span class='metric-label'>Text:</span><input type='text' id='bmT1' maxlength='16' placeholder='Callsign' oninput='bmAutoName();bmDraw()' style='width:160px;'></div>
 <div class='metric'><span class='metric-label'>Second line:</span><input type='text' id='bmT2' maxlength='24' placeholder='optional' oninput='bmDraw()' style='width:160px;'></div>
 <div class='metric bm-tft'><span class='metric-label'>Text colour:</span><input type='color' id='bmFg' value='#ffffff' oninput='bmDraw()'></div>
 <div class='metric bm-tft'><span class='metric-label'>Background:</span><input type='color' id='bmTxtBg' value='#08141e' oninput='bmDraw()'></div>
@@ -110,6 +110,7 @@ String getSystemExtraPageHTML()
 <div class='metric'><span class='metric-label'>Fill the area:</span><span><input type='checkbox' id='bmFill' onchange='bmDraw()'> crop to fill (no borders)</span></div>
 <div class='metric bm-oled'><span class='metric-label'>Dither:</span><span><input type='checkbox' id='bmDither' checked onchange='bmDraw()'> shades as dots (photos)</span></div>
 </div>
+<div class='metric'><span class='metric-label'>Name:</span><input type='text' id='bmName' maxlength='24' placeholder='name in the logo list' oninput='bmNameEdited=true' style='width:160px;'></div>
 <div class='metric bm-oled'><span class='metric-label'>Invert:</span><span><input type='checkbox' id='bmInv' onchange='bmDraw()'> black on white</span></div>
 <div class='action-buttons-vertical' style='margin-top:15px;'>
 <button class='btn btn-success' onclick='bmSave()'>Save to hotspot</button>
@@ -136,8 +137,13 @@ var pv=document.getElementById('bmPrev');pv.width=W;pv.height=H;
 document.querySelectorAll(BM.tft?'.bm-oled':'.bm-tft').forEach(function(e){e.style.display='none';});
 if(BM.call)document.getElementById('bmT1').value=BM.call;
 function $(i){return document.getElementById(i);}
+// Name of the copy in the logo folder: from the callsign / first line, or the image file name,
+// until the user types one
+var imgName='';window.bmNameEdited=false;
+function clean(t){return t.toLowerCase().replace(/[ .]+/g,'_').replace(/[^a-z0-9_-]/g,'').replace(/^_+|_+$/g,'').slice(0,24);}
+window.bmAutoName=function(){if(bmNameEdited)return;$('bmName').value=mode()==='img'?imgName:clean($('bmT1').value.trim());};
 function mode(){return document.querySelector('input[name=blMode]:checked').value;}
-window.bmLoad=function(el){var f=el.files&&el.files[0];if(!f)return;var im=new Image();
+window.bmLoad=function(el){var f=el.files&&el.files[0];if(!f)return;imgName=clean(f.name.replace(/\.[^.]*$/,''));bmAutoName();var im=new Image();
 im.onload=function(){img=im;if(BM.tft){var c=document.createElement('canvas');c.width=c.height=1;var x=c.getContext('2d');x.drawImage(im,0,0);
 var p=x.getImageData(0,0,1,1).data;$('bmImgBg').value='#'+[p[0],p[1],p[2]].map(function(v){return ('0'+v.toString(16)).slice(-2);}).join('');}bmDraw();};
 im.onerror=function(){$('bmStatus').textContent='This image could not be read.';};
@@ -151,7 +157,7 @@ if(dither){if(x0+1<W)g[i+1]+=e*7/16;if(y+1<H){if(x0>0)g[i+W-1]+=e*3/16;g[i+W]+=e
 for(var i=0;i<W*H;i++){if(inv)bits[i]^=1;var v=bits[i]?255:0;d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255;}
 x.putImageData(id,0,0);return bits;}
 var bits=null;
-window.bmDraw=function(){var m=mode();$('bmImgBox').style.display=m==='img'?'':'none';$('bmTxtBox').style.display=m==='txt'?'':'none';
+window.bmDraw=function(){var m=mode();bmAutoName();$('bmImgBox').style.display=m==='img'?'':'none';$('bmTxtBox').style.display=m==='txt'?'':'none';
 var x=lc.getContext('2d');x.imageSmoothingQuality='high';
 var bg=BM.tft?$(m==='img'?'bmImgBg':'bmTxtBg').value:'#000';x.fillStyle=bg;x.fillRect(0,0,W,H);
 if(m==='img'){if(img){var cov=$('bmFill').checked,iw=img.naturalWidth,ih=img.naturalHeight;
@@ -177,11 +183,13 @@ function encOled(){var out=new Uint8Array(W*H/8);for(var i=0;i<W*H;i++)if(bits[i
 window.bmSave=function(){var st=$('bmStatus');
 if(mode()==='img'&&!img){st.textContent='Choose an image first.';return;}
 if(mode()==='txt'&&!$('bmT1').value.trim()&&!$('bmT2').value.trim()){st.textContent='Type a text first.';return;}
+var nm=clean($('bmName').value);$('bmName').value=nm;
+if(!nm){st.textContent='Give the logo a name first (it is kept under that name in the logo list).';return;}
 bmDraw();var b=BM.tft?encTft():encOled();
 if(!b){st.textContent='This image has too much detail for the screen memory. Try a simpler image.';return;}
 var fd=new FormData();fd.append('file',new Blob([b],{type:'application/octet-stream'}),BM.tft?'bootlogo_tft.bin':'bootlogo.bin');
 st.textContent='Saving...';
-fetch('/api/bootlogo-maker',{method:'POST',body:fd}).then(function(r){return r.text().then(function(t){if(!r.ok)throw t;st.textContent=t.replace(/^OK: /,'');});})
+fetch('/api/bootlogo-maker?name='+encodeURIComponent(nm),{method:'POST',body:fd}).then(function(r){return r.text().then(function(t){if(!r.ok)throw t;st.textContent=t.replace(/^OK: /,'');});})
 .catch(function(e){st.textContent=String(e);});};
 window.bmReset=function(){var st=$('bmStatus');
 fetch('/api/bootlogo-maker/reset',{method:'POST'}).then(function(r){if(!r.ok)throw r.status;st.textContent='Default boot screen restored.';})
