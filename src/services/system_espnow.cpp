@@ -589,6 +589,7 @@ static void espnowMeshTask(void* param) {
             (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
 
   unsigned long lastHeartbeat = 0;
+  unsigned long lastStackLog = 0;                   // TEMP: stack headroom check (8192 bytes)
 
   for (;;) {
     meshObj->update();
@@ -616,6 +617,12 @@ static void espnowMeshTask(void* param) {
                 (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
     }
 
+    // TEMP: smallest free stack seen so far, once a minute (to settle the stack size)
+    if (now - lastStackLog >= 60000) {
+      lastStackLog = now;
+      addLogMessage("[MESH] Stack free (min): " + String(uxTaskGetStackHighWaterMark(nullptr)) + " of 8192 bytes");
+    }
+
     vTaskDelay(10 / portTICK_PERIOD_MS);
   }
 }
@@ -634,7 +641,7 @@ void initEspNow() {
     addLogMessage("[MESH] Failed to create POCSAG queue");
     return;
   }
-  xTaskCreatePinnedToCore(espnowMeshTask, "espnow_mesh", 4096, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(espnowMeshTask, "espnow_mesh", 8192, nullptr, 1, nullptr, 0);
 }
 
 void espnowSendDmrNetPacket(const uint8_t* dmrdPacket, uint8_t len) {
