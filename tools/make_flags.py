@@ -40,7 +40,8 @@ def render(svg_path):
                          check=True, capture_output=True).stdout
     img = Image.open(io.BytesIO(png)).convert("RGBA")
     pixels = []
-    for r, g, b, a in img.getdata():
+    raw = img.tobytes()   # RGBA bytes: works on every Pillow (getdata() goes away in Pillow 14)
+    for r, g, b, a in zip(raw[0::4], raw[1::4], raw[2::4], raw[3::4]):
         # flatten transparency on the dark panel colour of the call screen
         bg = (18, 45, 60)
         r = (r * a + bg[0] * (255 - a)) // 255
