@@ -1515,6 +1515,7 @@ During the boot screen, **press 3 times** for recovery: a confirmation screen fo
 ### Pages
 Turning the knob cycles through these pages:
 1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard. When the caller is close to you (within about 4,400 km, so most of Europe from the Netherlands), the map **zooms in** to show you and the caller's whole country with borders, the same way as the web Live View; a caller from your own country zooms to that country. Farther callers show the whole world. Needs your location (Hotspot Config latitude / longitude).
+   With **Call screen: big text** (menu) this page shows the caller without the map, in large type that reads from a distance: the callsign (size 5; smaller when it is longer than 7 characters, such as a DMR ID), the flag three times as large top right, the name, then "city, state" and the country, the talkgroup bottom left and the call's duration bottom right ("LAST HEARD" and the time when it is quiet). The slot (TS1 / TS2) only shows on a duplex hotspot; a simplex hotspot is always TS2. A "city, state" too long for the large text shows in full in small text; words like "Region" or "Province" at the end of a region name are left out there.
 2. **Recent Calls:** the last 5 calls in big rows: callsign, flag, first name, talkgroup and how long ago.
 3. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
 4. **Status:** your callsign, the DMR network (connected or not, and the server), which modes are on, Wi-Fi network with signal and IP address, and your location.
@@ -1552,6 +1553,7 @@ Then, always:
 | **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
+| **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
 | **Boot logo** | Choose the colour logo shown at start-up, with a full-screen preview; downloads the logo pack first when there is none on the hotspot (below). |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
 | **Static talkgroups** | Only in DMR on BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |

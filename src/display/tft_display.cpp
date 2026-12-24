@@ -270,6 +270,7 @@ static float batterySmoothed() {
 // Backlight at the chosen step; with the battery saver on and no USB, "full" becomes "mid".
 // From fernandofatech's Community Edition fork (his applyBacklight() and tftBatterySaver).
 extern bool tftBatterySaver;            // setting (NVS "tft_batsave"), menu item "Battery saver"
+extern bool tftBigCall;                 // setting (NVS "tft_bigcall"), menu item "Call screen": big text instead of the map
 static int8_t backlightUsb = -1;        // onUsb when the backlight was last applied
 static void applyBacklight() {
   int step = brightnessStep;
@@ -1127,7 +1128,7 @@ static bool findCountry(const String &name, float &lat, float &lon, const char *
 
 // Small country flag (flag-icons, MIT; generated into flags_data.h by tools/make_flags.py).
 // RGB565 run-length encoded: [count][colour lo][colour hi]. Returns false if there is no flag.
-static bool drawFlag(const char *iso, int16_t x, int16_t y) {
+static bool drawFlag(const char *iso, int16_t x, int16_t y, uint8_t scale = 1) {   // scale 2 = 48x36 (big call screen)
   if (!iso || !iso[0]) return false;
   const FlagEntry *f = nullptr;
   for (size_t i = 0; i < sizeof(FLAG_INDEX) / sizeof(FLAG_INDEX[0]); i++) {
@@ -1141,7 +1142,8 @@ static bool drawFlag(const char *iso, int16_t x, int16_t y) {
     while (run > 0) {                                  // a run may continue on the next row
       int col = px % FLAG_W, row = px / FLAG_W;
       int n = min(run, FLAG_W - col);
-      g->drawFastHLine(x + col, y + row, n, colour);
+      if (scale == 1) g->drawFastHLine(x + col, y + row, n, colour);
+      else g->fillRect(x + col * scale, y + row * scale, n * scale, scale, colour);
       px += n;
       run -= n;
     }
@@ -1209,7 +1211,10 @@ static void drawPageDots();   // defined with the page-rotation state below; cal
                                 // too, so the dots still show when a live call takes over the screen
                                 // directly (drawVoiceActivityScreen()), bypassing drawPage()
 
+static void drawCallViewBig(const CallView &v);
+
 static void drawCallView(const CallView &v, int pulse) {
+  if (tftBigCall) { drawCallViewBig(v); return; }   // menu "Call screen: big text"
   g->fillScreen(C_BG);
 
   // Top bar: same as every other screen (drawHeader()), just with the station callsign as the
@@ -1309,6 +1314,112 @@ static void drawCallView(const CallView &v, int pulse) {
 }
 
 // Live call
+// Big text call screen (menu "Call screen: big text"): no map, the caller in large type, readable from
+// a distance. Same top bar, page dots and footer as the map screen; used for the live call and for the
+// last heard station, in every mode.
+//   callsign (size 5, size 4 when longer than 7: a DMR ID or a suffix)    flag 3x (top right)
+//   name (size 3)
+//   city, state (size 2, size 1 when too long)
+//   country (size 2)
+//   TG 91  TS2 (bottom left, size 2)       duration (size 2) or "LAST HEARD hh:mm" (bottom right)
+static void drawCallViewBig(const CallView &v) {
+  g->fillScreen(C_BG);
+  String station = (userCallsign.length() ? userCallsign : String("NOCALL"));
+  station.toUpperCase();
+  drawHeader(station);
+  const int16_t W = g->width();
+
+  if (v.empty) {
+    centerText("LISTENING", 44, 4, C_MUTED);
+    uint8_t viewMode = (uint8_t)mmdvmActiveMode;
+    String state;
+    uint16_t c;
+    if (viewMode == MMDVM_MODE_YSF) {
+      state = ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState());
+      c = ysfLinked() ? C_GREEN : C_ORANGE;
+    } else {
+      bool connected = modeDmrEnabled && dmrLoggedIn;
+      bool badPass = modeDmrEnabled && dmrAuthRefused();
+      state = !modeDmrEnabled ? "DMR off" : connected ? "CONNECTED" : badPass ? "WRONG PASSWORD" : "connecting...";
+      c = connected ? C_GREEN : badPass ? RGB565(255, 90, 80) : C_ORANGE;
+    }
+    centerText(state, 96, 2, c);
+    centerText("Waiting for the first call", 122, 1, C_DIM);
+  } else {
+    uint16_t main = v.live ? C_GREEN : RGB565(150, 200, 165);
+    uint16_t text = v.live ? RGB565_WHITE : C_MUTED;
+    uint16_t accent = v.live ? C_ORANGE : RGB565(180, 140, 60);
+
+    // Flag 3x (72x54) top right, next to the callsign; it reaches into the name row
+    const char *iso = nullptr;
+    float la, lo;
+    const int16_t FW = FLAG_W * 3;
+    bool flag = findCountry(v.country, la, lo, &iso) && iso && drawFlag(iso, W - 6 - FW, 24, 3);
+    int16_t textW = W - 12 - (flag ? FW + 8 : 0);           // width left of the flag
+
+    // Callsign: size 5 up to 7 characters, else size 4; never into the flag
+    uint8_t cs = v.callsign.length() <= 7 ? 5 : 4;
+    if ((int)v.callsign.length() > textW / 30) cs = 4;
+    printFit(v.callsign, 6, cs == 5 ? 24 : 28, cs, main, textW / (6 * cs));
+
+    printFit(v.name, 6, 70, 3, text, textW / 18);
+
+    // Place and country over the full width, both in the text colour: "city, state" (once when they
+    // are the same), size 2 when it fits, else size 1; the country under it
+    int fit = (W - 12) / 12;
+    // RadioID region names often end in a word that adds nothing next to the country ("Central Anatolia
+    // Region", "Osaka Prefecture"): left out, so more places fit at size 2
+    String st = v.state;
+    static const char *const FILLER[] = {" Region", " Province", " Prefecture", " Oblast", " Governorate",
+                                         " District", " Voivodeship", " Krai", " Department"};
+    for (const char *f : FILLER) {
+      size_t n = strlen(f);
+      if (st.length() > n && st.substring(st.length() - n).equalsIgnoreCase(f)) { st.remove(st.length() - n); break; }
+    }
+    st.trim();
+    String place = v.city;
+    if (st.length() && !st.equalsIgnoreCase(v.city))
+      place = place.length() ? place + ", " + st : st;
+    if (place.length()) {                                    // place first, the country under it
+      if ((int)place.length() <= fit) printFit(place, 6, 100, 2, text, fit);
+      else printFit(place, 6, 104, 1, text, (W - 12) / 6);    // too long for size 2: smaller, complete
+      printFit(v.country, 6, 118, 2, text, fit);
+    } else {
+      printFit(v.country, 6, 100, 2, text, fit);
+    }
+
+    // Bottom left: talkgroup (and the slot on a duplex hotspot), or the mode and its reflector; up to
+    // the page dots (11 characters at size 2): the slot is left out when both do not fit
+    String r1, r2;
+    if (v.talkgroup) r1 = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
+    else if (v.mode != MMDVM_MODE_DMR) { r1 = mmdvmModeName(v.mode); r2 = v.dest; }
+    extern uint32_t dmrRxFreq, dmrTxFreq;
+    if (v.slot && dmrRxFreq != dmrTxFreq) r2 = "TS" + String(v.slot);   // slot on a duplex hotspot only (simplex: always TS2)
+    String route = r1;
+    if (r2.length()) route = route.length() + 2 + r2.length() <= 11 ? (route.length() ? route + "  " : String("")) + r2 : route;
+    if (!route.length()) route = r2;
+    printFit(route, 6, 140, 2, accent, 11);
+
+    // Bottom right: the duration (live, size 2), or "LAST HEARD hh:mm" / "RF hh:mm BER x%" (size 1);
+    // the page dots stay in the middle
+    if (v.live) {
+      String d = v.bottomLine.length() > 6 ? v.bottomLine.substring(0, 6) : v.bottomLine;
+      printFit(d, W - 6 - (int16_t)d.length() * 12, 140, 2, C_GREEN, 6);
+    } else if (v.bottomLine.length()) {
+      String d = v.bottomLine.length() > 23 ? v.bottomLine.substring(0, 23) : v.bottomLine;
+      printFit(d, W - 6 - (int16_t)d.length() * 6, 142, 1, C_DIM, 23);
+    }
+  }
+
+  // Footer: as on the map screen
+  g->setTextSize(1);
+  g->setTextColor(C_DIM);
+  g->setCursor(42, g->height() - 11);
+  g->print("ESP32 MMDVM Hotspot - PD2EMC & PD8JO");
+  drawPageDots();
+  flush();
+}
+
 static void drawCallScreen(const DmrCallInfo &call, int pulse) {
   CallView v;
   v.live = true; v.empty = false; v.fromRf = !call.fromNetwork;
@@ -1628,9 +1739,9 @@ enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, Ab
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Boot logo",
                                      "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1733,6 +1844,7 @@ static String menuLabel(int i) {
     return String("Brightness: ") + NAMES[constrain(lastOnStep, 0, 2)];
   }
   if (i == MI_BATSAVER) return String("Battery saver: ") + (tftBatterySaver ? "on" : "off");
+  if (i == MI_CALLSCR) return String("Call screen: ") + (tftBigCall ? "big text" : "map");
   if (i == MI_ROTATE) { extern bool tftFlip; return String("Rotate 180: ") + (tftFlip ? "on" : "off"); }
   if (i == MI_UNLINK) {
     if (unlinkSentMs && millis() - unlinkSentMs < 3000) return "Disconnect: sent (4000)";
@@ -4846,6 +4958,13 @@ static void tftTask(void *) {
                 saveSettings();
                 applyBacklight();
                 addLogMessage(String("[TFT Task] Battery saver ") + (tftBatterySaver ? "on" : "off") + " (menu)");
+                break;
+              }
+              case MI_CALLSCR: {                         // map / big text; cycles in place
+                extern void saveSettings();
+                tftBigCall = !tftBigCall;
+                saveSettings();
+                addLogMessage(String("[TFT Task] Call screen: ") + (tftBigCall ? "big text" : "map") + " (menu)");
                 break;
               }
               case MI_SCREEN_OFF:                        // the "off" brightness step: calls do not wake it,

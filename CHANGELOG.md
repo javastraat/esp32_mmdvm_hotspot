@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-24
 
+- **TFT: big text call screen** (menu **Call screen: map / big text**, saved as NVS key `tft_bigcall`, map by
+  default): the live call and the last heard station without the map, in large type that reads from a distance.
+  The callsign at size 5 (size 4 when it is longer than 7 characters, such as a DMR ID), the caller's flag three
+  times as large (72x54) top right, the name at size 3, then "city, state" and the country at size 2, the talkgroup
+  bottom left (with the slot only on a duplex hotspot: a simplex hotspot is always TS2) and the call's duration bottom
+  right ("LAST HEARD hh:mm" when it is quiet). A "city, state" too long for size 2 shows in full at size 1; filler
+  words at the end of a region name (Region, Province, Prefecture, Oblast, ...) are left out there, so more places
+  fit at size 2. Same top bar, page dots and footer as the map screen; every mode.
+
 - **UniversalMesh: Channel 1 chat and 112 emergency messages, with an inbox**: the hotspot now receives the chat
   (Ch 1) and 112 emergency messages of the mesh and keeps the last 20 in an inbox: time, sender, its Wijk (by name
   when known), channel and text. Every message gets a log line. The library already drops repeated and flooding

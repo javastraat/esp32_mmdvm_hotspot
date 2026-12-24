@@ -128,6 +128,7 @@ int encoderAPin = MMDVM_ENC_A_PIN; // rotary encoder, from the board profile (co
 int encoderBPin = MMDVM_ENC_B_PIN;
 bool tftFlip = BOARD.tftFlipDefault; // TFT boards: screen rotated 180° (fresh-NVS default from the board profile; commercial 1.9" board: panel mounted the other way)
 uint8_t tftBrightness = 0;         // TFT boards: backlight step at start, 0 = full, 1 = mid, 2 = dim (never off)
+bool tftBigCall = false;           // TFT boards: call screen in big text instead of the map (menu "Call screen")
 bool tftBatterySaver = true;       // TFT boards: on battery, "full" brightness becomes "mid" (fernandofatech's CE fork)
 // powerMode (0 performance, 1 balanced, 2 saver) is defined in system_power.cpp
 
@@ -396,6 +397,7 @@ void loadSettings()
     tftFlip = preferences.getBool("tft_flip", BOARD.tftFlipDefault);
     tftBrightness = min<uint8_t>(preferences.getUChar("tft_bright", 0), 2);
     tftBatterySaver = preferences.getBool("tft_batsave", true);
+    tftBigCall = preferences.getBool("tft_bigcall", false);
     powerMode = preferences.getUChar("pwr_mode", 0);
     encoderAPin = preferences.getInt("enc_a", BOARD.encoderAPin);
     encoderBPin = preferences.getInt("enc_b", BOARD.encoderBPin);
@@ -859,6 +861,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("tft_flip", tftFlip), "tft_flip");
   nvsCheck(preferences.putUChar("tft_bright", tftBrightness), "tft_bright");
   nvsCheck(preferences.putBool("tft_batsave", tftBatterySaver), "tft_batsave");
+  nvsCheck(preferences.putBool("tft_bigcall", tftBigCall), "tft_bigcall");
   nvsCheck(preferences.putUChar("pwr_mode", powerMode), "pwr_mode");
   nvsCheck(preferences.putInt("enc_a", encoderAPin), "enc_a");
   nvsCheck(preferences.putInt("enc_b", encoderBPin), "enc_b");
