@@ -357,6 +357,12 @@ static void iconModem(int16_t x, int16_t y) {           // radio mast with waves
   }
 }
 
+static void iconMail(int16_t x, int16_t y, uint16_t c) {   // envelope (15 x 11): unread mesh messages
+  g->fillRoundRect(x, y + 2, 15, 11, 1, c);
+  g->drawLine(x + 1, y + 3, x + 7, y + 8, C_BG);          // flap
+  g->drawLine(x + 13, y + 3, x + 7, y + 8, C_BG);
+}
+
 // Draws the icons right-aligned ending at rightX; returns their left x
 static int16_t drawStatusIcons(int16_t rightX, int16_t y) {
   bool upActive = dataFlowing(dmrLastNetTxMs);
@@ -626,13 +632,23 @@ static void drawHeader(const String &title) {
   bool live, fromRf;
   currentAirState(live, fromRf);
   int16_t badgeX = drawStateBadge(live, fromRf, true);
-  int maxChars = max(1, (badgeX - 12) / 12);
+  int16_t batteryLeft = drawBattery(g->width() - 6, 7);
+  int16_t iconsLeft = drawStatusIcons(batteryLeft - 6, 3);
+  // Unread UniversalMesh messages: envelope, red with an unread 112, else orange. Next to the icons when
+  // the state badge leaves room (it is centred), otherwise left of the badge (the title gets shorter).
+  int16_t titleRight = badgeX;
+  if (espnowMeshReady() && espnowInboxUnread() > 0) {
+    uint16_t c = espnowInboxUnread112() ? RGB565(230, 40, 40) : C_ORANGE;
+    int16_t badgeRight = g->width() - badgeX;
+    int16_t ex = iconsLeft - 20;
+    if (ex < badgeRight + 3) { ex = badgeX - 19; titleRight = ex; }
+    iconMail(ex, 3, c);
+  }
+  int maxChars = max(1, (titleRight - 12) / 12);
   g->setTextColor(RGB565_WHITE);
   g->setTextSize(2);
   g->setCursor(6, 3);
   g->print(title.length() > (unsigned)maxChars ? title.substring(0, maxChars) : title);
-  int16_t batteryLeft = drawBattery(g->width() - 6, 7);
-  drawStatusIcons(batteryLeft - 6, 3);
 }
 
 static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {

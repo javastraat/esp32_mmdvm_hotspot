@@ -109,6 +109,7 @@ void   espnowClearInbox();
 bool   espnowMeshReady();                       // UniversalMesh on and started
 int    espnowInboxCount();                      // messages kept (max MESH_INBOX_SIZE)
 int    espnowInboxUnread();
+bool   espnowInboxUnread112();                  // an unread 112 among them (top bar envelope red)
 bool   espnowInboxGet(int newest, MeshInboxMsg &out);   // 0 = newest
 void   espnowInboxMarkRead();
 

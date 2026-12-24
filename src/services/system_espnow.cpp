@@ -843,6 +843,20 @@ int espnowInboxUnread() {
   #endif
 }
 
+bool espnowInboxUnread112() {
+  #if ESPNOW_SENDER
+  if (!_inbox) return false;
+  uint32_t seq = _inboxSeq, first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
+  for (uint32_t id = max(_inboxRead, first); id < seq; id++) {      // no lock: flags only, read once
+    const MeshInboxMsg &m = _inbox[id % MESH_INBOX_SIZE];
+    if (m.is112 && !m.out) return true;
+  }
+  return false;
+  #else
+  return false;
+  #endif
+}
+
 bool espnowInboxGet(int newest, MeshInboxMsg &out) {
   #if ESPNOW_SENDER
   if (!_inbox || newest < 0 || xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(100)) != pdTRUE) return false;
