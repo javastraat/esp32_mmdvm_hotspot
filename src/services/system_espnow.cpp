@@ -49,6 +49,8 @@
 #include "src/system/system_wifi.h"
 #include "src/system/system_dmrhostdir.h"   // dmrNetworkName(): told to the nodes at every call
 #include <time.h>
+#include "src/services/service_telegram.h"   // sendTelegramMessage(): 112 forwarded to Telegram
+#include "src/services/service_mqtt.h"       // publishMqtt(): 112 on MQTT_MESH_112_TOPIC
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"        // tftNotify(): 112 alerts on the screen
 #else
@@ -328,6 +330,40 @@ static void meshShortMac(const uint8_t* mac, char* out) {
   snprintf(out, 9, "%02X:%02X:%02X", mac[3], mac[4], mac[5]);
 }
 
+// 112 to MQTT (received and sent) and Telegram (received only), when those services are on.
+// MQTT: {"dir":"in"|"out","from":"A1:40:21","wijk":"Roof-East","text":"...","time":1766586145,"by":"PD2EMC-99"}
+static void forward112(const MeshInboxMsg& m, const String& from) {
+  String by = meshObj->nodeName();
+  if (isMqttConnected()) {
+    JsonDocument doc;
+    char src[9], wijk[9];
+    meshShortMac(m.src, src);
+    meshShortMac(m.wijk, wijk);
+    doc["dir"]  = m.out ? "out" : "in";
+    doc["from"] = src;
+    doc["wijk"] = m.wijkName[0] ? m.wijkName : wijk;
+    doc["text"] = m.text;
+    if (m.epoch) doc["time"] = m.epoch;
+    doc["by"]   = by;
+    String payload;
+    serializeJson(doc, payload);
+    publishMqtt(MQTT_MESH_112_TOPIC, payload);
+  }
+  if (!m.out && telegramEnabled) {
+    char when[24] = "";
+    if (m.epoch) {
+      time_t t = m.epoch;
+      struct tm tm;
+      localtime_r(&t, &tm);
+      strftime(when, sizeof(when), "%d-%m-%Y %H:%M", &tm);
+    }
+    String msg = String("\xF0\x9F\x9A\xA8 112 EMERGENCY (UniversalMesh)\n") + m.text +
+                 "\n\nFrom: " + from + (when[0] ? String("\nTime: ") + when : String("")) +
+                 "\nReceived by: " + by;
+    if (!sendTelegramMessage(msg)) addLogMessage("[MESH] 112 not forwarded to Telegram (queue full)");
+  }
+}
+
 // Mesh task: log new messages, 112 on the screen
 static void inboxAnnounceNew() {
   while (_inbox && _inboxLogged < _inboxSeq) {
@@ -345,6 +381,7 @@ static void inboxAnnounceNew() {
     String ch = m.is112 ? "112" : (m.slot == 0 ? "1" : "slot " + String(m.slot));
     addLogMessage(String(m.is112 ? "[MESH] 112 ALERT " : "[MESH] Chat Ch ") + (m.is112 ? "" : ch + " ") +
                   "from " + from + ": " + m.text);
+    if (m.is112) forward112(m, from);
     // On the screen: 112 = red alarm screen until a button push; Ch 1 = short notice when no call is on
 #if BOARD_HAS_TFT
     tftMeshMessage(m.is112, ch.c_str(), from.c_str(), m.text);
@@ -393,7 +430,9 @@ static void meshSendPending() {
       strlcpy(m.text, r.text, sizeof(m.text));
       _inboxSeq++;
       if (allRead) _inboxRead = _inboxSeq;          // our own message is never "new"
+      MeshInboxMsg copy = m;
       xSemaphoreGive(_inboxMutex);
+      if (copy.is112) forward112(copy, "this hotspot");   // MQTT only (Telegram: received ones)
     }
   }
   _sendOk = ok;

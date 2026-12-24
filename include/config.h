@@ -128,6 +128,7 @@
 #define MQTT_DAPNET_TASK_TOPIC "mmdvm/task/dapnet"
 // WireGuard MQTT Task Topic
 #define MQTT_WG_TASK_TOPIC "mmdvm/task/wireguard"
+#define MQTT_MESH_112_TOPIC "mmdvm/mesh/112"   // UniversalMesh 112 emergency messages (received and sent), JSON
 
 // MQTT Settings
 #define MQTT_SEND_HARDWARE_INFO 30  // Seconds between sending hardware info messages
