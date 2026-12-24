@@ -26,6 +26,7 @@ extern bool telegramEnabled;
 extern String telegramBotToken;
 extern String telegramChatId;
 extern bool telegramRicForwardEnabled;
+extern bool telegram112Forward;
 extern String telegramRicList;
 extern uint16_t telegramRicCooldown;
 
@@ -114,6 +115,17 @@ String getServiceTelegramPageHTML()
   html += "<button class='btn btn-success' onclick='saveTgRic()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetTgRic()'>Reset to Default</button>";
   html += "</div>";
+  html += "</div>";
+
+  // ── Card 5: UniversalMesh 112 forward ────────────────────────────────────
+  html += "<div class='card'>";
+  html += "<h3>UniversalMesh 112 &rarr; Telegram</h3>";
+  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>A 112 emergency message that reaches this hotspot over UniversalMesh is sent to your Telegram chat: the text, the sender, its Wijk and the time. Needs Telegram on and UniversalMesh on.</p>";
+  html += "<div class='metric'>";
+  html += "<span class='metric-label'>Forward 112:</span>";
+  html += "<label class='switch'><input type='checkbox' id='tg-112'" + String(telegram112Forward ? " checked" : "") + " onchange='saveTg112(this)'><span class='slider'></span></label>";
+  html += "</div>";
+  html += "<p id='tg-112-status' style='font-size:0.82em;color:#888;margin-top:4px;'>Applies at once.</p>";
   html += "</div>";
 
   html += "</div>"; // close admin-grid
@@ -214,6 +226,10 @@ String getServiceTelegramPageHTML()
   html += "}";
 
   // Save All
+  html += "function saveTg112(el){var st=document.getElementById('tg-112-status');";
+  html += "fetch('/api/save-telegram-112',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})";
+  html += ".then(function(r){return r.text().then(function(t){st.textContent=t;st.style.color=r.ok?'#2e7d32':'#c62828';});})";
+  html += ".catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}";
   html += "function saveAllTelegram(){";
   html += "var token=document.getElementById('tg-token').value.trim();";
   html += "var chatid=document.getElementById('tg-chatid').value.trim();";

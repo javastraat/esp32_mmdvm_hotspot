@@ -127,6 +127,14 @@ void registerTelegramSettingsRoutes()
     server.send(200, "text/plain", "RIC forward settings saved");
   });
 
+  // UniversalMesh 112 forward (on=1|0), applies at once
+  server.on("/api/save-telegram-112", HTTP_POST, []() {
+    telegram112Forward = server.arg("on") == "1";
+    saveSettings();
+    addLogMessage(String("[Telegram] UniversalMesh 112 forward: ") + (telegram112Forward ? "on" : "off"));
+    server.send(200, "text/plain", telegram112Forward ? "112 messages are forwarded to Telegram" : "112 messages are no longer forwarded");
+  });
+
   server.on("/api/reset-telegram-ric", HTTP_POST, []() {
     telegramRicForwardEnabled = TELEGRAM_RIC_FORWARD_ENABLED;
     telegramRicList           = TELEGRAM_RIC_LIST;

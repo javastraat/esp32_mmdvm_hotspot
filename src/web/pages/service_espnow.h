@@ -105,31 +105,6 @@ String getServiceEspnowPageHTML()
   html += "<p style='font-size:0.8em;color:var(--text-muted);margin-top:8px;'>Refreshes every 5 s.</p>";
   html += "</div>";
 
-  // ── Card: Mesh messages (Channel 1 chat and 112) ──────────────────────────
-  html += "<div class='card' style='grid-column:1/-1;'>";
-  html += "<h3>Mesh Messages <span id='inbox-unread' style='font-size:0.7em;'></span></h3>";
-  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Channel 1 chat and 112 emergency messages "
-          "that reach this hotspot, and the ones it sent, newest first. The last " + String(MESH_INBOX_SIZE) + " are kept until a reboot. "
-          "A 112 also shows on the hotspot's screen.</p>";
-  // Send: Ch 1 to the own Wijk or all Wijks; 112 (always all Wijks) behind a confirmation
-  html += "<div style='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;'>";
-  html += "<input type='text' id='mesh-text' maxlength='" + String(MESH_SEND_MAX) + "' placeholder='Message' style='flex:1;min-width:200px;' "
-          "onkeydown=\"if(event.key==='Enter')meshSend('1')\">";
-  html += "<select id='mesh-to'><option value='own'>Own Wijk</option><option value='all'>All Wijks</option></select>";
-  html += "<button class='btn btn-success' onclick=\"meshSend('1')\">Send Ch 1</button>";
-  html += "<button class='btn btn-danger' onclick=\"meshSend('112')\">Send 112</button>";
-  html += "</div>";
-  html += "<p id='mesh-send-status' style='font-size:0.85em;margin:-4px 0 10px;'></p>";
-  html += "<div class='metric'><span class='metric-label'>Ch 1 messages on the screen:</span>"
-          "<label class='switch'><input type='checkbox' id='mesh-ch1-ntf'" + String(meshCh1Notice ? " checked" : "") +
-          " onchange='meshCh1Ntf(this)'><span class='slider'></span></label></div>";
-  html += "<p style='font-size:0.8em;color:var(--text-muted);margin:-4px 0 12px;'>A short notice after a call. A 112 always shows (red, until a push). Applies at once.</p>";
-  html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
-  html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
-  html += "<button class='btn btn-danger' onclick='clearInbox()'>Clear messages</button>";
-  html += "</div>";
-  html += "</div>";
-
   // ── Card 3: Forward to the mesh ───────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Forward to the mesh</h3>";
@@ -168,6 +143,31 @@ String getServiceEspnowPageHTML()
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveModes()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetModes()'>Reset to Default</button>";
+  html += "</div>";
+  html += "</div>";
+
+  // ── Card: Mesh messages (Channel 1 chat and 112) ──────────────────────────
+  html += "<div class='card' style='grid-column:1/-1;'>";
+  html += "<h3>Mesh Messages <span id='inbox-unread' style='font-size:0.7em;'></span></h3>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Channel 1 chat and 112 emergency messages "
+          "that reach this hotspot, and the ones it sent, newest first. The last " + String(MESH_INBOX_SIZE) + " are kept, also across a reboot. "
+          "A 112 also shows on the hotspot's screen (and goes to Telegram / MQTT when that is on there).</p>";
+  // Send: Ch 1 to the own Wijk or all Wijks; 112 (always all Wijks) behind a confirmation
+  html += "<div style='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;'>";
+  html += "<input type='text' id='mesh-text' maxlength='" + String(MESH_SEND_MAX) + "' placeholder='Message' style='flex:1;min-width:200px;' "
+          "onkeydown=\"if(event.key==='Enter')meshSend('1')\">";
+  html += "<select id='mesh-to'><option value='own'>Own Wijk</option><option value='all'>All Wijks</option></select>";
+  html += "<button class='btn btn-success' onclick=\"meshSend('1')\">Send Ch 1</button>";
+  html += "<button class='btn btn-danger' onclick=\"meshSend('112')\">Send 112</button>";
+  html += "</div>";
+  html += "<p id='mesh-send-status' style='font-size:0.85em;margin:-4px 0 10px;'></p>";
+  html += "<div class='metric'><span class='metric-label'>Ch 1 messages on the screen:</span>"
+          "<label class='switch'><input type='checkbox' id='mesh-ch1-ntf'" + String(meshCh1Notice ? " checked" : "") +
+          " onchange='meshCh1Ntf(this)'><span class='slider'></span></label></div>";
+  html += "<p style='font-size:0.8em;color:var(--text-muted);margin:-4px 0 12px;'>A short notice after a call. A 112 always shows (red, until a push). Applies at once.</p>";
+  html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
+  html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
+  html += "<button class='btn btn-danger' onclick='clearInbox()'>Clear messages</button>";
   html += "</div>";
   html += "</div>";
 

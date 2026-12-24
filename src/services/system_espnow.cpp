@@ -334,11 +334,12 @@ static void meshShortMac(const uint8_t* mac, char* out) {
   snprintf(out, 9, "%02X:%02X:%02X", mac[3], mac[4], mac[5]);
 }
 
-// 112 to MQTT (received and sent) and Telegram (received only), when those services are on.
+// 112 to MQTT (received and sent) and Telegram (received only), when those services are on and their
+// "forward 112" setting is (Telegram / MQTT pages).
 // MQTT: {"dir":"in"|"out","from":"A1:40:21","wijk":"Roof-East","text":"...","time":1766586145,"by":"PD2EMC-99"}
 static void forward112(const MeshInboxMsg& m, const String& from) {
   String by = meshObj->nodeName();
-  if (isMqttConnected()) {
+  if (mqtt112Forward && isMqttConnected()) {
     JsonDocument doc;
     char src[9], wijk[9];
     meshShortMac(m.src, src);
@@ -353,7 +354,7 @@ static void forward112(const MeshInboxMsg& m, const String& from) {
     serializeJson(doc, payload);
     publishMqtt(MQTT_MESH_112_TOPIC, payload);
   }
-  if (!m.out && telegramEnabled) {
+  if (!m.out && telegramEnabled && telegram112Forward) {
     char when[24] = "";
     if (m.epoch) {
       time_t t = m.epoch;

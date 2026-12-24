@@ -21,6 +21,7 @@
 // MQTT status
 extern bool mqttConnected;
 extern unsigned long lastMqttAttempt;
+extern bool mqtt112Forward;       // UniversalMesh 112 messages on MQTT_MESH_112_TOPIC
 
 // Initialize MQTT task
 void initMqttTask();

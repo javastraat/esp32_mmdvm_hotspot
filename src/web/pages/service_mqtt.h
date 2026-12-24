@@ -21,6 +21,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "include/config.h"   // MQTT_MESH_112_TOPIC
 
 // External references to runtime MQTT settings
 extern bool mqttEnabled;
@@ -34,6 +35,7 @@ extern String mqttHardwareTopic;
 extern String mqttSubscribeTopic;
 extern uint16_t mqttSendHardwareInfo;
 extern bool mqttHardwareInfoLog;
+extern bool mqtt112Forward;
 String getServiceMqttPageHTML()
 {
   HtmlOut html;
@@ -158,6 +160,18 @@ String getServiceMqttPageHTML()
   html += "<button class='btn btn-primary' onclick='generateMqttToken()'>Generate</button>";
   html += "<button class='btn btn-success' onclick='saveMqttToken()'>Save</button>";
   html += "</div>";
+  html += "</div>";
+
+  // Card 7: UniversalMesh 112 (applies at once)
+  html += "<div class='card'>";
+  html += "<h3>UniversalMesh 112</h3>";
+  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>112 emergency messages received over UniversalMesh, and the ones this hotspot sends, are published as JSON on <code>" MQTT_MESH_112_TOPIC "</code> "
+          "(dir in/out, from, wijk, text, time, by) - handy for a Home Assistant automation.</p>";
+  html += "<div class='metric'>";
+  html += "<span class='metric-label'>Publish 112:</span>";
+  html += "<label class='switch'><input type='checkbox' id='mqtt-112'" + String(mqtt112Forward ? " checked" : "") + " onchange='saveMqtt112(this)'><span class='slider'></span></label>";
+  html += "</div>";
+  html += "<p id='mqtt-112-status' style='font-size:0.82em;color:#888;margin-top:4px;'>Applies at once, no reboot.</p>";
   html += "</div>";
 
   html += "</div>"; // Close admin-grid
@@ -377,6 +391,10 @@ String getServiceMqttPageHTML()
   html += "}";
 
   // Save All & Reboot
+  html += "function saveMqtt112(el){var st=document.getElementById('mqtt-112-status');";
+  html += "fetch('/api/save-mqtt-112',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})";
+  html += ".then(function(r){return r.text().then(function(t){st.textContent=t;st.style.color=r.ok?'#2e7d32':'#c62828';});})";
+  html += ".catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}";
   html += "function saveAllMqttSettings() {";
   html += "  var broker = document.getElementById('mqtt-broker').value;";
   html += "  var port = document.getElementById('mqtt-port').value;";

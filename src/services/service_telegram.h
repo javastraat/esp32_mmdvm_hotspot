@@ -29,6 +29,7 @@ extern bool telegramEnabled;
 extern String telegramBotToken;
 extern String telegramChatId;
 extern bool telegramRicForwardEnabled;
+extern bool telegram112Forward;   // UniversalMesh 112 messages to Telegram
 extern String telegramRicList;
 extern uint16_t telegramRicCooldown;
 

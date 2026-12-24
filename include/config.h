@@ -128,6 +128,7 @@
 #define MQTT_DAPNET_TASK_TOPIC "mmdvm/task/dapnet"
 // WireGuard MQTT Task Topic
 #define MQTT_WG_TASK_TOPIC "mmdvm/task/wireguard"
+#define MQTT_112_FORWARD true                 // Default: publish UniversalMesh 112 messages on MQTT_MESH_112_TOPIC
 #define MQTT_MESH_112_TOPIC "mmdvm/mesh/112"   // UniversalMesh 112 emergency messages (received and sent), JSON
 
 // MQTT Settings
@@ -139,6 +140,7 @@
 #define TELEGRAM_BOT_TOKEN ""          // Bot token from @BotFather
 #define TELEGRAM_CHAT_ID ""            // Chat ID (user or group)
 #define TELEGRAM_RIC_FORWARD_ENABLED false
+#define TELEGRAM_112_FORWARD true    // Default: forward received UniversalMesh 112 messages to Telegram
 #define TELEGRAM_RIC_LIST ""           // Comma-separated RICs to forward, e.g. "1234567,7654321"
 #define TELEGRAM_RIC_COOLDOWN 60       // Minimum seconds between forwards per RIC
 

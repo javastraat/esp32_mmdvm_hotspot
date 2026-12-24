@@ -212,7 +212,9 @@ void registerNvsRoutes()
       { "ota_en", ARDUINO_OTA_ENABLED },
       { "web_en", WEB_ENABLED },
       { "tg_en", TELEGRAM_ENABLED },
-      { "tg_ric_en", TELEGRAM_RIC_FORWARD_ENABLED }
+      { "tg_ric_en", TELEGRAM_RIC_FORWARD_ENABLED },
+      { "tg_112_fwd", TELEGRAM_112_FORWARD },
+      { "mqtt_112_fwd", MQTT_112_FORWARD }
     };
     for (auto& p : boolPrefs) {
       total++;

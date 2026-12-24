@@ -59,10 +59,19 @@ extern uint16_t mqttSendHardwareInfo;
 extern bool mqttHardwareInfoLog;
 extern String mqttCommandToken;
 extern void saveSettings();
+extern bool mqtt112Forward;   // UniversalMesh 112 on MQTT (defined in the .ino)
 
 void registerMqttSettingsRoutes()
 {
   // MQTT Service Settings
+  // UniversalMesh 112 on MQTT (on=1|0), applies at once - no reboot
+  server.on("/api/save-mqtt-112", HTTP_POST, []() {
+    mqtt112Forward = server.arg("on") == "1";
+    saveSettings();
+    addLogMessage(String("[MQTT] UniversalMesh 112 publish: ") + (mqtt112Forward ? "on" : "off"));
+    server.send(200, "text/plain", mqtt112Forward ? "112 messages are published on " MQTT_MESH_112_TOPIC : "112 messages are no longer published");
+  });
+
   server.on("/api/save-mqtt-service", HTTP_POST, []()
             {
     if (!server.hasArg("enabled")) {

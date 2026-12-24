@@ -254,6 +254,8 @@ bool telegramEnabled = TELEGRAM_ENABLED;
 String telegramBotToken = TELEGRAM_BOT_TOKEN;
 String telegramChatId = TELEGRAM_CHAT_ID;
 bool telegramRicForwardEnabled = TELEGRAM_RIC_FORWARD_ENABLED;
+bool telegram112Forward = TELEGRAM_112_FORWARD;   // UniversalMesh 112 to Telegram
+bool mqtt112Forward = MQTT_112_FORWARD;           // UniversalMesh 112 on MQTT
 String telegramRicList = TELEGRAM_RIC_LIST;
 uint16_t telegramRicCooldown = TELEGRAM_RIC_COOLDOWN;
 
@@ -496,6 +498,8 @@ void loadSettings()
     telegramBotToken          = preferences.getString("tg_token", TELEGRAM_BOT_TOKEN);
     telegramChatId            = preferences.getString("tg_chat_id", TELEGRAM_CHAT_ID);
     telegramRicForwardEnabled = preferences.getBool("tg_ric_en", TELEGRAM_RIC_FORWARD_ENABLED);
+    telegram112Forward = preferences.getBool("tg_112_fwd", TELEGRAM_112_FORWARD);
+    mqtt112Forward = preferences.getBool("mqtt_112_fwd", MQTT_112_FORWARD);
     telegramRicList           = preferences.getString("tg_ric_list", TELEGRAM_RIC_LIST);
     telegramRicCooldown       = preferences.getUShort("tg_ric_cool", TELEGRAM_RIC_COOLDOWN);
 
@@ -947,6 +951,8 @@ void saveSettings()
   nvsPutString("tg_token", telegramBotToken);
   nvsPutString("tg_chat_id", telegramChatId);
   nvsCheck(preferences.putBool("tg_ric_en", telegramRicForwardEnabled), "tg_ric_en");
+  nvsCheck(preferences.putBool("tg_112_fwd", telegram112Forward), "tg_112_fwd");
+  nvsCheck(preferences.putBool("mqtt_112_fwd", mqtt112Forward), "mqtt_112_fwd");
   nvsPutString("tg_ric_list", telegramRicList);
   nvsCheck(preferences.putUShort("tg_ric_cool", telegramRicCooldown), "tg_ric_cool");
 
