@@ -16,6 +16,18 @@ for what's actually running, and the Firmware page for an update check.
   stayed up until a reboot once all saved networks had failed. New routes `/api/wifi-connect-now`,
   `/api/wifi-connect-status`, `/api/wifi-leave-setup`.
 
+- **Setup wizard: Wi-Fi step.** Opened over the setup access point (a phone on MMDVM-Setup), the wizard now starts
+  with **Your Wi-Fi**: search for networks, pick one (or type its name) and its password. It is saved with the rest
+  (the slot that has this network already, else a free one) and joined after the reboot, so a new hotspot no longer
+  needs a second round over the AP just for Wi-Fi. The page then says to move the phone to that network and open
+  `http://<hostname>.local`. Without a network (and none connected) Save warns once first. A wrong password: the
+  setup AP comes back after a minute or two and opens the Wi-Fi page. New route `/api/setup/wifiscan` (no login on
+  a new hotspot, like the rest of the wizard); `/api/setup` takes `wifi_ssid` and `wifi_pass`.
+
+- **Setup access point opens the Wi-Fi page**: the captive portal of the fallback AP (all saved networks failed)
+  now opens the Wi-Fi page (after the login) on a hotspot that is set up already, as "Set up with phone" does,
+  instead of the home page. A new hotspot still gets the setup wizard.
+
 - **TFT: Set up with phone** (menu, after Wi-Fi networks): starts the setup access point (MMDVM-Setup) right
   away, also while the hotspot is connected to Wi-Fi (AP + station), and shows a QR code to join it. The phone
   camera joins it, the captive portal opens the web page: the setup wizard on a new hotspot, or (after the login) the Wi-Fi

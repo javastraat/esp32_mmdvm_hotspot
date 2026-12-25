@@ -812,10 +812,10 @@ void handleNotFound()
 void handleCaptivePortal()
 {
   String apIp = WiFi.softAPIP().toString();
-  // "Set up with phone" (screen menu) on a hotspot that is set up already: the phone came for Wi-Fi
-  // (e.g. its own hotspot on the road), so open the Wi-Fi page (after the login). A new hotspot gets
-  // "/", which is the setup wizard.
-  const char *path = (wifiSetupApOn() && !setupNeeded()) ? "/system-wifi" : "/";
+  // On the setup AP (fallback after every saved network failed, or "Set up with phone") a hotspot that
+  // is set up already is there for Wi-Fi (e.g. the phone's own hotspot on the road): open the Wi-Fi page
+  // (after the login). A new hotspot gets "/", which is the setup wizard.
+  const char *path = setupNeeded() ? "/" : "/system-wifi";
   server.sendHeader("Location", "http://" + apIp + path, true);
   server.send(302, "text/plain", "");
 }

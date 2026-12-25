@@ -39,26 +39,29 @@ extern String wifiSlotSsid[WIFI_SLOT_COUNT];
 extern String wifiSlotPass[WIFI_SLOT_COUNT];
 extern void saveSettings();
 
+void sendWifiScanJson()
+{
+  int n = wifiScanSync();                        // pauses reconnect attempts, retries a failed scan
+  String json = "{\"networks\":[";
+  for (int i = 0; i < n; ++i) {
+    if (i > 0) json += ",";
+    String ssid = jsonEscape(WiFi.SSID(i));
+    String enc = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "Open" : "Secured";
+    json += "{";
+    json += "\"ssid\":\"" + ssid + "\",";
+    json += "\"rssi\":" + String(WiFi.RSSI(i)) + ",";
+    json += "\"encryption\":\"" + enc + "\"";
+    json += "}";
+  }
+  json += "]}";
+  server.send(200, "application/json", json);
+  WiFi.scanDelete();
+}
+
 void registerWifiRoutes()
 {
   // API: Scan for available WiFi networks
-  server.on("/api/wifiscan", HTTP_GET, []()
-            {
-    int n = wifiScanSync();                      // pauses reconnect attempts, retries a failed scan
-    String json = "{\"networks\":[";
-    for (int i = 0; i < n; ++i) {
-      if (i > 0) json += ",";
-      String ssid = jsonEscape(WiFi.SSID(i));
-      String enc = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "Open" : "Secured";
-      json += "{";
-      json += "\"ssid\":\"" + ssid + "\",";
-      json += "\"rssi\":" + String(WiFi.RSSI(i)) + ",";
-      json += "\"encryption\":\"" + enc + "\"";
-      json += "}";
-    }
-    json += "]}";
-    server.send(200, "application/json", json);
-    WiFi.scanDelete(); });
+  server.on("/api/wifiscan", HTTP_GET, sendWifiScanJson);
 
   // API: Get WiFi slot data (label, ssid, password) for a given slot index
   server.on("/api/get-wifi-slot", HTTP_GET, []()

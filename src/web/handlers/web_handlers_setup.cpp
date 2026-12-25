@@ -13,6 +13,8 @@
  */
 
 #include "src/web/handlers/web_handlers_setup.h"
+#include "src/web/handlers/web_handlers_wifi.h"   // sendWifiScanJson()
+#include "src/system/system_wifi.h"             // wifiSlotFor(), WIFI_SLOT_COUNT
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "src/web/include/board_presets.h"
@@ -48,6 +50,9 @@ extern uint16_t dmrApiTimeout;
 extern String   ntpTimezone;
 extern bool     ntpEnabled;
 extern void     saveSettings();
+extern String   wifiSlotLabel[WIFI_SLOT_COUNT];
+extern String   wifiSlotSsid[WIFI_SLOT_COUNT];
+extern String   wifiSlotPass[WIFI_SLOT_COUNT];
 
 bool setupNeeded() { return userCallsign == DMR_CALLSIGN; }
 
@@ -82,6 +87,8 @@ static void handleSetupSave() {
   char    *nacEnd = nullptr;
   long     nac = nacArg.length() ? strtol(nacArg.c_str(), &nacEnd, 16) : -1;
   if (nacArg.length() && *nacEnd) nac = -2;
+  // Wi-Fi (the wizard opened over the setup AP shows this step; empty = keep the saved networks)
+  String   wSsid = server.arg("wifi_ssid"), wPass = server.arg("wifi_pass");
 
   bool csOk = cs.length() >= 3 && cs.length() <= 10;
   for (size_t i = 0; i < cs.length(); i++) if (!isalnum((unsigned char)cs[i])) csOk = false;
@@ -100,6 +107,9 @@ static void handleSetupSave() {
   else if (board >= PIN_PRESET_COUNT)            err = "Unknown board.";
   else if (board >= 0 && PIN_PRESETS[board].tft != (bool)BOARD_HAS_TFT)
                                                  err = "This board needs the other firmware (web flasher).";
+  else if (wSsid.length() > 32)                  err = "Wi-Fi network name: at most 32 characters.";
+  else if (wSsid.length() && (wPass.length() > 63 || (wPass.length() && wPass.length() < 8)))
+                                                 err = "Wi-Fi password: 8-63 characters (empty for an open network).";
   if (err) { server.send(400, "text/plain", err); return; }
 
   // Station: the callsign goes everywhere a callsign is used
@@ -146,7 +156,18 @@ static void handleSetupSave() {
     if (tz.length() <= 60 && tz.indexOf('\'') < 0 && tz.indexOf('"') < 0) ntpTimezone = tz;
   }
 
+  // Wi-Fi: the slot that has this network already (new password), else a free one (as the TFT screen does)
+  int wSlot = -1;
+  if (wSsid.length()) {
+    bool replaces = false;
+    wSlot = wifiSlotFor(wSsid, &replaces);
+    if (replaces || wifiSlotSsid[wSlot] != wSsid || wifiSlotLabel[wSlot].isEmpty()) wifiSlotLabel[wSlot] = wSsid.substring(0, 20);
+    wifiSlotSsid[wSlot] = wSsid;
+    wifiSlotPass[wSlot] = wPass;
+  }
+
   saveSettings();
+  if (wSlot >= 0) addLogMessage("[Setup] Wi-Fi: " + wSsid + " saved in slot " + String(wSlot));
   addLogMessage("[Setup] Saved: " + cs + "-" + String(ssid) + " / " + String(id) + ", " + mmdvmModeName(mode) + ", " +
                 (dmrNet ? srv + ", " : String("")) +
                 String(freq) + " Hz CC" + String(cc) + (board >= 0 ? String(", board: ") + PIN_PRESETS[board].name : String("")));
@@ -205,4 +226,7 @@ void registerSetupRoutes() {
   // the page itself (/setup) is served by system_webserver.cpp, where all page headers live
   server.on("/api/setup", HTTP_POST, handleSetupSave);
   server.on("/api/setup/lookup", HTTP_GET, handleSetupLookup);
+  // Wi-Fi scan for the wizard's Wi-Fi step: under /api/setup, so a new hotspot answers it without a login
+  // (like the rest of the wizard; /api/wifiscan needs one)
+  server.on("/api/setup/wifiscan", HTTP_GET, sendWifiScanJson);
 }

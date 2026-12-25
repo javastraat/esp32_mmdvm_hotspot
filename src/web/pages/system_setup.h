@@ -14,7 +14,8 @@
  * Everything a new hotspot needs on one page: callsign (written to every place that uses one),
  * DMR ID + ESSID, the radio and where to talk (which pick the active mode, cross modes included),
  * BrandMeister server + password (DMR talkgroups only), frequency + colour code / RAN / NAC, board
- * preset (modem pins, screen rotation, encoder) and an optional location. One Save, then a reboot;
+ * preset (modem pins, screen rotation, encoder) and an optional location. Opened over the setup access
+ * point it starts with the Wi-Fi network to join (scan + password). One Save, then a reboot;
  * for a reflector mode the browser then opens that mode's page to pick a reflector.
  * Shown automatically by "/" while the callsign is still the default (DMR_CALLSIGN), and the
  * Improv step of the web flasher links straight here. Saved by /api/setup (web_handlers_setup.cpp).
@@ -36,7 +37,11 @@
 #include "src/mmdvm/mmdvm_nxdn.h"           // nxdnLink.s.code = RAN
 #include "src/mmdvm/mmdvm_p25.h"            // p25Link.s.code = NAC
 #include "include/config.h"
+#include <WiFi.h>
 
+extern bool     softAPActive;
+extern volatile bool ethConnected;
+extern String   mdnsHostname;
 extern String   userCallsign;
 extern uint32_t userDmrId;
 extern uint8_t  userDmrSsid;
@@ -112,6 +117,31 @@ String getSetupPageHTML()
     html += "<p class='setup-hint'>The other pages ask for the web login <b>" WEB_USERNAME "</b> / <b>" WEB_PASSWORD
             "</b> until you change it under Admin.</p>";
   html += "<div class='admin-grid'>";
+
+  // 0. Wi-Fi: only when the wizard is opened over the setup access point (a phone on MMDVM-Setup); the
+  // network is saved with the rest and joined after the reboot
+  const bool wifiStep = softAPActive;
+  const bool netUp = WiFi.status() == WL_CONNECTED || ethConnected;
+  if (wifiStep) {
+    html += "<div class='card setup-step'><h3>Your Wi-Fi</h3>";
+    html += netUp
+        ? "<p class='setup-hint' style='margin-top:0'>Connected to <b>" + setupAttr(WiFi.SSID()) + "</b> now. Fill this in only "
+          "to add another network; leave it empty to keep the saved ones.</p>"
+        : String("<p class='setup-hint' style='margin-top:0'>The network the hotspot joins after the reboot: your home Wi-Fi, "
+                 "or your phone's own hotspot on the road.</p>");
+    html += "<div class='action-buttons-vertical' style='margin-top:8px'>"
+            "<button class='btn btn-warning' onclick='wifiScan()'>Search for networks</button></div>";
+    html += "<div id='wifi-list' class='setup-boards'></div>";
+    html += "<div class='metric'><span class='metric-label'>Network:</span>"
+            "<input type='text' id='wifi-ssid' maxlength='32' autocomplete='off' style='width:140px' placeholder='Wi-Fi name'></div>";
+    html += "<div class='metric'><span class='metric-label'>Password:</span>"
+            "<input type='password' id='wifi-pass' maxlength='63' autocomplete='off' style='width:140px'></div>";
+    html += "<label class='setup-hint' style='display:block'><input type='checkbox' "
+            "onchange=\"$('wifi-pass').type=this.checked?'text':'password'\"> Show password</label>";
+    html += "<p class='setup-hint'>A wrong password: after a minute or two the setup Wi-Fi comes back and opens the "
+            "Wi-Fi page, to fix it there.</p>";
+    html += "</div>";
+  }
 
   // 1. Station
   html += "<div class='card setup-step'><h3>Your station</h3>";
@@ -229,6 +259,8 @@ String getSetupPageHTML()
   html += "<p id='setup-msg' style='text-align:center'></p>";
   html += "</div>"; // container
 
+  html += String("<script>var WIFI_STEP=") + (wifiStep ? "true" : "false") + ";var NET_UP=" + (netUp ? "true" : "false") +
+          ";var MDNS='" + setupAttr(mdnsHostname) + "';</script>";
   html += String("<script>var FRESH=") + (fresh ? "true" : "false") + ";var CUR_MODE='" +
           (fresh ? "dmr" : mmdvmModeKey(mmdvmActiveMode)) + "';var IMPL=[";
   for (uint8_t m = 1; m < MMDVM_MODE_COUNT; m++)
@@ -320,8 +352,34 @@ function lookupId(){
   }).catch(function(){ box.innerHTML = "<span class='setup-err'>Lookup failed (no internet?). Type your DMR ID below.</span>"; });
 }
 function pickId(id, name){ $('dmrid').value = id; $('setup-ids').innerHTML = "<span class='setup-ok'>DMR ID " + id + (name ? ' - ' + name : '') + "</span>"; }
+// Wi-Fi step (setup access point only): scan, pick a network, type its password
+function escHtml(t){ var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+function wifiScan(){
+  var box = $('wifi-list'); box.textContent = 'Searching... (a few seconds)';
+  fetch('/api/setup/wifiscan', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    var seen = {}, nets = j.networks.filter(function(n){ if (!n.ssid || seen[n.ssid]) return false; seen[n.ssid] = 1; return true; });
+    nets.sort(function(a, b){ return b.rssi - a.rssi; });
+    if (!nets.length) { box.innerHTML = "<span class='setup-err'>No networks found. Type the name below.</span>"; return; }
+    box.innerHTML = '';
+    nets.forEach(function(n){
+      var l = document.createElement('label'), r = document.createElement('input');
+      r.type = 'radio'; r.name = 'wifinet';
+      r.onchange = function(){ $('wifi-ssid').value = n.ssid; $('wifi-pass').value = ''; if (n.encryption != 'Open') $('wifi-pass').focus(); };
+      l.appendChild(r);
+      l.insertAdjacentHTML('beforeend', ' ' + escHtml(n.ssid) + " <span class='setup-hint'>(" + n.rssi + ' dBm' +
+        (n.encryption == 'Open' ? ', open' : '') + ')</span>');
+      box.appendChild(l);
+    });
+  }).catch(function(){ box.innerHTML = "<span class='setup-err'>Search failed. Try again, or type the name below.</span>"; });
+}
 function saveSetup(){
   var msg = $('setup-msg'); function err(t){ msg.innerHTML = "<span class='setup-err'>" + t + "</span>"; }
+  var wSsid = WIFI_STEP ? $('wifi-ssid').value : '', wPass = WIFI_STEP ? $('wifi-pass').value : '';
+  if (WIFI_STEP && wPass.length > 0 && wPass.length < 8) return err('The Wi-Fi password must be at least 8 characters.');
+  if (WIFI_STEP && !wSsid && !NET_UP && !saveSetup.warned) {   // no confirm(): the phone's captive portal window may not show it
+    saveSetup.warned = true;
+    return err('No Wi-Fi network given: after the reboot the hotspot comes back as the setup Wi-Fi. Press Save again to save anyway.');
+  }
   var cs = $('callsign').value.trim().toUpperCase();
   var id = parseInt($('dmrid').value), ssid = parseInt($('ssid').value), cc = parseInt($('cc').value);
   var freq = parseFloat($('freq').value.replace(',', '.'));
@@ -343,13 +401,21 @@ function saveSetup(){
     '&freq=' + Math.round(freq * 1000000) + '&cc=' + cc + '&board=' + (board ? board.value : -1) +
     '&lat=' + encodeURIComponent($('lat').value.trim().replace(',', '.')) +
     '&lon=' + encodeURIComponent($('lon').value.trim().replace(',', '.')) + '&loc=' + encodeURIComponent($('loc').value.trim()) +
-    '&tz=' + encodeURIComponent($('tz').value) + '&mode=' + mode + '&ran=' + ran + '&nac=' + nac;
+    '&tz=' + encodeURIComponent($('tz').value) + '&mode=' + mode + '&ran=' + ran + '&nac=' + nac +
+    '&wifi_ssid=' + encodeURIComponent(wSsid) + '&wifi_pass=' + encodeURIComponent(wPass);
   var next = DMRNET[mode] ? '/' : '/mode-' + mode;
   $('save-btn').disabled = true; msg.textContent = 'Saving...';
   fetch('/api/setup', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: body})
     .then(function(r){ return r.text().then(function(t){ return {ok: r.ok, t: t}; }); })
     .then(function(res){
       if (!res.ok) { $('save-btn').disabled = false; return err(res.t); }
+      if (wSsid) {   // the hotspot leaves the setup Wi-Fi this phone is on: no use waiting for it here
+        var url = 'http://' + MDNS + '.local' + next;
+        msg.innerHTML = "<span class='setup-ok'>" + escHtml(res.t) + "</span><br>The hotspot restarts and joins <b>" + escHtml(wSsid) +
+          "</b>. Connect this phone to that network too (switch your phone's hotspot back on if that is the one), then open<br>" +
+          "<a href='" + url + "'>" + escHtml(url) + "</a><br>or the IP address the hotspot's display shows.";
+        return;
+      }
       msg.innerHTML = "<span class='setup-ok'>" + res.t + "</span><br>The hotspot restarts, this page reloads in about 20 seconds...";
       setTimeout(function wait(){ fetch('/', {cache:'no-store'}).then(function(){ location.href = next; })
         .catch(function(){ setTimeout(wait, 3000); }); }, 15000);

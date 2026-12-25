@@ -288,6 +288,10 @@ DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on
 - **Request:** Form param: `slot`
 - **Response:** JSON with default values.
 
+### GET `/api/setup/wifiscan`
+- **Description:** Same scan as `/api/wifiscan`, for the setup wizard's Wi-Fi step: under `/api/setup`, so a new hotspot (default callsign and web login) answers it without a login.
+- **Response:** JSON `{"networks":[{"ssid","rssi","encryption"}]}`.
+
 ### POST `/api/wifi-connect-now`
 - **Description:** Try a network now, without a reboot. Saved in `slot` only when it connects; otherwise the old settings stay. Asked over the setup AP, that AP stays on for 2 minutes so the client sees the result.
 - **Request:** Form params: `slot` (0-5), `label` (max 20), `ssid` (1-32), `password` (empty or 8-63)

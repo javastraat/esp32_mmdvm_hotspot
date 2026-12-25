@@ -28,4 +28,7 @@
 // but before server.begin().
 void registerWifiRoutes();
 
+// Scan and answer {"networks":[{"ssid","rssi","encryption"}]} (Wi-Fi page and the setup wizard)
+void sendWifiScanJson();
+
 #endif // WEB_HANDLERS_WIFI_H

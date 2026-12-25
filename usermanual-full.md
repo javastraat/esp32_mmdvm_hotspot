@@ -44,7 +44,7 @@ The ESP32 MMDVM Hotspot is a digital voice modem supporting multiple amateur rad
 - Power up the device
 - Connect to WiFi or Ethernet
 - Access the web interface via browser
-- Run the Setup Wizard (`/setup`, opens by itself on a new hotspot): callsign and DMR ID, your radio and where you want to talk (this picks the active mode, cross modes included), the BrandMeister password for DMR talkgroups, frequency and colour code / RAN / NAC, board and location. For a reflector mode the browser opens that mode's page after the reboot: pick a reflector there
+- Run the Setup Wizard (`/setup`, opens by itself on a new hotspot): over the access point first the Wi-Fi network to join after the reboot (search + password; a wrong password brings the setup Wi-Fi back after a minute or two, which then opens the Wi-Fi page), then callsign and DMR ID, your radio and where you want to talk (this picks the active mode, cross modes included), the BrandMeister password for DMR talkgroups, frequency and colour code / RAN / NAC, board and location. For a reflector mode the browser opens that mode's page after the reboot: pick a reflector there
 
 ## 4. Web Interface Overview
 The web UI is organized into pages, each with dashboard cards displaying status, configuration, or controls. Navigation is via the sidebar or top menu.
