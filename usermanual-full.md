@@ -1563,6 +1563,7 @@ Then, always:
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
 | **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
+| **Set up with phone** | Starts the setup Wi-Fi (MMDVM-Setup) right away, also while the hotspot is connected, and shows a QR code: the phone camera joins it, then the web page opens by itself: the setup wizard on a new hotspot, otherwise the Wi-Fi page after the login (to add your phone's hotspot on the road). Turn for the next code (open the page) and for "stop now". It runs 10 minutes, longer while a phone is still on it; then the hotspot goes back to its saved networks. Without it, the setup Wi-Fi only starts after every saved network has failed a few times. |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
 | **Firmware update** | Online update without a computer (below). |
 | **Send CW ID** | Transmits your callsign in Morse now. |

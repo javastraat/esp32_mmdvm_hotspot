@@ -4,6 +4,18 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-25
+
+- **TFT: Set up with phone** (menu, after Wi-Fi networks): starts the setup access point (MMDVM-Setup) right
+  away, also while the hotspot is connected to Wi-Fi (AP + station), and shows a QR code to join it. The phone
+  camera joins it, the captive portal opens the web page: the setup wizard on a new hotspot, or (after the login) the Wi-Fi
+  page on one that is set up already, to add the phone's hotspot on the road. Turn the knob for a second code (the page address, for a phone already on it)
+  and for "Push = stop now". The screen shows how many phones are on it and the minutes left. It runs 10 minutes,
+  and keeps going a minute at a time while a phone is still on it; then the hotspot goes back to normal (AP off and
+  the saved networks again, or the AP stays as the usual fallback when none of them work). Before, the setup access
+  point only came up after every saved network had failed `wifi_max_retries` times (up to minutes). A connection
+  attempt in progress gives way to it, and that does not count as a failed attempt.
+
 ## 2026-12-24
 
 - **Web: the caller's state (province, region) on the home page, in the player and in Live View**: the location

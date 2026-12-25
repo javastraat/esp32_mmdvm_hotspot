@@ -77,4 +77,14 @@ void            wifiSwitchClear();   // back to idle after the result was report
 // A try or switch is waiting or running: the screen leaves the Wi-Fi driver alone until it is done
 bool            wifiConnectBusy();
 
+// Setup access point started by hand ("Set up with phone" on the screen): the WiFi task starts the
+// setup AP at once, also while Wi-Fi is connected (AP + station), so a phone can join it and open the
+// web pages (captive portal) - no waiting until every saved network has failed. It runs for ms, longer
+// while a phone is still on it; then the hotspot goes back to normal (AP off, unless no network works).
+// wifiSetupApStop() ends it now. wifiSetupApLeftMs(): time left, 0 = off.
+void          wifiSetupApStart(uint32_t ms);
+void          wifiSetupApStop();
+bool          wifiSetupApOn();
+uint32_t      wifiSetupApLeftMs();
+
 #endif // SYSTEM_WIFI_H

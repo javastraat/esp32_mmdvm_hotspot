@@ -1792,14 +1792,14 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo, Static, Mesh };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo, Static, Mesh };
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
 enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
-                MI_WIFI, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
+                MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
 static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Boot logo",
-                                     "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Web page (QR code)",
+                                     "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 
@@ -1908,6 +1908,7 @@ static String menuLabel(int i) {
     return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
   }
   if (i == MI_RESTART && restartArmed()) return "Push again to restart";
+  if (i == MI_PHONE && wifiSetupApOn()) return "Set up with phone: on";
   if (i == MI_MESH) {
     int u = espnowInboxUnread();
     return u ? "UniversalMesh (" + String(u) + " new)" : String(MENU_ITEMS[i]);
@@ -2394,28 +2395,36 @@ static void qrCapture(esp_qrcode_handle_t q) {
       if (esp_qrcode_get_module(q, x, y)) { int k = y * qrSize + x; qrBits[k >> 3] |= 1 << (k & 7); }
 }
 
+// QR code of text, white quiet zone included, at (x0, y0) and at most maxSide pixels wide.
+// Returns its side in pixels, 0 when the text does not fit in a QR code.
+static int drawQrCode(const String &text, int x0, int y0, int maxSide) {
+  esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
+  cfg.display_func = qrCapture;
+  cfg.max_qrcode_version = 10;
+  qrSize = 0;
+  esp_qrcode_generate(&cfg, text.c_str());
+  if (qrSize <= 0) return 0;
+  int scale = min(4, maxSide / (qrSize + 4));
+  int side = (qrSize + 4) * scale;
+  g->fillRect(x0, y0, side, side, RGB565_WHITE);
+  for (int y = 0; y < qrSize; y++)
+    for (int x = 0; x < qrSize; x++) {
+      int k = y * qrSize + x;
+      if (qrBits[k >> 3] & (1 << (k & 7))) g->fillRect(x0 + (x + 2) * scale, y0 + (y + 2) * scale, scale, scale, RGB565(0, 0, 0));
+    }
+  return side;
+}
+
 static void drawQrPage() {
   extern String mdnsHostname;
   bool ap = !(WiFi.getMode() & WIFI_MODE_STA) || WiFi.status() != WL_CONNECTED;
   String ip = (ap ? WiFi.softAPIP() : WiFi.localIP()).toString();
   String url = "http://" + ip + "/";
-  esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
-  cfg.display_func = qrCapture;
-  cfg.max_qrcode_version = 10;
-  qrSize = 0;
-  esp_qrcode_generate(&cfg, url.c_str());
   g->fillScreen(C_BG);
   drawHeader("WEB PAGE");
-  if (qrSize > 0) {
-    int scale = min(4, 130 / (qrSize + 4));
-    int side = (qrSize + 4) * scale, x0 = 8, y0 = 26;
-    g->fillRect(x0, y0, side, side, RGB565_WHITE);
-    for (int y = 0; y < qrSize; y++)
-      for (int x = 0; x < qrSize; x++) {
-        int k = y * qrSize + x;
-        if (qrBits[k >> 3] & (1 << (k & 7))) g->fillRect(x0 + (x + 2) * scale, y0 + (y + 2) * scale, scale, scale, RGB565(0, 0, 0));
-      }
-    int tx = x0 + side + 12;
+  int side = drawQrCode(url, 8, 26, 130);
+  if (side > 0) {
+    int tx = 8 + side + 12;
     g->setTextSize(1); g->setTextColor(C_MUTED);
     g->setCursor(tx, 36); g->print("Scan with the phone");
     g->setCursor(tx, 48); g->print("camera to open the");
@@ -2425,6 +2434,83 @@ static void drawQrPage() {
     if (ap) { g->setTextColor(C_ORANGE); g->setCursor(tx, 112); g->print("Join its Wi-Fi first"); }
   }
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
+  flush();
+}
+
+// ---- Set up with phone: the setup access point now, and a QR code to join it ---------------------
+// For a first setup without Wi-Fi, or on the road (phone hotspot instead of the home network): no
+// waiting until every saved network has failed. The phone camera joins the AP from the code, the
+// captive portal then opens the web pages (setup wizard, Wi-Fi page). Turn: join code -> page code ->
+// stop. The WiFi task starts and ends the AP (wifiSetupApStart); it stays while a phone is on it.
+bool setupNeeded();                                       // web_handlers_setup.cpp: still N0CALL
+static const uint32_t PHONE_SETUP_MS = 10UL * 60UL * 1000UL;
+static uint8_t phoneView = 0;                             // 0 = join the Wi-Fi, 1 = open the page, 2 = stop
+
+static void phoneOpen() {
+  phoneView = 0;
+  if (!wifiSetupApOn()) {
+    wifiSetupApStart(PHONE_SETUP_MS);
+    addLogMessage("[TFT Task] Set up with phone (menu): setup access point for 10 min");
+  }
+}
+
+// Wi-Fi QR code text (WIFI:T:WPA;S:...;P:...;;): \ ; , : " are escaped with a backslash
+static String qrWifiEscape(const String &v) {
+  String o;
+  for (unsigned i = 0; i < v.length(); i++) {
+    char c = v[i];
+    if (c == '\\' || c == ';' || c == ',' || c == ':' || c == '"') o += '\\';
+    o += c;
+  }
+  return o;
+}
+
+static void drawPhonePage() {
+  extern String wifiApSsid, wifiApPassword;
+  g->fillScreen(C_BG);
+  drawHeader("SET UP WITH PHONE");
+  uint32_t left = wifiSetupApLeftMs();
+  const char *hint = "Turn=next  Push=menu  Hold=main screen";
+  if (!left || !softAPActive) {                           // asked for, not up yet - or its time is over
+    centerText(left ? "Starting the access point..." : "Phone setup has ended", 80, 1, left ? C_MUTED : C_DIM);
+    centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
+    flush();
+    return;
+  }
+  String ip = WiFi.softAPIP().toString();
+  int phones = WiFi.softAPgetStationNum();
+  String status = (phones ? String(phones) + (phones == 1 ? " phone on it" : " phones on it") : String("No phone yet")) +
+                  ", ends in " + String((left + 59999UL) / 60000UL) + " min";
+  if (phoneView == 2) {                                   // stop now
+    centerText("Stop the setup access point?", 58, 1, C_MUTED);
+    centerText("Push = stop now", 80, 2, C_ORANGE);
+    centerText(status, 110, 1, phones ? C_GREEN : C_DIM);
+    centerText(hint, g->height() - 24, 1, C_DIM);
+    flush();
+    return;
+  }
+  String code = phoneView == 0
+      ? (wifiApPassword.length() ? "WIFI:T:WPA;S:" + qrWifiEscape(wifiApSsid) + ";P:" + qrWifiEscape(wifiApPassword) + ";;"
+                                 : "WIFI:T:nopass;S:" + qrWifiEscape(wifiApSsid) + ";;")
+      : "http://" + ip + (setupNeeded() ? "/" : "/system-wifi");   // same page as the captive portal opens
+  int side = drawQrCode(code, 8, 26, 130);
+  int tx = 8 + side + 12, chars = (g->width() - tx - 4) / 6;
+  if (phoneView == 0) {
+    printFit("1. Scan to join its Wi-Fi:", tx, 32, 1, C_MUTED, chars);
+    printFit(wifiApSsid, tx, 44, 1, C_GREEN, chars);
+    printFit(wifiApPassword.length() ? "Password: " + wifiApPassword : String("(open, no password)"), tx, 56, 1, C_DIM, chars);
+    printFit("2. The page opens by itself,", tx, 74, 1, C_MUTED, chars);
+    printFit("or open in the browser:", tx, 86, 1, C_MUTED, chars);
+    printFit(ip, tx, 98, 1, C_GREEN, chars);
+  } else {
+    printFit("On its Wi-Fi already?", tx, 32, 1, C_MUTED, chars);
+    printFit("Scan to open the page:", tx, 44, 1, C_MUTED, chars);
+    printFit(ip, tx, 60, 1, C_GREEN, chars);
+    printFit("Wi-Fi page: save the", tx, 78, 1, C_DIM, chars);
+    printFit("network, then reboot", tx, 90, 1, C_DIM, chars);
+  }
+  printFit(status, tx, 118, 1, phones ? C_GREEN : C_DIM, chars);
+  centerText(hint, g->height() - 24, 1, C_DIM);
   flush();
 }
 
@@ -3500,6 +3586,7 @@ static void drawPage() {
     case ScreenMode::RadioSetup: drawRadioPage();  return;
     case ScreenMode::Wifi:        drawWifiPage();   return;
     case ScreenMode::Qr:          drawQrPage();     return;
+    case ScreenMode::Phone:       drawPhonePage();  return;
     case ScreenMode::Firmware:    drawFirmwarePage(); return;
     case ScreenMode::About:       drawAboutPage();  return;
     case ScreenMode::Mode:        drawModePage();   return;
@@ -3793,6 +3880,21 @@ static void screenTimeoutCheck() {
 // ---- Input events: buttons, rotary encoder and the web buttons all end up here --------------
 // One channel, so screens / menus only need to know "left / right / push", not where it came from.
 enum InputEvent : uint8_t { EV_LEFT = 1, EV_RIGHT, EV_PUSH, EV_PUSH_LONG };
+
+// Knob on the phone setup screen: 0 = stay, 1 = back to the menu, 2 = to the main screen
+static int phoneInput(uint8_t ev) {
+  if (ev == EV_PUSH_LONG) return 2;
+  if (ev == EV_RIGHT) { phoneView = (phoneView + 1) % 3; return 0; }
+  if (ev == EV_LEFT)  { phoneView = (phoneView + 2) % 3; return 0; }
+  if (ev == EV_PUSH) {
+    if (phoneView == 2 && wifiSetupApOn()) {
+      wifiSetupApStop();
+      addLogMessage("[TFT Task] Set up with phone: stopped (menu)");
+    }
+    return 1;
+  }
+  return 0;
+}
 
 // UniversalMesh screen input (screens above, after drawMeshPage)
 // true = leave the screen (back to the menu)
@@ -5053,6 +5155,7 @@ static void tftTask(void *) {
                 mode = ScreenMode::Wifi;
                 wifiOpenPage();
                 break;
+              case MI_PHONE: mode = ScreenMode::Phone; phoneOpen(); break;
               case MI_QR:   mode = ScreenMode::Qr; break;
               case MI_FIRMWARE:
                 mode = ScreenMode::Firmware;
@@ -5080,6 +5183,13 @@ static void tftTask(void *) {
             break;
           case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
         }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Phone) {                 // Set up with phone: turn = next code, push = menu
+        int r = phoneInput(ev);
+        if (r) mode = r == 2 ? ScreenMode::Normal : ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -5219,6 +5329,13 @@ static void tftTask(void *) {
     if (mode == ScreenMode::Wifi) {
       if (wifiTick()) lastDraw = 0;
       if (wifiView >= WV_KEYS && millis() - wifiLastInputMs < 180000UL) lastButtonMs = millis();
+    }
+    // Set up with phone: the codes stay on screen while the setup AP runs; redraw each second (phone
+    // joined, minutes left)
+    if (mode == ScreenMode::Phone) {
+      static unsigned long phoneRefresh = 0;
+      if (wifiSetupApOn()) lastButtonMs = millis();
+      if (millis() - phoneRefresh > 1000) { phoneRefresh = millis(); lastDraw = 0; }
     }
     // Static talkgroups: redraw while the network answers (and the "Done" after it)
     if (mode == ScreenMode::Static) {

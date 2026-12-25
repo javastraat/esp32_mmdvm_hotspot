@@ -171,6 +171,22 @@ static void waitForScan()
     vTaskDelay(pdMS_TO_TICKS(100));
 }
 
+// Setup access point started by hand (screen "Set up with phone"). Written by the screen task, read by
+// the WiFi task: one 32-bit value, end time | 1 (0 = off), so no lock is needed.
+static volatile unsigned long setupApUntil = 0;
+void wifiSetupApStart(uint32_t ms) { setupApUntil = (millis() + ms) | 1; }
+void wifiSetupApStop() { setupApUntil = 0; }
+bool wifiSetupApOn() { return setupApUntil != 0; }
+uint32_t wifiSetupApLeftMs()
+{
+  unsigned long until = setupApUntil;
+  if (!until) return 0;
+  long left = (long)(until - millis());
+  return left > 0 ? (uint32_t)left : 1;   // run out but a phone is still on it: "on", the task extends it
+}
+// Asked for, but the WiFi task has not started the AP yet: a connection attempt in progress gives way
+static bool setupApWaiting() { return setupApUntil && !softAPActive; }
+
 /*
  * Add fallback DNS server (called after DHCP completes)
  */
@@ -230,8 +246,8 @@ void startSoftAP()
   publishMqtt(mqttWifiTaskTopic.c_str(),
               "{\"event\":\"softap_started\",\"ssid\":\"" + wifiApSsid + "\",\"ip\":\"" + apIp + "\"}");
 
-  // Start mDNS on AP
-  if (mdnsEnabled)
+  // Start mDNS on AP (connected already - setup AP by hand - it runs for the station and covers the AP too)
+  if (mdnsEnabled && WiFi.status() != WL_CONNECTED)
   {
     if (MDNS.begin(mdnsHostname.c_str()))
     {
@@ -351,6 +367,8 @@ bool tryConnectSlot(int slot)
   {
     if (tryRequested())
       return false; // new credentials (Improv) go first
+    if (setupApWaiting())
+      return false; // setup AP asked for on the screen: it goes first
     if (wifiScanHeld())
       return false; // a scan was asked for: it goes first, the loop tries again after it
     if (ethConnected)
@@ -379,7 +397,7 @@ bool tryAllSlots()
 {
   for (int i = 0; i < WIFI_SLOT_COUNT; i++)
   {
-    if (ethConnected || tryRequested() || wifiScanHeld())
+    if (ethConnected || tryRequested() || wifiScanHeld() || setupApWaiting())
       return false;
     if (tryConnectSlot(i))
       return true;
@@ -463,7 +481,7 @@ static void handleTryRequest()
 
   if (softAPActive)
   {
-    stopSoftAP();
+    if (!setupApUntil) stopSoftAP(); // setup AP by hand: stays, the phone on it sees the result
     MDNS.end(); // was started on the AP; restarted for the station below
   }
   onWiFiConnected();
@@ -483,7 +501,7 @@ static void handleSwitchRequest()
     // mDNS is started for the station - it still ran on the AP, and the mode change took it away
     if (softAPActive)
     {
-      stopSoftAP();
+      if (!setupApUntil) stopSoftAP();   // setup AP by hand: stays until its time is up
       MDNS.end();
     }
     onWiFiConnected();
@@ -527,7 +545,7 @@ void wifiTask(void *parameter)
     onWiFiConnected();
     retryCount = 0;
   }
-  else if (!ethConnected)
+  else if (!ethConnected && !setupApWaiting())
   {
     retryCount++;
     addLogMessage("[WiFi Task] All slots failed (attempt " + String(retryCount) + "/" + String(wifiMaxRetries) + ")");
@@ -557,14 +575,47 @@ void wifiTask(void *parameter)
         retryCount = 0;
     }
 
+    // Setup AP by hand (screen "Set up with phone"): start it now; at the end of its time keep it while
+    // a phone is still on it, else back to normal - the AP goes off below, or stays as the usual fallback
+    static bool setupApWasOn = false;
+    if (setupApUntil)
+    {
+      if ((long)(millis() - setupApUntil) >= 0)
+      {
+        if (softAPActive && WiFi.softAPgetStationNum() > 0)
+          setupApUntil = (millis() + 60000UL) | 1;
+        else
+          setupApUntil = 0;
+      }
+      else if (!softAPActive)
+      {
+        addLogMessage("[WiFi Task] Set up with phone: starting the setup access point (screen menu)");
+        if (WiFi.status() != WL_CONNECTED)
+          WiFi.disconnect(false, false); // a station still searching would pull the AP from channel to channel
+        startSoftAP();
+      }
+      setupApWasOn = true;
+    }
+    if (setupApWasOn && !setupApUntil)
+    {
+      setupApWasOn = false;
+      addLogMessage("[WiFi Task] Set up with phone: ended");
+      // Not the normal fallback (saved networks were not all tried yet): AP off, so the retries go on
+      if (softAPActive && WiFi.status() != WL_CONNECTED && !ethConnected && retryCount < wifiMaxRetries)
+      {
+        stopSoftAP();
+        MDNS.end(); // was started on the AP; onWiFiConnected() starts it again for the station
+      }
+    }
+
     // Check if we should start Soft AP (no WiFi, no Ethernet, max retries reached)
     if (WiFi.status() != WL_CONNECTED && !ethConnected && retryCount >= wifiMaxRetries)
     {
       startSoftAP();
     }
 
-    // Stop Soft AP if we have network connectivity
-    if (softAPActive && (WiFi.status() == WL_CONNECTED || ethConnected))
+    // Stop Soft AP if we have network connectivity (not the setup AP by hand: that has its own time)
+    if (softAPActive && !setupApUntil && (WiFi.status() == WL_CONNECTED || ethConnected))
     {
       stopSoftAP();
       retryCount = 0;
@@ -581,7 +632,7 @@ void wifiTask(void *parameter)
         onWiFiConnected();
         retryCount = 0;
       }
-      else if (!ethConnected && !wifiScanHeld())
+      else if (!ethConnected && !wifiScanHeld() && !setupApWaiting())
       {
         retryCount++;
         addLogMessage("[WiFi Task] All slots failed (attempt " + String(retryCount) + "/" + String(wifiMaxRetries) + ")");
