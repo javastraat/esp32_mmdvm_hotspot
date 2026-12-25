@@ -32,6 +32,7 @@ extern String wifiApPassword;
 extern uint8_t wifiApChannel;
 extern uint8_t wifiMaxRetries;
 extern bool softAPActive;
+extern String mdnsHostname;
 
 inline String getSystemWifiPageHTML()
 {
@@ -121,8 +122,21 @@ inline String getSystemWifiPageHTML()
   html += "</div>";
   html += "<div class='action-buttons-vertical' style='margin-top:10px;'>";
   html += "<button type='button' onclick='saveWifiSlot()' class='btn btn-success' style='width:100%;margin-bottom:8px;'>Save This Network</button>";
+  // Connect now: try it at once, no reboot; saved in this slot only when it connects
+  html += "<button type='button' id='connectNowBtn' onclick='connectNow()' class='btn btn-primary' style='width:100%;margin-bottom:8px;'>Connect now</button>";
+  // On the setup access point: save, close the AP and let the hotspot look for its networks (e.g. the
+  // phone's own hotspot, which is off while the phone is on this AP)
+  if (softAPActive)
+    html += "<button type='button' onclick='saveAndLeaveSetup()' class='btn btn-warning' style='width:100%;margin-bottom:8px;'>Save and leave setup</button>";
   html += "<button type='button' onclick='resetSlot()' class='btn btn-danger' style='width:100%;'>Reset Slot</button>";
   html += "</div>";
+  html += "<div id='connect-result' class='info' style='display:none;margin-top:10px;'></div>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'><b>Connect now</b> tries this network at once "
+          "and saves it in this slot only when it works. Your browser may lose the page while the hotspot changes network.";
+  if (softAPActive)
+    html += " <b>Save and leave setup</b> saves it, closes the setup Wi-Fi and lets the hotspot look for its networks: use it for "
+            "your phone's own hotspot, then switch that hotspot back on.";
+  html += "</p>";
   html += "</form>";
   html += "</div>";
 
@@ -358,6 +372,76 @@ inline String getSystemWifiPageHTML()
   html += "      });\n";
   html += "    }).catch(function(err) { showAlert('Error: ' + err); });\n";
   html += "  };\n";
+  // Connect now: start the try, then poll its result. The browser may be on the network the hotspot leaves
+  // (or on the setup AP while it changes channel), so failed polls are expected for a while.
+  html += "  var mdnsName = '" + htmlEscape(mdnsHostname) + "';\n";
+  html += R"JS(
+  function connectMsg(html, cls) {
+    var el = document.getElementById('connect-result');
+    el.className = cls || 'info'; el.innerHTML = html; el.style.display = 'block';
+  }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+  window.connectNow = function() {
+    var slot = document.getElementById('currentSlot').value;
+    var label = document.getElementById('labelInput').value;
+    var ssid = document.getElementById('ssidInput').value;
+    var password = document.getElementById('passwordInput').value;
+    if (!ssid) { showAlert('Fill in the network name (SSID) first'); return; }
+    if (password.length > 0 && password.length < 8) { showAlert('The password must be at least 8 characters'); return; }
+    var btn = document.getElementById('connectNowBtn');
+    btn.disabled = true;
+    connectMsg('Trying <b>' + esc(ssid) + '</b>... (up to 20 seconds)');
+    fetch('/api/wifi-connect-now', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: 'slot=' + slot + '&label=' + encodeURIComponent(label) + '&ssid=' + encodeURIComponent(ssid) + '&password=' + encodeURIComponent(password)})
+    .then(function(r) { return r.text().then(function(t) { if (!r.ok) throw new Error(t); }); })
+    .then(function() {
+      var tries = 0, started = Date.now();
+      (function poll() {
+        fetch('/api/wifi-connect-status', {cache: 'no-store'}).then(function(r) { return r.json(); }).then(function(d) {
+          if (d.state === 'ok') {
+            btn.disabled = false;
+            connectMsg('Connected to <b>' + esc(d.ssid) + '</b>, IP ' + esc(d.ip) + '. Saved in slot ' + (d.slot + 1) + '.' +
+              (d.ap ? ' The setup Wi-Fi stays on for a few minutes, then closes by itself.' : ''), 'status connected');
+            loadSlot(d.slot);
+            return;
+          }
+          if (d.state === 'failed') {
+            btn.disabled = false;
+            connectMsg('Could not connect to <b>' + esc(ssid) + '</b>. Nothing was saved, the old settings stay.', 'status disconnected');
+            return;
+          }
+          if (Date.now() - started < 45000) setTimeout(poll, 1000);
+          else { btn.disabled = false; connectMsg('No result yet. Reload the page to see the current status.'); }
+        }).catch(function() {
+          if (Date.now() - started < 45000) { setTimeout(poll, 1500); return; }
+          btn.disabled = false;
+          connectMsg('Lost contact with the hotspot. If it connected, it is now on <b>' + esc(ssid) + '</b>: join that network and open <b>http://' +
+            esc(mdnsName) + '.local</b>. If not, it goes back to its saved networks.');
+        });
+      })();
+    })
+    .catch(function(err) { btn.disabled = false; connectMsg('Error: ' + esc(err.message || String(err)), 'status disconnected'); });
+  };
+  window.saveAndLeaveSetup = function() {
+    var slot = document.getElementById('currentSlot').value;
+    var label = document.getElementById('labelInput').value;
+    var ssid = document.getElementById('ssidInput').value;
+    var password = document.getElementById('passwordInput').value;
+    if (!ssid) { showAlert('Fill in the network name (SSID) first'); return; }
+    if (password.length > 0 && password.length < 8) { showAlert('The password must be at least 8 characters'); return; }
+    showConfirm('Save ' + esc(ssid) + ' in slot ' + (parseInt(slot) + 1) + ' and close the setup Wi-Fi?', function() {
+      var post = function(url, body) { return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body}); };
+      post('/api/save-wifi-slot', 'slot=' + slot + '&label=' + encodeURIComponent(label) + '&ssid=' + encodeURIComponent(ssid) + '&password=' + encodeURIComponent(password))
+      .then(function(r) { if (!r.ok) throw new Error('saving the slot failed'); return post('/api/wifi-leave-setup', ''); })
+      .then(function(r) { return r.text(); })
+      .then(function(msg) {
+        connectMsg(esc(msg) + '<br><br>Switch your phone\'s hotspot (<b>' + esc(ssid) + '</b>) back on now: the hotspot finds it within a minute or two. ' +
+          'Then open <b>http://' + esc(mdnsName) + '.local</b> from a device on that network. If it does not connect, the setup Wi-Fi comes back by itself.', 'status connected');
+      })
+      .catch(function(err) { connectMsg('Error: ' + esc(err.message || String(err)), 'status disconnected'); });
+    });
+  };
+)JS";
   html += "  window.resetSlot = function() {\n";
   html += "    showConfirm('Reset this slot to its default values from config?', function() {\n";
   html += "      fetch('/api/reset-wifi-slot', {\n";

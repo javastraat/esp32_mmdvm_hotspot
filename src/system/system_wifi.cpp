@@ -184,6 +184,8 @@ uint32_t wifiSetupApLeftMs()
   long left = (long)(until - millis());
   return left > 0 ? (uint32_t)left : 1;   // run out but a phone is still on it: "on", the task extends it
 }
+static volatile unsigned long leaveSetupAt = 0;   // wifiLeaveSetup(): when, | 1 (0 = not asked)
+void wifiLeaveSetup() { leaveSetupAt = (millis() + 2000UL) | 1; }
 // Asked for, but the WiFi task has not started the AP yet: a connection attempt in progress gives way
 static bool setupApWaiting() { return setupApUntil && !softAPActive; }
 
@@ -573,6 +575,20 @@ void wifiTask(void *parameter)
       handleSwitchRequest();
       if (WiFi.status() == WL_CONNECTED)
         retryCount = 0;
+    }
+
+    // Leave setup (web Wi-Fi page): phone setup off, AP off when nothing is connected, retries from the start
+    if (leaveSetupAt && (long)(millis() - leaveSetupAt) >= 0)
+    {
+      leaveSetupAt = 0;
+      setupApUntil = 0;
+      retryCount = 0;
+      addLogMessage("[WiFi Task] Leaving setup (web page): trying the saved networks again");
+      if (softAPActive && WiFi.status() != WL_CONNECTED && !ethConnected)
+      {
+        stopSoftAP();
+        MDNS.end(); // was started on the AP; onWiFiConnected() starts it again for the station
+      }
     }
 
     // Setup AP by hand (screen "Set up with phone"): start it now; at the end of its time keep it while

@@ -288,6 +288,19 @@ DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on
 - **Request:** Form param: `slot`
 - **Response:** JSON with default values.
 
+### POST `/api/wifi-connect-now`
+- **Description:** Try a network now, without a reboot. Saved in `slot` only when it connects; otherwise the old settings stay. Asked over the setup AP, that AP stays on for 2 minutes so the client sees the result.
+- **Request:** Form params: `slot` (0-5), `label` (max 20), `ssid` (1-32), `password` (empty or 8-63)
+- **Response:** JSON `{"ok":true}`; 400 for bad input, 409 while another try runs.
+
+### GET `/api/wifi-connect-status`
+- **Description:** Result of the last try (poll after `/api/wifi-connect-now`).
+- **Response:** JSON `{"state":"idle|requested|busy|ok|failed","slot":N,"ssid":"...","ip":"...","ap":true|false}` (`slot` = where it was saved, -1 = not saved; `ssid` / `ip` = the current connection).
+
+### POST `/api/wifi-leave-setup`
+- **Description:** End the setup access point (2 s later) and try the saved networks again from the start, without a reboot. Save the slot first with `/api/save-wifi-slot`.
+- **Response:** Plain text.
+
 ## Config Export/Import
 
 ### GET `/api/export-config`

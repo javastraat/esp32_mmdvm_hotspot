@@ -86,5 +86,10 @@ void          wifiSetupApStart(uint32_t ms);
 void          wifiSetupApStop();
 bool          wifiSetupApOn();
 uint32_t      wifiSetupApLeftMs();
+// Leave setup (web Wi-Fi page "Save and leave setup"): after 2 s (the answer reaches the phone first)
+// phone setup ends, the AP goes off unless a network is connected, and the saved networks are tried
+// again from the start - also after the usual fallback AP, which otherwise stays until a reboot.
+// If none of them works, the fallback AP comes back after wifi_max_retries rounds as always.
+void          wifiLeaveSetup();
 
 #endif // SYSTEM_WIFI_H

@@ -6,6 +6,16 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-25
 
+- **Web Wi-Fi page: Connect now and Save and leave setup.** **Connect now** tries the network in the form at
+  once, without a reboot (the same try as the TFT Wi-Fi screen and Improv use), and the page shows the result:
+  "Connected to ..., IP ..., saved in slot N", or "Could not connect, nothing was saved". It is saved in the slot
+  only when it connects. Over the setup access point, the AP stays on for 2 minutes so the phone sees the result.
+  **Save and leave setup** (only while the setup AP is on) saves the slot, closes the AP after 2 s and makes the
+  hotspot try its saved networks again from the start, without a reboot: for the phone's own hotspot on the road,
+  which is usually off while the phone is on the setup AP. This also works from the usual fallback AP, which before
+  stayed up until a reboot once all saved networks had failed. New routes `/api/wifi-connect-now`,
+  `/api/wifi-connect-status`, `/api/wifi-leave-setup`.
+
 - **TFT: Set up with phone** (menu, after Wi-Fi networks): starts the setup access point (MMDVM-Setup) right
   away, also while the hotspot is connected to Wi-Fi (AP + station), and shows a QR code to join it. The phone
   camera joins it, the captive portal opens the web page: the setup wizard on a new hotspot, or (after the login) the Wi-Fi

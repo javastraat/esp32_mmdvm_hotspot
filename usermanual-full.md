@@ -1305,15 +1305,15 @@ Service Pages are your control center for all major system services. Use them to
 - **Password Field:** Input for WiFi password.
 - **AP Mode Toggle:** Switch to enable/disable access point mode.
 - **Scan Button:** Scans for available networks.
-- **Connect Button:** Connects to selected network.
-- **Save Button:** Saves WiFi configuration.
+- **Save This Network:** Saves the slot; used at the next reconnect or reboot.
+- **Connect now:** Tries the network at once, without a reboot, and shows the result on the page ("Connected to ..., IP ..., saved in slot N", or "Could not connect, nothing was saved"). It is saved in the slot only when it connects; otherwise the old settings stay. A browser on the network the hotspot leaves loses the page: the hotspot is then at http://<hostname>.local on the new network. Opened over the setup Wi-Fi, that stays on a few minutes so the phone sees the result.
+- **Save and leave setup** (only while the setup Wi-Fi is on): saves the slot, closes the setup Wi-Fi and lets the hotspot try its saved networks again, the new one included, without a reboot. For your phone's own hotspot, which is usually off while the phone is on the setup Wi-Fi: press it, switch the phone's hotspot back on, and the hotspot finds it within a minute or two. If no network works, the setup Wi-Fi comes back by itself.
 - **Reset Button:** Restores default WiFi settings.
 **Step-by-Step Usage:**
 1. Click Scan to list available networks.
 2. Select a network and enter password if required.
-3. Use AP Mode Toggle to enable hotspot mode if needed.
-4. Click Connect to join the network.
-5. Click Save to store configuration.
+3. Click **Connect now** to join it straight away (saved when it works), or **Save This Network** to keep it for later.
+4. On the road over the setup Wi-Fi with your phone's own hotspot: fill it in and click **Save and leave setup**.
 6. Use Reset to revert to factory defaults if needed.
 **Troubleshooting:**
 - If connection fails, check credentials and signal strength.

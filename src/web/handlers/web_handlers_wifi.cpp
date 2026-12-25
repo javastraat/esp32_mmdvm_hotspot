@@ -18,6 +18,9 @@
  *   /api/get-wifi-slot   - read one WiFi credential slot
  *   /api/save-wifi-slot  - write one WiFi credential slot
  *   /api/reset-wifi-slot - reset one slot to config.h defaults
+ *   /api/wifi-connect-now    - try a network now (no reboot), saved in the slot only when it connects
+ *   /api/wifi-connect-status - result of that try (polled by the page)
+ *   /api/wifi-leave-setup    - end the setup access point, try the saved networks again
  *
  * NVS utilities (list-nvs-namespaces, prefs-reset) → web_handlers_nvs.cpp
  */
@@ -26,6 +29,7 @@
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "include/config.h"            // compile-time defaults + WIFI_SLOT_* constants
 #include "src/system/system_wifi.h"
+#include "src/system/system_logger.h"   // addLogMessage()
 #include "src/system/sdcard_handlers.h"  // jsonEscape()
 #include <WiFi.h>                      // WiFi.scanNetworks() etc.
 
@@ -111,4 +115,44 @@ void registerWifiRoutes()
     saveSettings();
     String json = "{\"label\":\"" + jsonEscape(wifiSlotLabel[slot]) + "\",\"ssid\":\"" + jsonEscape(wifiSlotSsid[slot]) + "\",\"password\":\"" + jsonEscape(wifiSlotPass[slot]) + "\"}";
     server.send(200, "application/json", json); });
+
+  // Connect now: the WiFi task tries the network at once (wifiRequestTry, as the TFT screen and Improv
+  // do). Only when it connects it is saved in the chosen slot; otherwise the old settings stay.
+  server.on("/api/wifi-connect-now", HTTP_POST, []()
+            {
+    int slot = server.hasArg("slot") ? server.arg("slot").toInt() : 0;
+    String ssid = server.arg("ssid"), pass = server.arg("password"), label = server.arg("label");
+    if (slot < 0 || slot >= WIFI_SLOT_COUNT) { server.send(400, "text/plain", "Invalid slot"); return; }
+    if (ssid.isEmpty() || ssid.length() > 32) { server.send(400, "text/plain", "The network name must be 1-32 characters"); return; }
+    if (pass.length() > 63 || (pass.length() > 0 && pass.length() < 8)) {
+      server.send(400, "text/plain", "The password must be 8-63 characters (or empty for an open network)");
+      return;
+    }
+    if (label.length() > 20) label = label.substring(0, 20);
+    // Asked over the setup AP: keep it up for a while, so the phone still sees the result after the
+    // hotspot has connected (a connect would otherwise close it). Ends by itself as phone setup does.
+    if (softAPActive && !wifiSetupApOn()) wifiSetupApStart(120000UL);
+    if (!wifiRequestTry(ssid, pass, slot, label)) { server.send(409, "text/plain", "Already trying a network, wait a moment"); return; }
+    addLogMessage("[WebServer] Connect now (Wi-Fi page): " + ssid + ", slot " + String(slot));
+    server.send(200, "application/json", "{\"ok\":true}"); });
+
+  server.on("/api/wifi-connect-status", HTTP_GET, []()
+            {
+    static const char *const NAMES[] = { "idle", "requested", "busy", "ok", "failed" };
+    WifiTryState st = wifiTryState();
+    bool up = WiFi.status() == WL_CONNECTED;
+    String json = "{\"state\":\"" + String(NAMES[st <= WIFI_TRY_FAILED ? st : 0]) + "\"";
+    json += ",\"slot\":" + String(wifiTrySavedSlot());
+    json += ",\"ssid\":\"" + (up ? jsonEscape(WiFi.SSID()) : String("")) + "\"";
+    json += ",\"ip\":\"" + (up ? WiFi.localIP().toString() : String("")) + "\"";
+    json += ",\"ap\":" + String(softAPActive ? "true" : "false") + "}";
+    server.send(200, "application/json", json); });
+
+  // Save and leave setup: the page saved the slot first; this ends the setup AP (2 s from now, so this
+  // answer still reaches the phone) and the hotspot tries the saved networks again, the new one included
+  server.on("/api/wifi-leave-setup", HTTP_POST, []()
+            {
+    wifiLeaveSetup();
+    addLogMessage("[WebServer] Save and leave setup (Wi-Fi page)");
+    server.send(200, "text/plain", "Saved. The setup Wi-Fi closes now and the hotspot tries its saved networks again."); });
 }
