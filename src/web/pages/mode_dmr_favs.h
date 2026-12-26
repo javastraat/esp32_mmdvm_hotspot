@@ -83,8 +83,10 @@ function favAdd() {
   favSetTg(tg.value.trim(), n.value, true, function() { tg.value = ''; n.value = ''; });
 }
 function favStarDraw(b) {   // the star in the BrandMeister talkgroup list
-  var on = !!favSet[b.dataset.tg];
-  b.style.display = favNet == 'BrandMeister' ? '' : 'none';
+  var tg = +b.dataset.tg, on = !!favSet[tg];
+  var can = tg != 9 && tg != 9990 && !(tg >= 4000 && tg <= 4026);   // as dmrFavValidTg()
+  b.style.display = favNet == 'BrandMeister' && can ? '' : 'none';
+  b.style.color = on ? '#ffc107' : '';
   b.textContent = on ? '★' : '☆';
   b.title = on ? 'Remove from favourites' : 'Add to favourites';
 }

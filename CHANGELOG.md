@@ -15,6 +15,9 @@ for what's actually running, and the Firmware page for an update check.
   part of the configuration export and the snapshots. Nothing is linked by itself. New routes `/api/dmr-favs`,
   `/api/dmr-fav-add`, `/api/dmr-fav-del`, `/api/dmr-link`. The favourites come from Fernando's (fernandofatech,
   PU2TQF) Community Edition fork, all credit to him.
+- **TFT: readable pickers.** The reflector and talkgroup screens (DMR, D-Star, M17, P25 / NXDN, YSF, static
+  talkgroups) now use the large text of the main menu, with a scrollbar. When a name does not fit in the row, the line
+  at the bottom shows it in full.
 - **OLED boards: Set up with phone with the button.** The ETH-Elite and the S3 OLED boards have no menu, so they had
   no way to start the setup access point by hand. Now a **5 s hold** of the button does what the TFT menu item does:
   the setup access point (MMDVM-Setup) at once, also while connected, 10 minutes (longer while a phone is on it).

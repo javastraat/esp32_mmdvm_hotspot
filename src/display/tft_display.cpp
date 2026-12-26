@@ -2724,16 +2724,70 @@ static void ysfOpenList(int kind, const char *cc) {
 }
 
 static String ysfDirStateText() {
-  return ysfDirState() == YSD_FAILED ? "List download failed, push to retry" : "Loading the reflector list...";
+  return ysfDirState() == YSD_FAILED ? "List download failed, push to retry" : "Loading the list...";
 }
 
-static void drawYsfRows(const String *rows, int count, int sel, const bool *green) {
-  for (int i = 0; i < count; i++) {
-    int16_t y = 32 + i * 19;
-    bool s = i == sel;
-    if (s) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
-    printFit(rows[i], 12, y, 1, s ? RGB565_WHITE : (green && green[i] ? C_GREEN : C_MUTED), 50);
+// The lists and choosers of the pickers (YSF, D-Star, M17, P25 / NXDN, DMR, static talkgroups), in the size
+// of the main menu: text size 2, PICK_ROWS rows, a scrollbar. A row holds LIST_CHARS characters; the footer
+// shows the whole text of the selected row when it is longer.
+static const int PICK_ROWS = 5, CHOOSER_ROWS = 4, LIST_CHARS = 24;
+static const int16_t LIST_ROW_H = 26, LIST_Y0 = 28;
+
+static int listFirst(int sel, int total, int rows = PICK_ROWS) { return max(0, min(sel - rows / 2, total - rows)); }
+
+static String listText(String t) { t.replace("  ", " "); return t; }
+
+static void listRow(const String &text, int16_t y, bool sel, uint16_t colour) {
+  if (sel) g->fillRoundRect(4, y - 4, g->width() - 16, LIST_ROW_H - 2, 3, C_BAR);
+  printFit(listText(text), 12, y, 2, sel ? RGB565_WHITE : colour, LIST_CHARS);
+}
+
+static void listScrollbar(int first, int total, int rows, int16_t y0) {
+  if (total <= rows) return;
+  int16_t x = g->width() - 6, trackY = y0 - 4, trackH = rows * LIST_ROW_H - 2;
+  int16_t thumbH = max(8, trackH * rows / total);
+  int16_t thumbY = trackY + (int32_t)(trackH - thumbH) * first / (total - rows);
+  g->fillRoundRect(x, trackY, 3, trackH, 1, C_BAR);
+  g->fillRoundRect(x, thumbY, 3, thumbH, 1, C_MUTED);
+}
+
+// rows[0..PICK_ROWS): the texts from item `first` on
+static void drawListRows(const String *rows, int first, int total, int sel, const bool *green) {
+  for (int i = 0; i < PICK_ROWS && first + i < total; i++)
+    listRow(rows[i], LIST_Y0 + i * LIST_ROW_H, first + i == sel, green && green[i] ? C_GREEN : C_MUTED);
+  listScrollbar(first, total, PICK_ROWS, LIST_Y0);
+}
+
+static void listFooter(const String &selected, const String &hint) {
+  String full = selected;
+  full.trim();
+  bool cut = (int)listText(selected).length() > LIST_CHARS;
+  centerText(cut ? full.substring(0, 53) : hint, g->height() - 11, 1, cut ? C_MUTED : C_DIM);
+}
+
+// A message instead of a list: large, a longer one on two lines (split at the comma)
+static void listMessage(const String &text, uint16_t colour = C_MUTED) {
+  int comma = text.indexOf(", ");
+  if (text.length() <= 26) centerText(text, 70, 2, colour);
+  else if (comma > 0 && comma <= 26 && text.length() - comma - 2 <= 26) {
+    centerText(text.substring(0, comma), 60, 2, colour);
+    centerText(text.substring(comma + 2), 86, 2, colour);
+  } else centerText(text, 74, 1, colour);
+}
+
+// The first screen of a picker: the link state, then the choices
+static void drawChooser(const String &state, bool linked, const String *items, const bool *off, int n, int sel, bool lastOrange) {
+  String st = listText(state);
+  if (st.length() <= 25) printFit(st, 12, LIST_Y0, 2, linked ? C_GREEN : C_ORANGE, 25);
+  else printFit(state, 12, LIST_Y0 + 4, 1, linked ? C_GREEN : C_ORANGE, 50);
+  const int16_t y0 = LIST_Y0 + LIST_ROW_H;
+  int first = listFirst(sel, n, CHOOSER_ROWS);
+  for (int r = 0; r < CHOOSER_ROWS && first + r < n; r++) {
+    int i = first + r;
+    listRow(items[i], y0 + r * LIST_ROW_H, i == sel, off[i] ? C_DIM : lastOrange && i == n - 1 ? C_ORANGE : C_MUTED);
   }
+  listScrollbar(first, n, CHOOSER_ROWS, y0);
+  centerText("Push=select  Hold=back", g->height() - 11, 1, C_DIM);
 }
 
 static void drawYsfPage() {
@@ -2742,33 +2796,33 @@ static void drawYsfPage() {
   switch (ysfView) {
     case YV_GROUPS: {
       drawHeader("COUNTRY");
-      if (!d) { centerText(ysfDirStateText(), 70, 1, C_MUTED); break; }
+      if (!d) { listMessage(ysfDirStateText()); break; }
       int n = d->groupCount;
-      int first = max(0, min(ysfGroupSel - 3, n - 6));
-      String rows[6];
-      for (int i = 0; i < 6 && first + i < n; i++)
+      int first = listFirst(ysfGroupSel, n);
+      String rows[PICK_ROWS];
+      for (int i = 0; i < PICK_ROWS && first + i < n; i++)
         rows[i] = String(d->groups[first + i].cc[0] ? d->groups[first + i].cc : "Other") + "  (" + String(d->groups[first + i].count) + ")";
-      drawYsfRows(rows, min(6, n - first), ysfGroupSel - first, nullptr);
-      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      drawListRows(rows, first, n, ysfGroupSel, nullptr);
+      centerText("Push=select  Hold=back", g->height() - 11, 1, C_DIM);
       break;
     }
     case YV_LIST: {
       drawHeader(ysfListKind == 1 ? String("YSF FAVS") : ysfListKind == 2 ? String("YSF ") + ysfListCc : String("YSF ALL"));
-      if (!d) { centerText(ysfDirStateText(), 70, 1, C_MUTED); break; }
+      if (!d) { listMessage(ysfDirStateText()); break; }
       if (d != ysfListFor) ysfBuildList();
-      if (!ysfListCount) { centerText(ysfListKind == 1 ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
-      String rows[6];
-      bool green[6];
-      int first = max(0, min(ysfListSel - 3, ysfListCount - 6));
-      for (int i = 0; i < 6 && first + i < ysfListCount; i++) {
+      if (!ysfListCount) { listMessage(ysfListKind == 1 ? "No favourites yet" : "Nothing here"); break; }
+      String rows[PICK_ROWS];
+      bool green[PICK_ROWS];
+      int first = listFirst(ysfListSel, ysfListCount);
+      for (int i = 0; i < PICK_ROWS && first + i < ysfListCount; i++) {
         const YsfReflector *r = ysfItem(first + i);
         char num[8];
         snprintf(num, sizeof(num), "%05lu", (unsigned long)r->id);
         rows[i] = String(ysfIsFavorite(r->id) ? "* " : "  ") + num + "  " + r->name + "  " + r->desc;
         green[i] = r->id == ysfListId() && ysfLinked();
       }
-      drawYsfRows(rows, min(6, ysfListCount - first), ysfListSel - first, green);
-      centerText(String(ysfListSel + 1) + "/" + String(ysfListCount) + "   Push=link  Hold=back", g->height() - 24, 1, C_DIM);
+      drawListRows(rows, first, ysfListCount, ysfListSel, green);
+      listFooter(rows[ysfListSel - first], String(ysfListSel + 1) + "/" + String(ysfListCount) + "   Push=link  Hold=back");
       break;
     }
     default: {
@@ -2776,18 +2830,11 @@ static void drawYsfPage() {
       String state = ysfSettings.reflName[0] ? String(ysfSettings.reflName) + "  -  " + ysfLinkStateName(ysfLinkState())
                                              : String("No reflector linked");
       if (mmdvmActiveMode != MMDVM_MODE_YSF) state += "  (YSF not active)";
-      printFit(state, 12, 26, 1, ysfLinked() ? C_GREEN : C_ORANGE, 50);
       bool fav = ysfListId() && ysfIsFavorite(ysfListId());
       String items[YSF_CHOICES] = {String("Favourites (") + String(ysfFavoriteCount) + ")", "By country",
-                                   "All reflectors (by name)", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
-      for (int i = 0; i < YSF_CHOICES; i++) {
-        int16_t y = 44 + i * 19;
-        bool sel = i == ysfChooseSel;
-        if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
-        bool off = (i == 3 && !ysfListId()) || (i == 4 && !ysfSettings.reflName[0]);
-        printFit(items[i], 12, y, 1, sel ? RGB565_WHITE : off ? C_DIM : (i == 4 ? C_ORANGE : C_MUTED), 50);
-      }
-      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+                                   "All (by name)", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
+      bool off[YSF_CHOICES] = {false, false, false, !ysfListId(), !ysfSettings.reflName[0]};
+      drawChooser(state, ysfLinked(), items, off, YSF_CHOICES, ysfChooseSel, true);
       break;
     }
   }
@@ -4469,14 +4516,14 @@ static void drawPickPage() {
     case PV_GROUPS: {                                  // C4FM / NXDN > DMR: Worldwide, the countries, Other
       drawHeader(pkAddStatic ? String("ADD STATIC TG") : x2dTg() ? String(title) + " TG " + String(x2dTg()) : String(title));
       const TgDirData *d = tgDirData();
-      if (!d) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
+      if (!d) { listMessage(pkDirStateText()); break; }
       int n = d->groupCount;
-      int first = max(0, min(pkGroupSel - 3, n - 6));
-      String rows[6];
-      for (int i = 0; i < 6 && first + i < n; i++)
+      int first = listFirst(pkGroupSel, n);
+      String rows[PICK_ROWS];
+      for (int i = 0; i < PICK_ROWS && first + i < n; i++)
         rows[i] = pkGroupName(d->groups[first + i]) + "  (" + String(d->groups[first + i].count) + ")";
-      drawYsfRows(rows, min(6, n - first), pkGroupSel - first, nullptr);
-      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      drawListRows(rows, first, n, pkGroupSel, nullptr);
+      listFooter(pkGroupSel < n ? rows[pkGroupSel - first] : String(""), "Push=select  Hold=back");
       break;
     }
     case PV_LIST: {
@@ -4485,18 +4532,17 @@ static void drawPickPage() {
                   : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TALKGROUPS" : " FAVS")
                   : pkAddStatic ? "ADD STATIC TG" : pkListKind ? "DMR TALKGROUPS" : "DMR FAVS";
       drawHeader(head);
-      if (!pkDir()) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
+      if (!pkDir()) { listMessage(pkDirStateText()); break; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
-      if (!pkCount) { centerText(pkListKind == 0 && pkKind != PK_M17 ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
+      if (!pkCount) { listMessage(pkListKind == 0 && pkKind != PK_M17 ? "No favourites yet" : "Nothing here"); break; }
       if (pkListSel >= pkCount) pkListSel = pkCount - 1;
-      String rows[6];
-      bool green[6];
-      int first = max(0, min(pkListSel - 3, pkCount - 6));
-      for (int i = 0; i < 6 && first + i < pkCount; i++) rows[i] = pkRow(first + i, green[i]);
-      drawYsfRows(rows, min(6, pkCount - first), pkListSel - first, green);
+      String rows[PICK_ROWS];
+      bool green[PICK_ROWS];
+      int first = listFirst(pkListSel, pkCount);
+      for (int i = 0; i < PICK_ROWS && first + i < pkCount; i++) rows[i] = pkRow(first + i, green[i]);
+      drawListRows(rows, first, pkCount, pkListSel, green);
       bool linksNow = (pkKind == PK_DSTAR && pkListKind == 0) || pkKind == PK_TGR || pkKind == PK_X2D;
-      centerText(String(pkListSel + 1) + "/" + String(pkCount) + (pkAddStatic ? "   Push=add static  Hold=back" : linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"),
-                 g->height() - 24, 1, C_DIM);
+      listFooter(rows[pkListSel - first], String(pkListSel + 1) + "/" + String(pkCount) + (pkAddStatic ? "   Push=add static  Hold=back" : linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"));
       break;
     }
     case PV_MODULE: {                                  // D-Star / M17: turn picks the module, push links
@@ -4533,7 +4579,7 @@ static void drawPickPage() {
         state = !tg ? String("No talkgroup linked") : "TG " + String(tg) + (net.length() ? "  -  " + net : String(""));
         items[0] = String("Favourites (") + String(dmrFavsList(pkFavs)) + ")"; items[1] = "All talkgroups";
         items[2] = !tg ? String("Add to favourites")
-                       : (dmrFavsHas(tg) ? "Remove TG " + String(tg) + " from favourites" : "Add TG " + String(tg) + " to favourites");
+                       : (dmrFavsHas(tg) ? "Remove fav TG " : "Add fav TG ") + String(tg);
       } else {
         TgReflLink *l = tgrLink();
         haveRefl = l->s.reflId;
@@ -4543,19 +4589,15 @@ static void drawPickPage() {
         items[0] = String("Favourites (") + String(l->favCount) + ")"; items[1] = "All talkgroups";
         items[2] = fav ? "Remove from favourites" : "Add to favourites"; items[3] = "Unlink";
       }
-      printFit(state, 12, 26, 1, linked ? C_GREEN : C_ORANGE, 50);
       int n = pkChoices();
+      bool off[5] = {};
+      bool unlinkLast = pkKind != PK_X2D;              // the last choice is Unlink (not for DMR talkgroups)
       for (int i = 0; i < n; i++) {
-        int16_t y = 44 + i * 19;
-        bool sel = i == pkChooseSel;
-        if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
-        bool last = i == n - 1 && pkKind != PK_X2D;    // Unlink
         bool favRow = (pkKind == PK_DSTAR && i == 3) || (pkKind != PK_DSTAR && pkKind != PK_M17 && i == 2);
-        bool off = ((last || favRow) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked) ||
-                   (pkKind == PK_X2D && i == 1 && !x2dListOk());
-        printFit(items[i], 12, y, 1, sel ? RGB565_WHITE : off ? C_DIM : (last ? C_ORANGE : C_MUTED), 50);
+        off[i] = ((favRow || (unlinkLast && i == n - 1)) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked) ||
+                 (pkKind == PK_X2D && i == 1 && !x2dListOk());
       }
-      centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+      drawChooser(state, linked, items, off, n, pkChooseSel, unlinkLast);
       break;
     }
   }
@@ -4784,46 +4826,46 @@ static void drawStaticPage() {
   if (stConfirm) {
     centerText("TG " + String(stPick.tg) + "  TS" + String(stPick.slot), 44, 2, C_ORANGE);
     const char *name = stTgName(stPick.tg);
-    if (*name) centerText(name, 70, 1, C_MUTED);
-    centerText("Remove it from the static list?", 92, 1, RGB565_WHITE);
-    centerText("Push=remove  Hold=cancel", g->height() - 24, 1, C_DIM);
+    if (*name) centerText(name, 72, strlen(name) <= 26 ? 2 : 1, C_MUTED);
+    centerText("Remove from static?", 106, 2, RGB565_WHITE);
+    centerText("Push=remove  Hold=cancel", g->height() - 11, 1, C_DIM);
     flush();
     return;
   }
   if (!s->fetched) {
-    if (s->busy) centerText("Asking the network...", 70, 1, C_ORANGE);
-    else if (s->err != BME_NONE) { centerText(stErrText(s), 70, 1, C_ORANGE); centerText("Push=try again  Hold=back", g->height() - 24, 1, C_DIM); }
+    if (s->busy) listMessage("Asking the network...", C_ORANGE);
+    else if (s->err != BME_NONE) { listMessage(stErrText(s), C_ORANGE); centerText("Push=try again  Hold=back", g->height() - 11, 1, C_DIM); }
     flush();
     return;
   }
   uint32_t cand = stCandidate(s);
   int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra;
   if (stSel >= rows) stSel = max(0, rows - 1);
-  if (!s->staticCount) centerText("No static talkgroups", 32 + extra * 19 + 20, 1, C_MUTED);
+  if (!s->staticCount) centerText("No static talkgroups", LIST_Y0 + extra * LIST_ROW_H + 8, 2, C_MUTED);
   bool simplexBm = stSlot() == 0;
-  String text[5];
-  bool green[5];
-  int first = max(0, min(stSel - 2, rows - 5)), shown = min(5, rows - first);
+  String text[PICK_ROWS];
+  bool green[PICK_ROWS];
+  int first = listFirst(stSel, rows), shown = min(PICK_ROWS, rows - first);
   for (int i = 0; i < shown; i++) {
     int r = first + i;
     green[i] = false;
-    if (r < listRow) { text[i] = "+ Add from the talkgroup list (TS" + String(stSlot()) + ")"; continue; }
-    if (r < extra) { text[i] = "+ Make linked TG " + String(cand) + " static (TS" + String(stSlot()) + ")"; green[i] = true; continue; }
+    if (r < listRow) { text[i] = "+ Add from list (TS" + String(stSlot()) + ")"; continue; }
+    if (r < extra) { text[i] = "+ Make TG " + String(cand) + " static"; green[i] = true; continue; }
     const BmTgSlot &t = s->statics[r - extra];
     const char *name = stTgName(t.tg);
     text[i] = "TG " + String(t.tg) + "  TS" + String(t.slot) + (*name ? String("  ") + name : String(""));
     if (simplexBm && t.slot != 0) text[i] += "  (not used)";
     green[i] = t.tg == dmrLinkedTg[2];
   }
-  drawYsfRows(text, shown, stSel - first, green);
+  drawListRows(text, first, rows, stSel, green);
   String status;
   uint16_t sc = C_DIM;
   if (s->busy) { status = "Asking the network..."; sc = C_ORANGE; }
   else if (s->err != BME_NONE) { status = stErrText(s); sc = C_ORANGE; }
   else if (s->lastOp != BMOP_LIST && s->doneMs && millis() - s->doneMs < 5000) { status = "Done"; sc = C_GREEN; }
-  if (status.length()) printFit(status, 12, 128, 1, sc, 50);
-  centerText(stSel < listRow ? "Push=choose  Hold=back" : stSel < extra ? "Push=make static  Hold=back" : "Push=remove  Hold=back",
-             g->height() - 24, 1, C_DIM);
+  if (status.length()) centerText(status, g->height() - 11, 1, sc);
+  else listFooter(rows ? text[stSel - first] : String(""),
+                  stSel < listRow ? "Push=choose  Hold=back" : stSel < extra ? "Push=make static  Hold=back" : "Push=remove  Hold=back");
   flush();
 }
 
