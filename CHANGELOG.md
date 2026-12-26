@@ -6,6 +6,11 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-26
 
+- **UniversalMesh updated** (PD8JO, commit 43b5a50, was a81f0ed; both are called v2.0.0-beta.5). Hotspots and gateways
+  with the old and the new version work together. For the hotspot (a mesh node): the list of Wijks shows the right role
+  (gateway or repeater) for Wijks heard through another one, if the gateway has the new version too. The rest is for
+  gateways: status pages that no longer get lost, a Wijk / Home channel, roaming, and updating sensors over the mesh.
+  The hotspot does not take part in that last one: it ignores update commands from the mesh.
 - **DMR favourite talkgroups.** A new card on the DMR page keeps up to 16 favourites with a name: **Link** sends a
   short call to the talkgroup from the hotspot (a dynamic link, as if you keyed up on it), and the star in the
   BrandMeister talkgroup list adds or removes one. On TFT boards the DMR talkgroups menu item now opens with
