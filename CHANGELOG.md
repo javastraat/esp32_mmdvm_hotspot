@@ -27,6 +27,10 @@ for what's actually running, and the Firmware page for an update check.
   first): on the road, with none of the saved networks in reach, the screen says "No network yet" after 15 s with
   the hint, instead of waiting until every network has failed. Button presses also act sooner (the OLED loop no
   longer sleeps a full second).
+- **Boards without an SD card: smaller firmware, more RAM.** The DMR user database (SQLite) is now only in the
+  ETH-Elite firmware: it needs an SD card, which the TFT and S3 OLED boards do not have. Their firmware is about
+  390 KB smaller (the S3 OLED 8 MB goes from 98 % to 86 % of its app slot) and has about 6 KB more internal RAM.
+  Callsign lookup over the internet is unchanged. If you added an SD card yourself, the database no longer works.
 
 ## 2026-12-25
 

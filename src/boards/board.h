@@ -21,6 +21,9 @@
  * (Arduino IDE, arduino-cli, build-firmware.sh) use the default board.
  * Use BOARD everywhere in the firmware, e.g. BOARD.name, BOARD.hasEthernet.
  * BOARD_HAS_TFT (0/1) is for #if around code that needs the TFT library.
+ * BOARD_HAS_SQLITE (0/1): the DMR user database on the SD card, only on boards with an SD card (hasSdCard).
+ * Without it the firmware is about 390 KB smaller and has 6 KB more internal RAM; callsign lookup over the
+ * internet stays. A board with 0 also needs lib_ignore = Sqlite3Esp32 in platformio.ini.
  */
 
 #ifndef BOARD_H
@@ -32,19 +35,23 @@
   #include "src/boards/board_tdisplay_s3.h"
   inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_TDISPLAY_S3;
   #define BOARD_HAS_TFT 1
+  #define BOARD_HAS_SQLITE 0
 #elif defined(BOARD_TFT_COMMERCIAL)
   #include "src/boards/board_tft_commercial.h"
   inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_TFT_COMMERCIAL;
   #define BOARD_HAS_TFT 1
+  #define BOARD_HAS_SQLITE 0
 #elif defined(BOARD_S3_OLED)
   #include "src/boards/board_s3_oled.h"
   inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_S3_OLED;
   #define BOARD_HAS_TFT 0
+  #define BOARD_HAS_SQLITE 0
 #else
   // BOARD_ETH_ELITE, also the default board
   #include "src/boards/board_eth_elite.h"
   inline constexpr const BoardProfile& BOARD = BOARD_PROFILE_ETH_ELITE;
   #define BOARD_HAS_TFT 0
+  #define BOARD_HAS_SQLITE 1
 #endif
 
 #endif // BOARD_H

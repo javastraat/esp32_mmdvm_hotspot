@@ -27,11 +27,13 @@
 #include <SD.h>
 #include <esp_heap_caps.h>
 #include "mbedtls/md.h"
-#include "sqlite3.h"
 
 // Board and configuration
 #include "include/config.h"
 #include "src/boards/board.h"
+#if BOARD_HAS_SQLITE
+#include "sqlite3.h"
+#endif
 
 // DMR itself
 #include "src/mmdvm/mmdvm_dmr.h"
@@ -2697,6 +2699,7 @@ String lookupDmrUserInfo(uint32_t dmrId, String &source) {
 
     // Step 2: Try local SQLite database (if enabled)
     String userInfo = "";
+#if BOARD_HAS_SQLITE
     if (sdcardEnabled) {
         addLogMessage("[DMR-LOOKUP] Trying SQLite DB for DMR ID: " + String(dmrId));
         if (sdCardMounted && SD.exists(SDCARD_SQLITE_FILE)) {
@@ -2743,6 +2746,7 @@ String lookupDmrUserInfo(uint32_t dmrId, String &source) {
             addLogMessage("[DMR-LOOKUP] SQLite not available for DMR ID: " + String(dmrId));
         }
     }
+#endif
     if (userInfo.length() > 0) {
       cacheDmrUserInfo(dmrId, userInfo);
       source = "database";

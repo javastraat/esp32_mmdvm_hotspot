@@ -245,7 +245,7 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 
 ## Advanced Features
 - **WireGuard VPN:** Secure tunnel, configurable endpoint, allowed IPs, DNS.
-- **SD Card Database:** DMR user database in CSV/SQLite formats.
+- **SD Card Database:** DMR user database in CSV/SQLite formats (ETH-Elite only; boards without an SD card look callsigns up online).
 - **OLED Display:** Live call info, Talker Alias, async database lookup results.
 - **NVS Viewer/Repair:** Inspect and repair NVS keys.
 - **UniversalMesh messages:** Channel 1 chat and 112 emergency messages in an inbox (the last 20, kept across a reboot), on the UniversalMesh page (Mesh Messages: read, send Ch 1 or 112, delete one with ×, Clear messages) and in the knob menu on TFT boards. Received 112s can be forwarded to Telegram (Telegram page, Forward 112) and are published on MQTT topic `mmdvm/mesh/112` (MQTT page, Publish 112); both on by default.

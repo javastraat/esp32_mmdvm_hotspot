@@ -278,7 +278,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | Modem Settings | `/system-modem` | RX/TX frequency, colour code, RF power, board preset, modem pins and baud rate, CW ID |
 | Hardware Settings | `/system-hardware` | Display (OLED screen type, TFT), buttons and battery, LED, SD card |
 | SD Card | `/system-sdcard` | Status, file browser, format (FAT32) |
-| DMR Database | `/system-database` | SQLite / CSV database download to the SD card, DMR ID search |
+| DMR Database | `/system-database` | SQLite / CSV database download to the SD card, DMR ID search (ETH-Elite: the board with an SD card) |
 | LittleFS | `/system-littlefs` | Flash storage status, owner information, file browser |
 | Server Lists | `/system-lists` | Downloaded server and reflector lists (DMR, YSF, FCS, M17, NXDN, P25, D-Star) with refresh |
 | Firmware | `/system-firmware` | OTA update for the ESP32 and the modem, partitions, ArduinoOTA |
