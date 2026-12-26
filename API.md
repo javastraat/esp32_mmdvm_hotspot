@@ -225,6 +225,22 @@ Answers `{"ok":true}`, or 409 `{"ok":false,"why":"mode|not linked|busy|no callsi
 - **Description:** Disconnect the dynamic talkgroups: the DMR task sends a call to 4000 to the master (private call on BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Refused while the radio is transmitting or when not logged in (see the log).
 - **Response:** Plain text: `Disconnect (4000) queued. ...` or `DMR mode is off`.
 
+### GET `/api/dmr-favs`
+- **Description:** Favourite talkgroups of the current DMR network. `net` is empty with an XLX reflector or over UniversalMesh; `total` counts all networks; `linked` = the linked talkgroup on TS2 (0 = none).
+- **Response:** JSON, e.g. `{"net":"BrandMeister","total":3,"max":16,"linked":91,"items":[{"tg":91,"n":"World-wide"}]}`
+
+### POST `/api/dmr-fav-add`
+- **Request:** Form params `tg`, `name` (optional; on BrandMeister the name from the talkgroup list). An existing favourite gets the new name.
+- **Response:** Plain text; 400 when refused (not a linkable talkgroup, list full, no network, not saved).
+
+### POST `/api/dmr-fav-del`
+- **Request:** Form param `tg`.
+
+### POST `/api/dmr-link`
+- **Description:** Link a talkgroup: the DMR task sends a short group call to it on TS2. Any linkable talkgroup, not only favourites.
+- **Request:** Form param `tg` (1-16776415, not 9, 4000-4026 or 9990).
+- **Response:** Plain text `Linking TG 91...`; 400 with the reason (DMR not active, not connected, radio transmitting).
+
 ### GET `/api/ysf2dmr-status`
 C4FM > DMR cross mode: talkgroup, DMR network, radio / network active, counters, last note.
 

@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-26
 
+- **DMR favourite talkgroups.** A new card on the DMR page keeps up to 16 favourites with a name: **Link** sends a
+  short call to the talkgroup from the hotspot (a dynamic link, as if you keyed up on it), and the star in the
+  BrandMeister talkgroup list adds or removes one. On TFT boards the DMR talkgroups menu item now opens with
+  Favourites, All talkgroups and Add / Remove the linked talkgroup, also for C4FM > DMR and NXDN > DMR, and in DMR it
+  is now there on TGIF, FreeDMR and other networks too (favourites only). Each favourite belongs to the network it was
+  added on, because TG 91 on BrandMeister is not TG 91 on TGIF; only those of the current network are shown. They are
+  part of the configuration export and the snapshots. Nothing is linked by itself. New routes `/api/dmr-favs`,
+  `/api/dmr-fav-add`, `/api/dmr-fav-del`, `/api/dmr-link`. The favourites come from Fernando's (fernandofatech,
+  PU2TQF) Community Edition fork, all credit to him.
 - **OLED boards: Set up with phone with the button.** The ETH-Elite and the S3 OLED boards have no menu, so they had
   no way to start the setup access point by hand. Now a **5 s hold** of the button does what the TFT menu item does:
   the setup access point (MMDVM-Setup) at once, also while connected, 10 minutes (longer while a phone is on it).

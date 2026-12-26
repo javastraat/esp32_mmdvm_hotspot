@@ -26,6 +26,7 @@
 #include "src/web/include/bm_servers.h"
 #include "src/system/system_dmrhostdir.h"   // downloaded master list (built-in list as fallback)
 #include "src/system/system_tgdir.h"        // BrandMeister talkgroup names
+#include "src/web/pages/mode_dmr_favs.h"   // Favourite talkgroups card
 #include "src/web/pages/mode_dmr_bm.h"     // BrandMeister / TGIF Manager card (static talkgroups)
 
 extern String dmrServer;
@@ -155,6 +156,9 @@ String getModeDmrPageHTML()
   html += "<p style='font-size:0.85em;opacity:0.8;'>Only calls from your own DMR ID (" + String(userDmrId) +
           ") go from the radio to the network; other radios near the hotspot are not sent on (as SelfOnly in MMDVMHost).</p>";
   html += "</div>";
+
+  // Card: favourite talkgroups (link with a short key-up), after fernandofatech's Community Edition fork
+  html += getDmrFavsCardHTML();
 
   // Card: BrandMeister / TGIF Manager, static talkgroups (only with a BrandMeister or TGIF master), from
   // fernandofatech's Community Edition fork
@@ -330,8 +334,9 @@ String getModeDmrPageHTML()
   html += "    else if (j.state === 'failed') st.textContent = 'The talkgroup list could not be downloaded from BrandMeister, trying again later.';\n";
   html += "    else st.textContent = j.matched > j.items.length ? j.items.length + ' of ' + j.matched + ' shown, search to narrow down' : j.matched + ' talkgroups';\n";
   html += "    var out = [];\n";
-  html += "    j.items.forEach(function(t){ out.push('<div class=\"metric\"><span class=\"metric-label\"><b>TG ' + t.tg + '</b></span><span>' + tgEsc(t.n) + '</span></div>'); });\n";
+  html += "    j.items.forEach(function(t){ out.push('<div class=\"metric\"><span class=\"metric-label\"><b>TG ' + t.tg + '</b></span><span>' + tgEsc(t.n) + ' <button type=\"button\" class=\"btn btn-secondary fav-star\" style=\"margin:2px\" data-tg=\"' + t.tg + '\" onclick=\"favStar(this)\"></button></span></div>'); });\n";
   html += "    document.getElementById('tg-list').innerHTML = out.join('');\n";
+  html += "    document.querySelectorAll('.fav-star').forEach(favStarDraw);\n";
   html += "  }).catch(function(){ setTimeout(tgSearch, 5000); });\n";
   html += "}\n";
   html += "function dmrSelf(on) { fetch('/api/dmr-self?on=' + (on ? 1 : 0), {method:'POST'}); }\n";

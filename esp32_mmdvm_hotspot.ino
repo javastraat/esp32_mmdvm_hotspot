@@ -91,6 +91,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/system/system_origin.h"
 #include "src/system/system_improv.h"
 #include "src/system/system_heapdebug.h"
+#include "src/system/system_dmrfavs.h"   // DMR favourite talkgroups
 #include <esp_heap_caps.h>
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"
@@ -442,6 +443,7 @@ void loadSettings()
     // as MMDVMHost (TalkerAlias=0)
     dmrTalkerAlias = preferences.getBool("dmr_ta_on", false);
     dmrSelfOnly = preferences.getBool("dmr_self", false);   // MMDVMHost SelfOnly=0
+    dmrFavsLoad(preferences.getString("dmr_favs", ""));     // saved by system_dmrfavs.cpp itself
     dmrXlxNum = getStringNonEmpty("dmr_xlx_num", "");
     dmrXlxHost = getStringNonEmpty("dmr_xlx_host", "");
     dmrXlxModuleWanted = preferences.getUChar("dmr_xlx_mod", 'A');

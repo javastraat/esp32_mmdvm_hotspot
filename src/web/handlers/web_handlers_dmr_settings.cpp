@@ -20,6 +20,7 @@
   *   /api/save-station + reset
   *   /api/save-dmr-network + reset
   *   /api/save-hotspot + reset
+  *   /api/dmr-favs, /api/dmr-fav-add, /api/dmr-fav-del, /api/dmr-link  - favourite talkgroups
  */
 
 #include "src/web/handlers/web_handlers_dmr_settings.h"
@@ -67,6 +68,8 @@ extern void saveSettings();
 // XLX reflector as the DMR network (src/mmdvm/mmdvm_dmr.h, src/system/system_xlxdir.h)
 #include "src/mmdvm/xlx_logic.h"
 #include "src/system/system_xlxdir.h"
+#include "src/system/system_dmrfavs.h"      // favourite talkgroups
+#include "src/mmdvm/mmdvm_mode.h"           // mmdvmActiveMode
 #include "src/system/system_tgdir.h"        // BrandMeister talkgroup list (/api/bm-talkgroups)
 String jsonEscape(const String &s);          // sdcard_handlers.cpp
 extern bool   dmrXlxActive();
@@ -226,6 +229,46 @@ void registerDmrSettingsRoutes()
     addLogMessage("[Settings] Disconnect talkgroups (4000) requested");
     server.send(200, "text/plain", "Disconnect (4000) queued. If your radio is transmitting or the network "
                 "is not connected, the log says so."); });
+
+  // Favourite talkgroups of the current network - after fernandofatech's Community Edition fork
+  server.on("/api/dmr-favs", HTTP_GET, []()
+            {
+    extern uint32_t dmrLinkedTg[3];
+    DmrFav f[DMR_MAX_FAVS];
+    int n = dmrFavsList(f);
+    String j = "{\"net\":\"" + jsonEscape(dmrFavsNet()) + "\",\"total\":" + String(dmrFavsTotal()) +
+               ",\"max\":" + String(DMR_MAX_FAVS) + ",\"linked\":" + String(dmrLinkedTg[2]) + ",\"items\":[";
+    for (int i = 0; i < n; i++) {
+      if (i) j += ',';
+      j += "{\"tg\":" + String(f[i].tg) + ",\"n\":\"" + jsonEscape(String(f[i].name)) + "\"}";
+    }
+    server.send(200, "application/json", j + "]}"); });
+
+  server.on("/api/dmr-fav-add", HTTP_POST, []()
+            {
+    DmrFavResult r = dmrFavsAdd(strtoul(server.arg("tg").c_str(), nullptr, 10), server.arg("name"));
+    server.send(r == DFR_ADDED || r == DFR_RENAMED ? 200 : 400, "text/plain", dmrFavsResultText(r)); });
+
+  server.on("/api/dmr-fav-del", HTTP_POST, []()
+            {
+    bool ok = dmrFavsRemove(strtoul(server.arg("tg").c_str(), nullptr, 10));
+    server.send(ok ? 200 : 400, "text/plain", ok ? "Removed from favourites" : "Could not be removed"); });
+
+  // Link a talkgroup: a short key-up from the hotspot on TS2, sent by the DMR task
+  server.on("/api/dmr-link", HTTP_POST, []()
+            {
+    extern void dmrRequestLinkTg(uint32_t tg);
+    extern volatile bool dmrLoggedIn, dmrRfRxActive;
+    uint32_t tg = strtoul(server.arg("tg").c_str(), nullptr, 10);
+    const char *no = !dmrFavValidTg(tg) ? "Not a talkgroup that can be linked"
+                   : !modeDmrEnabled || mmdvmActiveMode != MMDVM_MODE_DMR ? "DMR is not the active mode"
+                   : !dmrFavsNet().length() ? "Not available on this network"
+                   : !dmrLoggedIn ? "Not connected to the DMR network"
+                   : dmrRfRxActive ? "Your radio is transmitting: try again after the call" : nullptr;
+    if (no) { server.send(400, "text/plain", no); return; }
+    dmrRequestLinkTg(tg);
+    addLogMessage("[Settings] Link TG " + String(tg) + " requested");
+    server.send(200, "text/plain", "Linking TG " + String(tg) + "..."); });
 
   // One talkgroup at a time: when the radio calls another TG, drop the old ones (4000) and keep the new one
   server.on("/api/dmr-single", HTTP_POST, []()

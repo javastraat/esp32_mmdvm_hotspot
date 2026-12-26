@@ -1136,6 +1136,25 @@ You change DMR frequency; update the field and click Save to apply.
 
 ---
 
+#### DMR Page: Favourite Talkgroups Card
+**Header:** `<h3>Favourite Talkgroups</h3>`
+**Purpose:** Keep the talkgroups you use most and link one with a click, without programming a key-up on the radio.
+**Fields:**
+- **List:** your favourites on the current network; the linked one is green. **Link** links it, ✕ removes it.
+- **TG number / Name / Add:** adds one. On BrandMeister an empty name is filled in from the talkgroup list. Adding the same number again changes its name.
+- **Star (☆ / ★)** in the BrandMeister Talkgroups card: adds or removes that talkgroup.
+**Good to know:**
+- Link sends a short call to the talkgroup on TS2 from your ID, so others can briefly see it without audio. It is a **dynamic** link: it drops after the usual time without traffic. For a permanent one use a static talkgroup (Manager card).
+- Your radio only plays the talkgroup when it has it on the channel or in its receive group.
+- 16 favourites for all networks together. Each belongs to the network it was added on, and only those of the current network are shown.
+- Not available with an XLX reflector or over UniversalMesh.
+- They are in the configuration export and in snapshots. On TFT boards they are in the knob menu under **DMR talkgroups**.
+- The favourites come from Fernando's (PU2TQF) Community Edition, all credit to him.
+**Troubleshooting:**
+- "DMR is not the active mode": press **Make active** at the top of the page. "Not connected to the DMR network": wait for the login, or check the hotspot password.
+
+---
+
 #### DMR Page: BrandMeister Manager / TGIF Manager Card
 **Header:** `<h3>BrandMeister Manager</h3>` (or **TGIF Manager**). Only shown when the DMR network is BrandMeister or TGIF.
 **Purpose:** See and change the **static talkgroups** of your hotspot on the network, like the BM Manager of Pi-Star / WPSD, without the network's SelfCare page. A static talkgroup stays linked until you remove it, also after a reboot or a quiet night (a talkgroup linked by a key-up is dynamic and drops after a while).
@@ -1552,7 +1571,7 @@ At the top, depending on the active mode:
 | Item | Shown | What it does |
 |---|---|---|
 | **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on, the menu opens on this item. |
-| **DMR talkgroups** | DMR on BrandMeister | Pick a talkgroup from the BrandMeister list (below) and link it. Not shown on the UniversalMesh relay, XLX or other networks (TGIF, FreeDMR, ...), whose talkgroup numbers differ. |
+| **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. Not shown on the UniversalMesh relay, XLX or other networks (TGIF, FreeDMR, ...), whose talkgroup numbers differ. |
 | **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All reflectors (by name)**, add / remove the linked one as a favourite, or **Unlink**. |
 | **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, add / remove the linked one as a favourite, **Unlink**. |
 | **M17: …** | M17 | **Reflector list**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
@@ -1593,7 +1612,7 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 
 - **Lists:** the reflector and talkgroup lists are the same ones the web pages use. They are downloaded once and kept on the hotspot (refreshed after a week); the first time a list opens it can say "Loading the list..." for a few seconds. "List download failed, push to retry" means there was no internet: push to try again. Long lists move ten rows at a time.
 - **D-Star and M17:** after choosing a reflector you pick the **module**: turn for A to Z, push to link. A D-Star favourite already has its module and links at once.
-- **DMR talkgroups** (and C4FM / NXDN > DMR): first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
+- **DMR talkgroups** (and C4FM / NXDN > DMR): **Favourites** (of the current network), **All talkgroups** or **Add / Remove TG … favourites** (the linked talkgroup). All talkgroups: first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
 - After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
 
 The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages of Fernando's Community Edition, all credit to him.

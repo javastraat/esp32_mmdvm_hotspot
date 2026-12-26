@@ -66,6 +66,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_fwupdate.h"
 #include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
 #include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
+#include "src/system/system_dmrfavs.h"             // DMR favourite talkgroups
 #include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
 #include "src/services/system_espnow.h"            // UniversalMesh inbox / mesh info (UniversalMesh screen)
 #include "src/web/include/worldmap_svg.h"   // country outlines (map zoom), the same data as the web Live View
@@ -4267,12 +4268,12 @@ static bool ysfInput(uint8_t ev) {
 // Idea, layout and flow from fernandofatech's CE fork (his D-Star, M17, P25 / NXDN and C4FM > DMR pages),
 // rebuilt on the YSF screen above: a chooser, the lists (from the directories the web pages use) and, for
 // D-Star / M17, a module picker (A-Z) that links. The C4FM / NXDN > DMR talkgroup comes from the
-// BrandMeister talkgroup list by country (CE uses the DMR favourites and a number keyboard instead).
+// DMR favourites (system_dmrfavs.h, his idea) or the BrandMeister talkgroup list by country.
 enum PickKind : uint8_t { PK_DSTAR, PK_M17, PK_TGR, PK_X2D };
 enum PickView : uint8_t { PV_CHOOSER, PV_GROUPS, PV_LIST, PV_MODULE };
 static uint8_t pkKind = PK_DSTAR, pkView = PV_CHOOSER;
 static int pkChooseSel = 0, pkGroupSel = 0, pkListSel = 0;
-static int8_t pkListKind = 0;                  // D-Star: 0 favourites, 1 DCS / XLX, 2 XRF. P25/NXDN: 0 favourites, 1 all
+static int8_t pkListKind = 0;                  // D-Star: 0 favourites, 1 DCS / XLX, 2 XRF. P25/NXDN: 0 favourites, 1 all. DMR: 0 favourites, 1 a region
 static uint16_t pkGroupKey = 0;                // C4FM > DMR: the country (MCC) or Worldwide / Other
 static const int PK_LIST_CAP = 1500;
 static uint16_t *pkIdx = nullptr;              // PSRAM, made the first time a filtered list opens
@@ -4280,6 +4281,7 @@ static int pkCount = 0;
 static const void *pkFor = nullptr;            // the directory the list was built from (rebuilt after a refresh)
 static char pkPickName[8] = "";
 static char pkPickModule = 'C';
+static DmrFav pkFavs[DMR_MAX_FAVS];            // DMR: the favourites of this network, copied for the open list
 static bool pkAddStatic = false;               // DMR list opened from Static talkgroups: push adds a static one
 static uint8_t stSlot();
 
@@ -4309,12 +4311,13 @@ static bool dmrOnBrandmeister() {
          h.indexOf("freestar") < 0 && h.indexOf("adn") < 0;
 }
 
-// The DMR talkgroup picker: DMR on BrandMeister (links with a short key-up), C4FM > DMR and NXDN > DMR
-// (the talkgroup the cross mode calls)
+// The DMR talkgroup picker: DMR (links with a short key-up), C4FM > DMR and NXDN > DMR (the talkgroup the
+// cross mode calls). Favourites on every network, the talkgroup list in DMR only on BrandMeister.
 static bool x2dActive() {
-  if (mmdvmActiveMode == MMDVM_MODE_DMR) return modeDmrEnabled && dmrOnBrandmeister();
+  if (mmdvmActiveMode == MMDVM_MODE_DMR) return modeDmrEnabled && dmrFavsNet().length();
   return mmdvmActiveMode == MMDVM_MODE_YSF2DMR || mmdvmActiveMode == MMDVM_MODE_NXDN2DMR;
 }
+static bool x2dListOk() { return mmdvmActiveMode != MMDVM_MODE_DMR || dmrOnBrandmeister(); }
 static uint32_t x2dTg() {
   if (mmdvmActiveMode == MMDVM_MODE_DMR) return dmrLinkedTg[2];
   return mmdvmActiveMode == MMDVM_MODE_NXDN2DMR ? (uint32_t)nxdn2dmrTg : (uint32_t)ysf2dmrTg;
@@ -4323,14 +4326,14 @@ static const char *x2dName() {
   return mmdvmActiveMode == MMDVM_MODE_DMR ? "DMR" : mmdvmActiveMode == MMDVM_MODE_NXDN2DMR ? "NXDN > DMR" : "C4FM > DMR";
 }
 
-static int pkChoices() { return pkKind == PK_DSTAR ? 5 : pkKind == PK_M17 ? 3 : 4; }
+static int pkChoices() { return pkKind == PK_DSTAR ? 5 : pkKind == PK_M17 || pkKind == PK_X2D ? 3 : 4; }
 
 static void pkDirRequest() {
   switch (pkKind) {
     case PK_DSTAR: dstarDirRequest(); break;
     case PK_M17:   m17DirRequest(); break;
     case PK_TGR:   refDirRequest(tgrKind()); break;
-    default:       tgDirRequest(); break;
+    default:       if (x2dListOk()) tgDirRequest(); break;
   }
 }
 
@@ -4359,7 +4362,7 @@ static const void *pkDir() {
     case PK_DSTAR: return pkListKind ? (const void *)dstarDirData() : (const void *)&dstarFavoriteCount;
     case PK_M17:   return m17DirData();
     case PK_TGR:   return pkListKind ? (const void *)refDirData(tgrKind()) : (const void *)tgrLink();
-    default:       return tgDirData();
+    default:       return pkListKind ? (const void *)tgDirData() : (const void *)pkFavs;
   }
 }
 
@@ -4379,6 +4382,7 @@ static void pkBuildList() {
       pkCount = pkListKind ? refDirData(tgrKind())->count : tgrLink()->favCount;
       return;
     default:
+      if (pkListKind == 0) { pkCount = dmrFavsList(pkFavs); return; }
       if (!pkIdxReady()) return;
       for (int i = 0, n = tgDirData()->count; i < n && pkCount < PK_LIST_CAP; i++)
         if (tgDirInGroup(tgDirData()->entries[i].tg, pkGroupKey)) pkIdx[pkCount++] = (uint16_t)i;
@@ -4420,6 +4424,10 @@ static String pkRow(int i, bool &green) {
       return String(l->isFavorite(tg) ? "* " : "  ") + "TG " + String(tg) + "  " + (r ? r->host : "");
     }
     default: {
+      if (pkListKind == 0) {
+        green = pkFavs[i].tg == x2dTg();
+        return "TG " + String(pkFavs[i].tg) + "  " + pkFavs[i].name;
+      }
       const TgEntry &e = tgDirData()->entries[pkIdx[i]];
       green = e.tg == x2dTg();
       return "TG " + String(e.tg) + "  " + e.name;
@@ -4427,7 +4435,7 @@ static String pkRow(int i, bool &green) {
   }
 }
 
-static bool pkUsesIdx() { return (pkKind == PK_DSTAR && pkListKind) || pkKind == PK_X2D; }
+static bool pkUsesIdx() { return (pkKind == PK_DSTAR || pkKind == PK_X2D) && pkListKind; }
 
 static void pkOpenList(int kind) {
   pkListKind = kind;
@@ -4444,7 +4452,7 @@ static void pkOpen(uint8_t kind) {
   pkChooseSel = 0;
   pkGroupSel = 0;
   pkFor = nullptr;
-  pkView = kind == PK_X2D ? PV_GROUPS : PV_CHOOSER;
+  pkView = PV_CHOOSER;
   pkDirRequest();
 }
 
@@ -4475,11 +4483,11 @@ static void drawPickPage() {
       String head = pkKind == PK_DSTAR ? (pkListKind == 0 ? "D-STAR FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
                   : pkKind == PK_M17 ? "M17 REFLECTORS"
                   : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TALKGROUPS" : " FAVS")
-                  : pkAddStatic ? "ADD STATIC TG" : "DMR TALKGROUPS";
+                  : pkAddStatic ? "ADD STATIC TG" : pkListKind ? "DMR TALKGROUPS" : "DMR FAVS";
       drawHeader(head);
       if (!pkDir()) { centerText(pkDirStateText(), 70, 1, C_MUTED); break; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
-      if (!pkCount) { centerText(pkListKind == 0 && pkKind != PK_M17 && pkKind != PK_X2D ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
+      if (!pkCount) { centerText(pkListKind == 0 && pkKind != PK_M17 ? "No favourites yet" : "Nothing here", 70, 1, C_MUTED); break; }
       if (pkListSel >= pkCount) pkListSel = pkCount - 1;
       String rows[6];
       bool green[6];
@@ -4517,6 +4525,15 @@ static void drawPickPage() {
         linked = m17Linked();
         state = haveRefl ? m17LinkedName() + "  -  " + m17LinkStateName(m17LinkState()) : String("No reflector linked");
         items[0] = "Reflector list"; items[1] = "Parrot test"; items[2] = "Unlink";
+      } else if (pkKind == PK_X2D) {
+        uint32_t tg = x2dTg();
+        String net = dmrFavsNet();
+        haveRefl = tg && net.length();
+        linked = tg;
+        state = !tg ? String("No talkgroup linked") : "TG " + String(tg) + (net.length() ? "  -  " + net : String(""));
+        items[0] = String("Favourites (") + String(dmrFavsList(pkFavs)) + ")"; items[1] = "All talkgroups";
+        items[2] = !tg ? String("Add to favourites")
+                       : (dmrFavsHas(tg) ? "Remove TG " + String(tg) + " from favourites" : "Add TG " + String(tg) + " to favourites");
       } else {
         TgReflLink *l = tgrLink();
         haveRefl = l->s.reflId;
@@ -4532,9 +4549,10 @@ static void drawPickPage() {
         int16_t y = 44 + i * 19;
         bool sel = i == pkChooseSel;
         if (sel) g->fillRoundRect(4, y - 5, g->width() - 8, 18, 3, C_BAR);
-        bool last = i == n - 1;                        // Unlink
-        bool favRow = (pkKind == PK_DSTAR && i == 3) || (pkKind == PK_TGR && i == 2);
-        bool off = ((last || favRow) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked);
+        bool last = i == n - 1 && pkKind != PK_X2D;    // Unlink
+        bool favRow = (pkKind == PK_DSTAR && i == 3) || (pkKind != PK_DSTAR && pkKind != PK_M17 && i == 2);
+        bool off = ((last || favRow) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked) ||
+                   (pkKind == PK_X2D && i == 1 && !x2dListOk());
         printFit(items[i], 12, y, 1, sel ? RGB565_WHITE : off ? C_DIM : (last ? C_ORANGE : C_MUTED), 50);
       }
       centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
@@ -4550,16 +4568,16 @@ static bool pickInput(uint8_t ev) {
   if (pkKind == PK_TGR && !tgrLink()) return true;     // the mode changed meanwhile
   switch (pkView) {
     case PV_GROUPS: {
-      if (back) return true;
+      if (back) { if (pkAddStatic) return true; pkView = PV_CHOOSER; return false; }
       const TgDirData *d = tgDirData();
       if (!d) { if (ev == EV_PUSH && pkDirFailed()) tgDirRequest(); return false; }
       if (ev == EV_RIGHT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount, 1);
       else if (ev == EV_LEFT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount, -1);
-      else if (ev == EV_PUSH && pkGroupSel < d->groupCount) { pkGroupKey = d->groups[pkGroupSel].key; pkOpenList(0); }
+      else if (ev == EV_PUSH && pkGroupSel < d->groupCount) { pkGroupKey = d->groups[pkGroupSel].key; pkOpenList(1); }
       return false;
     }
     case PV_LIST: {
-      if (back) { pkView = pkKind == PK_X2D ? PV_GROUPS : PV_CHOOSER; return false; }
+      if (back) { pkView = pkKind == PK_X2D && pkListKind ? PV_GROUPS : PV_CHOOSER; return false; }
       if (!pkDir()) { if (ev == EV_PUSH && pkDirFailed()) pkDirRequest(); return false; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
       if (ev == EV_RIGHT) pkListSel = ysfMove(pkListSel, pkCount, 1);
@@ -4598,7 +4616,7 @@ static bool pickInput(uint8_t ev) {
             break;
           }
           default: {
-            uint32_t tg = tgDirData()->entries[pkIdx[i]].tg;
+            uint32_t tg = pkListKind ? tgDirData()->entries[pkIdx[i]].tg : pkFavs[i].tg;
             if (pkAddStatic) {                         // from Static talkgroups: add it as a static one, back there
               bmApiRequest(BMOP_ADD, tg, stSlot());
               addLogMessage("[TFT Task] Add static TG " + String(tg) + " on TS" + String(stSlot()) + " from the list");
@@ -4657,6 +4675,18 @@ static bool pickInput(uint8_t ev) {
             case 0: pkOpenList(0); break;
             case 1: if (m17Linked() && m17RequestParrot()) tftNotify("M17", "Parrot test", "listen for the echo", 2500); break;
             default: if (m17Settings.reflName[0]) m17RequestUnlink(); break;
+          }
+        } else if (pkKind == PK_X2D) {
+          uint32_t tg = x2dTg();
+          switch (pkChooseSel) {
+            case 0: pkOpenList(0); break;
+            case 1: if (x2dListOk()) pkView = PV_GROUPS; break;
+            default:
+              if (!tg || !dmrFavsNet().length()) break;
+              if (dmrFavsHas(tg)) { dmrFavsRemove(tg); break; }
+              DmrFavResult r = dmrFavsAdd(tg, "");
+              if (r != DFR_ADDED) tftNotify("FAVOURITES", dmrFavsResultText(r), "", 2500);
+              break;
           }
         } else {
           TgReflLink *l = tgrLink();
@@ -4821,6 +4851,7 @@ static bool staticInput(uint8_t ev) {
   else if (ev == EV_PUSH) {
     if (stSel < listRow) {                             // the BrandMeister list: country, then talkgroup
       pkOpen(PK_X2D);
+      pkView = PV_GROUPS;
       pkAddStatic = true;
       mode = ScreenMode::Pick;
     } else if (stSel < extra) {
