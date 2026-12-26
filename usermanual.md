@@ -222,6 +222,16 @@ The web UI is accessible from any browser on the local network. It provides conf
 
 ---
 
+## OLED Boards: the Button
+For the ETH-Elite and the S3 OLED boards (no menu, one button).
+- **Press:** brightness: full → mid → dim → off. With a 112 alarm on the screen the press closes it; during phone setup it stops it.
+- **Hold 1-4 s:** sends a CW ID.
+- **Hold 5 s:** **Set up with phone**: the setup Wi-Fi (MMDVM-Setup) starts at once, also while the hotspot is connected, and the screen shows a QR code to join it (it changes to the name, password and 192.168.4.1 every few seconds). The phone camera joins it, then the web page opens by itself: the setup wizard on a new hotspot, the Wi-Fi page on one that is set up already (add your phone's hotspot on the road). 10 minutes, longer while a phone is on it. While you hold, the screen counts down to the 5 s.
+- **On the road** (none of the saved networks in reach): after 15 s the screen says "No network yet" with this hint; hold 5 s instead of waiting for all the networks to fail.
+- **Triple press during the start-up logo:** reset all settings (press 3 times again to confirm).
+
+---
+
 ## TFT Boards: Screen and Knob
 For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual-full.md, section 13).
 - **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status.

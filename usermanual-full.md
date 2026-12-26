@@ -228,6 +228,23 @@ Verify that important pages were sent successfully by reviewing this card.
 **Advanced Usage:**
 Use this card for auditing and troubleshooting transmission issues.
 
+### OLED Boards: the Button
+
+The ETH-Elite and the S3 OLED boards have one button and no menu:
+
+| Button | What it does |
+|---|---|
+| **Press** | brightness: full → mid → dim → off. A 112 alarm on the screen: closes it. Phone setup on the screen: stops it. |
+| **Hold 1-4 s** | sends a CW ID |
+| **Hold 5 s** | **Set up with phone** (below) |
+| **Triple press during the start-up logo** | reset all settings: press 3 times again to confirm, or wait to cancel |
+
+From 1 s on, the screen shows what letting go does now and counts down to the 5 s mark.
+
+**Set up with phone** is the same as the TFT menu item: the setup Wi-Fi (MMDVM-Setup) starts at once, also while the hotspot is connected to Wi-Fi (the home network stays up). The screen shows a QR code to join it for 6 s and then the same as text for 4 s (Wi-Fi name, password, `192.168.4.1`, how many phones are on it, the minutes left); once a phone is on it, only the text. The phone camera joins it, and the captive portal opens the web page: the setup wizard on a new hotspot, or (after the login) the Wi-Fi page on one that is set up already. It runs 10 minutes, and keeps going a minute at a time while a phone is still on it; a press stops it now, a new 5 s hold gives 10 more minutes.
+
+On the road, when none of the saved networks is in reach, the screen says "No network yet" after 15 s, with the hint to hold the button 5 s: no need to wait until every network has failed and the usual fallback access point comes up.
+
 ### OLED Display Card
 **Header:** `<h3>OLED Display</h3>`
 **Purpose:**

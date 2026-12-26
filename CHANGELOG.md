@@ -4,6 +4,18 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-26
+
+- **OLED boards: Set up with phone with the button.** The ETH-Elite and the S3 OLED boards have no menu, so they had
+  no way to start the setup access point by hand. Now a **5 s hold** of the button does what the TFT menu item does:
+  the setup access point (MMDVM-Setup) at once, also while connected, 10 minutes (longer while a phone is on it).
+  The OLED shows a Wi-Fi QR code to join it, and then the name, password, `192.168.4.1`, the phones on it and the
+  minutes left; a press stops it. A **1-4 s hold** still sends a CW ID; from 1 s on the screen shows what letting go
+  does now and counts down to 5 s. The button now also works before there is a network (the OLED waited for one
+  first): on the road, with none of the saved networks in reach, the screen says "No network yet" after 15 s with
+  the hint, instead of waiting until every network has failed. Button presses also act sooner (the OLED loop no
+  longer sleeps a full second).
+
 ## 2026-12-25
 
 - **Web Wi-Fi page: Connect now and Save and leave setup.** **Connect now** tries the network in the form at

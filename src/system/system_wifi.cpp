@@ -605,7 +605,7 @@ void wifiTask(void *parameter)
       }
       else if (!softAPActive)
       {
-        addLogMessage("[WiFi Task] Set up with phone: starting the setup access point (screen menu)");
+        addLogMessage("[WiFi Task] Set up with phone: starting the setup access point (by hand)");
         if (WiFi.status() != WL_CONNECTED)
           WiFi.disconnect(false, false); // a station still searching would pull the AP from channel to channel
         startSoftAP();
