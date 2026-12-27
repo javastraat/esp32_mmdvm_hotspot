@@ -34,6 +34,8 @@
 #include "include/config.h"            // compile-time defaults
 #include <HTTPClient.h>                // outbound HTTP for HamPager API
 
+String jsonEscape(const String &s);          // sdcard_handlers.cpp
+
 // Runtime settings (defined in esp32-rtos-mmdvm.ino)
 extern uint32_t pocsagFrequency;
 extern bool     pocsagServerEspNow;
@@ -107,9 +109,7 @@ void registerPocsagRoutes()
     if (n > POCSAG_QUEUE_SIZE) n = POCSAG_QUEUE_SIZE;
     for (uint8_t i = 0; i < n; i++) {
       if (i > 0) json += ",";
-      String msg = String(pocsagQueueDisplay[i].message);
-      msg.replace("\\", "\\\\");
-      msg.replace("\"", "\\\"");
+      String msg = jsonEscape(String(pocsagQueueDisplay[i].message));   // also line breaks and other control characters
       json += "{\"ric\":" + String(pocsagQueueDisplay[i].ric)
             + ",\"func\":" + String(pocsagQueueDisplay[i].functional)
             + ",\"msg\":\"" + msg + "\"}";

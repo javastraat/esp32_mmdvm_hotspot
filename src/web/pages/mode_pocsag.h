@@ -50,7 +50,9 @@ String getModePocsagPageHTML()
   html += "<div class='admin-grid'>";
 
   // Resolve RIC once — used by modem config and test send
-  uint32_t ricVal = (dapnetRic > 0) ? dapnetRic : userDmrId;
+  // The DMR ID was the default here, but a RIC ends at 2097151: no pager has a number above it
+  uint32_t ricNum = dapnetRic > 0 ? dapnetRic : userDmrId;
+  String ricVal = ricNum <= 2097151 ? String(ricNum) : String("");
 
   // Card 1: POCSAG Mode Status & Save
   html += "<div class='card'>";
@@ -81,9 +83,9 @@ String getModePocsagPageHTML()
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>RIC:</span>";
-  html += "<input type='text' id='dapnet_ric' value='" + String(ricVal) + "' maxlength='7' style='width:120px;padding-right:8px;' oninput=\"this.value=this.value.replace(/[^0-9]/g,'');if(this.value.length>7)this.value=this.value.slice(0,7);\" onblur=\"if(parseInt(this.value)<1||this.value==='')this.value='1';if(parseInt(this.value)>9999999)this.value='9999999';\">";
+  html += "<input type='text' id='dapnet_ric' value='" + ricVal + "' maxlength='7' style='width:120px;padding-right:8px;' oninput=\"this.value=this.value.replace(/[^0-9]/g,'');if(this.value.length>7)this.value=this.value.slice(0,7);\" onblur=\"if(parseInt(this.value)<1||this.value==='')this.value='1';if(parseInt(this.value)>2097151)this.value='2097151';\">";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:2px;margin-bottom:6px;'>7-digit Receiver Identity Code</p>";
+  html += "<p style='font-size:0.85em;color:#666;margin-top:2px;margin-bottom:6px;'>Number set in the pager (RIC), 1 to 2097151</p>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Whitelist:</span>";
@@ -118,7 +120,7 @@ String getModePocsagPageHTML()
   html += "<form id='pocsagTestForm' onsubmit='return sendPocsagTest(event)'>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>RIC:</span>";
-  html += "<input type='text' id='pocsagRic' name='ric' placeholder='" + String(ricVal) + "' value='" + String(ricVal) + "' maxlength='7' required style='width:120px;padding-right:8px;' oninput=\"this.value=this.value.replace(/[^0-9]/g,'');if(this.value.length>7)this.value=this.value.slice(0,7);\" onblur=\"if(parseInt(this.value)<1||this.value==='')this.value='1';if(parseInt(this.value)>9999999)this.value='9999999';\">";
+  html += "<input type='text' id='pocsagRic' name='ric' placeholder='1234567' value='" + ricVal + "' maxlength='7' required style='width:120px;padding-right:8px;' oninput=\"this.value=this.value.replace(/[^0-9]/g,'');if(this.value.length>7)this.value=this.value.slice(0,7);\" onblur=\"if(parseInt(this.value)<1||this.value==='')this.value='1';if(parseInt(this.value)>2097151)this.value='2097151';\">";
   html += "</div>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Encoding:</span>";

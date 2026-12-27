@@ -344,19 +344,24 @@ static int readStatusModes(unsigned long timeoutMs) {
   return -1;
 }
 
-static bool applyModemConfig(uint8_t mode, bool verify) {
-  if (!takeModem(15000)) {
-    strlcpy(mmdvmCoreStats.lastSwitchError, "modem busy (POCSAG / CW ID)", sizeof(mmdvmCoreStats.lastSwitchError));
-    return false;
-  }
+int mmdvmFillModemConfig(uint8_t mode, uint8_t state, uint8_t cfg[23]) {
   MmdvmConfigInput in;
   in.mode = mode;
+  in.state = state;
   in.pocsag = modePocsagEnabled;
   in.txDelay = MMDVM_TX_DELAY;
   in.colorCode = dmrColorCode;
   in.globalLevel = modemTxLevelByte();
   const MmdvmModeOps *ops = mmdvmModeOps(mode);
   if (ops && ops->configure) ops->configure(in);
+  return mmdvmBuildConfig(in, cfg);
+}
+
+static bool applyModemConfig(uint8_t mode, bool verify) {
+  if (!takeModem(15000)) {
+    strlcpy(mmdvmCoreStats.lastSwitchError, "modem busy (POCSAG / CW ID)", sizeof(mmdvmCoreStats.lastSwitchError));
+    return false;
+  }
   if (radioDirty) {                                // new frequency / power from the DMR network settings
     radioDirty = false;
     while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
@@ -367,7 +372,7 @@ static bool applyModemConfig(uint8_t mode, bool verify) {
                   String(dmrRfPower) + " (" + (fack ? "ACK" : "no ACK") + ")");
   }
   uint8_t cfg[23];
-  int n = mmdvmBuildConfig(in, cfg);
+  int n = mmdvmFillModemConfig(mode, 0xFF, cfg);
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
   sendMMDVMCommand(CMD_SET_CONFIG, cfg, (uint8_t)n);
   bool ack = waitForModemAck(1000);
