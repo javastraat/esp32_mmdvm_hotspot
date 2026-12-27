@@ -16,6 +16,7 @@
 #include "src/system/system_logger.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_activity.h"
+#include "src/system/time_mark.h"
 #include "src/mmdvm/mmdvm_dmr.h"
 #include "src/mmdvm/mmdvm_mode.h"
 #include "src/mmdvm/mmdvm_pocsag.h"
@@ -50,7 +51,7 @@ struct GateSlot {
   bool waiting, running, tried, lastOk, waitLogged;
   bool busyForced;               // this download went ahead while the radio was busy (logged once)
   uint32_t lastEpoch;
-  unsigned long waitSinceMs;     // 0 = not waiting; else millis() when it started waiting (| 1)
+  unsigned long waitSinceMs;     // 0 = not waiting; else millis() when it started waiting (timeMark)
   char why[64];                  // why it waits (for the pages), "" = not waiting
   unsigned long doneMs;          // millis() of the last download end (retry wait counts from here)
 };
@@ -112,7 +113,7 @@ void dirGateTick() {
   if (everBusyChecked && now - lastCheck < 200) return;
   lastCheck = now;
   everBusyChecked = true;
-  if (radioBusy()) lastBusyMs = now | 1;
+  if (radioBusy()) lastBusyMs = timeMark(now);
   if (pauseStartMs) {
     if (now - pauseStartMs > PAUSE_MAX_MS) {
       pauseBlockedUntil = now + 10UL * 60000;
@@ -154,7 +155,7 @@ static String whyClosed(bool memory, bool ignoreBusy = false) {
 String dirGateWhyClosed() { return whyClosed(true); }
 
 static void noteWait(GateSlot &s, const char *why) {
-  if (!s.waitSinceMs) s.waitSinceMs = millis() | 1;
+  if (!s.waitSinceMs) s.waitSinceMs = timeMark(millis());
   strlcpy(s.why, why, sizeof(s.why));
   s.waiting = true;
 }
@@ -172,7 +173,7 @@ bool dirGateOpen(DirList l) {
   if (why.isEmpty() && dirGatePauseDmr() && mmdvmActiveMode == MMDVM_MODE_DMR && !dmrServerEspNow &&
       (long)(millis() - pauseBlockedUntil) >= 0) {
     if (!pauseStartMs) {
-      pauseStartMs = millis() | 1;
+      pauseStartMs = timeMark(millis());
       dmrPauseForLists = true;
       addLogMessage(String("[Lists] ") + NAMES[l] + ": pausing DMR for the download");
     }
@@ -213,7 +214,7 @@ void dirGateDone(DirList l, bool ok) {
   time_t now = time(nullptr);
   s.lastEpoch = now > 1700000000 ? (uint32_t)now : 0;
   s.doneMs = millis();
-  lastDoneMs = s.doneMs | 1;
+  lastDoneMs = timeMark(s.doneMs);
   if (ok) {
     s.fails = 0;
   } else {

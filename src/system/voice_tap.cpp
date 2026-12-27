@@ -23,6 +23,7 @@
 #include "src/mmdvm/dmr_lc.h"
 #include "src/mmdvm/nxdn_codec.h"
 #include <esp_heap_caps.h>
+#include "src/system/time_mark.h"
 
 // Frames kept: with PSRAM 512 (10 s of P25 at 20 ms a frame, 20 s of M17; 20 KB), without 128 (5 KB internal
 // RAM). The player asks 4x a second, so it only needs the last few; the rest is room for a slow answer.
@@ -230,7 +231,7 @@ String voiceTapJson(uint32_t since) {
     VT_SLOTS = n;
     vtRing = (VtSlot *)p;                     // set last: voiceTapFrame() only writes once vtRing is there
   }
-  vtLastAskMs = millis() | 1;
+  vtLastAskMs = timeMark(millis());
 
   uint32_t last;
   portENTER_CRITICAL(&vtMux);

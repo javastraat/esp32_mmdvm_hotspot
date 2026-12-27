@@ -53,6 +53,7 @@
 #include "src/services/service_telegram.h"   // sendTelegramMessage(): 112 forwarded to Telegram
 #include "src/services/service_mqtt.h"       // publishMqtt(): 112 on MQTT_MESH_112_TOPIC
 #include <LittleFS.h>                        // the inbox is kept across a reboot
+#include "src/system/time_mark.h"
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"        // tftNotify(): 112 alerts on the screen
 #else
@@ -204,7 +205,7 @@ static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
     if (packet->payloadLen >= 15)   // DMRD: bytes 11-14 = repeater ID of the sending hotspot
       _dmrFromRptId = ((uint32_t)packet->payload[11] << 24) | ((uint32_t)packet->payload[12] << 16) |
                       ((uint32_t)packet->payload[13] << 8)  |  (uint32_t)packet->payload[14];
-    _dmrFromLastSeen = millis() | 1;
+    _dmrFromLastSeen = timeMark(millis());
     EspNowDmrNetPacket pkt = {};
     pkt.type = ESPNOW_TYPE_DMR_NET;
     pkt.len  = packet->payloadLen;
@@ -282,8 +283,8 @@ static SemaphoreHandle_t _inboxMutex = nullptr;
 static uint32_t          _inboxSeq   = 0;            // messages received so far (id of the next one)
 static uint32_t          _inboxRead  = 0;            // ids below this were seen on the web page
 static uint32_t          _inboxLogged = 0;           // ids below this were logged / shown by the mesh task
-static volatile uint32_t _inboxDirtyMs = 0;          // changed at (millis() | 1); 0 = saved
-static void inboxDirty() { _inboxDirtyMs = millis() | 1; }
+static volatile uint32_t _inboxDirtyMs = 0;          // changed at (timeMark); 0 = saved
+static void inboxDirty() { _inboxDirtyMs = timeMark(millis()); }
 
 // Sending: requests from the web / TFT tasks go through a queue, so only the mesh task talks to the
 // library. One result is kept: the last request handled.

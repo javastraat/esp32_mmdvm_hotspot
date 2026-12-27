@@ -28,6 +28,7 @@
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/system/system_activity.h"   // dmrCallOnAir(): a call (any mode) on the air
+#include "src/system/time_mark.h"
 #include <WiFi.h>
 #include "src/system/system_eth.h"
 #include <vector>
@@ -551,16 +552,15 @@ static bool pocsagRfBusy() {
 // Note when the radio was last busy; called every 100 ms, also while the queue is empty
 static void pocsagTrackRadio() {
   unsigned long now = millis();
-  if (pocsagNetBusy()) lastNetBusyMs = now | 1;
-  if (pocsagRfBusy())  lastRfBusyMs  = now | 1;
+  if (pocsagNetBusy()) lastNetBusyMs = timeMark(now);
+  if (pocsagRfBusy())  lastRfBusyMs  = timeMark(now);
 }
 
 static bool pocsagRadioQuiet() {
   pocsagTrackRadio();
   unsigned long now = millis();
-  if (lastNetBusyMs && now - lastNetBusyMs < POCSAG_NET_HANG_MS) return false;
-  if (lastRfBusyMs  && now - lastRfBusyMs  < POCSAG_RF_HANG_MS)  return false;
-  return true;
+  return !timeMarkWithin(lastNetBusyMs, now, POCSAG_NET_HANG_MS) &&
+         !timeMarkWithin(lastRfBusyMs, now, POCSAG_RF_HANG_MS);
 }
 
 /*
