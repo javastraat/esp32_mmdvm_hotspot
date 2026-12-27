@@ -4,6 +4,16 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-27
+
+- **Time zones: Vancouver, Edmonton and Winnipeg corrected.** British Columbia, Alberta and Manitoba no longer change
+  their clocks since 2026. The time zone list on the Network page and in the setup wizard now has the right time for
+  them. If you live there, **choose your time zone again** on the Network page: the hotspot keeps the old rule until
+  you do, and that one is an hour behind in winter.
+- **Time zone list: right name after saving.** Argentina and Uruguay showed as Brazil, and Venezuela and Bolivia as
+  Brazil Amazon (the time was right). They have the same time, so they now share one entry in the list. The setup
+  wizard now also picks the right time zone for browsers in Vietnam and Indiana.
+
 ## 2026-12-26
 
 - **UniversalMesh updated** (PD8JO, commit 43b5a50, was a81f0ed; both are called v2.0.0-beta.5). Hotspots and gateways

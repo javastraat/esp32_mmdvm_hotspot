@@ -15,6 +15,8 @@
  * tz database (tzdata, public domain). iana = browser zone names (Intl...timeZone) that map to this
  * entry, space separated, so the setup wizard can preselect the visitor's zone.
  * Empty posix ("Custom") = use the GMT/DST offsets in seconds instead.
+ * Use every rule only once: the hotspot saves the rule, so a second entry with the same rule would show
+ * the name of the first one after saving. Browsers can report old names (Asia/Saigon): list those too.
  */
 
 #ifndef WEB_TIMEZONES_H
@@ -49,7 +51,7 @@ static const TimeZoneEntry TIME_ZONES[] = {
   {"India (Kolkata)",                            "IST-5:30", "Asia/Kolkata Asia/Calcutta"},
   {"Nepal (Kathmandu)",                          "<+0545>-5:45", "Asia/Kathmandu Asia/Katmandu"},
   {"Bangladesh (Dhaka)",                         "<+06>-6", "Asia/Dhaka"},
-  {"Thailand, Vietnam, Indonesia West (Bangkok)", "<+07>-7", "Asia/Bangkok Asia/Ho_Chi_Minh Asia/Jakarta"},
+  {"Thailand, Vietnam, Indonesia West (Bangkok)", "<+07>-7", "Asia/Bangkok Asia/Ho_Chi_Minh Asia/Saigon Asia/Jakarta"},
   {"China, Taiwan, Hong Kong, Singapore, Philippines", "CST-8",
    "Asia/Shanghai Asia/Taipei Asia/Hong_Kong Asia/Singapore Asia/Manila Asia/Kuala_Lumpur Asia/Macau"},
   {"Australia West (Perth)",                     "AWST-8", "Australia/Perth"},
@@ -61,23 +63,25 @@ static const TimeZoneEntry TIME_ZONES[] = {
    "Australia/Sydney Australia/Melbourne Australia/Canberra Australia/Hobart"},
   {"New Zealand (Auckland)",                     "NZST-12NZDT,M9.5.0,M4.1.0/3", "Pacific/Auckland"},
   // Americas
-  {"Brazil (Sao Paulo, Brasilia, Rio)",          "<-03>3",
-   "America/Sao_Paulo America/Fortaleza America/Recife America/Bahia America/Belem America/Maceio"},
-  {"Brazil Amazon (Manaus)",                     "<-04>4", "America/Manaus America/Cuiaba America/Porto_Velho"},
-  {"Argentina, Uruguay (Buenos Aires)",          "<-03>3", "America/Argentina/Buenos_Aires America/Buenos_Aires America/Montevideo"},
+  {"Brazil (Sao Paulo, Brasilia, Rio), Argentina, Uruguay", "<-03>3",
+   "America/Sao_Paulo America/Fortaleza America/Recife America/Bahia America/Belem America/Maceio "
+   "America/Argentina/Buenos_Aires America/Buenos_Aires America/Montevideo"},
+  {"Brazil Amazon (Manaus), Venezuela, Bolivia", "<-04>4",
+   "America/Manaus America/Cuiaba America/Porto_Velho America/Caracas America/La_Paz"},
   {"Chile (Santiago)",                           "<-04>4<-03>,M9.1.6/24,M4.1.6/24", "America/Santiago"},
-  {"Venezuela, Bolivia (Caracas)",               "<-04>4", "America/Caracas America/La_Paz"},
   {"Colombia, Peru, Ecuador (Bogota)",           "<-05>5", "America/Bogota America/Lima America/Guayaquil"},
   {"Atlantic (Puerto Rico)",                     "AST4", "America/Puerto_Rico America/Santo_Domingo"},
   {"Canada Atlantic (Halifax)",                  "AST4ADT,M3.2.0,M11.1.0", "America/Halifax"},
   {"Newfoundland (St. John's)",                  "NST3:30NDT,M3.2.0,M11.1.0", "America/St_Johns"},
   {"US / Canada Eastern (New York)",             "EST5EDT,M3.2.0,M11.1.0",
-   "America/New_York America/Toronto America/Detroit America/Indiana/Indianapolis"},
-  {"US / Canada Central (Chicago)",              "CST6CDT,M3.2.0,M11.1.0", "America/Chicago America/Winnipeg"},
-  {"Mexico (Mexico City)",                       "CST6", "America/Mexico_City America/Monterrey"},
-  {"US / Canada Mountain (Denver)",              "MST7MDT,M3.2.0,M11.1.0", "America/Denver America/Edmonton America/Boise"},
-  {"US Arizona (Phoenix)",                       "MST7", "America/Phoenix"},
-  {"US / Canada Pacific (Los Angeles)",          "PST8PDT,M3.2.0,M11.1.0", "America/Los_Angeles America/Vancouver"},
+   "America/New_York America/Toronto America/Detroit America/Indiana/Indianapolis America/Indianapolis"},
+  // Manitoba, Alberta and British Columbia no longer change their clocks since 2026 (tzdata 2026f)
+  {"US Central (Chicago)",                       "CST6CDT,M3.2.0,M11.1.0", "America/Chicago"},
+  {"Canada Manitoba (Winnipeg)",                 "EST5", "America/Winnipeg"},
+  {"Mexico, Canada Alberta (Mexico City, Edmonton)", "CST6", "America/Mexico_City America/Monterrey America/Edmonton"},
+  {"US Mountain (Denver)",                       "MST7MDT,M3.2.0,M11.1.0", "America/Denver America/Boise"},
+  {"US Arizona, Canada BC (Phoenix, Vancouver)", "MST7", "America/Phoenix America/Vancouver"},
+  {"US Pacific (Los Angeles)",                   "PST8PDT,M3.2.0,M11.1.0", "America/Los_Angeles"},
   {"Alaska (Anchorage)",                         "AKST9AKDT,M3.2.0,M11.1.0", "America/Anchorage"},
   {"Hawaii (Honolulu)",                          "HST10", "Pacific/Honolulu"},
 };
