@@ -142,6 +142,21 @@ UniversalMesh: their pages say so in mesh mode.
 - Knob menu in groups (Talkgroups, Mode, Radio, Network, Settings, System), as a **wheel** of large icons with a line that says what each one does, or as a simple list (Settings > Menu style). It only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (**YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** favourites and talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), battery saver (on battery "full" shows as "mid", on by default), screen off, rotate, **Call screen** (the world map, or **big text**: callsign, flag, name, place and country in large type, readable from a distance), **Boot logo** (full-screen preview, push twice to set, Default; downloads the logo pack first when there is none), radio setup, **UniversalMesh** (while it is on: the chat / 112 inbox, send Ch 1 or 112, delete messages, mesh info; the first item of the menu while there are unread messages, and an envelope in the top bar: orange, red for an unread 112), **Static talkgroups** (BrandMeister / TGIF with an API key: add from the talkgroup list, make the linked talkgroup static, remove statics, from fernandofatech's Community Edition fork), **Calibrate** (DMR: find the modem's RX offset by the bit error rate of your own key-ups, like Pi-Star's MMDVMCal, from fernandofatech's Community Edition fork), **Snapshots** (load a configuration saved on the web page, for another place or network: only its radio / network / mode settings, Wi-Fi and login stay, then a restart), Wi-Fi (search and type a new password with the knob), **Set up with phone** (the setup Wi-Fi at once, with a QR code to join it, for a first setup or on the road), web page QR code, firmware update, CW ID, restart, about. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID; on OLED boards a 5 s hold = **Set up with phone**: the setup Wi-Fi at once, with a QR code on the OLED), rotary encoder and battery gauge on supported boards
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-zoom.png" width="250" alt="A call, with the map zoomed in"><br><sub>A call, with the map zoomed in</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-big.png" width="250" alt="The same call in big text"><br><sub>The same call in big text</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-today.png" width="250" alt="Today"><br><sub>Today</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-talkgroups.png" width="250" alt="The menu: a wheel of icons"><br><sub>The menu: a wheel of icons</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-dmr.png" width="250" alt="Choose the mode"><br><sub>Choose the mode</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-inbox.png" width="250" alt="UniversalMesh messages"><br><sub>UniversalMesh messages</sub></td>
+</tr>
+</table>
+
+The TFT screens, with made-up callsigns. All of them are in [usermanual-full.md, section 13](usermanual-full.md#13-tft-boards-screen-and-knob).
+
 ### Monitoring & Logging
 
 - Log viewer, serial monitor, memory and task statistics on the System Info page

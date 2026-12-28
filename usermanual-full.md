@@ -1559,6 +1559,16 @@ The web home page has the same left / right / push buttons and a live view of th
 
 During the boot screen, **press 3 times** for recovery: a confirmation screen follows, press 3 times again to clear all settings and restart.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/boot-default.png" width="250" alt="Start-up, no logo chosen"><br><sub>Start-up, no logo chosen</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/boot-logo.png" width="250" alt="Start-up with a colour logo"><br><sub>Start-up with a colour logo</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/boot-recovery.png" width="250" alt="After 3 pushes: recovery"><br><sub>After 3 pushes: recovery</sub></td>
+</tr>
+</table>
+
+*The pictures in this section are drawn by the firmware itself with made-up data: the callsigns, people, Wi-Fi networks and reflectors in them do not exist.*
+
 ### Pages
 Turning the knob cycles through these pages:
 1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard. When the caller is close to you (within about 4,400 km, so most of Europe from the Netherlands), the map **zooms in** to show you and the caller's whole country with borders, the same way as the web Live View; a caller from your own country zooms to that country. Farther callers show the whole world. Needs your location (Hotspot Config latitude / longitude).
@@ -1567,7 +1577,47 @@ Turning the knob cycles through these pages:
 3. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
 4. **Status:** your callsign, the DMR network (connected or not, and the server), which modes are on, Wi-Fi network with signal and IP address, and your location.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/page-listening.png" width="250" alt="Main: waiting for the first call"><br><sub>Main: waiting for the first call</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-zoom.png" width="250" alt="Main: a call from nearby, zoomed in"><br><sub>Main: a call from nearby, zoomed in</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-world.png" width="250" alt="Main: a call from far away"><br><sub>Main: a call from far away</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-own.png" width="250" alt="Main: your own radio (RX)"><br><sub>Main: your own radio (RX)</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-big.png" width="250" alt="Main with Call screen: big text"><br><sub>Main with Call screen: big text</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-last-heard.png" width="250" alt="Main: quiet, the last station heard"><br><sub>Main: quiet, the last station heard</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/page-recent.png" width="250" alt="Recent Calls"><br><sub>Recent Calls</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-today.png" width="250" alt="Today"><br><sub>Today</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-status.png" width="250" alt="Status"><br><sub>Status</sub></td>
+</tr>
+</table>
+
 After 15 seconds without input the screen goes back to the main page by itself. Incoming calls and pages, updates and other system messages always take over the screen.
+
+<details>
+<summary><b>Pictures: screens that come up by themselves</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-pocsag.png" width="250" alt="A POCSAG page is sent"><br><sub>A POCSAG page is sent</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-linking.png" width="250" alt="A talkgroup is being linked"><br><sub>A talkgroup is being linked</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-112.png" width="250" alt="UniversalMesh 112 message"><br><sub>UniversalMesh 112 message</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-mesh-chat.png" width="250" alt="UniversalMesh Channel 1 message"><br><sub>UniversalMesh Channel 1 message</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-update.png" width="250" alt="Firmware update"><br><sub>Firmware update</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-firmware-ready.png" width="250" alt="Update downloaded"><br><sub>Update downloaded</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-rebooting.png" width="250" alt="Restart"><br><sub>Restart</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-battery-empty.png" width="250" alt="Battery empty"><br><sub>Battery empty</sub></td>
+</tr>
+</table>
+
+</details>
 
 Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, red when an unread 112 is among them. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
 
@@ -1584,9 +1634,35 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, About |
 | **UniversalMesh** | Only while UniversalMesh is on. With new messages it is the first item. |
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-talkgroups.png" width="250" alt="Talkgroups"><br><sub>Talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-mode.png" width="250" alt="Mode"><br><sub>Mode</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-radio.png" width="250" alt="Radio"><br><sub>Radio</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-network.png" width="250" alt="Network"><br><sub>Network</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-settings.png" width="250" alt="Settings"><br><sub>Settings</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-system.png" width="250" alt="System"><br><sub>System</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-universalmesh.png" width="250" alt="UniversalMesh"><br><sub>UniversalMesh</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-new-messages.png" width="250" alt="UniversalMesh with 2 new messages"><br><sub>UniversalMesh with 2 new messages</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-back.png" width="250" alt="Back"><br><sub>Back</sub></td>
+</tr>
+</table>
+
 **Menu style** (in Settings) chooses how the menu looks. Both have the same groups:
 - **Simple**: a list, 5 items at a time, with a scrollbar.
 - **Wheel** (the default): large icons that turn with the knob. The one in the middle is selected; below it are its name, a line that says what it does, and a dot for each item. New UniversalMesh messages show as a red number on the icon. All short pages are wheels too: on the **Mode** page each mode has its name in the tile (green is the active one, blue the other modes, purple the cross modes), and the **UniversalMesh** page and the first page of the reflector and talkgroup pickers (Favourites, All, Unlink) work the same; a grey tile cannot be used now, the line below says why. Long lists (reflectors, talkgroups, Wi-Fi networks) stay lists.
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-simple.png" width="250" alt="Simple: the first page"><br><sub>Simple: the first page</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-simple-settings.png" width="250" alt="Simple: the Settings page"><br><sub>Simple: the Settings page</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-simple.png" width="250" alt="Simple: the Mode page"><br><sub>Simple: the Mode page</sub></td>
+</tr>
+</table>
 
 The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) Community Edition.
 
@@ -1595,7 +1671,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | Item | Shown | What it does |
 |---|---|---|
 | **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on: hold, push, push. |
-| **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. Not shown on the UniversalMesh relay, XLX or other networks (TGIF, FreeDMR, ...), whose talkgroup numbers differ. |
+| **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. On other networks (TGIF, FreeDMR, ...) only the favourites work: their talkgroup numbers differ. Not shown on the UniversalMesh relay or XLX. |
 | **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All (by name)**, add / remove the linked one as a favourite, or **Unlink**. |
 | **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, add / remove the linked one as a favourite, **Unlink**. |
 | **M17: …** | M17 | **Reflector list**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
@@ -1605,6 +1681,55 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
 | **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
 
+<details>
+<summary><b>Pictures: the Talkgroups page (DMR)</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/tg-link-heard.png" width="250" alt="Link the talkgroup you just heard"><br><sub>Link the talkgroup you just heard</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/tg-dmr.png" width="250" alt="DMR talkgroups"><br><sub>DMR talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/tg-static.png" width="250" alt="Static talkgroups"><br><sub>Static talkgroups</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/tg-disconnect.png" width="250" alt="Disconnect"><br><sub>Disconnect</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: the Mode page</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-dmr.png" width="250" alt="DMR (green: active now)"><br><sub>DMR (green: active now)</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-ysf.png" width="250" alt="YSF"><br><sub>YSF</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-dstar.png" width="250" alt="D-Star"><br><sub>D-Star</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-p25.png" width="250" alt="P25"><br><sub>P25</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-nxdn.png" width="250" alt="NXDN"><br><sub>NXDN</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-m17.png" width="250" alt="M17"><br><sub>M17</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-ysf2dmr.png" width="250" alt="C4FM > DMR"><br><sub>C4FM > DMR</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-dmr2ysf.png" width="250" alt="DMR > YSF"><br><sub>DMR > YSF</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-nxdn2dmr.png" width="250" alt="NXDN > DMR"><br><sub>NXDN > DMR</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-dmr2nxdn.png" width="250" alt="DMR > NXDN"><br><sub>DMR > NXDN</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-ysf2nxdn.png" width="250" alt="C4FM > NXDN"><br><sub>C4FM > NXDN</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-nxdn2ysf.png" width="250" alt="NXDN > YSF"><br><sub>NXDN > YSF</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-ysf2p25.png" width="250" alt="C4FM > P25"><br><sub>C4FM > P25</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-p252ysf.png" width="250" alt="P25 > YSF"><br><sub>P25 > YSF</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-off.png" width="250" alt="Off"><br><sub>Off</sub></td>
+</tr>
+</table>
+
+</details>
+
 **Radio:**
 
 | Item | What it does |
@@ -1613,6 +1738,23 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
 | **Send CW ID** | Transmits your callsign in Morse now. |
 
+<details>
+<summary><b>Pictures: the Radio page</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-setup.png" width="250" alt="Radio setup"><br><sub>Radio setup</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-calibrate.png" width="250" alt="Calibrate"><br><sub>Calibrate</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-cwid.png" width="250" alt="Send CW ID"><br><sub>Send CW ID</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-setup-simplex.png" width="250" alt="Radio setup opened, simplex hotspot"><br><sub>Radio setup opened, simplex hotspot</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-setup-duplex.png" width="250" alt="Radio setup opened, duplex hotspot"><br><sub>Radio setup opened, duplex hotspot</sub></td>
+</tr>
+</table>
+
+</details>
+
 **Network:**
 
 | Item | What it does |
@@ -1620,6 +1762,27 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
 | **Set up with phone** | Starts the setup Wi-Fi (MMDVM-Setup) right away, also while the hotspot is connected, and shows a QR code: the phone camera joins it, then the web page opens by itself: the setup wizard on a new hotspot, otherwise the Wi-Fi page after the login (to add your phone's hotspot on the road). Turn for the next code (open the page) and for "stop now". It runs 10 minutes, longer while a phone is still on it; then the hotspot goes back to its saved networks. Without it, the setup Wi-Fi only starts after every saved network has failed a few times. |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
+
+<details>
+<summary><b>Pictures: the Network page</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/net-wifi.png" width="250" alt="Wi-Fi networks"><br><sub>Wi-Fi networks</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/net-phone.png" width="250" alt="Set up with phone"><br><sub>Set up with phone</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/net-qr.png" width="250" alt="Web page (QR code)"><br><sub>Web page (QR code)</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/phone-join.png" width="250" alt="Set up with phone: join its Wi-Fi"><br><sub>Set up with phone: join its Wi-Fi</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/phone-page.png" width="250" alt="Turn: open the page"><br><sub>Turn: open the page</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/phone-stop.png" width="250" alt="Turn again: stop"><br><sub>Turn again: stop</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/web-qr.png" width="250" alt="Web page (QR code) opened"><br><sub>Web page (QR code) opened</sub></td>
+</tr>
+</table>
+
+</details>
 
 **Settings:**
 
@@ -1635,6 +1798,29 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
 | **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
 
+<details>
+<summary><b>Pictures: the Settings page</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/set-brightness.png" width="250" alt="Brightness"><br><sub>Brightness</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-screen-off.png" width="250" alt="Screen off"><br><sub>Screen off</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-call-screen.png" width="250" alt="Call screen"><br><sub>Call screen</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/set-menu-style.png" width="250" alt="Menu style"><br><sub>Menu style</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-rotate.png" width="250" alt="Rotate 180"><br><sub>Rotate 180</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-boot-logo.png" width="250" alt="Boot logo"><br><sub>Boot logo</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/set-power.png" width="250" alt="Power"><br><sub>Power</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-battery.png" width="250" alt="Battery"><br><sub>Battery</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-battery-saver.png" width="250" alt="Battery saver"><br><sub>Battery saver</sub></td>
+</tr>
+</table>
+
+</details>
+
 **System:**
 
 | Item | What it does |
@@ -1644,6 +1830,28 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
 | **Restart hotspot** | Push once: the label says "Push again to restart"; push again within 5 seconds to restart. Turning away or waiting cancels it. |
 | **About** | Version, board, authors and license. |
+
+<details>
+<summary><b>Pictures: the System page</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-info.png" width="250" alt="System info"><br><sub>System info</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-firmware.png" width="250" alt="Firmware update"><br><sub>Firmware update</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-snapshots.png" width="250" alt="Snapshots"><br><sub>Snapshots</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-restart.png" width="250" alt="Restart hotspot"><br><sub>Restart hotspot</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-restart-confirm.png" width="250" alt="Restart: the second push"><br><sub>Restart: the second push</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-about.png" width="250" alt="About"><br><sub>About</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/system-info.png" width="250" alt="System info opened"><br><sub>System info opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/about.png" width="250" alt="About opened"><br><sub>About opened</sub></td>
+</tr>
+</table>
+
+</details>
 
 **On the first page:**
 
@@ -1660,6 +1868,113 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 - **DMR talkgroups** (and C4FM / NXDN > DMR): **Favourites** (of the current network), **All talkgroups** or **Add / Remove fav TG …** (the linked talkgroup). All talkgroups: first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
 - After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-favourites.png" width="250" alt="DMR talkgroups"><br><sub>DMR talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-regions.png" width="250" alt="All talkgroups: first the region"><br><sub>All talkgroups: first the region</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-list.png" width="250" alt="then the talkgroup"><br><sub>then the talkgroup</sub></td>
+</tr>
+</table>
+
+<details>
+<summary><b>More pictures: DMR talkgroups</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-all.png" width="250" alt="All talkgroups"><br><sub>All talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-fav-change.png" width="250" alt="Add or remove a favourite"><br><sub>Add or remove a favourite</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-favourites-list.png" width="250" alt="Favourites opened"><br><sub>Favourites opened</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/c4fmdmr-favourites.png" width="250" alt="The same page in C4FM > DMR"><br><sub>The same page in C4FM > DMR</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: YSF reflectors</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-ysf.png" width="250" alt="In the menu, in YSF mode"><br><sub>In the menu, in YSF mode</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-favourites.png" width="250" alt="Favourites"><br><sub>Favourites</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-country.png" width="250" alt="By country"><br><sub>By country</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-all.png" width="250" alt="All (by name)"><br><sub>All (by name)</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-fav-change.png" width="250" alt="Add or remove a favourite"><br><sub>Add or remove a favourite</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-unlink.png" width="250" alt="Unlink"><br><sub>Unlink</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-countries.png" width="250" alt="By country opened"><br><sub>By country opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-list.png" width="250" alt="All (by name) opened"><br><sub>All (by name) opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-status-ysf.png" width="250" alt="The Status page in YSF mode"><br><sub>The Status page in YSF mode</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: D-Star reflectors</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-favourites.png" width="250" alt="Favourites"><br><sub>Favourites</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-xlx.png" width="250" alt="XLX / DCS"><br><sub>XLX / DCS</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-xrf.png" width="250" alt="XRF"><br><sub>XRF</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-fav-change.png" width="250" alt="Add or remove a favourite"><br><sub>Add or remove a favourite</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-unlink.png" width="250" alt="Unlink"><br><sub>Unlink</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-favourites-list.png" width="250" alt="Favourites opened"><br><sub>Favourites opened</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-list.png" width="250" alt="XLX / DCS opened"><br><sub>XLX / DCS opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-module.png" width="250" alt="Choose the module"><br><sub>Choose the module</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: M17 reflectors</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/m17-list-choice.png" width="250" alt="Reflector list"><br><sub>Reflector list</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/m17-parrot.png" width="250" alt="Parrot test"><br><sub>Parrot test</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/m17-unlink.png" width="250" alt="Unlink"><br><sub>Unlink</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/m17-list.png" width="250" alt="Reflector list opened"><br><sub>Reflector list opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/m17-module.png" width="250" alt="Choose the module"><br><sub>Choose the module</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: P25 and NXDN talkgroups</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/p25-favourites.png" width="250" alt="P25: Favourites"><br><sub>P25: Favourites</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/p25-all.png" width="250" alt="P25: All talkgroups"><br><sub>P25: All talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/p25-fav-change.png" width="250" alt="P25: Add or remove a favourite"><br><sub>P25: Add or remove a favourite</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/p25-unlink.png" width="250" alt="P25: Unlink"><br><sub>P25: Unlink</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/p25-list.png" width="250" alt="P25: All talkgroups opened"><br><sub>P25: All talkgroups opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/nxdn-favourites.png" width="250" alt="NXDN: Favourites"><br><sub>NXDN: Favourites</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/nxdn-list.png" width="250" alt="NXDN: All talkgroups opened"><br><sub>NXDN: All talkgroups opened</sub></td>
+</tr>
+</table>
+
+</details>
+
 The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages of Fernando's Community Edition, all credit to him.
 
 ### Static talkgroups (BrandMeister / TGIF)
@@ -1668,8 +1983,15 @@ Needs the API key saved on the DMR web page (**BrandMeister Manager** card); the
 1. Menu > **Talkgroups** > **Static talkgroups**. The hotspot asks the network for its list ("Asking the network...").
 2. **+ Add from list** (BrandMeister): choose the region, then the talkgroup; push adds it as a **static** talkgroup and you are back at the list ("Done" after a moment). (The DMR talkgroup picker itself links talkgroups **dynamically**, with a short key-up.)
 3. **+ Make TG … static** (shown while a talkgroup is linked that is not static yet): push makes it static.
-4. Push on a static talkgroup: "Remove it from the static list?", push again removes it, hold cancels.
+4. Push on a static talkgroup: "Remove from static?", push again removes it, hold cancels.
 5. Hold goes back to the menu.
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/static-list.png" width="250" alt="The static talkgroups"><br><sub>The static talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/static-remove.png" width="250" alt="Push on one: remove it?"><br><sub>Push on one: remove it?</sub></td>
+</tr>
+</table>
 
 - The linked talkgroup is shown in green.
 - On a **simplex** hotspot the talkgroup is added on **TS0**, the slot BrandMeister uses for simplex hotspots; a static on TS1 / TS2 says "(not used)". Duplex hotspots and TGIF use TS2.
@@ -1686,6 +2008,12 @@ A modem that is slightly off frequency gives bit errors on your own calls (a hig
 4. Key up again, and repeat until the BER is lowest. Green is good (below 1 %), orange is fair (below 3 %), red is bad.
 5. **Push** to save the offset, or **hold** to cancel: the old offsets come back.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/calibrate.png" width="250" alt="Calibrate, after four transmissions"><br><sub>Calibrate, after four transmissions</sub></td>
+</tr>
+</table>
+
 - The **TX offset** moves by the same amount (RX and TX use the same crystal on MMDVM_HS boards); a difference between them that you set on purpose stays.
 - While the screen is open, your calls are measured but **not sent to the network**.
 - Walking away (3 minutes without input) cancels, nothing changes.
@@ -1700,6 +2028,17 @@ The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credi
 4. **Push**, then **push again** within 5 seconds: that logo (or Default) is set. You see it at the next start.
 5. **Hold** goes back.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/logo-default.png" width="250" alt="The first row: Default logo"><br><sub>The first row: Default logo</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/logo-preview.png" width="250" alt="Turn: a logo full screen"><br><sub>Turn: a logo full screen</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/logo-download.png" width="250" alt="No logos yet: download the pack"><br><sub>No logos yet: download the pack</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/logo-downloading.png" width="250" alt="The download"><br><sub>The download</sub></td>
+</tr>
+</table>
+
 The logo pack is the same one as on the web page (**System Extras > Bootlogos**); it is kept in `/bootlogos_tft` on flash. Logos you made with the **Boot Screen Maker** (section 9) are in the same list, under the name you gave them. A logo set from the file browser that is not in the pack shows no "(in use)".
 
 ### UniversalMesh messages
@@ -1711,6 +2050,42 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 - **Send 112:** the same, with emergency texts. It always goes to every Wijk. The confirm screen is red: push twice within 5 seconds to send.
 - **Mesh info:** the coordinator, your Wijk and the name you are registered under, packet counters, and the Wijks heard, with route, signal, distance, clients and age. Turn to scroll.
 - **Ch 1 on screen: on / off:** show Channel 1 messages on the screen or not (also on the web page). A 112 always shows.
+
+<details>
+<summary><b>Pictures: UniversalMesh</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-inbox-choice.png" width="250" alt="Inbox"><br><sub>Inbox</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-send.png" width="250" alt="Send Ch 1"><br><sub>Send Ch 1</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-send112.png" width="250" alt="Send 112"><br><sub>Send 112</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-info-choice.png" width="250" alt="Mesh info"><br><sub>Mesh info</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-ch1.png" width="250" alt="Ch 1 on screen"><br><sub>Ch 1 on screen</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-inbox.png" width="250" alt="Inbox opened"><br><sub>Inbox opened</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-message.png" width="250" alt="A message"><br><sub>A message</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-msg-delete.png" width="250" alt="Push on a message: delete it"><br><sub>Push on a message: delete it</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-msg-deleteall.png" width="250" alt="or delete all"><br><sub>or delete all</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-send-text.png" width="250" alt="Send Ch 1: choose a text"><br><sub>Send Ch 1: choose a text</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-type.png" width="250" alt="or type one"><br><sub>or type one</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-confirm.png" width="250" alt="Check and push"><br><sub>Check and push</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-sent.png" width="250" alt="Sent"><br><sub>Sent</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-send112-text.png" width="250" alt="Send 112: choose a text"><br><sub>Send 112: choose a text</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-confirm112.png" width="250" alt="112: push twice"><br><sub>112: push twice</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-info.png" width="250" alt="Mesh info opened"><br><sub>Mesh info opened</sub></td>
+</tr>
+</table>
+
+</details>
 
 When a message comes in:
 - **112:** a red full screen with a blinking border, the message, the sender, its Wijk and the time. It stays over everything (except updates and a reboot) until you push, for 2 minutes at most. The screen wakes at full brightness and goes back to its own brightness afterwards.
@@ -1731,8 +2106,15 @@ For a hotspot that moves between places (home, car, holiday address), save a sna
 - Only snapshots on flash are listed, not the ones on an SD card.
 - Hold goes back without loading.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/snapshots.png" width="250" alt="Choose a snapshot"><br><sub>Choose a snapshot</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/snapshots-confirm.png" width="250" alt="Push again to load it"><br><sub>Push again to load it</sub></td>
+</tr>
+</table>
+
 ### Joining a new Wi-Fi network with the knob
-1. Menu → **Wi-Fi networks**. You see your saved networks with their signal; push one to connect to it.
+1. Menu > **Network** > **Wi-Fi networks**. You see your saved networks with their signal; push one to connect to it.
 2. Choose **Search for networks...** at the bottom. All networks in range appear, strongest first, with a lock (password) or "open", and "saved" or "in use".
 3. Push a network:
    - **saved:** connects to it;
@@ -1742,21 +2124,47 @@ For a hotspot that moves between places (home, car, holiday address), save a sna
 5. Connected: choose the **slot** to save it in (the slot that already has this network, or the first free one, is pre-selected; "replaces …" warns when the slot holds another network), then its **name** on the same keyboard, pre-filled with the slot's current name (Home, Mobile, …). Push **OK** to save.
 6. Hold on the slot list to not save it: it stays connected until the next reboot. Walking away saves it in the suggested slot, so it is not lost.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/wifi-saved.png" width="250" alt="The saved networks"><br><sub>The saved networks</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/wifi-search.png" width="250" alt="Search for networks"><br><sub>Search for networks</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/wifi-password.png" width="250" alt="The password"><br><sub>The password</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/wifi-connecting.png" width="250" alt="Connecting"><br><sub>Connecting</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/wifi-slot.png" width="250" alt="Choose the slot"><br><sub>Choose the slot</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/wifi-name.png" width="250" alt="and its name"><br><sub>and its name</sub></td>
+</tr>
+</table>
+
 Joining new networks from the screen is Fernando's (PU2TQF, Community Edition) code; choosing the slot and name after connecting was added here.
 
 ### Firmware update from the menu
-1. Menu → **Firmware update**. The screen shows the installed version, the latest version on GitHub (beta if you run a beta), both firmware sizes and the board.
+1. Menu > **System** > **Firmware update**. The screen shows the installed version, the latest version on GitHub (beta if you run a beta), both firmware sizes and the board.
 2. The status line says **Up to date** when the installed firmware has the same size as the update file on GitHub, otherwise **Update available**. Several builds can share one date, so the size is what counts, just like on the web Firmware page.
 3. Push, then push again to confirm. The download shows a progress bar. Keep the power on.
 4. **Firmware ready: Push = reboot now, Hold = later.** "Later" still installs it at the next restart. This also works after an update started from the web page.
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/firmware.png" width="250" alt="There is an update"><br><sub>There is an update</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/firmware-confirm.png" width="250" alt="Push again to install"><br><sub>Push again to install</sub></td>
+</tr>
+</table>
 
 ### Battery calibration (full battery not showing 100 %)
 Every unit reads its battery a little differently (the chip's ADC and the voltage divider have tolerances), so a full battery could show e.g. 85 %. The hotspot corrects this with a calibration factor, stored per unit and kept by a factory reset.
 
 - **By itself:** when you unplug USB after 3 hours or more of charging, the hotspot waits 2 minutes, measures for 1 minute and adjusts its calibration (averaged with the previous one, so it follows the battery as it ages). The log shows *[Battery] Full charge learned*.
-- **Now, by hand:** charge the battery full, unplug USB, keep the hotspot running and choose **Battery is full**: on the device (menu → **Battery** → **Battery is full**) or on the web (**Information → System Info**, next to the battery). It takes about 3 minutes; keep USB unplugged. After that it keeps learning by itself as above.
+- **Now, by hand:** charge the battery full, unplug USB, keep the hotspot running and choose **Battery is full**: on the device (Menu > **Settings** > **Battery** > **Battery is full**) or on the web (**Information → System Info**, next to the battery). It takes about 3 minutes; keep USB unplugged. After that it keeps learning by itself as above.
 - **With a multimeter (DIY boards only, web):** System Info → *Advanced: I measured the cell with a multimeter*. USB unplugged, measure the battery voltage at the cell or its connector and enter it. The most exact calibration; the automatic learning leaves it alone afterwards. Not for a closed commercial unit.
 - **Reset to default** removes the calibration. The calibration line shows the factor and where it came from: *by hand*, *learned* or *measured*.
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/battery.png" width="250" alt="The Battery page"><br><sub>The Battery page</sub></td>
+</tr>
+</table>
 
 ---
 

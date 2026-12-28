@@ -235,6 +235,17 @@ For the ETH-Elite and the S3 OLED boards (no menu, one button).
 
 ## TFT Boards: Screen and Knob
 For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual-full.md, section 13).
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/page-call-zoom.png" width="250" alt="The main page during a call"><br><sub>The main page during a call</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-talkgroups.png" width="250" alt="The menu: turn and push"><br><sub>The menu: turn and push</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-dmr.png" width="250" alt="The Mode page"><br><sub>The Mode page</sub></td>
+</tr>
+</table>
+
+*Pictures of every screen are in usermanual-full.md, section 13. The callsigns and networks in them are made up.*
+
 - **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status.
 - **Push:** brightness on the pages; open or change an item in the menu.
 - **Hold:** open the menu / one page back.
