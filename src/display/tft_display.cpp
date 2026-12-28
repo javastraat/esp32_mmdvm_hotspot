@@ -2919,9 +2919,9 @@ static void drawModePage() {
     g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
     g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
   }
-  if (mmdvmModeSwitching()) printFit("switching...", 12, g->height() - 24, 1, C_ORANGE, 50);
-  else if (mmdvmCoreStats.lastSwitchError[0]) printFit(mmdvmCoreStats.lastSwitchError, 12, g->height() - 24, 1, C_ORANGE, 50);
-  else centerText("Push=select  Hold=back", g->height() - 24, 1, C_DIM);
+  if (mmdvmModeSwitching()) printFit("switching...", 12, g->height() - 11, 1, C_ORANGE, 50);
+  else if (mmdvmCoreStats.lastSwitchError[0]) printFit(mmdvmCoreStats.lastSwitchError, 12, g->height() - 11, 1, C_ORANGE, 50);
+  else centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
   flush();
 }
 

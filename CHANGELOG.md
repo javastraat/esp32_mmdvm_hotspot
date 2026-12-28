@@ -26,6 +26,7 @@ for what's actually running, and the Firmware page for an update check.
 - **TFT: page titles are no longer cut off.** Next to the state badge there was only room for about 9 letters, so
   "DMR TG 204" showed as "DMR TG 20". The long titles in the top bar are shorter now (TG 204, RF SETUP, PHONE, MESH),
   and one that still does not fit gets narrower letters. The names in the menu itself are the same as before.
+- **TFT, simple menu style:** the hint at the bottom of the Mode page no longer runs through the last mode in the list.
 - **New: a Quick Guide.** [quickguide.md](quickguide.md) has the fresh flash, the first start, the knob and buttons, the menu, the top
   bar, "How do I...?" and common problems, with pictures. [quickguide.pdf](quickguide.pdf) is the same on two pages, to
   print or send.
