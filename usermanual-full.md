@@ -1671,7 +1671,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 |---|---|---|
 | **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on: hold, push, push. |
 | **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. On other networks (TGIF, FreeDMR, ...) only the favourites work: their talkgroup numbers differ. Not shown on the UniversalMesh relay or XLX. |
-| **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All (by name)**, add / remove the linked one as a favourite, or **Unlink**. |
+| **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All (by name)**, **Search**, add / remove the linked one as a favourite, or **Unlink**. |
 | **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, add / remove the linked one as a favourite, **Unlink**. |
 | **M17: …** | M17 | **Reflector list**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
 | **P25 TG: …** / **NXDN TG: …** | P25, NXDN, C4FM > P25, C4FM > NXDN, DMR > NXDN | **Favourites**, **All talkgroups**, add / remove the linked one as a favourite, **Unlink**. |
@@ -1844,7 +1844,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 |---|---|
 | **System info** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
 | **Firmware update** | Online update without a computer (below). |
-| **Snapshots** | Save this setup under a name, or load one you saved before, for example a different network or frequency for another place (below). |
+| **Snapshots** | Save this setup under a name, or load or delete one you saved before, for example a different network or frequency for another place (below). |
 | **Restart hotspot** | Push once: the label says "Push again to restart"; push again within 5 seconds to restart. Turning away or waiting cancels it. |
 | **Switch off** | Only on boards with a battery. Push twice, like Restart. The modem and the screen go off and the hotspot sleeps; a push on the knob (or a button) starts it again. It still uses a very little power, so unplug the battery when you store it for a long time. |
 | **About** | Version, board, authors and license. |
@@ -1882,7 +1882,8 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 ### Picking a reflector or talkgroup
 All pickers work the same way: **turn** to move, **push** to choose, **hold** to go back one step. The linked reflector or talkgroup is shown in green.
 
-- **Lists:** the reflector and talkgroup lists are the same ones the web pages use. They are downloaded once and kept on the hotspot (refreshed after a week); the first time a list opens it can say "Loading the list..." for a few seconds. "List download failed, push to retry" means there was no internet: push to try again. Long lists move ten rows at a time.
+- **Lists:** the reflector and talkgroup lists are the same ones the web pages use. They are downloaded once and kept on the hotspot (refreshed after a week); the first time a list opens it can say "Loading the list..." for a few seconds. "List download failed, push to retry" means there was no internet: push to try again. Turn slowly to go one row at a time; in a long list (more than 200) spin the knob fast to go ten rows at a time.
+- **YSF search:** **Search** on the YSF page opens a keyboard. Type a part of the name, the number or the place, for example `nl` or `7700`; capitals do not matter, and with more words (`nl utrecht`) all of them must match. The line above the keys counts what is found. **OK** shows the list: push on a reflector to link it, hold to change the text. The hotspot remembers the last text until it restarts.
 - **D-Star and M17:** after choosing a reflector you pick the **module**: turn for A to Z, push to link. A D-Star favourite already has its module and links at once.
 - **DMR talkgroups** (and C4FM / NXDN > DMR): **Favourites** (of the current network), **All talkgroups** or **Add / Remove fav TG …** (the linked talkgroup). All talkgroups: first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
 - After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
@@ -1922,12 +1923,17 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/ysf-all.png" width="250" alt="All (by name)"><br><sub>All (by name)</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-search.png" width="250" alt="Search"><br><sub>Search</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/ysf-fav-change.png" width="250" alt="Add or remove a favourite"><br><sub>Add or remove a favourite</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/ysf-unlink.png" width="250" alt="Unlink"><br><sub>Unlink</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-unlink.png" width="250" alt="Unlink"><br><sub>Unlink</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/ysf-countries.png" width="250" alt="By country opened"><br><sub>By country opened</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/ysf-list.png" width="250" alt="All (by name) opened"><br><sub>All (by name) opened</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-search-keys.png" width="250" alt="Search: type a part of the name"><br><sub>Search: type a part of the name</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/ysf-search-found.png" width="250" alt="What was found"><br><sub>What was found</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/page-status-ysf.png" width="250" alt="The Status page in YSF mode"><br><sub>The Status page in YSF mode</sub></td>
 </tr>
 </table>
@@ -2190,7 +2196,8 @@ For a hotspot that moves between places (home, car, holiday address), save a sna
 
 1. Set the hotspot up for that place (network, talkgroups, frequency, mode...).
 2. Save it with the knob: Menu > **System** > **Snapshots** > **Save this setup**. A name is filled in (Setup 1); push **OK** to use it, or change it with the keys: turn to a key, push types it, **del** takes the last one away. Use letters, digits, space, - and _. A name that exists is replaced after a second **OK**; **hold** goes back without saving. On the web page: **Menu > System Backup**, type a name under **Flash Configurations** (for example `home` or `car-tgif`) and push **Save to Flash**.
-3. On the hotspot: Menu > **System** > **Snapshots**, turn to the one you want, **push**: the row says "Push again: load ...", **push again** within 5 seconds. The hotspot applies it and restarts.
+3. On the hotspot: Menu > **System** > **Snapshots**, turn to the one you want and **push**. A small page opens with **Load**, **Delete** and **Back**; Load is selected, so **push again** to load it. The hotspot applies it and restarts.
+4. To remove one: push on it, turn to **Delete**, push, and **push again** within 5 seconds ("Push again to delete"). Turning cancels it. It is gone from the web page too; the settings in use do not change.
 
 - From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, POCSAG, CW ID, the active mode and the settings of the YSF, D-Star, M17, P25, NXDN and cross modes (such as the reflector).
 - Your **favourites** (talkgroups and reflectors) also stay as they are.
@@ -2198,13 +2205,16 @@ For a hotspot that moves between places (home, car, holiday address), save a sna
 - These stay as they are: **Wi-Fi networks**, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, time (NTP), the board's pins, the screen and the power profile. So a Wi-Fi network you added after saving the snapshot is kept.
 - Loading a snapshot on the web page (**Load**) still applies everything in it.
 - Only snapshots on flash are listed, not the ones on an SD card.
-- Hold goes back without loading.
+- Hold goes back without loading or deleting.
 - A snapshot holds passwords (DMR network, Wi-Fi). Keep that in mind when you download one and give it to somebody.
 
 <table>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/snapshots.png" width="250" alt="Choose a snapshot"><br><sub>Choose a snapshot</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/snapshots-confirm.png" width="250" alt="Push again to load it"><br><sub>Push again to load it</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/snapshots-choice.png" width="250" alt="Load, Delete or Back"><br><sub>Load, Delete or Back</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/snapshots-delete.png" width="250" alt="Push again to delete it"><br><sub>Push again to delete it</sub></td>
+</tr>
+<tr>
 <td align="center" valign="top" width="260"><img src="images/manual/snapshots-name.png" width="250" alt="Save this setup: the name"><br><sub>Save this setup: the name</sub></td>
 </tr>
 </table>

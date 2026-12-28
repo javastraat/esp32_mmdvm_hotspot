@@ -32,6 +32,13 @@ for what's actually running, and the Firmware page for an update check.
 - **TFT: save a snapshot with the knob.** **System > Snapshots > Save this setup** asks for a name and saves the settings
   in use, like Save to Flash on the web page. A name that exists is only replaced after a second OK. Before, the knob
   could only load snapshots.
+- **TFT, fixed: long lists skipped rows.** In a list with more than 200 entries (YSF, D-Star, M17, P25 / NXDN,
+  talkgroups) the knob always moved ten rows, so most entries could not be chosen. Now it moves one row at a time, and
+  ten only while you spin it fast.
+- **TFT: search in the YSF reflectors.** **Search** on the YSF page: type a part of the name, number or place with the
+  knob and choose from what is found.
+- **TFT: delete a snapshot with the knob.** A push on a snapshot now opens a small page with **Load**, **Delete** and
+  **Back**. Loading is still two pushes; Delete asks for a second push first.
 - **Saving a snapshot to flash is safer** (web page and knob): when the flash is full or the power fails while saving,
   the snapshot that was there stays.
 - **Snapshots and export/import now hold the mode settings too:** the active mode and the settings of YSF, D-Star, M17,

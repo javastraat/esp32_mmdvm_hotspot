@@ -2285,7 +2285,7 @@ static bool kbHide = false;
 static bool tryFailed = false;               // keyboard shows "did not connect"
 static bool kbTooShort = false;              // OK with less than 8 characters (WPA minimum)
 static bool tryWasOpen = false;              // the network being tried has no password
-static uint8_t kbTarget = 0;                 // what the keyboard types: 0 = password, 1 = slot name, 2 = snapshot name
+static uint8_t kbTarget = 0;                 // what the keyboard types: 0 = password, 1 = slot name, 2 = snapshot name, 3 = YSF search
 static char kbName[21];                      // slot name, max 20 characters like the web page
 static uint8_t kbNameLen = 0;
 static int slotSel = 0;                      // "Save to" list: selected slot
@@ -2505,6 +2505,7 @@ static void slotOpen(const char *ssid) {      // "Save to" list, the suggested s
   wifiView = WV_SLOT;
 }
 
+static String ysfSearchLine();
 static String snapNote;                       // snapshot name keyboard: what is wrong with the name
 
 static void nameOpen(int slot) {              // name keyboard, pre-filled with the slot's current name
@@ -2525,8 +2526,9 @@ static void wifiJoin(const char *ssid, const char *pass) {   // connect only; sa
 static void drawWifiKeys() {
   bool name = kbTarget != 0;
   g->fillScreen(C_BG);
-  drawHeader(name ? "NAME" : "PASSWORD");
+  drawHeader(kbTarget == 3 ? "SEARCH" : name ? "NAME" : "PASSWORD");
   if (kbTarget == 2) printFit(snapNote.length() ? snapNote : String("Name for this setup"), 6, 24, 1, snapNote.length() ? C_ORANGE : C_MUTED, 52);
+  else if (kbTarget == 3) printFit(ysfSearchLine(), 6, 24, 1, C_MUTED, 52);
   else if (name) printFit("Name for slot " + String(slotSel) + " (" + kbSsid + ")", 6, 24, 1, C_MUTED, 52);
   else if (tryFailed) printFit("Did not connect: check the password", 6, 24, 1, C_ORANGE, 52);
   else if (kbTooShort) printFit("A Wi-Fi password has at least 8 characters", 6, 24, 1, C_ORANGE, 52);
@@ -2965,16 +2967,28 @@ static void drawModePage() {
 }
 
 // YSF screen: chooser (favourites, by country, all, favourite on/off, unlink) and the lists
-enum YsfView : uint8_t { YV_CHOOSER, YV_GROUPS, YV_LIST };
+enum YsfView : uint8_t { YV_CHOOSER, YV_GROUPS, YV_LIST, YV_SEARCH };
 static uint8_t ysfView = YV_CHOOSER;
 static int ysfChooseSel = 0, ysfGroupSel = 0, ysfListSel = 0;
 static char ysfListCc[3] = "";
-static int8_t ysfListKind = 0;                 // 0 = all, 1 = favourites, 2 = one country
-static const int YSF_LIST_CAP = 700;           // entries of one country / the favourites
+static int8_t ysfListKind = 0;                 // 0 = all, 1 = favourites, 2 = one country, 3 = found with Search
+static const int YSF_LIST_CAP = 700;           // entries of one country / the favourites / found
 static uint16_t *ysfListIdx = nullptr;         // PSRAM, made the first time a list opens
 static int ysfListCount = 0;
 static const YsfDirData *ysfListFor = nullptr;
-static const int YSF_CHOICES = 5;
+static const int YSF_CHOICES = 6;
+static char ysfSearch[sizeof(kbName)] = "";    // the last search text
+static unsigned long ysfSearchMs = 0;          // last input on its keyboard
+
+// Search: every word of the text is somewhere in the number, name or description (capitals do not matter)
+static bool ysfMatches(const YsfReflector &r, const char *text) {
+  char hay[48], words[sizeof(ysfSearch)], *save = nullptr;
+  snprintf(hay, sizeof(hay), "%05lu %s %s", (unsigned long)r.id, r.name, r.desc);
+  strlcpy(words, text, sizeof(words));
+  for (char *w = strtok_r(words, " ", &save); w; w = strtok_r(nullptr, " ", &save))
+    if (!strcasestr(hay, w)) return false;
+  return true;
+}
 
 static void ysfBuildList() {
   const YsfDirData *d = ysfDirData();
@@ -2986,7 +3000,8 @@ static void ysfBuildList() {
   if (!ysfListIdx) ysfListIdx = (uint16_t *)malloc(YSF_LIST_CAP * sizeof(uint16_t));
   if (!ysfListIdx) return;
   for (int i = 0; i < d->count && ysfListCount < YSF_LIST_CAP; i++)
-    if (ysfListKind == 1 ? ysfIsFavorite(d->entries[i].id) : ysfDirInGroup(d->entries[i], ysfListCc))
+    if (ysfListKind == 1 ? ysfIsFavorite(d->entries[i].id) : ysfListKind == 3 ? ysfMatches(d->entries[i], ysfSearch)
+                                                           : ysfDirInGroup(d->entries[i], ysfListCc))
       ysfListIdx[ysfListCount++] = (uint16_t)i;
 }
 
@@ -3009,10 +3024,42 @@ static String ysfDirStateText() {
   return ysfDirState() == YSD_FAILED ? "List download failed, push to retry" : "Loading the list...";
 }
 
+static void ysfSearchOpen() {                  // the keyboard, with the last text
+  strlcpy(kbName, ysfSearch, sizeof(kbName));
+  kbNameLen = strlen(kbName);
+  kbSel = 0; kbMode = 0; kbTarget = 3;
+  ysfSearchMs = millis();
+  ysfView = YV_SEARCH;
+}
+
+static int ysfSearchCount() {                  // how many match what is typed now (-1 = no list yet)
+  static const YsfDirData *forDir = nullptr;
+  static char forText[sizeof(ysfSearch)];
+  static int found = 0;
+  const YsfDirData *d = ysfDirData();
+  if (!d) return -1;
+  if (d == forDir && !strcmp(forText, kbName)) return found;
+  forDir = d;
+  strlcpy(forText, kbName, sizeof(forText));
+  found = 0;
+  for (int i = 0; i < d->count; i++) if (ysfMatches(d->entries[i], kbName)) found++;
+  return found;
+}
+
+static String ysfSearchLine() {                // the line above the keyboard
+  String t = kbName;
+  t.trim();
+  if (!t.length()) return "Part of the name, number or place";
+  int n = ysfSearchCount();
+  if (n < 0) return "Loading the list...";
+  if (n > YSF_LIST_CAP) return String(n) + " found, OK = the first " + String(YSF_LIST_CAP) + " (or type more)";
+  return n ? String(n) + " found, OK = show" : String("Nothing found");
+}
+
 // The lists and choosers of the pickers (YSF, D-Star, M17, P25 / NXDN, DMR, static talkgroups), in the size
 // of the main menu: text size 2, PICK_ROWS rows, a scrollbar. A row holds LIST_CHARS characters; the footer
 // shows the whole text of the selected row when it is longer.
-static const int PICK_ROWS = 5, CHOOSER_ROWS = 4, CHOOSER_MAX = 5, LIST_CHARS = 24;
+static const int PICK_ROWS = 5, CHOOSER_ROWS = 4, CHOOSER_MAX = 6, LIST_CHARS = 24;
 static const int16_t LIST_ROW_H = 26, LIST_Y0 = 28;
 
 static int listFirst(int sel, int total, int rows = PICK_ROWS) { return max(0, min(sel - rows / 2, total - rows)); }
@@ -3089,6 +3136,7 @@ static void drawChooser(const String &state, bool linked, const String *items, c
 static WheelIcon wheelFavIcon(bool fav) { return {(uint16_t)(fav ? 221 : 234), WC_FAV, 0, nullptr}; }   // minus / plus
 
 static void drawYsfPage() {
+  if (ysfView == YV_SEARCH) { drawWifiKeys(); return; }
   g->fillScreen(C_BG);
   const YsfDirData *d = ysfDirData();
   switch (ysfView) {
@@ -3105,7 +3153,8 @@ static void drawYsfPage() {
       break;
     }
     case YV_LIST: {
-      drawHeader(ysfListKind == 1 ? String("YSF FAVS") : ysfListKind == 2 ? String("YSF ") + ysfListCc : String("YSF ALL"));
+      drawHeader(ysfListKind == 1 ? String("YSF FAVS") : ysfListKind == 2 ? String("YSF ") + ysfListCc
+                 : String(ysfListKind == 3 ? "FOUND" : "YSF ALL"));
       if (!d) { listMessage(ysfDirStateText()); break; }
       if (d != ysfListFor) ysfBuildList();
       if (!ysfListCount) { listMessage(ysfListKind == 1 ? "No favourites yet" : "Nothing here"); break; }
@@ -3130,9 +3179,10 @@ static void drawYsfPage() {
       if (mmdvmActiveMode != MMDVM_MODE_YSF) state += "  (YSF not active)";
       bool fav = ysfListId() && ysfIsFavorite(ysfListId());
       String items[YSF_CHOICES] = {String("Favourites (") + String(ysfFavoriteCount) + ")", "By country",
-                                   "All (by name)", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
-      bool off[YSF_CHOICES] = {false, false, false, !ysfListId(), !ysfSettings.reflName[0]};
+                                   "All (by name)", "Search", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
+      bool off[YSF_CHOICES] = {false, false, false, false, !ysfListId(), !ysfSettings.reflName[0]};
       const WheelIcon icons[YSF_CHOICES] = {{258, WC_FAV, 0, nullptr}, {175, WC_TG, 0, nullptr}, {199, WC_TG, 0, nullptr},   // star, globe, list
+                                            {207, WC_TG, 0, nullptr},                                              // magnifying glass
                                             wheelFavIcon(fav), {121, WC_RED, 0, nullptr}};
       drawChooser(state, ysfLinked(), items, off, YSF_CHOICES, ysfChooseSel, true, icons, "Link a reflector first");
       break;
@@ -3568,19 +3618,22 @@ static void drawTimeZonePage() {
 // The snapshots saved on the web page (System Backup > Flash Configurations, /config/<name>.txt on
 // LittleFS). Loading one from here applies only its radio / network / mode settings: Wi-Fi, web login,
 // MQTT, the board's pins and the screen stay as they are (configKeyIsDevice()). Then a restart.
-// Turn = choose, push = arm ("push again to load"), push again = load, hold = back. "Save this setup" asks
+// Turn = choose, push = a small page for that snapshot: Load, Delete (push twice) or Back; hold = back. "Save this setup" asks
 // for a name (the Wi-Fi keyboard) and saves the settings in use, as Save to Flash on the web page does.
 static const int SNAP_MAX = 30, SNAP_ROWS = 5;
 static String snapNames[SNAP_MAX];
 static int snapCount = 0, snapSel = 0, snapTop = 0;
-static unsigned long snapArmedMs = 0;
+static bool snapPick = false;                   // the Load / Delete / Back page of the chosen snapshot is open
+enum { SP_LOAD, SP_DELETE, SP_BACK, SP_COUNT };
+static int snapPickSel = SP_LOAD;
+static unsigned long snapArmedMs = 0;           // Delete was pushed once
 static bool snapNaming = false;                 // the name keyboard is open
 static unsigned long snapInputMs = 0;
 static String snapReplace;                      // OK was pushed for this name, but it exists: OK again replaces it
 static bool snapArmed() { return snapArmedMs && millis() - snapArmedMs < 5000; }
 
 static void snapOpen() {
-  snapCount = 0; snapSel = 0; snapTop = 0; snapArmedMs = 0; snapNaming = false;
+  snapCount = 0; snapSel = 0; snapTop = 0; snapArmedMs = 0; snapNaming = false; snapPick = false;
   File dir = LittleFS.open("/config");
   if (dir && dir.isDirectory()) {
     for (File f = dir.openNextFile(); f && snapCount < SNAP_MAX; f = dir.openNextFile()) {
@@ -3608,6 +3661,16 @@ static void snapLoad(const String &name) {
   ESP.restart();
 }
 
+static void snapDelete(const String &name) {
+  int at = snapSel, top = snapTop;
+  bool ok = LittleFS.remove("/config/" + name + ".txt");
+  addLogMessage("[TFT Task] Snapshot '" + name + (ok ? "' deleted from the menu" : "' could not be deleted"));
+  snapOpen();                                   // the list again, on the one that was below it
+  snapSel = min(at, snapCount);
+  snapTop = max(0, min(top, snapCount + 2 - SNAP_ROWS));
+  tftNotify("SNAPSHOTS", ok ? "Deleted" : "Could not delete", name.c_str(), 2000);
+}
+
 static bool snapExists(const String &name) { return LittleFS.exists("/config/" + name + ".txt"); }
 
 static void snapNameOpen() {                    // pre-filled with a free name, the cursor on OK
@@ -3628,7 +3691,7 @@ static void snapSave() {                        // OK on the keyboard
   if (!snapshotNameValid(name)) { snapNote = "Only letters, digits, space, - and _"; return; }
   if (modemRadioState() == MRS_WAITING) { snapNote = "The modem is still busy, try again"; return; }
   if (snapExists(name) && snapReplace != name) { snapReplace = name; snapNote = "This name exists. OK again = replace it"; return; }
-  if (!snapExists(name) && snapCount >= SNAP_MAX) { snapNote = "The list is full, delete one on the web page"; return; }
+  if (!snapExists(name) && snapCount >= SNAP_MAX) { snapNote = "The list is full, delete one first"; return; }
   size_t bytes;
   if (!snapshotSaveFlash(name, bytes)) { snapNote = "Not saved: no room on the flash?"; return; }
   addLogMessage("[TFT Task] Snapshot '" + name + "' saved from the menu (" + String((unsigned)bytes) + " bytes)");
@@ -3638,8 +3701,28 @@ static void snapSave() {                        // OK on the keyboard
   tftNotify("SNAPSHOTS", "Saved", name.c_str(), 2000);
 }
 
+static void drawSnapPick() {                    // what to do with the chosen snapshot
+  static const char *const LABEL[SP_COUNT] = { "Load", "Delete", "Back" };
+  static const char *const HINT[SP_COUNT] = { "Wi-Fi, login, screen stay. Restarts.", "Removes it from the hotspot", "" };
+  g->fillScreen(C_BG);
+  drawHeader("SNAPSHOT");
+  const String &name = snapNames[snapSel];               // a long name in small letters, so it is clear which one
+  if ((int)name.length() <= (g->width() - 28) / 12) printFit(name, 14, 32, 2, C_ORANGE, (g->width() - 28) / 12);
+  else printFit(name, 14, 36, 1, C_ORANGE, (g->width() - 28) / 6);
+  for (int i = 0; i < SP_COUNT; i++) {
+    int16_t y = 60 + i * 22;
+    bool sel = i == snapPickSel, armed = sel && i == SP_DELETE && snapArmed();
+    if (sel) g->fillRoundRect(6, y - 2, g->width() - 12, 20, 4, armed ? RGB565(140, 20, 20) : C_BAR);
+    printFit(armed ? "Push again to delete" : LABEL[i], 14, y + 1, 2, sel ? RGB565_WHITE : C_MUTED, (g->width() - 28) / 12);
+  }
+  centerText(HINT[snapPickSel], g->height() - 24, 1, C_DIM);
+  centerText(snapPickSel == SP_DELETE ? "Turn=choose  Push twice=delete  Hold=back" : "Turn=choose  Push=select  Hold=back", g->height() - 12, 1, C_DIM);
+  flush();
+}
+
 static void drawSnapPage() {
   if (snapNaming) { drawWifiKeys(); return; }
+  if (snapPick) { drawSnapPick(); return; }
   g->fillScreen(C_BG);
   drawHeader("SNAPSHOTS");
   const int rows = snapCount + 2;                        // the last ones are Save this setup and Back
@@ -3648,8 +3731,8 @@ static void drawSnapPage() {
     int i = snapTop + r;
     int16_t y = 26 + r * 22;
     bool sel = i == snapSel;
-    if (sel) g->fillRoundRect(6, y - 2, g->width() - 18, 20, 4, sel && snapArmed() ? RGB565(110, 70, 10) : C_BAR);
-    String label = i > snapCount ? String("Back") : i == snapCount ? String("Save this setup") : sel && snapArmed() ? "Push again: load " + snapNames[i] : snapNames[i];
+    if (sel) g->fillRoundRect(6, y - 2, g->width() - 18, 20, 4, C_BAR);
+    String label = i > snapCount ? String("Back") : i == snapCount ? String("Save this setup") : snapNames[i];
     printFit(label, 14, y + 1, 2, sel ? RGB565_WHITE : i == snapCount ? C_ORANGE : C_MUTED, (g->width() - 34) / 12);
   }
   if (rows > SNAP_ROWS) {                                // scroll bar
@@ -3657,8 +3740,8 @@ static void drawSnapPage() {
     g->fillRect(g->width() - 6, 24, 3, h, C_BAR);
     g->fillRect(g->width() - 6, by, 3, bh, C_MUTED);
   }
-  if (snapSel < snapCount) centerText("Wi-Fi, login, screen stay. Restarts.", g->height() - 24, 1, C_DIM);
-  centerText(snapSel < snapCount ? "Turn=choose  Push twice=load  Hold=back" : "Turn=choose  Push=select  Hold=back", g->height() - 12, 1, C_DIM);
+  if (snapSel < snapCount) centerText("Push: load or delete it", g->height() - 24, 1, C_DIM);
+  centerText("Turn=choose  Push=select  Hold=back", g->height() - 12, 1, C_DIM);
   flush();
 }
 
@@ -4933,17 +5016,29 @@ static bool snapInput(uint8_t ev) {
     else if (ev == EV_PUSH) { snapNote = ""; snapReplace = ""; }    // typed: another name
     return false;
   }
+  if (snapPick) {
+    if (ev == EV_PUSH_LONG) { snapPick = false; snapArmedMs = 0; }
+    else if (ev == EV_RIGHT || ev == EV_LEFT) {
+      snapArmedMs = 0;
+      snapPickSel = (snapPickSel + (ev == EV_RIGHT ? 1 : SP_COUNT - 1)) % SP_COUNT;
+    } else if (ev == EV_PUSH) {
+      String name = snapNames[snapSel];                  // a copy: deleting reads the list again
+      if (snapPickSel == SP_BACK) snapPick = false;
+      else if (snapPickSel == SP_LOAD) snapLoad(name);
+      else if (!snapArmed()) snapArmedMs = millis();
+      else snapDelete(name);
+    }
+    return false;
+  }
   if (ev == EV_PUSH_LONG) return true;
   if (ev == EV_RIGHT || ev == EV_LEFT) {
-    snapArmedMs = 0;
     snapSel = (snapSel + (ev == EV_RIGHT ? 1 : snapCount + 1)) % (snapCount + 2);
     if (snapSel < snapTop) snapTop = snapSel;
     if (snapSel >= snapTop + SNAP_ROWS) snapTop = snapSel - SNAP_ROWS + 1;
   } else if (ev == EV_PUSH) {
     if (snapSel > snapCount) return true;                // Back
     if (snapSel == snapCount) snapNameOpen();
-    else if (!snapArmed()) snapArmedMs = millis();
-    else snapLoad(snapNames[snapSel]);
+    else { snapPick = true; snapPickSel = SP_LOAD; snapArmedMs = 0; }
   }
   return false;
 }
@@ -4967,11 +5062,19 @@ static bool modeInput(uint8_t ev) {
   return false;
 }
 
-static int ysfMove(int sel, int count, int dir) {
+static int ysfMove(int sel, int count, int dir) {     // the next row of a list
   if (count <= 0) return 0;
-  int step = count > 200 ? 10 : 1;                 // long lists: ten at a time
-  if (step == 1) return (sel + dir + count) % count;
-  return constrain(sel + dir * step, 0, count - 1);
+  // One at a time; long lists ten at a time while the knob is spun fast: the last 5 clicks the same way
+  // within 0.4 s (over 5 clicks, so a slow redraw that hands over two clicks at once does not count as fast)
+  static unsigned long at[5];
+  static int lastDir = 0, run = 0;
+  unsigned long now = millis();
+  if (dir != lastDir || now - at[4] > 150) { lastDir = dir; run = 0; }   // the other way, or a slower click: one at a time again
+  memmove(at, at + 1, sizeof(at) - sizeof(at[0]));
+  at[4] = now;
+  if (run < 5) run++;
+  if (count > 200 && run == 5 && now - at[0] < 400) return constrain(sel + dir * 10, 0, count - 1);
+  return (sel + dir + count) % count;
 }
 
 // Knob on the YSF screen. Returns true when it goes back to the menu.
@@ -4979,6 +5082,17 @@ static bool ysfInput(uint8_t ev) {
   const YsfDirData *d = ysfDirData();
   bool back = ev == EV_PUSH_LONG;
   switch (ysfView) {
+    case YV_SEARCH:
+      ysfSearchMs = millis();
+      if (back) { ysfView = YV_CHOOSER; return false; }
+      if (kbInput(ev)) {                                 // OK
+        String t = kbName;
+        t.trim();
+        if (!t.length() || ysfSearchCount() == 0) return false;   // the line above the keys says why
+        strlcpy(ysfSearch, t.c_str(), sizeof(ysfSearch));
+        ysfOpenList(3, "");
+      }
+      return false;
     case YV_GROUPS:
       if (back) { ysfView = YV_CHOOSER; return false; }
       if (!d) { if (ev == EV_PUSH && ysfDirState() == YSD_FAILED) ysfDirRequest(); return false; }
@@ -4987,7 +5101,11 @@ static bool ysfInput(uint8_t ev) {
       else if (ev == EV_PUSH && ysfGroupSel < d->groupCount) ysfOpenList(2, d->groups[ysfGroupSel].cc);
       return false;
     case YV_LIST:
-      if (back) { ysfView = ysfListKind == 2 ? YV_GROUPS : YV_CHOOSER; return false; }
+      if (back) {
+        if (ysfListKind == 3) ysfSearchOpen();           // change the text
+        else ysfView = ysfListKind == 2 ? YV_GROUPS : YV_CHOOSER;
+        return false;
+      }
       if (!d) { if (ev == EV_PUSH && ysfDirState() == YSD_FAILED) ysfDirRequest(); return false; }
       if (d != ysfListFor) ysfBuildList();
       if (ev == EV_RIGHT) ysfListSel = ysfMove(ysfListSel, ysfListCount, 1);
@@ -5010,7 +5128,8 @@ static bool ysfInput(uint8_t ev) {
           case 0: ysfOpenList(1, ""); break;
           case 1: ysfView = YV_GROUPS; ysfGroupSel = 0; break;
           case 2: ysfOpenList(0, ""); break;
-          case 3: if (ysfListId()) ysfToggleFavorite(ysfListId()); break;
+          case 3: ysfSearchOpen(); break;
+          case 4: if (ysfListId()) ysfToggleFavorite(ysfListId()); break;
           default: if (ysfSettings.reflName[0]) ysfRequestUnlink(); break;
         }
       }
@@ -6031,7 +6150,7 @@ static void tftTask(void *) {
         lastDraw = 0;
         continue;
       }
-      if (mode == ScreenMode::Snap) {                  // Snapshots: turn = choose, push twice = load, "Save this setup", hold = back
+      if (mode == ScreenMode::Snap) {                  // Snapshots: turn = choose, push = load or delete, "Save this setup", hold = back
         if (snapInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
@@ -6204,6 +6323,11 @@ static void tftTask(void *) {
       static unsigned long snapRefresh = 0;
       if (millis() - snapInputMs < 180000UL) lastButtonMs = millis();
       if (millis() - snapRefresh > 500) { snapRefresh = millis(); lastDraw = 0; }   // blinking cursor
+    }
+    if (mode == ScreenMode::Ysf && ysfView == YV_SEARCH) {   // YSF search: the same
+      static unsigned long searchRefresh = 0;
+      if (millis() - ysfSearchMs < 180000UL) lastButtonMs = millis();
+      if (millis() - searchRefresh > 500) { searchRefresh = millis(); lastDraw = 0; }
     }
     // Frequency, colour code, power: the same
     if (mode == ScreenMode::Freq || mode == ScreenMode::RadioVal) {
