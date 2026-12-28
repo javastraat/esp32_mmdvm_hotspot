@@ -2285,7 +2285,7 @@ static bool kbHide = false;
 static bool tryFailed = false;               // keyboard shows "did not connect"
 static bool kbTooShort = false;              // OK with less than 8 characters (WPA minimum)
 static bool tryWasOpen = false;              // the network being tried has no password
-static uint8_t kbTarget = 0;                 // what the keyboard types: 0 = password, 1 = slot name, 2 = snapshot name, 3 = YSF search
+static uint8_t kbTarget = 0;                 // what the keyboard types: 0 = password, 1 = slot name, 2 = snapshot name, 3 = YSF search, 4 = search in another picker
 static char kbName[21];                      // slot name, max 20 characters like the web page
 static uint8_t kbNameLen = 0;
 static int slotSel = 0;                      // "Save to" list: selected slot
@@ -2506,6 +2506,7 @@ static void slotOpen(const char *ssid) {      // "Save to" list, the suggested s
 }
 
 static String ysfSearchLine();
+static String pkSearchLine();
 static String snapNote;                       // snapshot name keyboard: what is wrong with the name
 
 static void nameOpen(int slot) {              // name keyboard, pre-filled with the slot's current name
@@ -2526,9 +2527,9 @@ static void wifiJoin(const char *ssid, const char *pass) {   // connect only; sa
 static void drawWifiKeys() {
   bool name = kbTarget != 0;
   g->fillScreen(C_BG);
-  drawHeader(kbTarget == 3 ? "SEARCH" : name ? "NAME" : "PASSWORD");
+  drawHeader(kbTarget >= 3 ? "SEARCH" : name ? "NAME" : "PASSWORD");
   if (kbTarget == 2) printFit(snapNote.length() ? snapNote : String("Name for this setup"), 6, 24, 1, snapNote.length() ? C_ORANGE : C_MUTED, 52);
-  else if (kbTarget == 3) printFit(ysfSearchLine(), 6, 24, 1, C_MUTED, 52);
+  else if (kbTarget >= 3) printFit(kbTarget == 3 ? ysfSearchLine() : pkSearchLine(), 6, 24, 1, C_MUTED, 52);
   else if (name) printFit("Name for slot " + String(slotSel) + " (" + kbSsid + ")", 6, 24, 1, C_MUTED, 52);
   else if (tryFailed) printFit("Did not connect: check the password", 6, 24, 1, C_ORANGE, 52);
   else if (kbTooShort) printFit("A Wi-Fi password has at least 8 characters", 6, 24, 1, C_ORANGE, 52);
@@ -2978,16 +2979,20 @@ static int ysfListCount = 0;
 static const YsfDirData *ysfListFor = nullptr;
 static const int YSF_CHOICES = 6;
 static char ysfSearch[sizeof(kbName)] = "";    // the last search text
-static unsigned long ysfSearchMs = 0;          // last input on its keyboard
+static unsigned long searchInputMs = 0;        // last input on a search keyboard (YSF and the other pickers)
 
-// Search: every word of the text is somewhere in the number, name or description (capitals do not matter)
-static bool ysfMatches(const YsfReflector &r, const char *text) {
-  char hay[48], words[sizeof(ysfSearch)], *save = nullptr;
-  snprintf(hay, sizeof(hay), "%05lu %s %s", (unsigned long)r.id, r.name, r.desc);
+// Search: every word of the text is somewhere in one of the fields (capitals do not matter)
+static bool searchMatches(const char *text, const char *a, const char *b, const char *c = "") {
+  char words[sizeof(ysfSearch)], *save = nullptr;
   strlcpy(words, text, sizeof(words));
   for (char *w = strtok_r(words, " ", &save); w; w = strtok_r(nullptr, " ", &save))
-    if (!strcasestr(hay, w)) return false;
+    if (!strcasestr(a, w) && !strcasestr(b, w) && !strcasestr(c, w)) return false;
   return true;
+}
+static bool ysfMatches(const YsfReflector &r, const char *text) {
+  char num[12];
+  snprintf(num, sizeof(num), "%05lu", (unsigned long)r.id);
+  return searchMatches(text, num, r.name, r.desc);
 }
 
 static void ysfBuildList() {
@@ -3028,7 +3033,7 @@ static void ysfSearchOpen() {                  // the keyboard, with the last te
   strlcpy(kbName, ysfSearch, sizeof(kbName));
   kbNameLen = strlen(kbName);
   kbSel = 0; kbMode = 0; kbTarget = 3;
-  ysfSearchMs = millis();
+  searchInputMs = millis();
   ysfView = YV_SEARCH;
 }
 
@@ -5083,7 +5088,7 @@ static bool ysfInput(uint8_t ev) {
   bool back = ev == EV_PUSH_LONG;
   switch (ysfView) {
     case YV_SEARCH:
-      ysfSearchMs = millis();
+      searchInputMs = millis();
       if (back) { ysfView = YV_CHOOSER; return false; }
       if (kbInput(ev)) {                                 // OK
         String t = kbName;
@@ -5143,10 +5148,13 @@ static bool ysfInput(uint8_t ev) {
 // D-Star / M17, a module picker (A-Z) that links. The C4FM / NXDN > DMR talkgroup comes from the
 // DMR favourites (system_dmrfavs.h, his idea) or the BrandMeister talkgroup list by country.
 enum PickKind : uint8_t { PK_DSTAR, PK_M17, PK_TGR, PK_X2D };
-enum PickView : uint8_t { PV_CHOOSER, PV_GROUPS, PV_LIST, PV_MODULE };
+enum PickView : uint8_t { PV_CHOOSER, PV_GROUPS, PV_LIST, PV_MODULE, PV_SEARCH };
 static uint8_t pkKind = PK_DSTAR, pkView = PV_CHOOSER;
 static int pkChooseSel = 0, pkGroupSel = 0, pkListSel = 0;
-static int8_t pkListKind = 0;                  // D-Star: 0 favourites, 1 DCS / XLX, 2 XRF. P25/NXDN: 0 favourites, 1 all. DMR: 0 favourites, 1 a region
+static int8_t pkListKind = 0;                  // D-Star: 0 favourites, 1 DCS / XLX, 2 XRF. P25/NXDN: 0 favourites, 1 all. DMR: 0 favourites, 1 a region. All: PK_FOUND
+static const int8_t PK_FOUND = 9;              // what Search found
+static char pkSearch[4][sizeof(ysfSearch)];    // the last search text of each kind
+static uint32_t pkTyped = 0;                   // DMR search: a typed talkgroup that is not in the list (its first row), 0 = none
 static uint16_t pkGroupKey = 0;                // C4FM > DMR: the country (MCC) or Worldwide / Other
 static const int PK_LIST_CAP = 1500;
 static uint16_t *pkIdx = nullptr;              // PSRAM, made the first time a filtered list opens
@@ -5199,7 +5207,7 @@ static const char *x2dName() {
   return mmdvmActiveMode == MMDVM_MODE_DMR ? "DMR" : mmdvmActiveMode == MMDVM_MODE_NXDN2DMR ? "NXDN > DMR" : "C4FM > DMR";
 }
 
-static int pkChoices() { return pkKind == PK_DSTAR ? 5 : pkKind == PK_M17 || pkKind == PK_X2D ? 3 : 4; }
+static int pkChoices() { return pkKind == PK_DSTAR ? 6 : pkKind == PK_M17 || pkKind == PK_X2D ? 4 : 5; }
 
 static void pkDirRequest() {
   switch (pkKind) {
@@ -5229,8 +5237,30 @@ static bool pkIdxReady() {
   return pkIdx != nullptr;
 }
 
+// A search text that is only a number ("91", "tg 91"): that number, else 0
+static uint32_t searchNumber(const char *t) {
+  uint32_t n = 0;
+  if (!*t || strlen(t) > 8) return 0;
+  for (; *t; t++) { if (!isdigit((unsigned char)*t)) return 0; n = n * 10 + (*t - '0'); }
+  return n;
+}
+// "TG 91" and "tg91" are 91 in the talkgroup lists
+static const char *pkSearchText(const char *t) {
+  while (*t == ' ') t++;
+  if ((pkKind == PK_TGR || pkKind == PK_X2D) && !strncasecmp(t, "tg", 2) && (t[2] == ' ' || isdigit((unsigned char)t[2]))) {
+    t += 2;
+    while (*t == ' ') t++;
+  }
+  return t;
+}
+// DMR: search without a list: not on BrandMeister, or a number while the download failed
+static bool pkNoList(const char *text) {
+  return pkKind == PK_X2D && (!x2dListOk() || (!tgDirData() && pkDirFailed() && searchNumber(text)));
+}
+
 // The directory behind the open list, nullptr while it is not loaded (favourites need none)
 static const void *pkDir() {
+  if (pkListKind == PK_FOUND && pkNoList(pkSearchText(pkSearch[pkKind]))) return (const void *)&pkTyped;
   switch (pkKind) {
     case PK_DSTAR: return pkListKind ? (const void *)dstarDirData() : (const void *)&dstarFavoriteCount;
     case PK_M17:   return m17DirData();
@@ -5239,10 +5269,47 @@ static const void *pkDir() {
   }
 }
 
+// Search: does entry i of the directory match? With a number, 1 = exactly it, 2 = begins with it, 3 = other
+static int pkMatch(int i, const char *text, uint32_t number) {
+  if (pkKind == PK_DSTAR) { const DStarReflector &r = dstarDirData()->entries[i]; return searchMatches(text, r.name, r.host) ? 3 : 0; }
+  if (pkKind == PK_M17) { const M17Reflector &r = m17DirData()->entries[i]; return searchMatches(text, r.name, r.host) ? 3 : 0; }
+  uint32_t tg = pkKind == PK_TGR ? refDirData(tgrKind())->entries[i].id : tgDirData()->entries[i].tg;
+  char num[12];
+  snprintf(num, sizeof(num), "%lu", (unsigned long)tg);
+  if (!searchMatches(text, num, pkKind == PK_TGR ? refDirData(tgrKind())->entries[i].host : tgDirData()->entries[i].name)) return 0;
+  return !number ? 3 : tg == number ? 1 : !strncmp(num, text, strlen(text)) ? 2 : 3;
+}
+static int pkDirCount() {
+  switch (pkKind) {
+    case PK_DSTAR: return dstarDirData()->count;
+    case PK_M17:   return m17DirData()->count;
+    case PK_TGR:   return refDirData(tgrKind())->count;
+    default:       return tgDirData()->count;
+  }
+}
+
+static void pkBuildFound() {                   // the list of PK_FOUND: the number itself first
+  const char *text = pkSearchText(pkSearch[pkKind]);
+  uint32_t number = searchNumber(text);
+  bool exact = false;
+  pkTyped = 0;
+  if (!pkIdxReady()) return;
+  if (!pkNoList(text))
+    for (int pass = number ? 1 : 3; pass <= 3; pass++)
+      for (int i = 0, n = pkDirCount(); i < n && pkCount < PK_LIST_CAP; i++)
+        if (pkMatch(i, text, number) == pass) { pkIdx[pkCount++] = (uint16_t)i; if (pass == 1) exact = true; }
+  if (pkKind != PK_X2D || exact || !dmrFavValidTg(number)) return;
+  if (pkCount == PK_LIST_CAP) pkCount--;       // not in the list: the first row links the typed number
+  memmove(pkIdx + 1, pkIdx, pkCount * sizeof(pkIdx[0]));
+  pkCount++;
+  pkTyped = number;
+}
+
 static void pkBuildList() {
   pkFor = pkDir();
   pkCount = 0;
   if (!pkFor) return;
+  if (pkListKind == PK_FOUND) { pkBuildFound(); return; }
   switch (pkKind) {
     case PK_DSTAR:
       if (pkListKind == 0) { pkCount = dstarFavoriteCount; return; }
@@ -5270,6 +5337,10 @@ static String pkGroupName(const TgGroup &gr) {
   return n ? String(n) : String(gr.key);
 }
 
+static bool pkUsesIdx() { return pkListKind == PK_FOUND || ((pkKind == PK_DSTAR || pkKind == PK_X2D) && pkListKind); }
+static int pkAt(int i) { return pkUsesIdx() ? pkIdx[i] : i; }          // row i: its entry in the directory
+static bool pkIsTyped(int i) { return pkListKind == PK_FOUND && pkTyped && i == 0; }
+
 // Row i of the open list: its text, whether it is the linked one, and what a push does
 static String pkRow(int i, bool &green) {
   green = false;
@@ -5285,13 +5356,13 @@ static String pkRow(int i, bool &green) {
       return String(r.name) + "  " + r.host;
     }
     case PK_M17: {
-      const M17Reflector &r = m17DirData()->entries[i];
+      const M17Reflector &r = m17DirData()->entries[pkAt(i)];
       green = m17Linked() && !strcmp(r.name, m17Settings.reflName);
       return String(r.name) + "  " + r.host;
     }
     case PK_TGR: {
       TgReflLink *l = tgrLink();
-      uint32_t tg = pkListKind ? refDirData(tgrKind())->entries[i].id : l->favs[i];
+      uint32_t tg = pkListKind ? refDirData(tgrKind())->entries[pkAt(i)].id : l->favs[i];
       const TgReflector *r = refDirFind(tgrKind(), tg);
       green = tg == l->s.reflId && l->linked();
       return String(l->isFavorite(tg) ? "* " : "  ") + "TG " + String(tg) + "  " + (r ? r->host : "");
@@ -5301,6 +5372,7 @@ static String pkRow(int i, bool &green) {
         green = pkFavs[i].tg == x2dTg();
         return "TG " + String(pkFavs[i].tg) + "  " + pkFavs[i].name;
       }
+      if (pkIsTyped(i)) return String(pkAddStatic ? "Add TG " : "Link TG ") + String(pkTyped);
       const TgEntry &e = tgDirData()->entries[pkIdx[i]];
       green = e.tg == x2dTg();
       return "TG " + String(e.tg) + "  " + e.name;
@@ -5308,14 +5380,72 @@ static String pkRow(int i, bool &green) {
   }
 }
 
-static bool pkUsesIdx() { return (pkKind == PK_DSTAR || pkKind == PK_X2D) && pkListKind; }
-
 static void pkOpenList(int kind) {
   pkListKind = kind;
   pkBuildList();
   pkListSel = 0;
-  for (int i = 0; i < pkCount; i++) { bool g; pkRow(i, g); if (g) { pkListSel = i; break; } }
+  if (kind != PK_FOUND) for (int i = 0; i < pkCount; i++) { bool g; pkRow(i, g); if (g) { pkListSel = i; break; } }
   pkView = PV_LIST;
+}
+
+static void pkSearchOpen() {                   // the keyboard, with the last text of this kind
+  strlcpy(kbName, pkSearch[pkKind], sizeof(kbName));
+  kbNameLen = strlen(kbName);
+  kbSel = 0; kbMode = 0; kbTarget = 4;
+  searchInputMs = millis();
+  pkListKind = PK_FOUND;
+  pkView = PV_SEARCH;
+}
+
+// How many match what is typed now (-1 = the list is not there yet). typed: the number OK can link although it is not in the list
+static int pkSearchCount(uint32_t &typed) {
+  static const void *forDir = nullptr;
+  static char forText[sizeof(ysfSearch)];
+  static uint8_t forKind = 255;
+  static int found = 0;
+  static bool exact = false;
+  String t = kbName;
+  t.trim();
+  const char *text = pkSearchText(t.c_str());
+  uint32_t number = searchNumber(text);
+  typed = 0;
+  bool noList = pkNoList(text);
+  const void *d = nullptr;
+  if (!noList) {
+    switch (pkKind) {
+      case PK_DSTAR: d = dstarDirData(); break;
+      case PK_M17:   d = m17DirData(); break;
+      case PK_TGR:   d = refDirData(tgrKind()); break;
+      default:       d = tgDirData(); break;
+    }
+    if (!d) return -1;
+    if (d != forDir || forKind != pkKind || strcmp(forText, text)) {
+      forDir = d; forKind = pkKind;
+      strlcpy(forText, text, sizeof(forText));
+      found = 0; exact = false;
+      for (int i = 0, n = pkDirCount(); i < n; i++) { int m = pkMatch(i, text, number); if (m) found++; if (m == 1) exact = true; }
+    }
+  }
+  if (pkKind == PK_X2D && (noList || !exact) && dmrFavValidTg(number)) typed = number;
+  return noList ? 0 : found;
+}
+
+static String pkSearchLine() {                 // the line above the keyboard
+  String t = kbName;
+  t.trim();
+  if (!*pkSearchText(t.c_str()))
+    return pkKind == PK_TGR ? "Part of the talkgroup number or server"
+         : pkKind != PK_X2D ? "Part of the name, number or server"
+         : x2dListOk() ? "Talkgroup number, or part of the name" : "No list on this network: type the number";
+  uint32_t typed;
+  int n = pkSearchCount(typed);
+  String link = String(pkAddStatic ? "add TG " : "link TG ") + String(typed);
+  if (n < 0) return pkDirFailed() ? "List download failed" : "Loading the list...";
+  if (typed) return n ? String(n) + " found, OK = show, or " + link : (x2dListOk() ? "Not in the list, OK = " : "OK = ") + link;
+  if (n > PK_LIST_CAP) return String(n) + " found, OK = the first " + String(PK_LIST_CAP) + " (or type more)";
+  if (n) return String(n) + " found, OK = show";
+  return pkKind == PK_X2D && searchNumber(pkSearchText(t.c_str())) ? "This number cannot be linked"
+       : pkKind == PK_X2D && !x2dListOk() ? "Only a number: there is no list here" : "Nothing found";
 }
 
 // Opened from the menu item of the active mode
@@ -5335,6 +5465,7 @@ static void pkLinked(const char *title, const String &what) {
 }
 
 static void drawPickPage() {
+  if (pkView == PV_SEARCH && (pkKind != PK_TGR || tgrLink())) { drawWifiKeys(); return; }
   g->fillScreen(C_BG);
   const char *title = pkKind == PK_DSTAR ? "D-STAR" : pkKind == PK_M17 ? "M17" : pkKind == PK_TGR ? tgrName() : x2dName();
   if (pkKind == PK_TGR && !tgrLink()) { drawHeader(title); centerText("Mode not active", 70, 1, C_MUTED); flush(); return; }
@@ -5343,17 +5474,21 @@ static void drawPickPage() {
       drawHeader(pkAddStatic ? String("ADD TG") : x2dTg() ? "TG " + String(x2dTg()) : String(title));
       const TgDirData *d = tgDirData();
       if (!d) { listMessage(pkDirStateText()); break; }
-      int n = d->groupCount;
+      int s = pkAddStatic ? 1 : 0;                     // Static talkgroups has no first page: Search is the first row here
+      int n = d->groupCount + s;
       int first = listFirst(pkGroupSel, n);
       String rows[PICK_ROWS];
-      for (int i = 0; i < PICK_ROWS && first + i < n; i++)
-        rows[i] = pkGroupName(d->groups[first + i]) + "  (" + String(d->groups[first + i].count) + ")";
+      for (int i = 0; i < PICK_ROWS && first + i < n; i++) {
+        int k = first + i - s;
+        rows[i] = k < 0 ? String("Search") : pkGroupName(d->groups[k]) + "  (" + String(d->groups[k].count) + ")";
+      }
       drawListRows(rows, first, n, pkGroupSel, nullptr);
       listFooter(pkGroupSel < n ? rows[pkGroupSel - first] : String(""), "Push=select  Hold=back");
       break;
     }
     case PV_LIST: {
-      String head = pkKind == PK_DSTAR ? (pkListKind == 0 ? "FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
+      String head = pkListKind == PK_FOUND ? String("FOUND")
+                  : pkKind == PK_DSTAR ? String(pkListKind == 0 ? "FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
                   : pkKind == PK_M17 ? "M17 REFS"
                   : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TGS" : " FAVS")
                   : pkAddStatic ? "ADD TG" : pkListKind ? "DMR TGS" : "DMR FAVS";
@@ -5382,7 +5517,7 @@ static void drawPickPage() {
       drawHeader(title);
       String state;
       bool linked;
-      String items[5];
+      String items[CHOOSER_MAX];
       bool fav = false, haveRefl = false;
       if (pkKind == PK_DSTAR) {
         haveRefl = dstarSettings.reflName[0];
@@ -5391,20 +5526,20 @@ static void drawPickPage() {
         fav = haveRefl && dstarIsFavorite(dstarSettings.reflName, dstarSettings.reflModule);
         items[0] = String("Favourites (") + String(dstarFavoriteCount) + ")";
         items[1] = "XLX / DCS"; items[2] = "XRF";
-        items[3] = fav ? "Remove from favourites" : "Add to favourites"; items[4] = "Unlink";
+        items[3] = "Search"; items[4] = fav ? "Remove from favourites" : "Add to favourites"; items[5] = "Unlink";
       } else if (pkKind == PK_M17) {
         haveRefl = m17Settings.reflName[0];
         linked = m17Linked();
         state = haveRefl ? m17LinkedName() + "  -  " + m17LinkStateName(m17LinkState()) : String("No reflector linked");
-        items[0] = "Reflector list"; items[1] = "Parrot test"; items[2] = "Unlink";
+        items[0] = "Reflector list"; items[1] = "Search"; items[2] = "Parrot test"; items[3] = "Unlink";
       } else if (pkKind == PK_X2D) {
         uint32_t tg = x2dTg();
         String net = dmrFavsNet();
         haveRefl = tg && net.length();
         linked = tg;
         state = !tg ? String("No talkgroup linked") : "TG " + String(tg) + (net.length() ? "  -  " + net : String(""));
-        items[0] = String("Favourites (") + String(dmrFavsList(pkFavs)) + ")"; items[1] = "All talkgroups";
-        items[2] = !tg ? String("Add to favourites")
+        items[0] = String("Favourites (") + String(dmrFavsList(pkFavs)) + ")"; items[1] = "All talkgroups"; items[2] = "Search";
+        items[3] = !tg ? String("Add to favourites")
                        : (dmrFavsHas(tg) ? "Remove fav TG " : "Add fav TG ") + String(tg);
       } else {
         TgReflLink *l = tgrLink();
@@ -5413,21 +5548,21 @@ static void drawPickPage() {
         state = haveRefl ? String("TG ") + String(l->s.reflId) + (linked ? "  -  linked" : "  -  linking") : String("No talkgroup linked");
         fav = haveRefl && l->isFavorite(l->s.reflId);
         items[0] = String("Favourites (") + String(l->favCount) + ")"; items[1] = "All talkgroups";
-        items[2] = fav ? "Remove from favourites" : "Add to favourites"; items[3] = "Unlink";
+        items[2] = "Search"; items[3] = fav ? "Remove from favourites" : "Add to favourites"; items[4] = "Unlink";
       }
       int n = pkChoices();
-      bool off[5] = {};
+      bool off[CHOOSER_MAX] = {};
       bool unlinkLast = pkKind != PK_X2D;              // the last choice is Unlink (not for DMR talkgroups)
       for (int i = 0; i < n; i++) {
-        bool favRow = (pkKind == PK_DSTAR && i == 3) || (pkKind != PK_DSTAR && pkKind != PK_M17 && i == 2);
-        off[i] = ((favRow || (unlinkLast && i == n - 1)) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked) ||
+        bool favRow = (pkKind == PK_DSTAR && i == 4) || (pkKind != PK_DSTAR && pkKind != PK_M17 && i == 3);
+        off[i] = ((favRow || (unlinkLast && i == n - 1)) && !haveRefl) || (pkKind == PK_M17 && i == 2 && !linked) ||
                  (pkKind == PK_X2D && i == 1 && !x2dListOk());
       }
-      const WheelIcon star = {258, WC_FAV, 0, nullptr}, list = {199, WC_TG, 0, nullptr}, cross = {121, WC_RED, 0, nullptr};
-      WheelIcon icons[5] = {star, list, wheelFavIcon(fav), cross, cross};                      // P25 / NXDN
-      if (pkKind == PK_DSTAR) { icons[1] = {0, WC_TG, 0, "XLX"}; icons[2] = {0, WC_TG, 0, "XRF"}; icons[3] = wheelFavIcon(fav); }
-      else if (pkKind == PK_M17) { icons[0] = list; icons[1] = {277, WC_TG, 0, nullptr}; icons[2] = cross; }   // loudspeaker
-      else if (pkKind == PK_X2D) icons[2] = wheelFavIcon(x2dTg() && dmrFavsHas(x2dTg()));
+      const WheelIcon star = {258, WC_FAV, 0, nullptr}, list = {199, WC_TG, 0, nullptr}, cross = {121, WC_RED, 0, nullptr}, find = {207, WC_TG, 0, nullptr};
+      WheelIcon icons[CHOOSER_MAX] = {star, list, find, wheelFavIcon(fav), cross, cross};      // P25 / NXDN
+      if (pkKind == PK_DSTAR) { icons[1] = {0, WC_TG, 0, "XLX"}; icons[2] = {0, WC_TG, 0, "XRF"}; icons[3] = find; icons[4] = wheelFavIcon(fav); }
+      else if (pkKind == PK_M17) { icons[0] = list; icons[1] = find; icons[2] = {277, WC_TG, 0, nullptr}; icons[3] = cross; }   // loudspeaker
+      else if (pkKind == PK_X2D) icons[3] = wheelFavIcon(x2dTg() && dmrFavsHas(x2dTg()));
       drawChooser(state, linked, items, off, n, pkChooseSel, unlinkLast, icons,
                   pkKind == PK_X2D && pkChooseSel == 1 ? "The list is only there on BrandMeister"
                   : pkKind == PK_X2D || pkKind == PK_TGR ? "Link a talkgroup first" : "Link a reflector first");
@@ -5442,17 +5577,39 @@ static bool pickInput(uint8_t ev) {
   bool back = ev == EV_PUSH_LONG;
   if (pkKind == PK_TGR && !tgrLink()) return true;     // the mode changed meanwhile
   switch (pkView) {
+    case PV_SEARCH:
+      searchInputMs = millis();
+      if (back) {                                        // Static on a network without a list came straight here
+        if (pkAddStatic && !x2dListOk()) return true;
+        pkView = pkAddStatic ? PV_GROUPS : PV_CHOOSER;
+        return false;
+      }
+      if (kbInput(ev)) {                                 // OK
+        String t = kbName;
+        t.trim();
+        uint32_t typed;
+        if (!*pkSearchText(t.c_str()) || (pkSearchCount(typed) == 0 && !typed)) return false;   // the line above the keys says why
+        strlcpy(pkSearch[pkKind], t.c_str(), sizeof(pkSearch[0]));
+        pkOpenList(PK_FOUND);
+      }
+      return false;
     case PV_GROUPS: {
       if (back) { if (pkAddStatic) return true; pkView = PV_CHOOSER; return false; }
       const TgDirData *d = tgDirData();
       if (!d) { if (ev == EV_PUSH && pkDirFailed()) tgDirRequest(); return false; }
-      if (ev == EV_RIGHT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount, 1);
-      else if (ev == EV_LEFT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount, -1);
-      else if (ev == EV_PUSH && pkGroupSel < d->groupCount) { pkGroupKey = d->groups[pkGroupSel].key; pkOpenList(1); }
+      int s = pkAddStatic ? 1 : 0;                       // the row Search
+      if (ev == EV_RIGHT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount + s, 1);
+      else if (ev == EV_LEFT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount + s, -1);
+      else if (ev == EV_PUSH && pkGroupSel < s) pkSearchOpen();
+      else if (ev == EV_PUSH && pkGroupSel - s < d->groupCount) { pkGroupKey = d->groups[pkGroupSel - s].key; pkOpenList(1); }
       return false;
     }
     case PV_LIST: {
-      if (back) { pkView = pkKind == PK_X2D && pkListKind ? PV_GROUPS : PV_CHOOSER; return false; }
+      if (back) {
+        if (pkListKind == PK_FOUND) pkSearchOpen();      // change the text
+        else pkView = pkKind == PK_X2D && pkListKind ? PV_GROUPS : PV_CHOOSER;
+        return false;
+      }
       if (!pkDir()) { if (ev == EV_PUSH && pkDirFailed()) pkDirRequest(); return false; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
       if (ev == EV_RIGHT) pkListSel = ysfMove(pkListSel, pkCount, 1);
@@ -5476,13 +5633,13 @@ static bool pickInput(uint8_t ev) {
             }
             break;
           case PK_M17:
-            strlcpy(pkPickName, m17DirData()->entries[i].name, sizeof(pkPickName));
+            strlcpy(pkPickName, m17DirData()->entries[pkAt(i)].name, sizeof(pkPickName));
             pkPickModule = m17Settings.reflModule >= 'A' && m17Settings.reflModule <= 'Z' ? m17Settings.reflModule : 'A';
             pkView = PV_MODULE;
             break;
           case PK_TGR: {
             TgReflLink *l = tgrLink();
-            uint32_t tg = pkListKind ? refDirData(tgrKind())->entries[i].id : l->favs[i];
+            uint32_t tg = pkListKind ? refDirData(tgrKind())->entries[pkAt(i)].id : l->favs[i];
             const TgReflector *r = refDirFind(tgrKind(), tg);
             if (!r) { tftNotify(tgrName(), "Not in the reflector list", String(tg).c_str(), 2000); break; }
             l->requestLink(r->id, r->host, r->port);
@@ -5491,7 +5648,7 @@ static bool pickInput(uint8_t ev) {
             break;
           }
           default: {
-            uint32_t tg = pkListKind ? tgDirData()->entries[pkIdx[i]].tg : pkFavs[i].tg;
+            uint32_t tg = pkIsTyped(i) ? pkTyped : pkListKind ? tgDirData()->entries[pkIdx[i]].tg : pkFavs[i].tg;
             if (pkAddStatic) {                         // from Static talkgroups: add it as a static one, back there
               bmApiRequest(BMOP_ADD, tg, stSlot());
               addLogMessage("[TFT Task] Add static TG " + String(tg) + " on TS" + String(stSlot()) + " from the list");
@@ -5543,13 +5700,15 @@ static bool pickInput(uint8_t ev) {
         if (pkKind == PK_DSTAR) {
           switch (pkChooseSel) {
             case 0: case 1: case 2: pkOpenList(pkChooseSel); break;
-            case 3: if (dstarSettings.reflName[0]) dstarToggleFavorite(dstarSettings.reflName, dstarSettings.reflModule); break;
+            case 3: pkSearchOpen(); break;
+            case 4: if (dstarSettings.reflName[0]) dstarToggleFavorite(dstarSettings.reflName, dstarSettings.reflModule); break;
             default: if (dstarSettings.reflName[0]) dstarRequestUnlink(); break;
           }
         } else if (pkKind == PK_M17) {
           switch (pkChooseSel) {
             case 0: pkOpenList(0); break;
-            case 1: if (m17Linked() && m17RequestParrot()) tftNotify("M17", "Parrot test", "listen for the echo", 2500); break;
+            case 1: pkSearchOpen(); break;
+            case 2: if (m17Linked() && m17RequestParrot()) tftNotify("M17", "Parrot test", "listen for the echo", 2500); break;
             default: if (m17Settings.reflName[0]) m17RequestUnlink(); break;
           }
         } else if (pkKind == PK_X2D) {
@@ -5557,6 +5716,7 @@ static bool pickInput(uint8_t ev) {
           switch (pkChooseSel) {
             case 0: pkOpenList(0); break;
             case 1: if (x2dListOk()) pkView = PV_GROUPS; break;
+            case 2: pkSearchOpen(); break;
             default:
               if (!tg || !dmrFavsNet().length()) break;
               if (dmrFavsHas(tg)) { dmrFavsRemove(tg); break; }
@@ -5569,7 +5729,8 @@ static bool pickInput(uint8_t ev) {
           switch (pkChooseSel) {
             case 0: pkOpenList(0); break;
             case 1: pkOpenList(1); break;
-            case 2: if (l->s.reflId) l->toggleFavorite(l->s.reflId); break;
+            case 2: pkSearchOpen(); break;
+            case 3: if (l->s.reflId) l->toggleFavorite(l->s.reflId); break;
             default: if (l->s.reflId) l->requestUnlink(); break;
           }
         }
@@ -5608,7 +5769,6 @@ static bool staticActive() {
 }
 static const char *stNet() { return bmApiNet() == BMNET_TGIF ? "TGIF" : "BM"; }
 static uint8_t stSlot() { extern uint32_t dmrRxFreq, dmrTxFreq; return bmApiNet() == BMNET_BM && dmrRxFreq == dmrTxFreq ? 0 : 2; }
-static int stListRow() { return bmApiNet() == BMNET_BM ? 1 : 0; }   // "+ Add from the list": BrandMeister numbers only
 static const char *stTgName(uint32_t tg) { return bmApiNet() == BMNET_BM ? tgDirName(tg) : ""; }   // TGIF numbers differ
 
 static const BmApiState *stState() {
@@ -5673,7 +5833,7 @@ static void drawStaticPage() {
     return;
   }
   uint32_t cand = stCandidate(s);
-  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra + 1;   // the last one is Back
+  int listRow = 1, extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra + 1;   // the last one is Back
   if (stSel >= rows) stSel = max(0, rows - 1);
   if (!s->staticCount) centerText("No static talkgroups", LIST_Y0 + rows * LIST_ROW_H + 8, 2, C_MUTED);
   bool simplexBm = stSlot() == 0;
@@ -5684,7 +5844,7 @@ static void drawStaticPage() {
     int r = first + i;
     green[i] = false;
     if (r == rows - 1) { text[i] = "Back"; continue; }
-    if (r < listRow) { text[i] = "+ Add from list (TS" + String(stSlot()) + ")"; continue; }
+    if (r < listRow) { text[i] = String(x2dListOk() ? "+ Add from list (TS" : "+ Add by number (TS") + String(stSlot()) + ")"; continue; }
     if (r < extra) { text[i] = "+ Make TG " + String(cand) + " static"; green[i] = true; continue; }
     const BmTgSlot &t = s->statics[r - extra];
     const char *name = stTgName(t.tg);
@@ -5721,15 +5881,16 @@ static bool staticInput(uint8_t ev) {
   if (!s || s->busy) return false;
   if (!s->fetched) { if (ev == EV_PUSH) bmApiRequest(BMOP_LIST); return false; }   // try again
   uint32_t cand = stCandidate(s);
-  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra + 1;
+  int listRow = 1, extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra + 1;
   if (ev == EV_RIGHT) stSel = (stSel + 1) % rows;
   else if (ev == EV_LEFT) stSel = (stSel + rows - 1) % rows;
   else if (ev == EV_PUSH) {
     if (stSel >= rows - 1) return true;                // Back
-    if (stSel < listRow) {                             // the BrandMeister list: country, then talkgroup
+    if (stSel < listRow) {                             // Search, or the BrandMeister list: country, then talkgroup
       pkOpen(PK_X2D);
       pkView = PV_GROUPS;
       pkAddStatic = true;
+      if (!x2dListOk()) pkSearchOpen();                // TGIF: no list, type the number
       mode = ScreenMode::Pick;
     } else if (stSel < extra) {
       bmApiRequest(BMOP_ADD, cand, stSlot());
@@ -6324,9 +6485,9 @@ static void tftTask(void *) {
       if (millis() - snapInputMs < 180000UL) lastButtonMs = millis();
       if (millis() - snapRefresh > 500) { snapRefresh = millis(); lastDraw = 0; }   // blinking cursor
     }
-    if (mode == ScreenMode::Ysf && ysfView == YV_SEARCH) {   // YSF search: the same
+    if ((mode == ScreenMode::Ysf && ysfView == YV_SEARCH) || (mode == ScreenMode::Pick && pkView == PV_SEARCH)) {   // search: the same
       static unsigned long searchRefresh = 0;
-      if (millis() - ysfSearchMs < 180000UL) lastButtonMs = millis();
+      if (millis() - searchInputMs < 180000UL) lastButtonMs = millis();
       if (millis() - searchRefresh > 500) { searchRefresh = millis(); lastDraw = 0; }
     }
     // Frequency, colour code, power: the same

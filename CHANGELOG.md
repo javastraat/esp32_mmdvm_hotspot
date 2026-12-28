@@ -35,8 +35,11 @@ for what's actually running, and the Firmware page for an update check.
 - **TFT, fixed: long lists skipped rows.** In a list with more than 200 entries (YSF, D-Star, M17, P25 / NXDN,
   talkgroups) the knob always moved ten rows, so most entries could not be chosen. Now it moves one row at a time, and
   ten only while you spin it fast.
-- **TFT: search in the YSF reflectors.** **Search** on the YSF page: type a part of the name, number or place with the
-  knob and choose from what is found.
+- **TFT: search in the reflector and talkgroup lists.** **Search** on the page of every mode (YSF, D-Star, M17, P25,
+  NXDN, DMR and C4FM / NXDN > DMR): type a part of the name, number, place or server with the knob and choose from what
+  is found. In DMR it looks in all countries at once, and a number that is not in the list can be linked too, also on
+  networks without a list on the hotspot (TGIF, FreeDMR).
+- **TFT: add a static talkgroup by search,** or on TGIF by typing its number (Static talkgroups).
 - **TFT: delete a snapshot with the knob.** A push on a snapshot now opens a small page with **Load**, **Delete** and
   **Back**. Loading is still two pushes; Delete asks for a second push first.
 - **Saving a snapshot to flash is safer** (web page and knob): when the flash is full or the power fails while saving,

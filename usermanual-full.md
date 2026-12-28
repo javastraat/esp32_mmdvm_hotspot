@@ -1670,13 +1670,13 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | Item | Shown | What it does |
 |---|---|---|
 | **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on: hold, push, push. |
-| **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. On other networks (TGIF, FreeDMR, ...) only the favourites work: their talkgroup numbers differ. Not shown on the UniversalMesh relay or XLX. |
+| **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. **Search** finds one by number or name. On other networks (TGIF, FreeDMR, ...) there are the favourites, and **Search** for typing a number: their talkgroup numbers differ. Not shown on the UniversalMesh relay or XLX. |
 | **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All (by name)**, **Search**, add / remove the linked one as a favourite, or **Unlink**. |
-| **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, add / remove the linked one as a favourite, **Unlink**. |
-| **M17: …** | M17 | **Reflector list**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
-| **P25 TG: …** / **NXDN TG: …** | P25, NXDN, C4FM > P25, C4FM > NXDN, DMR > NXDN | **Favourites**, **All talkgroups**, add / remove the linked one as a favourite, **Unlink**. |
+| **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, **Search** (both lists), add / remove the linked one as a favourite, **Unlink**. |
+| **M17: …** | M17 | **Reflector list**, **Search**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
+| **P25 TG: …** / **NXDN TG: …** | P25, NXDN, C4FM > P25, C4FM > NXDN, DMR > NXDN | **Favourites**, **All talkgroups**, **Search**, add / remove the linked one as a favourite, **Unlink**. |
 | **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
-| **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
+| **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list or by its number, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
 | **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
 
@@ -1883,9 +1883,10 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 All pickers work the same way: **turn** to move, **push** to choose, **hold** to go back one step. The linked reflector or talkgroup is shown in green.
 
 - **Lists:** the reflector and talkgroup lists are the same ones the web pages use. They are downloaded once and kept on the hotspot (refreshed after a week); the first time a list opens it can say "Loading the list..." for a few seconds. "List download failed, push to retry" means there was no internet: push to try again. Turn slowly to go one row at a time; in a long list (more than 200) spin the knob fast to go ten rows at a time.
-- **YSF search:** **Search** on the YSF page opens a keyboard. Type a part of the name, the number or the place, for example `nl` or `7700`; capitals do not matter, and with more words (`nl utrecht`) all of them must match. The line above the keys counts what is found. **OK** shows the list: push on a reflector to link it, hold to change the text. The hotspot remembers the last text until it restarts.
+- **Search:** on the first page of every picker. It opens a keyboard: type a part of the name, the number or (D-Star, M17, P25, NXDN) the server; in YSF also the place. For example `nl` or `7700`; capitals do not matter, and with more words (`nl utrecht`) all of them must match. The line above the keys counts what is found. **OK** shows the list: push on one to link it (D-Star and M17: then the module), hold to change the text. The hotspot remembers the last text until it restarts.
+- **Search in DMR** (and C4FM / NXDN > DMR): looks in the talkgroups of all countries at once. With a number, that talkgroup comes first, then the ones that begin with it. A number that is not in the list can be linked too: the first row then says "Link TG 12345". So it also works on networks without a list on the hotspot (TGIF, FreeDMR, ...): type the number there.
 - **D-Star and M17:** after choosing a reflector you pick the **module**: turn for A to Z, push to link. A D-Star favourite already has its module and links at once.
-- **DMR talkgroups** (and C4FM / NXDN > DMR): **Favourites** (of the current network), **All talkgroups** or **Add / Remove fav TG …** (the linked talkgroup). All talkgroups: first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
+- **DMR talkgroups** (and C4FM / NXDN > DMR): **Favourites** (of the current network), **All talkgroups**, **Search** or **Add / Remove fav TG …** (the linked talkgroup). All talkgroups: first the region (**Worldwide**, the countries, **Other**), then the talkgroup. In DMR a push links it with a short key-up: a dynamic link that drops after the usual time without traffic, not a static talkgroup.
 - After a link the screen says "linking..." for a moment and goes back to the main screen; the menu label then shows the new reflector or talkgroup.
 
 <table>
@@ -1901,11 +1902,17 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 
 <table>
 <tr>
-<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-all.png" width="250" alt="All talkgroups"><br><sub>All talkgroups</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-fav-change.png" width="250" alt="Add or remove a favourite"><br><sub>Add or remove a favourite</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-favourites-list.png" width="250" alt="Favourites opened"><br><sub>Favourites opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-search.png" width="250" alt="Search"><br><sub>Search</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-search-keys.png" width="250" alt="Type a part of the name, or the number"><br><sub>Type a part of the name, or the number</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-search-found.png" width="250" alt="What was found"><br><sub>What was found</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-number-found.png" width="250" alt="A number that is not in the list"><br><sub>A number that is not in the list</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-all.png" width="250" alt="All talkgroups"><br><sub>All talkgroups</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-fav-change.png" width="250" alt="Add or remove a favourite"><br><sub>Add or remove a favourite</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dmrtg-favourites-list.png" width="250" alt="Favourites opened"><br><sub>Favourites opened</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/c4fmdmr-favourites.png" width="250" alt="The same page in C4FM > DMR"><br><sub>The same page in C4FM > DMR</sub></td>
 </tr>
 </table>
@@ -1955,6 +1962,7 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 <td align="center" valign="top" width="260"><img src="images/manual/dstar-favourites-list.png" width="250" alt="Favourites opened"><br><sub>Favourites opened</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/dstar-search.png" width="250" alt="Search"><br><sub>Search</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/dstar-list.png" width="250" alt="XLX / DCS opened"><br><sub>XLX / DCS opened</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/dstar-module.png" width="250" alt="Choose the module"><br><sub>Choose the module</sub></td>
 </tr>
@@ -1972,6 +1980,7 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 <td align="center" valign="top" width="260"><img src="images/manual/m17-unlink.png" width="250" alt="Unlink"><br><sub>Unlink</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/m17-search.png" width="250" alt="Search"><br><sub>Search</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/m17-list.png" width="250" alt="Reflector list opened"><br><sub>Reflector list opened</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/m17-module.png" width="250" alt="Choose the module"><br><sub>Choose the module</sub></td>
 </tr>
@@ -1995,6 +2004,7 @@ All pickers work the same way: **turn** to move, **push** to choose, **hold** to
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/nxdn-list.png" width="250" alt="NXDN: All talkgroups opened"><br><sub>NXDN: All talkgroups opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/p25-search.png" width="250" alt="P25: Search"><br><sub>P25: Search</sub></td>
 </tr>
 </table>
 
@@ -2006,7 +2016,7 @@ The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages 
 Needs the API key saved on the DMR web page (**BrandMeister Manager** card); then the menu shows **Static talkgroups** in DMR mode.
 
 1. Menu > **Talkgroups** > **Static talkgroups**. The hotspot asks the network for its list ("Asking the network...").
-2. **+ Add from list** (BrandMeister): choose the region, then the talkgroup; push adds it as a **static** talkgroup and you are back at the list ("Done" after a moment). (The DMR talkgroup picker itself links talkgroups **dynamically**, with a short key-up.)
+2. **+ Add from list** (BrandMeister): choose the region, then the talkgroup, or **Search** (the first row) to find it by number or name. **+ Add by number** (TGIF): type the talkgroup, then OK. A push adds it as a **static** talkgroup and you are back at the list ("Done" after a moment). (The DMR talkgroup picker itself links talkgroups **dynamically**, with a short key-up.)
 3. **+ Make TG … static** (shown while a talkgroup is linked that is not static yet): push makes it static.
 4. Push on a static talkgroup: "Remove from static?", push again removes it, hold cancels.
 5. Hold goes back to the menu.
