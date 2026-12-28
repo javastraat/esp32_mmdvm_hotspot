@@ -914,6 +914,7 @@ You want to archive log files; download them from SD card and delete old entries
 #### Bootlogos Installer Card
 **Header:** `<h3>Bootlogos Installer</h3>`
 **Purpose:** Download and install bootlogo packs for the device’s display.
+**TFT boards:** they use the colour logo pack. You can also choose the logo with the knob: **Settings > Boot logo** ([section 13](#boot-logo)).
 **Fields:**
 - **Bootlogo List:** Table of available bootlogo packs, showing name and preview.
 - **Download Button:** Downloads selected bootlogo pack from server.
