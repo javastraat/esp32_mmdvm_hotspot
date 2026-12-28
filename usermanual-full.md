@@ -1131,7 +1131,7 @@ You change DMR frequency; update the field and click Save to apply.
 - Over the ESP-NOW relay these functions are not available.
 **Good to know:**
 - The relink is a short call to the new talkgroup, so other stations briefly see your ID without audio.
-- On TFT boards the same action is in the knob menu ("Disconnect talkgroups"), see section 13.
+- On TFT boards the same action is in the knob menu (Talkgroups > "Disconnect talkgroups"), see section 13.
 - Thanks to Fernando (PU2TQF, Community Edition) for this feature (pull request #10).
 
 ---
@@ -1148,7 +1148,7 @@ You change DMR frequency; update the field and click Save to apply.
 - Your radio only plays the talkgroup when it has it on the channel or in its receive group.
 - 16 favourites for all networks together. Each belongs to the network it was added on, and only those of the current network are shown.
 - Not available with an XLX reflector or over UniversalMesh.
-- They are in the configuration export and in snapshots. On TFT boards they are in the knob menu under **DMR talkgroups**.
+- They are in the configuration export and in snapshots. On TFT boards they are in the knob menu under **Talkgroups** > **DMR talkgroups**.
 - The favourites come from Fernando's (PU2TQF) Community Edition, all credit to him.
 **Troubleshooting:**
 - "DMR is not the active mode": press **Make active** at the top of the page. "Not connected to the DMR network": wait for the login, or check the hotspot password.
@@ -1194,6 +1194,14 @@ You change DMR frequency; update the field and click Save to apply.
 
 #### One voice mode at a time
 The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (System Fusion), **D-Star**, **P25**, **NXDN** or **M17**. Switch on the Home page mode selector, on the mode's own page (**Make active**), or on TFT boards in the knob menu (**Mode**). Switching needs no reboot: the old mode leaves its network and the new one connects; DMR reconnects as soon as you switch back, and YSF, D-Star, P25, NXDN and M17 link their saved reflector or talkgroup when they become active (setting **Link the saved … at start**). (Multi-mode core and YSF: pull request #12 from Fernando; the D-Star, P25, NXDN and M17 modes and pages come from his Community Edition, all credit to him.)
+
+#### TX level
+**Purpose:** set how strongly the modem modulates (the deviation, not the power). 128 is normal. Only change it when your radio decodes the hotspot badly.
+**Step-by-Step Usage:**
+1. Open **Modem Settings** and find **TX level** in the RF Settings card.
+2. Change it in steps of about 5 and click **Apply now**. There is no reboot: it works at once, or after the current transmission. The page says when the modem has confirmed it.
+3. Listen on your radio and repeat until it decodes well. Much higher or lower than 128 makes it worse.
+**Good to know:** this is the global level: DMR always uses it. The YSF, D-Star, M17, P25 and NXDN pages can have their own TX level; 0 there means the global one. POCSAG pages always go out at 128.
 
 #### YSF Page
 **Purpose:** make YSF the active mode, pick a reflector, YSF settings, link state and last callers.
@@ -1564,48 +1572,85 @@ After 15 seconds without input the screen goes back to the main page by itself. 
 Every screen has the same **top bar**: your callsign on the main page (a short title elsewhere), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, red when an unread 112 is among them. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
 
 ### Menu
-Hold to open the menu. It shows 5 items at a time and scrolls; the bar on the right shows where you are. The list only offers what applies now: what belongs to the active mode comes first, items for other modes are hidden. Most labels show the current value (the linked reflector, the brightness, the battery charge). The design of this menu comes from Fernando's (PU2TQF) Community Edition.
+Hold to open the menu. The first page has the groups; push one to open its own page. **Turn** chooses, **push** opens or does it, **hold** goes one page back (on the first page it closes the menu). The menu only offers what applies now: items for other modes are hidden. Many names show the current value (the linked reflector, the brightness, the battery charge).
 
-At the top, depending on the active mode:
+| First page | What is in it |
+|---|---|
+| **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
+| **Mode: …** | The active voice mode |
+| **Radio** | Radio setup, Calibrate (DMR), Send CW ID |
+| **Network** | Wi-Fi networks, Set up with phone, Web page (QR code) |
+| **Settings** | Brightness, Screen off, Call screen, Menu style, Rotate 180, Boot logo, Power, Battery, Battery saver |
+| **System** | System info, Firmware update, Snapshots, Restart hotspot, About |
+| **UniversalMesh** | Only while UniversalMesh is on. With new messages it is the first item. |
+
+**Menu style** (in Settings) chooses how the menu looks. Both have the same groups:
+- **Simple**: a list, 5 items at a time, with a scrollbar.
+- **Wheel** (the default): large icons that turn with the knob. The one in the middle is selected; below it are its name, a line that says what it does, and a dot for each item. New UniversalMesh messages show as a red number on the icon. All short pages are wheels too: on the **Mode** page each mode has its name in the tile (green is the active one, blue the other modes, purple the cross modes), and the **UniversalMesh** page and the first page of the reflector and talkgroup pickers (Favourites, All, Unlink) work the same; a grey tile cannot be used now, the line below says why. Long lists (reflectors, talkgroups, Wi-Fi networks) stay lists.
+
+The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) Community Edition.
+
+**Talkgroups and mode:**
 
 | Item | Shown | What it does |
 |---|---|---|
-| **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on, the menu opens on this item. |
+| **Link TG … (callsign)** | DMR | Links the talkgroup of the call on now, or of the last call heard, with one push (a short key-up, as with your radio). Not shown when that talkgroup is linked already. While a call is on: hold, push, push. |
 | **DMR talkgroups** | DMR | Your favourites, or (on BrandMeister) the BrandMeister talkgroup list (below): pick one and link it; add or remove the linked one as a favourite. Not shown on the UniversalMesh relay, XLX or other networks (TGIF, FreeDMR, ...), whose talkgroup numbers differ. |
 | **YSF reflectors** | YSF, DMR > YSF, NXDN > YSF, P25 > YSF | Pick a YSF reflector: **Favourites**, **By country**, **All (by name)**, add / remove the linked one as a favourite, or **Unlink**. |
 | **D-Star: …** | D-Star | **Favourites** (push links), **XLX / DCS**, **XRF**, add / remove the linked one as a favourite, **Unlink**. |
 | **M17: …** | M17 | **Reflector list**, **Parrot test** (a few seconds to #PARROT, to hear the round trip), **Unlink**. |
 | **P25 TG: …** / **NXDN TG: …** | P25, NXDN, C4FM > P25, C4FM > NXDN, DMR > NXDN | **Favourites**, **All talkgroups**, add / remove the linked one as a favourite, **Unlink**. |
 | **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
-| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
+| **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
+| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
 
-Then, always:
+**Radio:**
 
 | Item | What it does |
 |---|---|
-| **UniversalMesh** | Only while UniversalMesh is on. The chat / 112 inbox, send a Ch 1 or 112 message, mesh info (below). With unread messages it says **UniversalMesh (N new)** and is the **first row of the menu**, above Link TG. |
-| **System** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
-| **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
-| **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
-| **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
-| **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
-| **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
-| **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
-| **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
-| **Boot logo** | Choose the colour logo shown at start-up, with a full-screen preview; downloads the logo pack first when there is none on the hotspot (below). |
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
-| **Static talkgroups** | Only in DMR on BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
-| **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
+| **Send CW ID** | Transmits your callsign in Morse now. |
+
+**Network:**
+
+| Item | What it does |
+|---|---|
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
 | **Set up with phone** | Starts the setup Wi-Fi (MMDVM-Setup) right away, also while the hotspot is connected, and shows a QR code: the phone camera joins it, then the web page opens by itself: the setup wizard on a new hotspot, otherwise the Wi-Fi page after the login (to add your phone's hotspot on the road). Turn for the next code (open the page) and for "stop now". It runs 10 minutes, longer while a phone is still on it; then the hotspot goes back to its saved networks. Without it, the setup Wi-Fi only starts after every saved network has failed a few times. |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
+
+**Settings:**
+
+| Item | What it does |
+|---|---|
+| **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
+| **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
+| **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
+| **Menu style: …** | Push to switch between **simple** (list) and **wheel** (icons). Saved. |
+| **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
+| **Boot logo** | Choose the colour logo shown at start-up, with a full-screen preview; downloads the logo pack first when there is none on the hotspot (below). |
+| **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
+| **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
+| **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
+
+**System:**
+
+| Item | What it does |
+|---|---|
+| **System info** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
 | **Firmware update** | Online update without a computer (below). |
-| **Send CW ID** | Transmits your callsign in Morse now. |
+| **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
 | **Restart hotspot** | Push once: the label says "Push again to restart"; push again within 5 seconds to restart. Turning away or waiting cancels it. |
 | **About** | Version, board, authors and license. |
-| **Back** | Closes the menu (the same as holding). |
+
+**On the first page:**
+
+| Item | What it does |
+|---|---|
+| **UniversalMesh** | Only while UniversalMesh is on. The chat / 112 inbox, send a Ch 1 or 112 message, mesh info (below). With unread messages it says **UniversalMesh (N new)** and is the **first item of the menu**. |
+| **Back** | One page back; on the first page it closes the menu (the same as holding). It is the last choice of every menu page. The long lists (talkgroups, reflectors, countries) and the keyboard have no Back: hold to go back there. |
 
 ### Picking a reflector or talkgroup
 All pickers work the same way: **turn** to move, **push** to choose, **hold** to go back one step. The linked reflector or talkgroup is shown in green.
@@ -1620,7 +1665,7 @@ The pickers for D-Star, M17, P25 / NXDN and the DMR talkgroups follow the pages 
 ### Static talkgroups (BrandMeister / TGIF)
 Needs the API key saved on the DMR web page (**BrandMeister Manager** card); then the menu shows **Static talkgroups** in DMR mode.
 
-1. Menu > **Static talkgroups**. The hotspot asks the network for its list ("Asking the network...").
+1. Menu > **Talkgroups** > **Static talkgroups**. The hotspot asks the network for its list ("Asking the network...").
 2. **+ Add from list** (BrandMeister): choose the region, then the talkgroup; push adds it as a **static** talkgroup and you are back at the list ("Done" after a moment). (The DMR talkgroup picker itself links talkgroups **dynamically**, with a short key-up.)
 3. **+ Make TG … static** (shown while a talkgroup is linked that is not static yet): push makes it static.
 4. Push on a static talkgroup: "Remove it from the static list?", push again removes it, hold cancels.
@@ -1635,7 +1680,7 @@ The static talkgroups screen comes from Fernando's (PU2TQF) Community Edition, a
 ### Calibrate (DMR)
 A modem that is slightly off frequency gives bit errors on your own calls (a high BER in the call history) or does not hear your radio at all. **Calibrate** finds the RX offset with your radio, like Pi-Star's MMDVMCal:
 
-1. Open **Calibrate** in the menu (only shown in DMR mode).
+1. Menu > **Radio** > **Calibrate** (only shown in DMR mode).
 2. Key up your radio for a few seconds and let go. The screen shows the **BER** live while you transmit, and after the call it is added to the list below (the offset it was measured with, and its BER).
 3. Turn the knob to change the **RX offset**: 25 Hz per click, a quick spin moves 100 Hz. The new offset goes to the modem when the knob rests and no call is on (orange: "applying after this call...").
 4. Key up again, and repeat until the BER is lowest. Green is good (below 1 %), orange is fair (below 3 %), red is bad.
@@ -1649,7 +1694,7 @@ A modem that is slightly off frequency gives bit errors on your own calls (a hig
 The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
 
 ### Boot logo
-1. Menu > **Boot logo**. The first row is **Default logo** (no colour logo at start-up).
+1. Menu > **Settings** > **Boot logo**. The first row is **Default logo** (no colour logo at start-up).
 2. No logos on the hotspot yet: turn to **Download the logo pack** and push. The hotspot downloads the pack from GitHub (about 1.6 MB on flash, needs Wi-Fi) and shows the progress. When the flash does not have enough room, it says so and writes nothing.
 3. Turn: each logo is shown full screen, with its name at the bottom; the one in use says "(in use)".
 4. **Push**, then **push again** within 5 seconds: that logo (or Default) is set. You see it at the next start.
@@ -1678,7 +1723,7 @@ For a hotspot that moves between places (home, car, holiday address), save a sna
 
 1. Set the hotspot up for that place (network, talkgroups, frequency, mode...).
 2. On the web page, **Menu > System Backup**, type a name under **Flash Configurations** (for example `home` or `car-tgif`) and push **Save to Flash**.
-3. On the hotspot: menu > **Snapshots**, turn to the one you want, **push**: the row says "Push again: load ...", **push again** within 5 seconds. The hotspot applies it and restarts.
+3. On the hotspot: Menu > **System** > **Snapshots**, turn to the one you want, **push**: the row says "Push again: load ...", **push again** within 5 seconds. The hotspot applies it and restarts.
 
 - From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, the modes and their reflectors, POCSAG, CW ID.
 - These stay as they are: **Wi-Fi networks**, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, time (NTP), the board's pins, the screen and the power profile. So a Wi-Fi network you added after saving the snapshot is kept.

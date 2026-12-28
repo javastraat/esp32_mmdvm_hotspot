@@ -6,6 +6,14 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-28
 
+- **TFT: a new knob menu, with groups and a wheel of icons.** The menu was one long list. Now large icons turn with the
+  knob, with the name and a line that says what each one does. The first page has Talkgroups (or the reflectors of the
+  mode), Mode, Radio, Network, Settings and System, and UniversalMesh while it is on; a push opens the group, a hold
+  goes one page back. The Mode page (green is the active mode), the UniversalMesh page and the first page of the
+  reflector and talkgroup pickers are wheels too; long lists stay lists. Every menu page has a **Back** choice at the
+  end. **Everyone gets the wheel after the update.** Rather have a list? **Settings > Menu style > simple**: the same
+  groups as a list. "Link TG" (the talkgroup you just heard) is now the first item under Talkgroups. Icons: Open
+  Iconic (MIT license).
 - **TX level, without a reboot.** The Modem Settings page has a new field **TX level** (RF Settings card): how strongly
   the modem modulates (deviation), 128 is normal. **Apply now** saves it and sends it to the running modem at once, or
   after the current transmission, so you can change it in small steps and listen on your radio. The page says when the

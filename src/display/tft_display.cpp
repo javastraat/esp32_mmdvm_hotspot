@@ -69,6 +69,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_dmrfavs.h"             // DMR favourite talkgroups
 #include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
 #include "src/services/system_espnow.h"            // UniversalMesh inbox / mesh info (UniversalMesh screen)
+#include "src/display/tft_menu_wheel.h"     // menu style "Wheel"
 #include "src/web/include/worldmap_svg.h"   // country outlines (map zoom), the same data as the web Live View
 extern "C" {
 #include "miniz.h"                           // ROM miniz: tinfl_decompress() (map zoom)
@@ -1797,17 +1798,21 @@ enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmw
 static ScreenMode mode = ScreenMode::Normal;
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
-                MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Boot logo",
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
+                MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK,
+                MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
+                MI_COUNT };
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Menu style", "Boot logo",
                                      "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
-                                     "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back" };
+                                     "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back",
+                                     "Talkgroups", "Radio", "Network", "Settings", "System" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 
-// The list is built each time it is shown, so it only offers what applies now (idea and approach from
-// fernandofatech's CE fork, his menuBuild()): what belongs to the active mode comes first (YSF reflectors
-// while the network is YSF, then Mode, "Disconnect talkgroups" only in DMR), Battery only on a board
-// with a battery, Back last. menuIndex is the position in this list.
+// The first page has the groups (Talkgroups, Radio, Network, Settings, System) and Mode; a group opens its
+// own page. menuGroup = the page shown, MG_HOME = the first one. The list is built each time it is shown,
+// so it only offers what applies now (idea and approach from fernandofatech's CE fork, his menuBuild()):
+// what belongs to the active mode comes first, Battery only on a board with a battery, Back last.
+// menuIndex is the position in this list.
 static bool tgrLinkActive();
 static bool x2dActive();
 static bool staticActive();
@@ -1836,40 +1841,82 @@ static void heardTgUpdate() {
 static uint8_t menuItems[MI_COUNT];
 static int menuCount = 0;
 static int menuIndex = 0;
+static const uint8_t MG_HOME = MI_COUNT;
+static uint8_t menuGroup = MG_HOME;
+extern bool tftMenuWheel;               // setting (NVS "tft_menuwheel"), menu item "Menu style": wheel of icons or list
+static void menuAdd(int i) { if (menuCount < MI_COUNT) menuItems[menuCount++] = i; }
 
 static bool ysfNetworkActive() {                          // the modes whose network side is a YSF reflector
   return mmdvmActiveMode == MMDVM_MODE_YSF || mmdvmActiveMode == MMDVM_MODE_DMR2YSF ||
          mmdvmActiveMode == MMDVM_MODE_NXDN2YSF || mmdvmActiveMode == MMDVM_MODE_P252YSF;
 }
 
+// What belongs to the active mode: its talkgroups or reflectors
+static void menuAddTg() {
+  bool dmr = mmdvmActiveMode == MMDVM_MODE_DMR && modeDmrEnabled;
+  heardTgUpdate();
+  if (dmr && heardTg) menuAdd(MI_LINK_HEARD);
+  if (ysfNetworkActive()) menuAdd(MI_YSF);
+  if (mmdvmActiveMode == MMDVM_MODE_DSTAR) menuAdd(MI_DSTAR);
+  if (mmdvmActiveMode == MMDVM_MODE_M17) menuAdd(MI_M17);
+  if (tgrLinkActive()) menuAdd(MI_TGREFL);
+  if (x2dActive()) menuAdd(MI_X2D);
+  if (staticActive()) menuAdd(MI_STATIC);
+  if (dmr) menuAdd(MI_UNLINK);
+}
+
 // Rebuilds the list; the selection stays on the same item when the list changes (another mode chosen)
 static void menuBuild() {
   int had = (menuIndex >= 0 && menuIndex < menuCount) ? menuItems[menuIndex] : -1;
-  bool dmrActive = mmdvmActiveMode == MMDVM_MODE_DMR;
   menuCount = 0;
-  heardTgUpdate();
-  bool meshUnread = espnowMeshReady() && espnowInboxUnread() > 0;   // new mesh messages: first row
-  if (meshUnread) menuItems[menuCount++] = MI_MESH;
-  if (dmrActive && modeDmrEnabled && heardTg) menuItems[menuCount++] = MI_LINK_HEARD;
-  if (ysfNetworkActive()) menuItems[menuCount++] = MI_YSF;
-  if (mmdvmActiveMode == MMDVM_MODE_DSTAR) menuItems[menuCount++] = MI_DSTAR;
-  if (mmdvmActiveMode == MMDVM_MODE_M17) menuItems[menuCount++] = MI_M17;
-  if (tgrLinkActive()) menuItems[menuCount++] = MI_TGREFL;
-  if (x2dActive()) menuItems[menuCount++] = MI_X2D;
-  if (staticActive()) menuItems[menuCount++] = MI_STATIC;
-  menuItems[menuCount++] = MI_MODE;
-  if (dmrActive && modeDmrEnabled) menuItems[menuCount++] = MI_UNLINK;
-  for (int i = 0; i < MI_COUNT; i++) {
-    if (i == MI_YSF || i == MI_MODE || i == MI_UNLINK || i == MI_BACK) continue;
-    if (i == MI_LINK_HEARD || i == MI_DSTAR || i == MI_M17 || i == MI_TGREFL || i == MI_X2D || i == MI_STATIC) continue;
-    if ((i == MI_BATTERY || i == MI_BATSAVER) && !BOARD.hasBattery) continue;
-    if (i == MI_MESH && (meshUnread || !espnowMeshReady())) continue;   // only while UniversalMesh is on
-    if (i == MI_CALIB && !(dmrActive && modeDmrEnabled)) continue;   // the BER is measured on DMR calls
-    menuItems[menuCount++] = i;
+  switch (menuGroup) {
+    case MG_TG:
+      menuAddTg();
+      break;
+    case MG_RADIO:
+      menuAdd(MI_RADIO);
+      if (mmdvmActiveMode == MMDVM_MODE_DMR && modeDmrEnabled) menuAdd(MI_CALIB);   // the BER is measured on DMR calls
+      menuAdd(MI_CWID);
+      break;
+    case MG_NET:
+      menuAdd(MI_WIFI); menuAdd(MI_PHONE); menuAdd(MI_QR);
+      break;
+    case MG_SETTINGS:
+      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
+      menuAdd(MI_LOGO); menuAdd(MI_POWER);
+      if (BOARD.hasBattery) { menuAdd(MI_BATTERY); menuAdd(MI_BATSAVER); }
+      break;
+    case MG_SYSTEM:
+      menuAdd(MI_SYSTEM); menuAdd(MI_FIRMWARE); menuAdd(MI_SNAP); menuAdd(MI_RESTART); menuAdd(MI_ABOUT);
+      break;
+    default: {
+      bool mesh = espnowMeshReady(), unread = mesh && espnowInboxUnread() > 0;
+      if (unread) menuAdd(MI_MESH);                          // new mesh messages: first
+      int before = menuCount;
+      menuAddTg();
+      if (menuCount - before > 1) { menuCount = before; menuAdd(MG_TG); }   // one item: no group around it
+      menuAdd(MI_MODE); menuAdd(MG_RADIO); menuAdd(MG_NET); menuAdd(MG_SETTINGS); menuAdd(MG_SYSTEM);
+      if (mesh && !unread) menuAdd(MI_MESH);                 // only while UniversalMesh is on
+      break;
+    }
   }
-  menuItems[menuCount++] = MI_BACK;
+  menuAdd(MI_BACK);
   menuIndex = 0;
   for (int i = 0; i < menuCount; i++) if (menuItems[i] == had) menuIndex = i;
+}
+
+// Shows a page of the menu with this item selected (-1 = the first one)
+static void menuOpen(uint8_t group, int item = -1) {
+  menuGroup = group;
+  menuCount = 0;                                             // nothing to keep: menuBuild() starts on the first item
+  menuBuild();
+  for (int i = 0; i < menuCount; i++) if (menuItems[i] == item) menuIndex = i;
+}
+// One page back; false = this was the first page
+static bool menuUp() {
+  if (menuGroup == MG_HOME) return false;
+  menuOpen(MG_HOME, menuGroup);
+  return true;
 }
 
 static int pulsePhase = 0;
@@ -1901,6 +1948,7 @@ static String menuLabel(int i) {
     static const char *const NAMES[] = {"Full", "Mid", "Dim"};
     return String("Brightness: ") + NAMES[constrain(lastOnStep, 0, 2)];
   }
+  if (i == MI_STYLE) return String("Menu style: ") + (tftMenuWheel ? "wheel" : "simple");
   if (i == MI_BATSAVER) return String("Battery saver: ") + (tftBatterySaver ? "on" : "off");
   if (i == MI_CALLSCR) return String("Call screen: ") + (tftBigCall ? "big text" : "map");
   if (i == MI_ROTATE) { extern bool tftFlip; return String("Rotate 180: ") + (tftFlip ? "on" : "off"); }
@@ -1922,10 +1970,123 @@ static String menuLabel(int i) {
   return MENU_ITEMS[i];
 }
 
+// Wheel style: icon (Open Iconic, see tft_menu_wheel.h) and colour of an item. A group and its items share a colour.
+static const uint16_t WC_TG = RGB565(30, 130, 75), WC_MODE = RGB565(45, 95, 190), WC_RADIO = RGB565(200, 95, 20),
+                      WC_NET = RGB565(0, 125, 145), WC_SET = RGB565(115, 75, 170), WC_SYS = RGB565(170, 45, 60),
+                      WC_MESH = RGB565(0, 95, 135), WC_BACK = RGB565(75, 90, 105), WC_FAV = RGB565(185, 130, 0), WC_RED = RGB565(190, 25, 30),
+                      WC_OFF = RGB565(45, 55, 65);
+static WheelIcon menuIcon(int i) {
+  switch (i) {
+    case MG_TG:         return {228, WC_TG, 0, nullptr};       // people
+    case MI_LINK_HEARD: return {198, WC_TG, 0, nullptr};       // chain link
+    case MI_X2D:        return {199, WC_TG, 0, nullptr};       // list
+    case MI_YSF: case MI_DSTAR: case MI_M17: case MI_TGREFL: return {228, WC_TG, 0, nullptr};
+    case MI_STATIC:     return {232, WC_TG, 0, nullptr};       // pin
+    case MI_UNLINK:     return {121, WC_TG, 0, nullptr};       // cross
+    case MI_MODE:       return {220, WC_MODE, 0, nullptr};     // microphone
+    case MG_RADIO:      return {84, WC_RADIO, 0, nullptr};     // radio waves
+    case MI_RADIO:      return {122, WC_RADIO, 0, nullptr};    // clipboard
+    case MI_CALIB:      return {263, WC_RADIO, 0, nullptr};    // target
+    case MI_CWID:       return {155, WC_RADIO, 0, nullptr};    // dots
+    case MG_NET:        return {281, WC_NET, 0, nullptr};      // Wi-Fi
+    case MI_WIFI:       return {281, WC_NET, 0, nullptr};
+    case MI_PHONE:      return {230, WC_NET, 0, nullptr};      // phone
+    case MI_QR:         return {179, WC_NET, 0, nullptr};      // four squares
+    case MG_SETTINGS:   return {129, WC_SET, 0, nullptr};      // gear
+    case MI_BRIGHT:     return {259, WC_SET, 0, nullptr};      // sun
+    case MI_SCREEN_OFF: return {223, WC_SET, 0, nullptr};      // moon
+    case MI_CALLSCR:    return {208, WC_SET, 0, nullptr};      // map
+    case MI_STYLE:      return {200, WC_SET, 0, nullptr};      // list with blocks
+    case MI_ROTATE:     return {243, WC_SET, 0, nullptr};      // round arrow
+    case MI_LOGO:       return {185, WC_SET, 0, nullptr};      // picture
+    case MI_POWER:      return {96, WC_SET, 0, nullptr};       // lightning
+    case MI_BATTERY:    return {91, WC_SET, 0, nullptr};       // battery, full
+    case MI_BATSAVER:   return {90, WC_SET, 0, nullptr};       // battery, empty
+    case MG_SYSTEM:     return {282, WC_SYS, 0, nullptr};      // wrench
+    case MI_SYSTEM:     return {188, WC_SYS, 0, nullptr};      // i
+    case MI_FIRMWARE:   return {125, WC_SYS, 0, nullptr};      // cloud, down
+    case MI_SNAP:       return {99, WC_SYS, 0, nullptr};       // box
+    case MI_RESTART:    return {235, WC_SYS, 0, nullptr};      // power
+    case MI_ABOUT:      return {240, WC_SYS, 0, nullptr};      // question mark
+    case MI_MESH:       return {WHEEL_MESH, WC_MESH, espnowMeshReady() ? espnowInboxUnread() : 0, nullptr};
+    default:            return {80, WC_BACK, 0, nullptr};      // arrow left
+  }
+}
+
+// Wheel style: one line (about 50 characters) that says what the item does
+static String menuWhat(int i) {
+  switch (i) {
+    case MG_TG:         return dmrLinkedTg[2] ? "Linked to TG " + String(dmrLinkedTg[2]) + ". Link another or disconnect"
+                                              : String("Link a talkgroup, favourites, disconnect");
+    case MI_LINK_HEARD: return "Join the talkgroup you just heard";
+    case MI_X2D:        return "Favourites and the list: pick one to link";
+    case MI_YSF: case MI_DSTAR: case MI_M17: return "Choose the reflector to talk on";
+    case MI_TGREFL:     return "Choose the talkgroup to talk on";
+    case MI_STATIC:     return "Talkgroups that always stay on";
+    case MI_UNLINK:     return "Leave the talkgroup you linked";
+    case MI_MODE:       return "Choose DMR, YSF, D-Star or another mode";
+    case MG_RADIO:      return "Settings for your radio, calibrate, CW ID";
+    case MI_RADIO:      return "What to program in your radio";
+    case MI_CALIB:      return "Bad audio? Tune the modem to your radio";
+    case MI_CWID:       return "Send your callsign in Morse now";
+    case MG_NET:        return "Wi-Fi, set up with phone, web page";
+    case MI_WIFI:       return "Switch to another network or add one";
+    case MI_PHONE:      return "Do the settings on your phone";
+    case MI_QR:         return "Scan the code to open the web page";
+    case MG_SETTINGS:   return "Screen, menu, power and battery";
+    case MI_BRIGHT:     return "Push to change: full, mid, dim";
+    case MI_SCREEN_OFF: return "Dark until you turn or push the knob";
+    case MI_CALLSCR:    return "Push to change: map or big text";
+    case MI_STYLE:      return "Push to change: wheel or simple list";
+    case MI_ROTATE:     return "Turn the picture upside down";
+    case MI_LOGO:       return "Choose the picture at start-up";
+    case MI_POWER:      return "Push to change: speed or less power use";
+    case MI_BATTERY:    return "Charge, voltage and calibration";
+    case MI_BATSAVER:   return "Less bright on battery, so it lasts longer";
+    case MG_SYSTEM:     return "Info, firmware update, snapshots, restart";
+    case MI_SYSTEM:     return "Uptime, memory, temperature";
+    case MI_FIRMWARE:   return "Look for a new version and install it";
+    case MI_SNAP:       return "Load settings you saved before";
+    case MI_RESTART:    return restartArmed() ? "Push again to restart, turn to cancel" : "Push twice to restart";
+    case MI_ABOUT:      return "Version, makers and license";
+    case MI_MESH:       return "Messages over UniversalMesh: read and send";
+    default:            return menuGroup == MG_HOME ? "Close the menu" : "Back to the first page";
+  }
+}
+
+// The wheel slides to the new item: from one step beside it to the middle in WHEEL_MS
+static const unsigned long WHEEL_MS = 140;
+static unsigned long wheelTurnMs = 0;             // 0 = at rest
+static int wheelDir = 0;                          // 1 = turned right
+static void wheelTurn(int dir) { wheelTurnMs = millis(); wheelDir = dir; }
+
+static float wheelShift() {                       // how far it still has to go, 0 = at rest
+  if (!wheelTurnMs) return 0;
+  float t = (millis() - wheelTurnMs) / (float)WHEEL_MS;
+  if (t >= 1) { wheelTurnMs = 0; return 0; }
+  return wheelDir * (1 - t) * (1 - t);            // slows down at the end
+}
+
+static void drawMenuWheel() {
+  WheelIcon icons[MI_COUNT];
+  for (int i = 0; i < menuCount; i++) icons[i] = menuIcon(menuItems[i]);
+  int item = menuItems[menuIndex];
+  wheelDraw(g, icons, menuCount, menuIndex, wheelShift(), menuLabel(item), menuWhat(item));
+}
+
 static void drawMenuPage() {
   g->fillScreen(C_BG);
-  drawHeader("MENU");
+  String title = menuGroup == MG_HOME ? String("MENU") : String(MENU_ITEMS[menuGroup]);
+  title.toUpperCase();
+  drawHeader(title);
   menuBuild();
+  const char *hint = menuGroup == MG_HOME ? "Turn=choose  Push=select  Hold=close" : "Turn=choose  Push=select  Hold=back";
+  if (tftMenuWheel) {
+    drawMenuWheel();
+    centerText(hint, g->height() - 11, 1, C_DIM);
+    flush();
+    return;
+  }
   if (menuIndex < menuTop) menuTop = menuIndex;           // keep the selection in view
   if (menuIndex >= menuTop + MENU_ROWS) menuTop = menuIndex - MENU_ROWS + 1;
   const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
@@ -1937,6 +2098,7 @@ static void drawMenuPage() {
     if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
     String label = menuLabel(menuItems[i]);
     printFit(label, 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 23);
+    if (menuItems[i] > MI_BACK) printFit(">", BAR_X - 24, y, 2, sel ? RGB565_WHITE : C_DIM, 1);   // opens a page of its own
   }
   if (menuCount > MENU_ROWS) {                            // scrollbar
     int16_t trackY = Y0 - 4, trackH = MENU_ROWS * ROW_H - 2;
@@ -1945,7 +2107,7 @@ static void drawMenuPage() {
     g->fillRoundRect(BAR_X, trackY, 3, trackH, 1, C_BAR);
     g->fillRoundRect(BAR_X, thumbY, 3, thumbH, 1, C_MUTED);
   }
-  centerText("Push=select  Hold=close", g->height() - 11, 1, C_DIM);
+  centerText(hint, g->height() - 11, 1, C_DIM);
   flush();
 }
 
@@ -2174,12 +2336,13 @@ static void drawWifiSaved() {
   g->fillScreen(C_BG);
   drawHeader("WI-FI");
   bool sta = WiFi.status() == WL_CONNECTED;
-  int rows = n + 1, top = listTop(wifiSel, rows);
+  int rows = n + 2, top = listTop(wifiSel, rows);          // the saved ones, search, Back
   for (int i = top; i < rows && i < top + LIST_ROWS; i++) {
     int16_t y = 28 + (i - top) * 18;
     bool sel = i == wifiSel;
     if (sel) g->fillRoundRect(2, y - 5, g->width() - 4, 18, 3, C_BAR);
-    if (i == n) {                                       // last row: search
+    if (i == n + 1) { printFit("Back", 20, y, 1, sel ? RGB565_WHITE : C_MUTED, 40); continue; }
+    if (i == n) {                                       // search
       g->drawCircle(10, y + 2, 3, C_ORANGE);
       g->drawLine(12, y + 5, 15, y + 8, C_ORANGE);
       printFit(n ? "Search for networks..." : "No saved networks: search...", 20, y, 1, sel ? RGB565_WHITE : C_ORANGE, 40);
@@ -2193,7 +2356,7 @@ static void drawWifiSaved() {
                : wifiRssi[s] ? String(wifiRssi[s]) + " dBm" : String("not seen");
     printFit(sig, 236, y, 1, wifiConnecting == s ? C_ORANGE : wifiRssi[s] ? C_GREEN : C_DIM, 14);
   }
-  String hint = wifiSel == n ? "push: search   hold: back" : "turn: move   push: connect   hold: back";
+  String hint = wifiSel > n ? "push: back" : wifiSel == n ? "push: search   hold: back" : "turn: move   push: connect   hold: back";
   uint16_t hc = C_DIM;
   if (wifiSwitchFailed && wifiConnecting < 0) { hint = "did not connect: back to the usual order"; hc = C_ORANGE; }
   if (wifiNote.length() && millis() < wifiNoteUntil) { hint = wifiNote; hc = C_GREEN; }
@@ -2208,12 +2371,13 @@ static void drawWifiScan() {
     centerText("Searching...", 70, 2, C_ORANGE);
     centerText("a few seconds", 96, 1, C_DIM);
   } else {
-    int rows = scanCount + 1, top = listTop(scanSel, rows);
+    int rows = scanCount + 2, top = listTop(scanSel, rows);        // the networks, search again, Back
     bool sta = WiFi.status() == WL_CONNECTED;
     for (int i = top; i < rows && i < top + LIST_ROWS; i++) {
       int16_t y = 28 + (i - top) * 18;
       bool sel = i == scanSel;
       if (sel) g->fillRoundRect(2, y - 5, g->width() - 4, 18, 3, C_BAR);
+      if (i > scanCount) { printFit("Back", 20, y, 1, sel ? RGB565_WHITE : C_MUTED, 40); continue; }
       if (i == scanCount) {
         printFit(scanCount ? "Search again" : "Nothing found: search again", 20, y, 1, sel ? RGB565_WHITE : C_ORANGE, 40);
         continue;
@@ -2227,7 +2391,7 @@ static void drawWifiScan() {
       if (!w.open) iconLock(268, y - 1, C_MUTED);
       printFit(String(w.rssi), 284, y, 1, C_DIM, 4);
     }
-    if (scanCount > LIST_ROWS - 1) {                    // where am I in a long list
+    if (rows > LIST_ROWS) {                    // where am I in a long list
       int h = 18 * LIST_ROWS - 6, bar = max(8, h * LIST_ROWS / rows);
       int pos = (h - bar) * top / max(1, rows - LIST_ROWS);
       g->fillRect(g->width() - 3, 23, 2, h, C_BAR);
@@ -2616,7 +2780,8 @@ static void fwRebootNow() {
 static int modeSel = 0;
 static int modeTop = 0;                                   // first row shown (scrolls, like the menu)
 static const int MODE_ROWS = 5;
-static uint8_t modeChoices[MMDVM_MODE_COUNT + 1];
+static const uint8_t MODE_BACK = 0xFE;                    // the last row: back to the menu
+static uint8_t modeChoices[MMDVM_MODE_COUNT + 2];
 static int modeChoiceCount = 0;
 
 // Shown in this fixed order, implemented or not - "coming soon" modes stay visible (greyed, not
@@ -2630,6 +2795,7 @@ static void modeBuild() {
   modeChoiceCount = 0;
   for (uint8_t m : MODE_ORDER) modeChoices[modeChoiceCount++] = m;
   modeChoices[modeChoiceCount++] = MMDVM_MODE_NONE;
+  modeChoices[modeChoiceCount++] = MODE_BACK;
 }
 
 // Connected state of the currently active mode (for the active row's colour); modes without their
@@ -2645,10 +2811,66 @@ static bool modeActiveConnected() {
   return true;
 }
 
+// Wheel style: the tile has the mode's name. Green = the active mode, blue = a mode, purple = a cross mode
+static WheelIcon modeIcon(uint8_t m) {
+  if (m == MODE_BACK) return {80, WC_BACK, 0, nullptr};
+  uint16_t c = m == mmdvmActiveMode ? WC_TG : m == MMDVM_MODE_NONE ? WC_BACK : WC_MODE;
+  switch (m) {
+    case MMDVM_MODE_NONE:  return {235, c, 0, nullptr};   // power
+    case MMDVM_MODE_DMR:   return {0, c, 0, "DMR"};
+    case MMDVM_MODE_YSF:   return {0, c, 0, "YSF"};
+    case MMDVM_MODE_DSTAR: return {0, c, 0, "D-STAR"};
+    case MMDVM_MODE_P25:   return {0, c, 0, "P25"};
+    case MMDVM_MODE_NXDN:  return {0, c, 0, "NXDN"};
+    case MMDVM_MODE_M17:   return {0, c, 0, "M17"};
+  }
+  if (m != mmdvmActiveMode) c = WC_SET;
+  switch (m) {
+    case MMDVM_MODE_YSF2DMR:  return {0, c, 0, "C4FM>DMR"};
+    case MMDVM_MODE_DMR2YSF:  return {0, c, 0, "DMR>YSF"};
+    case MMDVM_MODE_NXDN2DMR: return {0, c, 0, "NXDN>DMR"};
+    case MMDVM_MODE_DMR2NXDN: return {0, c, 0, "DMR>NXDN"};
+    case MMDVM_MODE_YSF2NXDN: return {0, c, 0, "C4FM>NXDN"};
+    case MMDVM_MODE_NXDN2YSF: return {0, c, 0, "NXDN>YSF"};
+    case MMDVM_MODE_YSF2P25:  return {0, c, 0, "C4FM>P25"};
+    case MMDVM_MODE_P252YSF:  return {0, c, 0, "P25>YSF"};
+    default:                  return {220, c, 0, nullptr};   // microphone
+  }
+}
+
+static String modeWhat(uint8_t m) {
+  if (mmdvmModeSwitching()) return "Switching...";
+  if (mmdvmCoreStats.lastSwitchError[0]) return mmdvmCoreStats.lastSwitchError;
+  if (m == MODE_BACK) return "Back to the menu";
+  if (m == mmdvmActiveMode) return m == MMDVM_MODE_NONE ? "On now: no voice mode" : modeActiveConnected() ? "On now, connected" : "On now, not connected yet";
+  if (m != MMDVM_MODE_NONE && !mmdvmModeImplemented(m)) return "Not in this version yet";
+  switch (m) {
+    case MMDVM_MODE_NONE:     return "No voice mode. Push to switch off";
+    case MMDVM_MODE_YSF2DMR:  return "Talk with a C4FM radio on DMR";
+    case MMDVM_MODE_DMR2YSF:  return "Talk with a DMR radio on YSF";
+    case MMDVM_MODE_NXDN2DMR: return "Talk with an NXDN radio on DMR";
+    case MMDVM_MODE_DMR2NXDN: return "Talk with a DMR radio on NXDN";
+    case MMDVM_MODE_YSF2NXDN: return "Talk with a C4FM radio on NXDN";
+    case MMDVM_MODE_NXDN2YSF: return "Talk with an NXDN radio on YSF";
+    case MMDVM_MODE_YSF2P25:  return "Talk with a C4FM radio on P25";
+    case MMDVM_MODE_P252YSF:  return "Talk with a P25 radio on YSF";
+    default:                  return "Push to switch to this mode";
+  }
+}
+
 static void drawModePage() {
   modeBuild();
   g->fillScreen(C_BG);
   drawHeader("MODE");
+  if (tftMenuWheel) {
+    WheelIcon icons[MMDVM_MODE_COUNT + 2];
+    for (int i = 0; i < modeChoiceCount; i++) icons[i] = modeIcon(modeChoices[i]);
+    uint8_t m = modeChoices[modeSel];
+    wheelDraw(g, icons, modeChoiceCount, modeSel, wheelShift(), m == MODE_BACK ? "Back" : m == MMDVM_MODE_NONE ? "Off" : mmdvmModeName(m), modeWhat(m));
+    centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+    flush();
+    return;
+  }
   if (modeSel < modeTop) modeTop = modeSel;                 // keep the selection in view
   if (modeSel >= modeTop + MODE_ROWS) modeTop = modeSel - MODE_ROWS + 1;
   const int16_t ROW_H = 26, Y0 = 28, BAR_X = g->width() - 6;
@@ -2659,14 +2881,14 @@ static void drawModePage() {
     int16_t y = Y0 + r * ROW_H;
     bool sel = i == modeSel;
     uint8_t m = modeChoices[i];
-    bool implemented = m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
+    bool implemented = m == MMDVM_MODE_NONE || m == MODE_BACK || mmdvmModeImplemented(m);
     bool active = m == mmdvmActiveMode;
     if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
-    String label = m == MMDVM_MODE_NONE ? String("Off") : String(mmdvmModeName(m));
+    String label = m == MODE_BACK ? String("Back") : m == MMDVM_MODE_NONE ? String("Off") : String(mmdvmModeName(m));
     uint16_t c;
     if (!implemented) { label += " (soon)"; c = C_DIM; }
     else if (active)  { c = modeActiveConnected() ? C_GREEN : C_GREEN_DIM; }
-    else              { c = C_RED_DIM; }
+    else              { c = m == MODE_BACK ? C_MUTED : C_RED_DIM; }
     printFit(label, 12, y, 2, sel ? RGB565_WHITE : c, 23);
   }
   if (modeChoiceCount > MODE_ROWS) {                        // scrollbar
@@ -2730,7 +2952,7 @@ static String ysfDirStateText() {
 // The lists and choosers of the pickers (YSF, D-Star, M17, P25 / NXDN, DMR, static talkgroups), in the size
 // of the main menu: text size 2, PICK_ROWS rows, a scrollbar. A row holds LIST_CHARS characters; the footer
 // shows the whole text of the selected row when it is longer.
-static const int PICK_ROWS = 5, CHOOSER_ROWS = 4, LIST_CHARS = 24;
+static const int PICK_ROWS = 5, CHOOSER_ROWS = 4, CHOOSER_MAX = 5, LIST_CHARS = 24;
 static const int16_t LIST_ROW_H = 26, LIST_Y0 = 28;
 
 static int listFirst(int sel, int total, int rows = PICK_ROWS) { return max(0, min(sel - rows / 2, total - rows)); }
@@ -2775,20 +2997,36 @@ static void listMessage(const String &text, uint16_t colour = C_MUTED) {
   } else centerText(text, 74, 1, colour);
 }
 
-// The first screen of a picker: the link state, then the choices
-static void drawChooser(const String &state, bool linked, const String *items, const bool *off, int n, int sel, bool lastOrange) {
+// The first screen of a picker: the link state, then the choices. icons and offWhat are for the wheel style:
+// the tiles (see tft_menu_wheel.h), and what to say when the selected choice cannot be used now.
+// A row "Back" is added after the n choices: sel == n.
+static void drawChooser(const String &state, bool linked, const String *items, const bool *off, int n, int sel, bool lastOrange,
+                        const WheelIcon *icons, const char *offWhat) {
+  if (tftMenuWheel) {
+    WheelIcon w[CHOOSER_MAX + 1];
+    for (int i = 0; i < n; i++) { w[i] = icons[i]; if (off[i]) w[i].colour = WC_OFF; }
+    w[n] = {80, WC_BACK, 0, nullptr};
+    if (sel == n) wheelDraw(g, w, n + 1, sel, wheelShift(), "Back", "Back to the menu");
+    else wheelDraw(g, w, n + 1, sel, wheelShift(), items[sel], off[sel] ? String(offWhat) : listText(state),
+                   off[sel] ? C_MUTED : linked ? C_GREEN : C_ORANGE);
+    centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+    return;
+  }
   String st = listText(state);
   if (st.length() <= 25) printFit(st, 12, LIST_Y0, 2, linked ? C_GREEN : C_ORANGE, 25);
   else printFit(state, 12, LIST_Y0 + 4, 1, linked ? C_GREEN : C_ORANGE, 50);
   const int16_t y0 = LIST_Y0 + LIST_ROW_H;
-  int first = listFirst(sel, n, CHOOSER_ROWS);
-  for (int r = 0; r < CHOOSER_ROWS && first + r < n; r++) {
+  int first = listFirst(sel, n + 1, CHOOSER_ROWS);
+  for (int r = 0; r < CHOOSER_ROWS && first + r <= n; r++) {
     int i = first + r;
-    listRow(items[i], y0 + r * LIST_ROW_H, i == sel, off[i] ? C_DIM : lastOrange && i == n - 1 ? C_ORANGE : C_MUTED);
+    if (i == n) listRow("Back", y0 + r * LIST_ROW_H, i == sel, C_MUTED);
+    else listRow(items[i], y0 + r * LIST_ROW_H, i == sel, off[i] ? C_DIM : lastOrange && i == n - 1 ? C_ORANGE : C_MUTED);
   }
-  listScrollbar(first, n, CHOOSER_ROWS, y0);
+  listScrollbar(first, n + 1, CHOOSER_ROWS, y0);
   centerText("Push=select  Hold=back", g->height() - 11, 1, C_DIM);
 }
+
+static WheelIcon wheelFavIcon(bool fav) { return {(uint16_t)(fav ? 221 : 234), WC_FAV, 0, nullptr}; }   // minus / plus
 
 static void drawYsfPage() {
   g->fillScreen(C_BG);
@@ -2834,7 +3072,9 @@ static void drawYsfPage() {
       String items[YSF_CHOICES] = {String("Favourites (") + String(ysfFavoriteCount) + ")", "By country",
                                    "All (by name)", fav ? "Remove from favourites" : "Add to favourites", "Unlink"};
       bool off[YSF_CHOICES] = {false, false, false, !ysfListId(), !ysfSettings.reflName[0]};
-      drawChooser(state, ysfLinked(), items, off, YSF_CHOICES, ysfChooseSel, true);
+      const WheelIcon icons[YSF_CHOICES] = {{258, WC_FAV, 0, nullptr}, {175, WC_TG, 0, nullptr}, {199, WC_TG, 0, nullptr},   // star, globe, list
+                                            wheelFavIcon(fav), {121, WC_RED, 0, nullptr}};
+      drawChooser(state, ysfLinked(), items, off, YSF_CHOICES, ysfChooseSel, true, icons, "Link a reflector first");
       break;
     }
   }
@@ -2858,7 +3098,7 @@ static void drawPageDots() {
 
 // ---- Battery page (menu): status + calibration ("the battery is full now" / back to default) ----
 // Same calibration as the button on the web System Info page - see batteryCalibrationStep().
-static int batSel = 0;                                    // 0 = "Battery is full", 1 = "Reset to default"
+static int batSel = 0;                                    // 0 = "Battery is full", 1 = "Reset to default", 2 = Back
 static void drawBatteryPage() {
   g->fillScreen(C_BG);
   drawHeader("BATTERY");
@@ -2894,10 +3134,10 @@ static void drawBatteryPage() {
   printFit(status, 8, 66, 1, sc, 52);
   if (st == TFT_BATCAL_IDLE) printFit("Or now: charged full, USB out, choose below.", 8, 78, 1, C_MUTED, 52);
 
-  if (st != TFT_BATCAL_RUNNING) {                         // the two choices
-    static const char *const OPT[] = {"Battery is full", "Reset to default"};
-    for (int i = 0; i < 2; i++) {
-      int16_t y = 96 + i * 22;
+  if (st != TFT_BATCAL_RUNNING) {                         // the choices
+    static const char *const OPT[] = {"Battery is full", "Reset to default", "Back"};
+    for (int i = 0; i < 3; i++) {
+      int16_t y = 93 + i * 21;
       bool sel = i == batSel;
       if (sel) g->fillRoundRect(6, y - 4, g->width() - 12, 20, 4, C_BAR);
       g->setTextSize(1);
@@ -3082,16 +3322,17 @@ static void drawSnapPage() {
     flush();
     return;
   }
-  for (int r = 0; r < SNAP_ROWS && snapTop + r < snapCount; r++) {
+  const int rows = snapCount + 1;                        // the last one is Back
+  for (int r = 0; r < SNAP_ROWS && snapTop + r < rows; r++) {
     int i = snapTop + r;
     int16_t y = 26 + r * 22;
     bool sel = i == snapSel;
     if (sel) g->fillRoundRect(6, y - 2, g->width() - 18, 20, 4, sel && snapArmed() ? RGB565(110, 70, 10) : C_BAR);
-    String label = sel && snapArmed() ? "Push again: load " + snapNames[i] : snapNames[i];
+    String label = i == snapCount ? String("Back") : sel && snapArmed() ? "Push again: load " + snapNames[i] : snapNames[i];
     printFit(label, 14, y + 1, 2, sel ? RGB565_WHITE : C_MUTED, (g->width() - 34) / 12);
   }
-  if (snapCount > SNAP_ROWS) {                           // scroll bar
-    int16_t h = 5 * 22, bh = max(8, h * SNAP_ROWS / snapCount), by = 24 + (h - bh) * snapTop / (snapCount - SNAP_ROWS);
+  if (rows > SNAP_ROWS) {                                // scroll bar
+    int16_t h = 5 * 22, bh = max(8, h * SNAP_ROWS / rows), by = 24 + (h - bh) * snapTop / (rows - SNAP_ROWS);
     g->fillRect(g->width() - 6, 24, 3, h, C_BAR);
     g->fillRect(g->width() - 6, by, 3, bh, C_MUTED);
   }
@@ -3334,8 +3575,8 @@ static const char *const MESH_QUICK_112[] = {"Need help - ", "Medical emergency 
                                              "Test 112, please ignore - "};
 static int meshQuickCount() { return meshIs112 ? 5 : 4; }
 static String meshQuick(int i) { return String(meshIs112 ? MESH_QUICK_112[i] : MESH_QUICK_1[i]) + userCallsign; }
-// Pick list rows: Ch 1 = [To: ...] [Type...] quick texts; 112 = [Type...] quick texts
-static int meshPickRows() { return (meshIs112 ? 1 : 2) + meshQuickCount(); }
+// Pick list rows: Ch 1 = [To: ...] [Type...] quick texts [Back]; 112 = [Type...] quick texts [Back]
+static int meshPickRows() { return (meshIs112 ? 1 : 2) + meshQuickCount() + 1; }
 
 static void meshSendOpen(bool is112) {
   meshIs112 = is112;
@@ -3398,6 +3639,17 @@ static void drawMeshTop() {
   String rows[MT_COUNT] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")",
                             "Send Ch 1", "Send 112", "Mesh info",
                             String("Ch 1 on screen: ") + (meshCh1Notice ? "on" : "off"), "Back" };
+  if (tftMenuWheel) {
+    static const char *const WHAT[MT_COUNT] = {"Read the messages you got", "Send a message to your neighbourhood",
+                                               "Emergency: a red alarm on every screen", "Who is in the mesh, and how far away",
+                                               "Push to change: show new Ch 1 messages", "Back to the menu"};
+    const WheelIcon icons[MT_COUNT] = {{156, WC_MESH, u, nullptr}, {114, WC_MESH, 0, nullptr}, {280, WC_RED, 0, nullptr},
+                                       {WHEEL_MESH, WC_MESH, 0, nullptr}, {222, WC_MESH, 0, nullptr}, {80, WC_BACK, 0, nullptr}};
+    wheelDraw(g, icons, MT_COUNT, meshSel, wheelShift(), rows[meshSel], WHAT[meshSel]);
+    centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+    flush();
+    return;
+  }
   for (int r = 0; r < MT_COUNT; r++) {
     int16_t y = 28 + r * 22;
     bool sel = r == meshSel;
@@ -3418,16 +3670,17 @@ static void drawMeshInbox() {
     centerText("No messages yet", 60, 2, C_MUTED);
     centerText("Ch 1 and 112 messages show here", 90, 1, C_DIM);
   } else {
-    if (meshSel >= n) meshSel = n - 1;
+    if (meshSel > n) meshSel = n;                          // n = the last row, Back
     if (meshSel < meshTop) meshTop = meshSel;
     if (meshSel >= meshTop + ROWS) meshTop = meshSel - ROWS + 1;
-    for (int r = 0; r < ROWS && meshTop + r < n; r++) {
+    for (int r = 0; r < ROWS && meshTop + r <= n; r++) {
       int i = meshTop + r;
-      MeshInboxMsg m;
-      if (!espnowInboxGet(i, m)) break;
       int16_t y = Y0 + r * ROW_H;
       bool sel = i == meshSel;
       if (sel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+      if (i == n) { printFit("Back", 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 24); break; }
+      MeshInboxMsg m;
+      if (!espnowInboxGet(i, m)) break;
       // tag: 112 red, channel green; a dot for messages that were new when the inbox opened
       String tag = m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot));
       g->fillRoundRect(8, y - 1, 28, 16, 3, m.is112 ? RGB565(170, 30, 35) : m.out ? RGB565(25, 60, 110) : RGB565(20, 70, 45));
@@ -3438,9 +3691,9 @@ static void drawMeshInbox() {
       if (i < meshNewAtOpen) g->fillCircle(42, y + 7, 3, C_ORANGE);
       printFit(m.out ? String("> ") + m.text : String(m.text), 50, y, 2, sel ? RGB565_WHITE : C_MUTED, 21);
     }
-    meshScrollbar(meshTop, ROWS, n, Y0, ROW_H);
+    meshScrollbar(meshTop, ROWS, n + 1, Y0, ROW_H);
   }
-  centerText("Push=read  Hold=back", g->height() - 11, 1, C_DIM);
+  centerText(!n ? "Push / Hold=back" : meshSel == n ? "Push=back" : "Push=read  Hold=back", g->height() - 11, 1, C_DIM);
   flush();
 }
 
@@ -3465,6 +3718,16 @@ static void drawMeshMsgMenu() {
   if (meshMsg >= n || !espnowInboxGet(meshMsg, m)) { meshView = MV_INBOX; drawMeshInbox(); return; }
   g->fillScreen(C_BG);
   drawHeader("MESSAGE " + String(meshMsg + 1) + "/" + String(n));
+  if (tftMenuWheel) {
+    static const WheelIcon ICONS[MM_COUNT] = {{80, WC_BACK, 0, nullptr}, {271, WC_MESH, 0, nullptr}, {271, WC_RED, 0, nullptr}};   // bins
+    String name = meshMenuSel == MM_BACK ? String("Back") : meshMenuSel == MM_DELETE ? String("Delete")
+                  : meshArmed() ? "Push again: delete all " + String(n) : "Delete all " + String(n);
+    wheelDraw(g, ICONS, MM_COUNT, meshMenuSel, wheelShift(), name,
+              meshMenuSel == MM_DELALL ? (meshArmed() ? String("Turn to cancel") : String("Every message in the inbox")) : String(m.text));
+    centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+    flush();
+    return;
+  }
   printFit(m.out ? String("> ") + m.text : String(m.text), 8, 30, 1, C_MUTED, 50);
   const int16_t ROW_H = 26, Y0 = 52;
   for (int i = 0; i < MM_COUNT; i++) {
@@ -3544,6 +3807,7 @@ static void drawMeshPick() {
     uint16_t c = sel ? RGB565_WHITE : C_MUTED;
     int q = i - (meshIs112 ? 1 : 2);
     if (!meshIs112 && i == 0) { label = String("To: ") + (meshAll ? "all Wijks" : "own Wijk"); c = sel ? RGB565_WHITE : C_GREEN; }
+    else if (i == n - 1) label = "Back";
     else if (q < 0) label = "Type a message...";
     else label = meshQuick(q);
     printFit(label, 12, y, 2, c, 24);
@@ -3951,8 +4215,8 @@ static bool meshInput(uint8_t ev) {
   int n = espnowInboxCount();
   switch (meshView) {
     case MV_TOP:
-      if (ev == EV_RIGHT) meshSel = (meshSel + 1) % MT_COUNT;
-      else if (ev == EV_LEFT) meshSel = (meshSel + MT_COUNT - 1) % MT_COUNT;
+      if (ev == EV_RIGHT) { meshSel = (meshSel + 1) % MT_COUNT; wheelTurn(1); }
+      else if (ev == EV_LEFT) { meshSel = (meshSel + MT_COUNT - 1) % MT_COUNT; wheelTurn(-1); }
       else if (ev == EV_PUSH_LONG) return true;
       else if (ev == EV_PUSH) {
         if (meshSel == MT_INBOX) {
@@ -3973,7 +4237,7 @@ static bool meshInput(uint8_t ev) {
       return false;
     case MV_PICK: {
       int n = meshPickRows();
-      if (ev == EV_PUSH_LONG) { meshView = MV_TOP; meshSel = meshIs112 ? MT_SEND112 : MT_SEND1; }
+      if (ev == EV_PUSH_LONG || (ev == EV_PUSH && meshPickSel == n - 1)) { meshView = MV_TOP; meshSel = meshIs112 ? MT_SEND112 : MT_SEND1; }
       else if (ev == EV_RIGHT) meshPickSel = (meshPickSel + 1) % n;
       else if (ev == EV_LEFT) meshPickSel = (meshPickSel + n - 1) % n;
       else if (ev == EV_PUSH) {
@@ -4038,9 +4302,9 @@ static bool meshInput(uint8_t ev) {
       }
       return false;
     case MV_INBOX:
-      if (ev == EV_PUSH_LONG) { meshView = MV_TOP; meshSel = 0; }
-      else if (n && ev == EV_RIGHT) meshSel = (meshSel + 1) % n;
-      else if (n && ev == EV_LEFT) meshSel = (meshSel + n - 1) % n;
+      if (ev == EV_PUSH_LONG || (ev == EV_PUSH && (!n || meshSel >= n))) { meshView = MV_TOP; meshSel = 0; }   // Back is the last row
+      else if (n && ev == EV_RIGHT) meshSel = (meshSel + 1) % (n + 1);
+      else if (n && ev == EV_LEFT) meshSel = (meshSel + n) % (n + 1);
       else if (n && ev == EV_PUSH) { meshMsg = meshSel; meshView = MV_MSG; }
       return false;
     case MV_MSG:
@@ -4054,8 +4318,8 @@ static bool meshInput(uint8_t ev) {
       return false;
     case MV_MSGMENU:
       if (ev == EV_PUSH_LONG) { meshArmedMs = 0; meshView = MV_MSG; }
-      else if (ev == EV_RIGHT) { meshArmedMs = 0; meshMenuSel = (meshMenuSel + 1) % MM_COUNT; }
-      else if (ev == EV_LEFT)  { meshArmedMs = 0; meshMenuSel = (meshMenuSel + MM_COUNT - 1) % MM_COUNT; }
+      else if (ev == EV_RIGHT) { meshArmedMs = 0; meshMenuSel = (meshMenuSel + 1) % MM_COUNT; wheelTurn(1); }
+      else if (ev == EV_LEFT)  { meshArmedMs = 0; meshMenuSel = (meshMenuSel + MM_COUNT - 1) % MM_COUNT; wheelTurn(-1); }
       else if (ev == EV_PUSH) {
         if (meshMenuSel == MM_BACK) { meshView = MV_MSG; }
         else if (meshMenuSel == MM_DELETE) {
@@ -4063,7 +4327,7 @@ static bool meshInput(uint8_t ev) {
             if (meshMsg < meshNewAtOpen) meshNewAtOpen--;  // the "new" dots stay on the right rows
             addLogMessage("[TFT Task] Mesh message deleted from the menu");
           }
-          meshSel = meshMsg;                             // the next (older) one takes its row
+          meshSel = max(0, min(meshMsg, espnowInboxCount() - 1));   // the next (older) one takes its row
           meshView = MV_INBOX;
         } else if (!meshArmed()) {
           meshArmedMs = millis();                        // Delete all: first of two pushes
@@ -4109,8 +4373,9 @@ static bool wifiInput(uint8_t ev) {
       if (back) return true;
       int slots[WIFI_SLOT_COUNT];
       int n = wifiSaved(slots);
-      if (ev == EV_RIGHT) wifiSel = min(wifiSel + 1, n);
+      if (ev == EV_RIGHT) wifiSel = min(wifiSel + 1, n + 1);
       else if (ev == EV_LEFT) wifiSel = max(wifiSel - 1, 0);
+      else if (ev == EV_PUSH && wifiSel > n) return true;     // Back
       else if (ev == EV_PUSH && wifiSel == n) {
         wifiView = WV_SCAN; scanSel = 0; scanCount = -1;
         wifiStartScan();
@@ -4122,8 +4387,9 @@ static bool wifiInput(uint8_t ev) {
     case WV_SCAN: {
       if (back) { wifiView = WV_SAVED; return false; }
       if (wifiScanning || scanCount < 0) return false;
-      if (ev == EV_RIGHT) scanSel = min(scanSel + 1, scanCount);
+      if (ev == EV_RIGHT) scanSel = min(scanSel + 1, scanCount + 1);
       else if (ev == EV_LEFT) scanSel = max(scanSel - 1, 0);
+      else if (ev == EV_PUSH && scanSel > scanCount) wifiView = WV_SAVED;   // Back
       else if (ev == EV_PUSH && scanSel == scanCount) {
         scanCount = -1; scanSel = 0;
         wifiStartScan();
@@ -4208,7 +4474,7 @@ static bool wifiInput(uint8_t ev) {
 // Knob on the Mode screen. Returns true when it goes back to the menu.
 static bool modeSelectable(int i) {
   uint8_t m = modeChoices[i];
-  return m == MMDVM_MODE_NONE || mmdvmModeImplemented(m);
+  return m == MMDVM_MODE_NONE || m == MODE_BACK || mmdvmModeImplemented(m);
 }
 
 // Knob on the Boot logo screen (drawn by drawLogoPage() above). Rows: 0 = default, 1..logoCount =
@@ -4235,10 +4501,11 @@ static bool snapInput(uint8_t ev) {
   if (!snapCount) return ev == EV_PUSH;
   if (ev == EV_RIGHT || ev == EV_LEFT) {
     snapArmedMs = 0;
-    snapSel = (snapSel + (ev == EV_RIGHT ? 1 : snapCount - 1)) % snapCount;
+    snapSel = (snapSel + (ev == EV_RIGHT ? 1 : snapCount)) % (snapCount + 1);
     if (snapSel < snapTop) snapTop = snapSel;
     if (snapSel >= snapTop + SNAP_ROWS) snapTop = snapSel - SNAP_ROWS + 1;
   } else if (ev == EV_PUSH) {
+    if (snapSel == snapCount) return true;               // Back
     if (!snapArmed()) snapArmedMs = millis();
     else snapLoad(snapNames[snapSel]);
   }
@@ -4254,6 +4521,9 @@ static bool modeInput(uint8_t ev) {
       modeSel = (modeSel + dir + modeChoiceCount) % modeChoiceCount;
       if (modeSelectable(modeSel)) break;
     }
+    wheelTurn(dir);
+  } else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeChoices[modeSel] == MODE_BACK) {
+    return true;
   } else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeSelectable(modeSel) &&
              modeChoices[modeSel] != mmdvmActiveMode) {
     mmdvmRequestMode(modeChoices[modeSel], "knob menu");   // stays on the screen: it shows the switch
@@ -4295,9 +4565,10 @@ static bool ysfInput(uint8_t ev) {
       return false;
     default:
       if (back) return true;
-      if (ev == EV_RIGHT) ysfChooseSel = (ysfChooseSel + 1) % YSF_CHOICES;
-      else if (ev == EV_LEFT) ysfChooseSel = (ysfChooseSel + YSF_CHOICES - 1) % YSF_CHOICES;
+      if (ev == EV_RIGHT) { ysfChooseSel = (ysfChooseSel + 1) % (YSF_CHOICES + 1); wheelTurn(1); }
+      else if (ev == EV_LEFT) { ysfChooseSel = (ysfChooseSel + YSF_CHOICES) % (YSF_CHOICES + 1); wheelTurn(-1); }
       else if (ev == EV_PUSH) {
+        if (ysfChooseSel == YSF_CHOICES) return true;    // Back
         ysfDirRequest();
         switch (ysfChooseSel) {
           case 0: ysfOpenList(1, ""); break;
@@ -4597,7 +4868,14 @@ static void drawPickPage() {
         off[i] = ((favRow || (unlinkLast && i == n - 1)) && !haveRefl) || (pkKind == PK_M17 && i == 1 && !linked) ||
                  (pkKind == PK_X2D && i == 1 && !x2dListOk());
       }
-      drawChooser(state, linked, items, off, n, pkChooseSel, unlinkLast);
+      const WheelIcon star = {258, WC_FAV, 0, nullptr}, list = {199, WC_TG, 0, nullptr}, cross = {121, WC_RED, 0, nullptr};
+      WheelIcon icons[5] = {star, list, wheelFavIcon(fav), cross, cross};                      // P25 / NXDN
+      if (pkKind == PK_DSTAR) { icons[1] = {0, WC_TG, 0, "XLX"}; icons[2] = {0, WC_TG, 0, "XRF"}; icons[3] = wheelFavIcon(fav); }
+      else if (pkKind == PK_M17) { icons[0] = list; icons[1] = {277, WC_TG, 0, nullptr}; icons[2] = cross; }   // loudspeaker
+      else if (pkKind == PK_X2D) icons[2] = wheelFavIcon(x2dTg() && dmrFavsHas(x2dTg()));
+      drawChooser(state, linked, items, off, n, pkChooseSel, unlinkLast, icons,
+                  pkKind == PK_X2D && pkChooseSel == 1 ? "The list is only there on BrandMeister"
+                  : pkKind == PK_X2D || pkKind == PK_TGR ? "Link a talkgroup first" : "Link a reflector first");
       break;
     }
   }
@@ -4702,9 +4980,10 @@ static bool pickInput(uint8_t ev) {
     default: {
       if (back) return true;
       int n = pkChoices();
-      if (ev == EV_RIGHT) pkChooseSel = (pkChooseSel + 1) % n;
-      else if (ev == EV_LEFT) pkChooseSel = (pkChooseSel + n - 1) % n;
+      if (ev == EV_RIGHT) { pkChooseSel = (pkChooseSel + 1) % (n + 1); wheelTurn(1); }
+      else if (ev == EV_LEFT) { pkChooseSel = (pkChooseSel + n) % (n + 1); wheelTurn(-1); }
       else if (ev == EV_PUSH) {
+        if (pkChooseSel >= n) return true;               // Back
         pkDirRequest();
         if (pkKind == PK_DSTAR) {
           switch (pkChooseSel) {
@@ -4839,9 +5118,9 @@ static void drawStaticPage() {
     return;
   }
   uint32_t cand = stCandidate(s);
-  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra;
+  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra + 1;   // the last one is Back
   if (stSel >= rows) stSel = max(0, rows - 1);
-  if (!s->staticCount) centerText("No static talkgroups", LIST_Y0 + extra * LIST_ROW_H + 8, 2, C_MUTED);
+  if (!s->staticCount) centerText("No static talkgroups", LIST_Y0 + rows * LIST_ROW_H + 8, 2, C_MUTED);
   bool simplexBm = stSlot() == 0;
   String text[PICK_ROWS];
   bool green[PICK_ROWS];
@@ -4849,6 +5128,7 @@ static void drawStaticPage() {
   for (int i = 0; i < shown; i++) {
     int r = first + i;
     green[i] = false;
+    if (r == rows - 1) { text[i] = "Back"; continue; }
     if (r < listRow) { text[i] = "+ Add from list (TS" + String(stSlot()) + ")"; continue; }
     if (r < extra) { text[i] = "+ Make TG " + String(cand) + " static"; green[i] = true; continue; }
     const BmTgSlot &t = s->statics[r - extra];
@@ -4865,7 +5145,7 @@ static void drawStaticPage() {
   else if (s->lastOp != BMOP_LIST && s->doneMs && millis() - s->doneMs < 5000) { status = "Done"; sc = C_GREEN; }
   if (status.length()) centerText(status, g->height() - 11, 1, sc);
   else listFooter(rows ? text[stSel - first] : String(""),
-                  stSel < listRow ? "Push=choose  Hold=back" : stSel < extra ? "Push=make static  Hold=back" : "Push=remove  Hold=back");
+                  stSel == rows - 1 ? "Push=back" : stSel < listRow ? "Push=choose  Hold=back" : stSel < extra ? "Push=make static  Hold=back" : "Push=remove  Hold=back");
   flush();
 }
 
@@ -4886,11 +5166,11 @@ static bool staticInput(uint8_t ev) {
   if (!s || s->busy) return false;
   if (!s->fetched) { if (ev == EV_PUSH) bmApiRequest(BMOP_LIST); return false; }   // try again
   uint32_t cand = stCandidate(s);
-  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra;
-  if (!rows) return false;
+  int listRow = stListRow(), extra = listRow + (cand ? 1 : 0), rows = s->staticCount + extra + 1;
   if (ev == EV_RIGHT) stSel = (stSel + 1) % rows;
   else if (ev == EV_LEFT) stSel = (stSel + rows - 1) % rows;
   else if (ev == EV_PUSH) {
+    if (stSel >= rows - 1) return true;                // Back
     if (stSel < listRow) {                             // the BrandMeister list: country, then talkgroup
       pkOpen(PK_X2D);
       pkView = PV_GROUPS;
@@ -5140,11 +5420,15 @@ static void tftTask(void *) {
         menuBuild();
         if (ev != EV_PUSH) restartArmedMs = 0;          // turning away cancels "push again to restart"
         switch (ev) {
-          case EV_RIGHT: menuIndex = (menuIndex + 1) % menuCount; break;
-          case EV_LEFT:  menuIndex = (menuIndex + menuCount - 1) % menuCount; break;
+          case EV_RIGHT: menuIndex = (menuIndex + 1) % menuCount; wheelTurn(1); break;
+          case EV_LEFT:  menuIndex = (menuIndex + menuCount - 1) % menuCount; wheelTurn(-1); break;
           case EV_PUSH:
+            wheelTurnMs = 0;
             if (menuItems[menuIndex] != MI_RESTART) restartArmedMs = 0;
             switch ((MenuItem)menuItems[menuIndex]) {
+              case MG_TG: case MG_RADIO: case MG_NET: case MG_SETTINGS: case MG_SYSTEM:
+                menuOpen(menuItems[menuIndex]);
+                break;
               case MI_SYSTEM: mode = ScreenMode::System; break;
               case MI_BATTERY: mode = ScreenMode::Battery; batSel = 0; break;
               case MI_MODE:                              // active voice mode, switched without a reboot
@@ -5199,6 +5483,13 @@ static void tftTask(void *) {
                 addLogMessage(String("[TFT Task] Call screen: ") + (tftBigCall ? "big text" : "map") + " (menu)");
                 break;
               }
+              case MI_STYLE: {                           // wheel / simple list; cycles in place
+                extern void saveSettings();
+                tftMenuWheel = !tftMenuWheel;
+                saveSettings();
+                addLogMessage(String("[TFT Task] Menu style: ") + (tftMenuWheel ? "wheel" : "simple") + " (menu)");
+                break;
+              }
               case MI_SCREEN_OFF:                        // the "off" brightness step: calls do not wake it,
                 mode = ScreenMode::Normal;               // the next turn or push of the knob does (as in CE)
                 brightnessStep = (int)sizeof(BRIGHTNESS_STEPS) - 1;
@@ -5250,11 +5541,11 @@ static void tftTask(void *) {
                 break;
               case MI_ABOUT: mode = ScreenMode::About; break;
               case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
-              case MI_BACK:  mode = ScreenMode::Normal; break;
+              case MI_BACK:  if (!menuUp()) mode = ScreenMode::Normal; break;
               default: break;
             }
             break;
-          case EV_PUSH_LONG: mode = ScreenMode::Normal; break;   // hold: close the menu
+          case EV_PUSH_LONG: wheelTurnMs = 0; if (!menuUp()) mode = ScreenMode::Normal; break;   // hold: one page back, then close
         }
         lastButtonMs = millis();
         lastDraw = 0;
@@ -5315,9 +5606,9 @@ static void tftTask(void *) {
         float f, raw; int left;
         bool running = tftBatteryCalState(f, raw, left) == TFT_BATCAL_RUNNING;
         if (ev == EV_PUSH_LONG) mode = ScreenMode::Menu;
-        else if (!running && (ev == EV_RIGHT || ev == EV_LEFT)) batSel = 1 - batSel;
+        else if (!running && (ev == EV_RIGHT || ev == EV_LEFT)) batSel = (batSel + (ev == EV_RIGHT ? 1 : 2)) % 3;
         else if (!running && ev == EV_PUSH && BOARD.hasBattery) {
-          if (batSel == 0) tftBatteryCalStart(); else tftBatteryCalReset();
+          if (batSel == 0) tftBatteryCalStart(); else if (batSel == 1) tftBatteryCalReset(); else mode = ScreenMode::Menu;
         }
         lastButtonMs = millis();
         lastDraw = 0;
@@ -5372,9 +5663,8 @@ static void tftTask(void *) {
           break;
         case EV_PUSH_LONG:                             // hold: open the menu
           mode = ScreenMode::Menu;
-          menuIndex = 0;
-          menuCount = 0;                               // fresh list: start on its first item (Link TG while a call is on)
-          menuTop = 0;
+          menuOpen(MG_HOME);                           // always starts on the first page, first item
+          wheelTurnMs = 0;
           restartArmedMs = 0;
           addLogMessage("[TFT Task] Menu opened");
           break;
@@ -5436,6 +5726,10 @@ static void tftTask(void *) {
       if (millis() - calLastInputMs < 180000UL) lastButtonMs = millis();
       if (calibPoll() || millis() - calRefresh > 300) { calRefresh = millis(); lastDraw = 0; }
     }
+    if (tftMenuWheel && wheelTurnMs &&                  // the wheel is sliding (only on the pages that have one)
+        (mode == ScreenMode::Menu || mode == ScreenMode::Mode || (mode == ScreenMode::Ysf && ysfView == YV_CHOOSER) ||
+         (mode == ScreenMode::Pick && pkView == PV_CHOOSER) ||
+         (mode == ScreenMode::Mesh && (meshView == MV_TOP || meshView == MV_MSGMENU)))) lastDraw = 0;
     if (mode == ScreenMode::Battery) {
       static unsigned long batRedraw = 0;
       float f, raw; int left;

@@ -104,7 +104,7 @@ String getSystemModemPageHTML()
   html += "<input type='text' id='rf-tot' value='" + String(rfTotSeconds) + "' inputmode='numeric' style='width:120px;padding-right:8px;'>";
   html += "</div>";
   html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Frequency in Hz (e.g. 434000000 for 434 MHz). Color Code typically 1. ";
-  html += "RX/TX correction: small offset in Hz (e.g. -150) added to what is sent to the modem, for a modem that is slightly off frequency. Normally 0. On TFT boards, <b>Calibrate</b> in the knob menu (DMR) finds it by the bit error rate of your own calls.</p>";
+  html += "RX/TX correction: small offset in Hz (e.g. -150) added to what is sent to the modem, for a modem that is slightly off frequency. Normally 0. On TFT boards, <b>Radio &gt; Calibrate</b> in the knob menu (DMR) finds it by the bit error rate of your own calls.</p>";
   html += "<p style='font-size:0.85em;color:#666;'>TX level: how strongly the modem modulates (deviation), not the power. " + String(MMDVM_TX_LEVEL) + " is normal. "
           "If your radio decodes the hotspot badly, change it in steps of about 5 and listen again; much higher or lower makes it worse. "
           "<b>Apply now</b> saves only this field and uses it at once, or after the current transmission. "

@@ -60,7 +60,7 @@ ESP-NOW mesh networking library (v2, pinned to commit 43b5a50).
 - License: MIT
 - Source: https://github.com/lipis/flag-icons (v7.6.0)
 
-### U8g2 fonts — big text call screen of the TFT (`src/display/tft_display.cpp`, TFT builds only)
+### U8g2 fonts — big text call screen and menu icons of the TFT (`src/display/tft_display.cpp`, TFT builds only)
 
 The U8g2 library is fetched at build time (PlatformIO `lib_deps`, tdisplay-s3 and tft-commercial); only its fonts
 end up in the firmware, drawn by Arduino_GFX.
@@ -80,6 +80,9 @@ end up in the firmware, drawn by Arduino_GFX.
   - License: SIL Open Font License (per openfontlibrary.org, http://scripts.sil.org/OFL); the font's own
     COPYING.TXT gives GPL v2 with font exception
   - Source: http://openfontlibrary.org/font/logisoso, via https://github.com/olikraus/u8g2/wiki/fntgrplogisoso
+- Open Iconic (open_iconic_all 4x and 6x, the icons of the menu style "Wheel", `src/display/tft_menu_wheel.h`)
+  - Copyright (c) 2014 Waybury — License: MIT
+  - Source: https://github.com/iconic/open-iconic, via https://github.com/olikraus/u8g2/wiki/fntgrpiconic
 
 ### Voice decoders for the web player — `tools/voice-wasm/dist/voice.js` (built by `tools/voice-wasm/build.sh`)
 
