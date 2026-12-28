@@ -1,6 +1,6 @@
 # ESP32 MMDVM Hotspot — Full User Manual
 
-This manual provides a complete guide to every feature, page, card, and configuration option in the ESP32 MMDVM Hotspot firmware. Pictures of all TFT screens are in [section 13](#13-tft-boards-screen-and-knob).
+This manual provides a complete guide to every feature, page, card, and configuration option in the ESP32 MMDVM Hotspot firmware. Pictures of all TFT screens are in [section 13](#13-tft-boards-screen-and-knob). Only want the basics? See the [Quick Guide](quickguide.md) ([PDF, two pages](quickguide.pdf)).
 
 ---
 

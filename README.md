@@ -15,6 +15,8 @@ A FreeRTOS-based ESP32 firmware for a multi-mode digital voice modem hotspot. De
 
 **Install it from your browser:** [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/) (Chrome or Edge, no tools needed).
 
+**New here?** Start with the [Quick Guide](quickguide.md): fresh flash, first start, knob and buttons, the menu and common problems, with pictures ([PDF, two pages to print](quickguide.pdf)). More detail is in the [user manual](usermanual.md) and the [full manual](usermanual-full.md).
+
 
 ## Current Firmware Version
 

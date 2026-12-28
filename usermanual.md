@@ -1,61 +1,24 @@
 # ESP32 MMDVM Hotspot User Manual
-# ESP32 MMDVM Hotspot — Comprehensive User Manual
 
-## Introduction
-This manual provides a complete guide to the ESP32 MMDVM Hotspot, including hardware setup, firmware installation, and a detailed walkthrough of every web interface page and dashboard card. It is designed for new and advanced users alike.
-
----
-
-## Hardware Requirements & Setup
-- **ESP32** (dual-core; tested on ESP32 and ESP32-S3)
-- **MMDVM HAT** or compatible modem (UART)
-- *(Optional)* W5500 Ethernet module (SPI)
-- *(Optional)* SSD1306/SH1106 OLED display (I2C, 128×64)
-- *(Optional)* MicroSD card module (SPI)
-
-### Default Pin Configuration
-| Function      | Pin | Notes                |
-## Introduction
-This manual provides a comprehensive guide for setting up, configuring, and operating the ESP32 MMDVM Hotspot. It covers hardware requirements, firmware installation, web interface usage, configuration management, and advanced features for amateur radio operators.
+How to set up and use the ESP32 MMDVM Hotspot: installing, the web pages, and the screen and buttons. In a hurry? The [Quick Guide](quickguide.md) is two pages ([PDF to print](quickguide.pdf)). Every card, setting and TFT screen is in the [full manual](usermanual-full.md).
 
 ---
 
 ## Hardware Requirements
-- **ESP32** (dual-core; tested on ESP32 and ESP32-S3)
-- **MMDVM HAT** or compatible modem (UART)
+- An **ESP32-S3** board with PSRAM and 16 MB flash (8 MB for one devkit build). The supported boards are in the [README](README.md#hardware-requirements)
+- **MMDVM_HS** compatible modem (UART)
+- *(Optional)* 1.9" colour TFT, or an SSD1306/SH1106 OLED display (I2C, 128×64)
 - *(Optional)* W5500 Ethernet module (SPI)
-- *(Optional)* SSD1306/SH1106 OLED display (I2C, 128×64)
 - *(Optional)* MicroSD card module (SPI)
 
 ### Default Pin Configuration
+For the ETH-Elite. The TFT boards use other pins: see [HARDWARE.md](HARDWARE.md).
+
 | Function      | Pin | Notes                |
 |-------------- |-----|---------------------|
 | MMDVM TX      | 43  | UART to modem       |
 | MMDVM RX      | 44  | UART from modem     |
 | MMDVM Boot    | 4   | Bootloader trigger  |
-
-All pins are configurable via the web interface.
-
----
-
-## Firmware Installation
-1. Install the firmware with the **web flasher**: open <https://javastraat.github.io/esp32_mmdvm_hotspot/> in Chrome or Edge, choose your device (ETH-Elite, or 1.9" TFT hotspot / LilyGO T-Display-S3), hold the BOOT button while plugging in the USB cable and click **Connect**. Keep *Erase device* ticked: this removes all old settings. The same page fixes a black screen on the 1.9" TFT hotspot. A written guide with the command-line alternative is in [FLASH-TFT.md](FLASH-TFT.md).
-2. Power on the device. It will start in WiFi AP mode (`MMDVM-Setup`, password: `mmdvm1234`).
-3. Connect to the AP and open `http://192.168.4.1` in your browser.
-4. Log in with default credentials: `admin` / `pi-star`.
-5. On a TFT board open **Modem Settings**, choose the **Board preset** (*1.9" TFT hotspot (commercial board)*, or *LilyGO T-Display-S3 + JumboSPOT*) and save. The ETH-Elite needs no preset.
-6. The **Setup Wizard** (`/setup`) opens by itself on a new hotspot. Opened over the access point it starts with **Your Wi-Fi**: search, pick your network (or your phone's hotspot) and type its password; it is joined after the reboot. Then callsign and DMR ID, then **your radio** (DMR, Yaesu C4FM, NXDN, P25, D-Star or M17) and **where you want to talk** (DMR talkgroups, a YSF, NXDN, P25, D-Star or M17 reflector). The pair picks the active mode, cross modes included: a Yaesu on DMR talkgroups is C4FM > DMR, a P25 radio on a YSF reflector is P25 > YSF. Pairs that would need a vocoder are greyed out, and the page says how to set the radio (for example "set your Yaesu to VW"). The BrandMeister server and password are only asked for DMR talkgroups; the colour code (DMR radio), RAN (NXDN radio) or NAC (P25 radio) follows the radio. After **Save & Reboot** a reflector mode opens its own page, where you pick the reflector (the list downloads the first time).
-
-Later updates: use the **Firmware** page. The device downloads the file for its own board (`update.bin` for the ETH-Elite, `update_tft.bin` for TFT boards) and refuses a file made for another board.
-
----
-
-## Web Interface: Pages & Cards
-The web UI is accessible from any browser on the local network. It provides configuration, monitoring, and management features. Below is a detailed explanation of every page and dashboard card.
-
-### Main Pages
-
-| Page         | URL                  | Description                                      |
 | MMDVM Reset   | 13  | Hard reset          |
 | OLED SDA      | 17  | I2C data            |
 | OLED SCL      | 18  | I2C clock           |
@@ -74,6 +37,48 @@ The web UI is accessible from any browser on the local network. It provides conf
 All pins are configurable via the web interface.
 
 ---
+
+## Firmware Installation
+1. Install the firmware with the **web flasher**: open <https://javastraat.github.io/esp32_mmdvm_hotspot/> in Chrome or Edge, choose your device (ETH-Elite, or 1.9" TFT hotspot / LilyGO T-Display-S3), hold the BOOT button while plugging in the USB cable and click **Connect**. Keep *Erase device* ticked: this removes all old settings. The same page fixes a black screen on the 1.9" TFT hotspot. A written guide with the command-line alternative is in [FLASH-TFT.md](FLASH-TFT.md).
+2. Power on the device. It will start in WiFi AP mode (`MMDVM-Setup`, password: `mmdvm1234`).
+3. Connect to the AP and open `http://192.168.4.1` in your browser.
+4. Log in with default credentials: `admin` / `pi-star`.
+5. On a TFT board open **Modem Settings**, choose the **Board preset** (*1.9" TFT hotspot (commercial board)*, or *LilyGO T-Display-S3 + JumboSPOT*) and save. The ETH-Elite needs no preset.
+6. The **Setup Wizard** (`/setup`) opens by itself on a new hotspot. Opened over the access point it starts with **Your Wi-Fi**: search, pick your network (or your phone's hotspot) and type its password; it is joined after the reboot. Then callsign and DMR ID, then **your radio** (DMR, Yaesu C4FM, NXDN, P25, D-Star or M17) and **where you want to talk** (DMR talkgroups, a YSF, NXDN, P25, D-Star or M17 reflector). The pair picks the active mode, cross modes included: a Yaesu on DMR talkgroups is C4FM > DMR, a P25 radio on a YSF reflector is P25 > YSF. Pairs that would need a vocoder are greyed out, and the page says how to set the radio (for example "set your Yaesu to VW"). The BrandMeister server and password are only asked for DMR talkgroups; the colour code (DMR radio), RAN (NXDN radio) or NAC (P25 radio) follows the radio. After **Save & Reboot** a reflector mode opens its own page, where you pick the reflector (the list downloads the first time).
+
+Later updates: use the **Firmware** page. The device downloads the file for its own board (`update.bin` for the ETH-Elite, `update_tft.bin` for TFT boards) and refuses a file made for another board.
+
+---
+
+## Default Credentials
+| Setting            | Default         |
+|--------------------|----------------|
+| Web username       | `admin`        |
+| Web password       | `pi-star`      |
+| WiFi AP SSID       | `MMDVM-Setup`  |
+| WiFi AP password   | `mmdvm1234`    |
+| ArduinoOTA password| `mmdvm`        |
+| DMR callsign       | `N0CALL`       |
+| DMR ID             | `1234567`      |
+
+---
+
+## Web Interface: Pages & Cards
+The web UI is accessible from any browser on the local network. It provides configuration, monitoring, and management features.
+
+### Main Pages
+| In the menu | Pages |
+|---|---|
+| **Home** and **Live View** | the current call, the last 15 calls, modes and services; the world map |
+| **Information** | Serial Monitor (log), System Status, System Info, License |
+| **Modes** | DMR, D-Star, YSF / C4FM, M17, NXDN, P25, POCSAG |
+| **Cross Modes** | a radio in one mode on the network of another, for example C4FM > DMR |
+| **Network** | WiFi Config, Network Config (name, time zone, web login), WireGuard VPN, UniversalMesh |
+| **Messaging** | DAPNET, HamPager, Telegram, MQTT |
+| **Settings** | Setup Wizard, Hotspot Config (callsign, DMR ID, location), Modem Settings (frequency, colour code, power), Hardware Settings |
+| **System** | files, server lists, Firmware, Backup/Restore, Extras (boot logos), Administration |
+
+All pages with their addresses are in the [README](README.md#web-interface-pages).
 
 ### Dashboard Cards: Detailed Explanations
 
@@ -180,40 +185,6 @@ All pins are configurable via the web interface.
 
 ---
 
-
-
-## Default Credentials
-| Setting            | Default         |
-1. Flash the firmware to your ESP32 using your preferred tool.
-3. Connect to the AP and open `http://192.168.4.1` in your browser.
-4. Log in with default credentials: `admin` / `pi-star`.
-## Web Interface Overview
----
-- **Firmware update fails:** Use correct image/channel and ensure stable power.
-- **Black screen on a 1.9" TFT device:** the standard (OLED) firmware was installed, for example with the *Update* button of the factory firmware. Flash the TFT build with the web flasher (see Firmware Installation).
-- **No serial port in the web flasher:** use a USB data cable (not charge-only) and hold the BOOT button while plugging in the USB cable.
-- **"Wrong firmware" message during an update:** the file is for another board. Use the update from the Firmware page of this device, or flash with the web flasher.
----
-## License
-The web UI is accessible from any browser on the local network. It provides configuration, monitoring, and management features.
-| Hotspot Config | `/system-hotspot`  | Callsign, DMR ID, SSID, hotspot location         |
-| POCSAG/DAPNET| `/mode-pocsag`       | Paging, DAPNET settings                          |
-| MQTT         | `/system-mqtt`       | MQTT broker, topics, command token               |
-| SD Card      | `/system-sdcard`     | SD card status, database, file browser           |
-| RF Settings  | `/settings-mmdvm`    | RF frequency, color code, power, CW ID           |
-### Dashboard Cards
-- DAPNET Messages
-- System Hardware, Memory, Task Stack Usage
-- **Factory Reset:** Erase all settings and reboot to defaults.
----
-- **Publish:** System status, logs, hardware info, DMR activity, POCSAG events.
-- **Commands:**
-  - `reboot`: Restart ESP32
-  - `get_hardware`: Publish hardware info
-  - `get_status`: Publish online status
-
----
-
 ## OTA Firmware Updates
 - **ESP32 OTA:** Download and flash stable/beta/factory images from GitHub.
 - **TFT boards:** the same online update from the knob menu (**System > Firmware update**); push to reboot into it when it is ready.
@@ -267,25 +238,15 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 
 ---
 
-## Default Credentials
-| Setting            | Default         |
-|--------------------|----------------|
-| Web username       | `admin`        |
-| Web password       | `pi-star`      |
-| WiFi AP SSID       | `MMDVM-Setup`  |
-| WiFi AP password   | `mmdvm1234`    |
-| ArduinoOTA password| `mmdvm`        |
-| DMR callsign       | `N0CALL`       |
-| DMR ID             | `1234567`      |
-
----
-
 ## Troubleshooting
 - **Cannot connect to AP:** Check ESP32 power and reset. Ensure device is in AP mode.
 - **Web UI not loading:** Confirm browser is connected to AP and using correct IP.
 - **No RF output:** Verify modem wiring and enable mode in web UI.
 - **SD card not detected:** Check wiring and format card as FAT32.
 - **Firmware update fails:** Use correct image/channel and ensure stable power.
+- **Black screen on a 1.9" TFT device:** the standard (OLED) firmware was installed, for example with the *Update* button of the factory firmware. Flash the TFT build with the web flasher (see Firmware Installation).
+- **No serial port in the web flasher:** use a USB data cable (not charge-only) and hold the BOOT button while plugging in the USB cable.
+- **"Wrong firmware" message during an update:** the file is for another board. Use the update from the Firmware page of this device, or flash with the web flasher.
 
 ---
 
