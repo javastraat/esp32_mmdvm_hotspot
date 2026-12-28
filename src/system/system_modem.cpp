@@ -795,6 +795,17 @@ static volatile bool modemRetuneRunning = false;
 volatile bool modemRetuneAck = false;
 bool modemRetunePending() { return modemRetuneRequested || modemRetuneRunning; }
 
+void modemSetTxLevel(int level) {
+  if (level < 1 || level > 255) return;            // 0 would be a carrier without modulation
+  if (level != mmdvmTxLevel) {
+    extern void saveSettings();
+    addLogMessage("[Settings] TX level " + String(mmdvmTxLevel) + " -> " + String(level));
+    mmdvmTxLevel = level;
+    saveSettings();
+  }
+  modemRetuneRequested = true;
+}
+
 /*
  * TASK: MMDVM Modem Management
  *

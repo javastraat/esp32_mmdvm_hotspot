@@ -72,12 +72,7 @@ void registerRadioRoutes()
       server.send(400, "text/plain", "ERROR: TX level must be 1-255");
       return;
     }
-    if (level != mmdvmTxLevel) {
-      addLogMessage("[Settings] TX level " + String(mmdvmTxLevel) + " -> " + String(level));
-      mmdvmTxLevel = level;
-      saveSettings();
-    }
-    modemRetuneRequested = true;                   // also when unchanged: "send it again"
+    modemSetTxLevel(level);
     sendTxLevelState(); });
 
   server.on("/api/save-rf-settings", HTTP_POST, []()

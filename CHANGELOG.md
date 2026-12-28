@@ -19,6 +19,9 @@ for what's actually running, and the Firmware page for an update check.
   after the current transmission, so you can change it in small steps and listen on your radio. The page says when the
   modem has confirmed it. It was only a hidden setting before. A mode with its own TX level on its page keeps that one,
   and the page says so. New route `/api/tx-level`.
+- **TFT: TX level with the knob.** **Radio > TX level** in the menu does the same as the web page: turn changes the level
+  in steps of 5, push saves it and sends it to the modem (after the current call), and the screen says when the modem has
+  confirmed it. So you can listen on your radio while you change it.
 - **Pictures of the TFT screens in the manuals.** The full manual (section 13) now shows every screen: start-up, the
   pages, a call, the whole menu and what each item opens. The README and the short manual have a few of them. The
   firmware's own screen code draws them, with made-up callsigns and networks. Three old menu paths in the full manual

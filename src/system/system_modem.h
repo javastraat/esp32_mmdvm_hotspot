@@ -81,10 +81,13 @@ bool modemSearching();
 
 // Set to send the frequencies (with the RX/TX offsets) and the TX level to the running modem again: the
 // modem task does it between transmissions. Used by the Calibrate screen (from fernandofatech's CE fork)
-// and by the TX level on the Modem Settings page.
+// and by modemSetTxLevel().
 extern volatile bool modemRetuneRequested;
 bool modemRetunePending();             // requested or being sent right now
 extern volatile bool modemRetuneAck;   // the last one was acknowledged by the modem
+// New TX level (1-255): saved, and sent to the running modem as above, also when it is unchanged ("send it
+// again"). Used by the Modem Settings page and the TFT menu; then follow modemRetunePending() / modemRetuneAck.
+void modemSetTxLevel(int level);
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 

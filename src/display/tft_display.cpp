@@ -1815,16 +1815,17 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, Snap, Logo, Static, Mesh };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Snap, Logo, Static, Mesh };
 static ScreenMode mode = ScreenMode::Normal;
+extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_CALIB, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
 static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Menu style", "Boot logo",
-                                     "Radio setup", "Calibrate", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
+                                     "Radio setup", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1897,6 +1898,7 @@ static void menuBuild() {
     case MG_RADIO:
       menuAdd(MI_RADIO);
       if (mmdvmActiveMode == MMDVM_MODE_DMR && modeDmrEnabled) menuAdd(MI_CALIB);   // the BER is measured on DMR calls
+      menuAdd(MI_TXLEVEL);
       menuAdd(MI_CWID);
       break;
     case MG_NET:
@@ -1983,6 +1985,7 @@ static String menuLabel(int i) {
     int u = espnowInboxUnread();
     return u ? "UniversalMesh (" + String(u) + " new)" : String(MENU_ITEMS[i]);
   }
+  if (i == MI_TXLEVEL) return "TX level: " + String(mmdvmTxLevel);
   if (i == MI_LINK_HEARD) return "Link TG " + String(heardTg) + (heardCall.length() ? " (" + heardCall + ")" : String(""));
   if (i == MI_DSTAR && dstarSettings.reflName[0]) return "D-Star: " + dstarLinkedName();
   if (i == MI_M17 && m17Settings.reflName[0]) return "M17: " + m17LinkedName();
@@ -2008,6 +2011,7 @@ static WheelIcon menuIcon(int i) {
     case MG_RADIO:      return {84, WC_RADIO, 0, nullptr};     // radio waves
     case MI_RADIO:      return {122, WC_RADIO, 0, nullptr};    // clipboard
     case MI_CALIB:      return {263, WC_RADIO, 0, nullptr};    // target
+    case MI_TXLEVEL:    return {85, WC_RADIO, 0, nullptr};     // sound bars
     case MI_CWID:       return {155, WC_RADIO, 0, nullptr};    // dots
     case MG_NET:        return {281, WC_NET, 0, nullptr};      // Wi-Fi
     case MI_WIFI:       return {281, WC_NET, 0, nullptr};
@@ -2046,9 +2050,10 @@ static String menuWhat(int i) {
     case MI_STATIC:     return "Talkgroups that always stay on";
     case MI_UNLINK:     return "Leave the talkgroup you linked";
     case MI_MODE:       return "Choose DMR, YSF, D-Star or another mode";
-    case MG_RADIO:      return "Settings for your radio, calibrate, CW ID";
+    case MG_RADIO:      return "Radio setup, calibrate, TX level, CW ID";
     case MI_RADIO:      return "What to program in your radio";
     case MI_CALIB:      return "Bad audio? Tune the modem to your radio";
+    case MI_TXLEVEL:    return "How strongly the modem modulates";
     case MI_CWID:       return "Send your callsign in Morse now";
     case MG_NET:        return "Wi-Fi, set up with phone, web page";
     case MI_WIFI:       return "Switch to another network or add one";
@@ -3292,6 +3297,55 @@ static void drawCalibPage() {
   flush();
 }
 
+// ---- TX level: the modem's modulation (deviation), as on the Modem Settings web page -----------------
+// Turn = change (steps of 5, always past 128 = normal), push = save and send it to the running modem
+// (after the current transmission), so you can listen on the radio and try the next step; hold = back.
+// A value that was not pushed is dropped. A mode with its own TX level does not use this one: say so.
+static int txlValue = 128;                      // on the screen, not sent yet when it differs from mmdvmTxLevel
+static bool txlSent = false;                    // pushed since the screen opened: show what the modem says
+static unsigned long txlLastInputMs = 0;
+
+static void txlOpen() {
+  txlValue = mmdvmTxLevel;
+  txlSent = false;
+  txlLastInputMs = millis();
+}
+
+static int txlStep(int v, int dir) {            // the next multiple of 5 away from 128
+  int d = v - 128, n = d / 5, rest = d % 5;     // rest has the sign of d
+  if (dir > 0) n += rest < 0 ? 0 : 1;
+  else         n -= rest > 0 ? 0 : 1;
+  return constrain(128 + n * 5, 1, 255);
+}
+
+static void drawTxLevelPage() {
+  g->fillScreen(C_BG);
+  drawHeader("TX LEVEL");
+  bool changed = txlValue != mmdvmTxLevel, own, live, fromRf;
+  centerText(String(txlValue), 32, 5, changed ? C_ORANGE : RGB565_WHITE);
+  const int16_t X = 30, W = g->width() - 2 * X, Y = 84;          // scale 0-255, with a mark at 128
+  g->fillRoundRect(X, Y, W, 6, 3, C_BAR);
+  g->fillRoundRect(X, Y, max(6, W * txlValue / 255), 6, 3, changed ? C_ORANGE : C_GREEN);
+  g->fillRect(X + W * 128 / 255 - 1, Y - 4, 2, 14, C_MUTED);
+  currentAirState(live, fromRf);
+  uint8_t active = mmdvmActiveTxLevel(own);
+  if (!modemPresent)             centerText("The modem does not answer", 100, 1, RGB565(255, 90, 80));
+  else if (changed)              centerText("In use: " + String(mmdvmTxLevel) + ". Push to use " + String(txlValue), 100, 1, C_ORANGE);
+  else if (modemRetunePending()) centerText(live ? "Waiting for the end of the call..." : "Sending...", 100, 1, C_ORANGE);
+  else if (!txlSent)             centerText(own ? "Saved, not used in this mode" : "In use now", 100, 1, C_MUTED);
+  else if (modemRetuneAck)       centerText("Applied, the modem has confirmed it", 100, 1, C_GREEN);
+  else                           centerText("No answer from the modem, push to try again", 100, 1, RGB565(255, 90, 80));
+  if (own) {
+    centerText(String(mmdvmModeName(mmdvmActiveMode)) + " uses its own TX level: " + String(active), 118, 1, C_ORANGE);
+    centerText("Change that one on the web page, under Modes", 130, 1, C_MUTED);
+  } else {
+    centerText("128 is normal. Higher = stronger modulation", 118, 1, C_MUTED);
+    centerText("Listen on your radio after each step", 130, 1, C_MUTED);
+  }
+  centerText("Turn=change  Push=apply  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
 // ---- Snapshots: load a saved configuration from the knob --------------------------------------------
 // The snapshots saved on the web page (System Backup > Flash Configurations, /config/<name>.txt on
 // LittleFS). Loading one from here applies only its radio / network / mode settings: Wi-Fi, web login,
@@ -3927,6 +3981,7 @@ static void drawPage() {
     case ScreenMode::Pick:        drawPickPage();   return;
     case ScreenMode::Battery:     drawBatteryPage(); return;
     case ScreenMode::Calib:       drawCalibPage();  return;
+    case ScreenMode::TxLevel:     drawTxLevelPage(); return;
     case ScreenMode::Snap:        drawSnapPage();   return;
     case ScreenMode::Logo:        drawLogoPage();   return;
     case ScreenMode::Static:      drawStaticPage(); return;
@@ -4512,6 +4567,17 @@ static bool logoInput(uint8_t ev) {
     if (!logoCount && logoSel == 1) { logoDownload(); return false; }
     if (!logoArmed()) logoArmedMs = millis();
     else { logoArmedMs = 0; logoSet(); }
+  }
+  return false;
+}
+
+static bool txlInput(uint8_t ev) {              // true = back to the menu
+  txlLastInputMs = millis();
+  switch (ev) {
+    case EV_RIGHT: txlValue = txlStep(txlValue, 1);  break;
+    case EV_LEFT:  txlValue = txlStep(txlValue, -1); break;
+    case EV_PUSH:  modemSetTxLevel(txlValue); txlSent = true; break;
+    case EV_PUSH_LONG: return true;
   }
   return false;
 }
@@ -5527,6 +5593,7 @@ static void tftTask(void *) {
               }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
               case MI_CALIB:  mode = ScreenMode::Calib; calibOpen(); break;
+              case MI_TXLEVEL: mode = ScreenMode::TxLevel; txlOpen(); break;
               case MI_SNAP:   mode = ScreenMode::Snap; snapOpen(); break;
               case MI_LOGO:   mode = ScreenMode::Logo; logoOpen(); break;
               case MI_UNLINK:                            // an action: stays in the menu, label says "sent"
@@ -5607,6 +5674,12 @@ static void tftTask(void *) {
         calLastInputMs = millis();
         if (ev == EV_RIGHT || ev == EV_LEFT) calibTurn(ev == EV_RIGHT ? 1 : -1);
         else if (ev == EV_PUSH || ev == EV_PUSH_LONG) { calibClose(ev == EV_PUSH); mode = ScreenMode::Menu; }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::TxLevel) {               // TX level: turn = change, push = apply (stays here), hold = back
+        if (txlInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -5746,6 +5819,12 @@ static void tftTask(void *) {
       static unsigned long calRefresh = 0;
       if (millis() - calLastInputMs < 180000UL) lastButtonMs = millis();
       if (calibPoll() || millis() - calRefresh > 300) { calRefresh = millis(); lastDraw = 0; }
+    }
+    // TX level: changing it and listening takes a while too; redraw for the modem's answer
+    if (mode == ScreenMode::TxLevel) {
+      static unsigned long txlRefresh = 0;
+      if (millis() - txlLastInputMs < 180000UL) lastButtonMs = millis();
+      if (millis() - txlRefresh > 300) { txlRefresh = millis(); lastDraw = 0; }
     }
     if (tftMenuWheel && wheelTurnMs &&                  // the wheel is sliding (only on the pages that have one)
         (mode == ScreenMode::Menu || mode == ScreenMode::Mode || (mode == ScreenMode::Ysf && ysfView == YV_CHOOSER) ||

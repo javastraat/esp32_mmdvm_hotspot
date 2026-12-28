@@ -80,7 +80,7 @@ UniversalMesh: their pages say so in mesh mode.
 - DMR call history with BER (AMBE bit errors, as MMDVMHost) and packet loss for network calls; the BER of your own radio also goes to the network
 - BrandMeister talkgroup names in the call list, and a searchable talkgroup list by region on the DMR page
 - DMR SMS and GPS (data calls) both ways, optional Talker Alias to the radio (off by default), "only my DMR ID" (self only), TX time limit
-- TX level (how strongly the modem modulates) adjustable while the hotspot runs, no reboot (Modem Settings)
+- TX level (how strongly the modem modulates) adjustable while the hotspot runs, no reboot (Modem Settings, or the knob on TFT boards: Radio > TX level)
 - Network audio with a jitter buffer as MMDVMHost (360 ms, lost packets filled in), so a late packet no longer drops the carrier
 - Disconnect talkgroups (the hotspot sends the 4000 call itself, from the DMR page or the TFT menu) and an optional "one talkgroup at a time" mode
 - Network audio paced by the modem's own queue, so long calls stay clean (`DMR_TX_FLOW_CONTROL` in `include/config.h`, 0 = the old fixed timer)

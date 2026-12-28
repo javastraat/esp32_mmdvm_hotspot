@@ -1197,7 +1197,7 @@ The hotspot runs **one voice mode at a time**: **DMR** (default), **YSF** (Syste
 #### TX level
 **Purpose:** set how strongly the modem modulates (the deviation, not the power). 128 is normal. Only change it when your radio decodes the hotspot badly.
 **Step-by-Step Usage:**
-1. Open **Modem Settings** and find **TX level** in the RF Settings card.
+1. Open **Modem Settings** and find **TX level** in the RF Settings card. (TFT boards: also with the knob, Menu > **Radio** > **TX level**, see section 13.)
 2. Change it in steps of about 5 and click **Apply now**. There is no reboot: it works at once, or after the current transmission. The page says when the modem has confirmed it.
 3. Listen on your radio and repeat until it decodes well. Much higher or lower than 128 makes it worse.
 **Good to know:** this is the global level: DMR always uses it. The YSF, D-Star, M17, P25 and NXDN pages can have their own TX level; 0 there means the global one. POCSAG pages always go out at 128.
@@ -1627,7 +1627,7 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 |---|---|
 | **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
 | **Mode: …** | The active voice mode |
-| **Radio** | Radio setup, Calibrate (DMR), Send CW ID |
+| **Radio** | Radio setup, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code) |
 | **Settings** | Brightness, Screen off, Call screen, Menu style, Rotate 180, Boot logo, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, About |
@@ -1735,6 +1735,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 |---|---|
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
+| **TX level: …** | How strongly the modem modulates. Change it with the knob, without a reboot (below). |
 | **Send CW ID** | Transmits your callsign in Morse now. |
 
 <details>
@@ -1744,6 +1745,9 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/radio-setup.png" width="250" alt="Radio setup"><br><sub>Radio setup</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/radio-calibrate.png" width="250" alt="Calibrate"><br><sub>Calibrate</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-txlevel.png" width="250" alt="TX level"><br><sub>TX level</sub></td>
+</tr>
+<tr>
 <td align="center" valign="top" width="260"><img src="images/manual/radio-cwid.png" width="250" alt="Send CW ID"><br><sub>Send CW ID</sub></td>
 </tr>
 <tr>
@@ -2019,6 +2023,24 @@ A modem that is slightly off frequency gives bit errors on your own calls (a hig
 - The offsets are the same ones as **RX/TX correction** on the web Modem page.
 
 The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
+
+### TX level
+How strongly the modem modulates (the deviation, not the power). **128 is normal.** Change it when your radio decodes the hotspot badly.
+
+1. Menu > **Radio** > **TX level**. The large number is the level in use; the line on the bar marks 128.
+2. **Turn** changes it in steps of 5. It turns orange: not in use yet.
+3. **Push** saves it and sends it to the modem, without a reboot. During a call it waits for the end of the call. The screen says **Applied** when the modem has confirmed it.
+4. Listen on your radio, and try the next step if needed. **Hold** goes back; a level you did not push is dropped, also when you walk away (3 minutes).
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/tx-level.png" width="250" alt="The level in use"><br><sub>The level in use</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/tx-level-change.png" width="250" alt="Turned, not in use yet"><br><sub>Turned, not in use yet</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/tx-level-applied.png" width="250" alt="Pushed: in use"><br><sub>Pushed: in use</sub></td>
+</tr>
+</table>
+
+It is the same setting as **TX level** on the web page (Modem Settings). A mode with its own TX level uses that one; the screen says so.
 
 ### Boot logo
 1. Menu > **Settings** > **Boot logo**. The first row is **Default logo** (no colour logo at start-up).

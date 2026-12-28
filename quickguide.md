@@ -79,7 +79,7 @@ The icons on the right: modem, data to and from the network (green up, red down)
 <tr>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-talkgroups.png" width="200" alt="Talkgroups, or the reflectors of the mode"><br><sub>Talkgroups, or the reflectors of the mode</sub></td>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-mode.png" width="200" alt="Mode: DMR, YSF, D-Star, M17, P25, NXDN, cross modes"><br><sub>Mode: DMR, YSF, D-Star, M17, P25, NXDN, cross modes</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-radio.png" width="200" alt="Radio: Radio setup, Calibrate, CW ID"><br><sub>Radio: Radio setup, Calibrate, CW ID</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-radio.png" width="200" alt="Radio: setup, Calibrate, TX level, CW ID"><br><sub>Radio: setup, Calibrate, TX level, CW ID</sub></td>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-network.png" width="200" alt="Network: Wi-Fi, phone setup, web page"><br><sub>Network: Wi-Fi, phone setup, web page</sub></td>
 </tr>
 <tr>
@@ -124,6 +124,7 @@ The menu only shows what works in the active mode. The last choice is always **B
 | **OFFLINE** | Check the internet and Wi-Fi. In YSF, link a reflector. |
 | **WRONG PASSWORD** | Menu > Modes > DMR Mode: type the hotspot password from BrandMeister SelfCare again. |
 | **NO MODEM** | Restart it. Still there: check the Board preset under Menu > Settings > Modem Settings. |
+| **My radio decodes the hotspot badly** | Radio > TX level: 128 is normal. Change it one step at a time and listen. |
 | **The hotspot does not hear my radio** | Compare frequency, colour code and time slot with Radio > Radio setup. Then use Radio > Calibrate (DMR). |
 | **My Wi-Fi does not work** | Wait a few minutes: MMDVM-Setup comes back, so you can correct the password. Or use Set up with phone. |
 | **Black screen after flashing** | The firmware for another board is on it. Do a Fresh flash and choose the right device. |
