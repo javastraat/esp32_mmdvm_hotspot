@@ -15,7 +15,8 @@
  * Turning the knob slides them. Below: the name, one line that says what it does, a dot per item.
  * Only the drawing, no hotspot state: tft_display.cpp fills the items.
  *
- * Icons: Open Iconic (iconic.com/open, MIT license), as fonts in the U8g2 library; the mesh is drawn here.
+ * Icons: Open Iconic (iconic.com/open, MIT license), as fonts in the U8g2 library; the mesh, the walkie-talkie
+ * and the radio tower are drawn here.
  * A tile can have a short text instead of an icon (the modes).
  */
 
@@ -25,12 +26,14 @@
 #include <Arduino_GFX_Library.h>
 
 struct WheelIcon {
-  uint16_t icon;      // code in u8g2_font_open_iconic_all_*, or WHEEL_MESH
+  uint16_t icon;      // code in u8g2_font_open_iconic_all_*, or one of the WHEEL_ icons below
   uint16_t colour;    // of the tile, RGB565
   int      badge;     // number in a red circle, 0 = none
   const char *text;   // instead of the icon, nullptr = icon. "C4FM>DMR" = two lines with an arrow down between them
 };
 static const uint16_t WHEEL_MESH = 1;                             // the UniversalMesh icon, in its own colours
+static const uint16_t WHEEL_HT = 2;                               // walkie-talkie
+static const uint16_t WHEEL_TOWER = 3;                            // radio tower
 
 static const uint16_t WHEEL_BG = RGB565(8, 20, 30);              // = C_BG, C_MUTED, C_BAR of the other screens
 static const uint16_t WHEEL_MUTED = RGB565(170, 185, 195);
@@ -58,6 +61,50 @@ static void wheelMeshIcon(Arduino_GFX *g, int16_t cx, int16_t cy, int16_t is, ui
       g->drawLine(x[i], y[i] + 1, x[j], y[j] + 1, line);
     }
   for (int i = 0; i < 5; i++) g->fillCircle(x[i], y[i], is >= 48 ? 5 : 3, point);
+}
+
+// Walkie-talkie. Made for 48 pixels, is = the size to draw it in
+static void wheelHtIcon(Arduino_GFX *g, int16_t cx, int16_t cy, int16_t is, uint16_t tile, uint16_t ink) {
+  auto at = [&](int n) { return (int16_t)lroundf(n * is / 48.0f); };
+  auto box = [&](int x, int y, int w, int h, int r, uint16_t c) {
+    int16_t bw = max(1, at(x + w) - at(x)), bh = max(1, at(y + h) - at(y));
+    if (r) g->fillRoundRect(cx + at(x), cy + at(y), bw, bh, max((int16_t)1, at(r)), c);
+    else   g->fillRect(cx + at(x), cy + at(y), bw, bh, c);
+  };
+  box(-11, -24, 5, 20, 2, ink);                                   // antenna
+  box(4, -13, 6, 6, 1, ink);                                      // knob
+  box(-13, -8, 26, 32, 4, ink);                                   // body
+  box(-15, -2, 3, 9, 1, ink);                                     // PTT
+  box(-9, -4, 18, 9, 1, tile);                                    // screen
+  for (int i = 0; i < 3; i++) box(-9, 9 + i * 4, 18, 2, 0, tile); // speaker
+}
+
+// Radio tower: a mast with radio waves on both sides of its top
+static void wheelTowerIcon(Arduino_GFX *g, int16_t cx, int16_t cy, int16_t is, uint16_t ink) {
+  const float k = is / 48.0f;
+  const bool big = is >= 48;
+  const int TOP = -13, FOOT = 23, thick = big ? 3 : 2;
+  auto line = [&](float x0, float y0, float x1, float y1, int w) {
+    for (int i = 0; i < w; i++)
+      g->drawLine(lroundf(cx + x0 * k) + i - w / 2, lroundf(cy + y0 * k), lroundf(cx + x1 * k) + i - w / 2, lroundf(cy + y1 * k), ink);
+  };
+  auto half = [&](float y) { return 1 + (y - TOP) * 11 / (FOOT - TOP); };   // from the middle to a leg at height y
+  line(-1, TOP, -12, FOOT, thick);
+  line(1, TOP, 12, FOOT, thick);
+  static const int8_t BAR[] = {-2, 7, 15};
+  for (int8_t b : BAR)
+    for (int t = 0; t < thick - 1; t++)
+      g->drawLine(cx - half(b) * k, cy + lroundf(b * k) + t, cx + half(b) * k, cy + lroundf(b * k) + t, ink);
+  if (big) for (int i = 0; i < 2; i++) line(-half(BAR[i]), BAR[i], half(BAR[i + 1]), BAR[i + 1], thick - 1);
+  const int16_t ty = cy + lroundf(TOP * k);
+  g->fillCircle(cx, ty, big ? 4 : 3, ink);
+  for (int r : {10, 17})
+    for (float q = 0; q < thick; q += 0.5f)
+      for (int a = -45; a <= 45; a++) {
+        int16_t dx = lroundf((r * k + q) * cosf(a * 0.01745f)), dy = lroundf((r * k + q) * sinf(a * 0.01745f));
+        g->drawPixel(cx + dx, ty + dy, ink);
+        g->drawPixel(cx - dx, ty + dy, ink);
+      }
 }
 
 // Text in a tile: 4 sizes, 0 = the largest
@@ -115,6 +162,10 @@ static void wheelTile(Arduino_GFX *g, const WheelIcon &w, float pos, int16_t cy)
   } else if (w.icon == WHEEL_MESH) {
     g->drawRoundRect(x, y, size, size, size / 6, wheelMix(RGB565(0, 135, 170), WHEEL_BG, 0.55f * far));
     wheelMeshIcon(g, cx, cy, is, tile, far);
+  } else if (w.icon == WHEEL_HT) {
+    wheelHtIcon(g, cx, cy, is, tile, ink);
+  } else if (w.icon == WHEEL_TOWER) {
+    wheelTowerIcon(g, cx, cy, is, ink);
   } else {
     char u[3];                                                      // the code as UTF-8 (all codes are below 0x800)
     if (w.icon < 0x80) { u[0] = (char)w.icon; u[1] = 0; }

@@ -14,6 +14,7 @@ for what's actually running, and the Firmware page for an update check.
   end. **Everyone gets the wheel after the update.** Rather have a list? **Settings > Menu style > simple**: the same
   groups as a list. "Link TG" (the talkgroup you just heard) is now the first item under Talkgroups. Icons: Open
   Iconic (MIT license).
+- **TFT: new icons in the wheel menu.** Mode is a walkie-talkie now (it was a microphone) and Radio is a radio tower.
 - **TX level, without a reboot.** The Modem Settings page has a new field **TX level** (RF Settings card): how strongly
   the modem modulates (deviation), 128 is normal. **Apply now** saves it and sends it to the running modem at once, or
   after the current transmission, so you can change it in small steps and listen on your radio. The page says when the

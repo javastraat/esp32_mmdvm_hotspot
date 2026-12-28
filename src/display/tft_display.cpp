@@ -2021,8 +2021,8 @@ static WheelIcon menuIcon(int i) {
     case MI_YSF: case MI_DSTAR: case MI_M17: case MI_TGREFL: return {228, WC_TG, 0, nullptr};
     case MI_STATIC:     return {232, WC_TG, 0, nullptr};       // pin
     case MI_UNLINK:     return {121, WC_TG, 0, nullptr};       // cross
-    case MI_MODE:       return {220, WC_MODE, 0, nullptr};     // microphone
-    case MG_RADIO:      return {84, WC_RADIO, 0, nullptr};     // radio waves
+    case MI_MODE:       return {WHEEL_HT, WC_MODE, 0, nullptr};     // walkie-talkie
+    case MG_RADIO:      return {WHEEL_TOWER, WC_RADIO, 0, nullptr}; // radio tower
     case MI_RADIO:      return {122, WC_RADIO, 0, nullptr};    // clipboard
     case MI_FREQ:       return {238, WC_RADIO, 0, nullptr};    // pulse
     case MI_CCODE:      return {261, WC_RADIO, 0, nullptr};    // tag
@@ -2881,7 +2881,7 @@ static WheelIcon modeIcon(uint8_t m) {
     case MMDVM_MODE_NXDN2YSF: return {0, c, 0, "NXDN>YSF"};
     case MMDVM_MODE_YSF2P25:  return {0, c, 0, "C4FM>P25"};
     case MMDVM_MODE_P252YSF:  return {0, c, 0, "P25>YSF"};
-    default:                  return {220, c, 0, nullptr};   // microphone
+    default:                  return {WHEEL_HT, c, 0, nullptr};   // walkie-talkie
   }
 }
 
