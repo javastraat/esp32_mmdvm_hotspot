@@ -155,6 +155,28 @@ static void handleSnapshotList()
   server.send(200, "application/json", json);
 }
 
+bool snapshotNameValid(const String &name) { return isValidSnapshotName(name); }
+
+// Written next to the old one first: a full flash or a power cut never costs the snapshot that was there
+bool snapshotSaveFlash(const String &name, size_t &bytes)
+{
+  bytes = 0;
+  if (!isValidSnapshotName(name)) return false;
+  String config = generateConfigString();
+  const char *tmp = SNAPSHOT_DIR "/.saving";
+  if (!LittleFS.exists(SNAPSHOT_DIR)) LittleFS.mkdir(SNAPSHOT_DIR);
+  File f = LittleFS.open(tmp, "w");
+  if (!f) return false;
+  size_t n = f.print(config);
+  f.close();
+  if (n != config.length() || !LittleFS.rename(tmp, String(SNAPSHOT_DIR) + "/" + name + ".txt")) {
+    LittleFS.remove(tmp);
+    return false;
+  }
+  bytes = n;
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // POST /api/snapshots/save?storage=sd|flash&name=<name>
 // Serialises current settings and writes to /config/<name>.txt
@@ -176,11 +198,13 @@ static void handleSnapshotSave()
     return;
   }
 
-  String config = generateConfigString();
   String path   = String(SNAPSHOT_DIR) + "/" + name + ".txt";
   bool ok = false;
+  size_t bytes = 0;
 
   if (useSD) {
+    String config = generateConfigString();
+    bytes = config.length();
     if (xSemaphoreTake(sdCardMutex, pdMS_TO_TICKS(3000)) == pdTRUE) {
       if (!SD.exists(SNAPSHOT_DIR)) SD.mkdir(SNAPSHOT_DIR);
       File f = SD.open(path, FILE_WRITE);
@@ -191,14 +215,12 @@ static void handleSnapshotSave()
       return;
     }
   } else {
-    if (!LittleFS.exists(SNAPSHOT_DIR)) LittleFS.mkdir(SNAPSHOT_DIR);
-    File f = LittleFS.open(path, "w");
-    if (f) { f.print(config); f.close(); ok = true; }
+    ok = snapshotSaveFlash(name, bytes);
   }
 
   if (ok) {
     addLogMessage("[Snapshots] Saved '" + name + "' to " + (useSD ? "SD" : "flash"));
-    server.send(200, "text/plain", "Saved '" + name + "' (" + String(config.length()) + " bytes)");
+    server.send(200, "text/plain", "Saved '" + name + "' (" + String(bytes) + " bytes)");
   } else {
     server.send(500, "text/plain", "ERROR: Could not write file " + path);
   }

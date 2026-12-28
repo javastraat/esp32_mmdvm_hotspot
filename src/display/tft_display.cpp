@@ -65,6 +65,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_fwcheck.h"  // latest version on GitHub (Firmware update screen)
 #include "src/system/system_fwupdate.h"
 #include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
+#include "src/web/handlers/web_handlers_snapshots.h"   // snapshotSaveFlash()
 #include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
 #include "src/system/system_dmrfavs.h"             // DMR favourite talkgroups
 #include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
@@ -1815,17 +1816,25 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Snap, Logo, Static, Mesh };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, Snap, Logo, Static, Mesh };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
+extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
+extern uint8_t dmrColorCode, dmrRfPower;
+static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when needed
+  char b[16];
+  if (hz % 100) snprintf(b, sizeof(b), "%lu.%05lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 10));
+  else          snprintf(b, sizeof(b), "%lu.%04lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 100));
+  return String(b);
+}
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
 static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Menu style", "Boot logo",
-                                     "Radio setup", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
+                                     "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1896,7 +1905,9 @@ static void menuBuild() {
       menuAddTg();
       break;
     case MG_RADIO:
-      menuAdd(MI_RADIO);
+      menuAdd(MI_RADIO); menuAdd(MI_FREQ);
+      if (mmdvmModemMode(mmdvmActiveMode) == MMDVM_MODE_DMR) menuAdd(MI_CCODE);     // the radio side is DMR
+      menuAdd(MI_RFPOWER);
       if (mmdvmActiveMode == MMDVM_MODE_DMR && modeDmrEnabled) menuAdd(MI_CALIB);   // the BER is measured on DMR calls
       menuAdd(MI_TXLEVEL);
       menuAdd(MI_CWID);
@@ -1986,6 +1997,9 @@ static String menuLabel(int i) {
     return u ? "UniversalMesh (" + String(u) + " new)" : String(MENU_ITEMS[i]);
   }
   if (i == MI_TXLEVEL) return "TX level: " + String(mmdvmTxLevel);
+  if (i == MI_FREQ) return dmrRxFreq == dmrTxFreq ? "Frequency: " + mhzText(dmrRxFreq) : String(MENU_ITEMS[i]);
+  if (i == MI_CCODE) return "Color code: " + String(dmrColorCode);
+  if (i == MI_RFPOWER) return "RF power: " + String(dmrRfPower);
   if (i == MI_LINK_HEARD) return "Link TG " + String(heardTg) + (heardCall.length() ? " (" + heardCall + ")" : String(""));
   if (i == MI_DSTAR && dstarSettings.reflName[0]) return "D-Star: " + dstarLinkedName();
   if (i == MI_M17 && m17Settings.reflName[0]) return "M17: " + m17LinkedName();
@@ -2010,6 +2024,9 @@ static WheelIcon menuIcon(int i) {
     case MI_MODE:       return {220, WC_MODE, 0, nullptr};     // microphone
     case MG_RADIO:      return {84, WC_RADIO, 0, nullptr};     // radio waves
     case MI_RADIO:      return {122, WC_RADIO, 0, nullptr};    // clipboard
+    case MI_FREQ:       return {238, WC_RADIO, 0, nullptr};    // pulse
+    case MI_CCODE:      return {261, WC_RADIO, 0, nullptr};    // tag
+    case MI_RFPOWER:    return {253, WC_RADIO, 0, nullptr};    // signal bars
     case MI_CALIB:      return {263, WC_RADIO, 0, nullptr};    // target
     case MI_TXLEVEL:    return {85, WC_RADIO, 0, nullptr};     // sound bars
     case MI_CWID:       return {155, WC_RADIO, 0, nullptr};    // dots
@@ -2050,8 +2067,11 @@ static String menuWhat(int i) {
     case MI_STATIC:     return "Talkgroups that always stay on";
     case MI_UNLINK:     return "Leave the talkgroup you linked";
     case MI_MODE:       return "Choose DMR, YSF, D-Star or another mode";
-    case MG_RADIO:      return "Radio setup, calibrate, TX level, CW ID";
+    case MG_RADIO:      return "Frequency, power, calibrate, TX level, CW ID";
     case MI_RADIO:      return "What to program in your radio";
+    case MI_FREQ:       return "Move the hotspot to another frequency";
+    case MI_CCODE:      return "Must be the same in your radio";
+    case MI_RFPOWER:    return "How far the hotspot reaches";
     case MI_CALIB:      return "Bad audio? Tune the modem to your radio";
     case MI_TXLEVEL:    return "How strongly the modem modulates";
     case MI_CWID:       return "Send your callsign in Morse now";
@@ -2072,7 +2092,7 @@ static String menuWhat(int i) {
     case MG_SYSTEM:     return "Info, firmware update, snapshots, restart";
     case MI_SYSTEM:     return "Uptime, memory, temperature";
     case MI_FIRMWARE:   return "Look for a new version and install it";
-    case MI_SNAP:       return "Load settings you saved before";
+    case MI_SNAP:       return "Save this setup or load another one";
     case MI_RESTART:    return restartArmed() ? "Push again to restart, turn to cancel" : "Push twice to restart";
     case MI_ABOUT:      return "Version, makers and license";
     case MI_MESH:       return "Messages over UniversalMesh: read and send";
@@ -2190,20 +2210,18 @@ static void drawTodayPage() {
 
 // ---- Radio setup: what to program in the radio's channel ---------------------------------------
 static void drawRadioPage() {
-  extern uint32_t dmrRxFreq, dmrTxFreq, userDmrId;
-  extern uint8_t dmrColorCode;
+  extern uint32_t userDmrId;
   g->fillScreen(C_BG);
   drawHeader("RF SETUP");
-  auto mhz = [](uint32_t hz) { char b[16]; snprintf(b, sizeof(b), "%lu.%04lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 100)); return String(b); };
   bool simplex = dmrRxFreq == dmrTxFreq;
   auto row = [&](int y, const char *k, const String &v, uint8_t size, uint16_t c) {
     g->setTextSize(1); g->setTextColor(C_MUTED); g->setCursor(8, y + (size > 1 ? 4 : 0)); g->print(k);
     printFit(v, 100, y, size, c, size > 1 ? 16 : 36);
   };
-  if (simplex) row(28, "Frequency", mhz(dmrRxFreq) + " MHz", 2, C_GREEN);
+  if (simplex) row(28, "Frequency", mhzText(dmrRxFreq) + " MHz", 2, C_GREEN);
   else {
-    row(28, "Radio RX", mhz(dmrTxFreq) + " MHz", 2, C_GREEN);   // the radio listens to what the hotspot sends
-    row(48, "Radio TX", mhz(dmrRxFreq) + " MHz", 2, C_GREEN);
+    row(28, "Radio RX", mhzText(dmrTxFreq) + " MHz", 2, C_GREEN);   // the radio listens to what the hotspot sends
+    row(48, "Radio TX", mhzText(dmrRxFreq) + " MHz", 2, C_GREEN);
   }
   int y = simplex ? 52 : 72;
   row(y,      "Color code", String(dmrColorCode), 2, RGB565_WHITE);
@@ -2254,7 +2272,7 @@ static bool kbHide = false;
 static bool tryFailed = false;               // keyboard shows "did not connect"
 static bool kbTooShort = false;              // OK with less than 8 characters (WPA minimum)
 static bool tryWasOpen = false;              // the network being tried has no password
-static uint8_t kbTarget = 0;                 // what the keyboard types: 0 = password, 1 = slot name
+static uint8_t kbTarget = 0;                 // what the keyboard types: 0 = password, 1 = slot name, 2 = snapshot name
 static char kbName[21];                      // slot name, max 20 characters like the web page
 static uint8_t kbNameLen = 0;
 static int slotSel = 0;                      // "Save to" list: selected slot
@@ -2474,6 +2492,8 @@ static void slotOpen(const char *ssid) {      // "Save to" list, the suggested s
   wifiView = WV_SLOT;
 }
 
+static String snapNote;                       // snapshot name keyboard: what is wrong with the name
+
 static void nameOpen(int slot) {              // name keyboard, pre-filled with the slot's current name
   strlcpy(kbName, wifiSlotLabel[slot].c_str(), sizeof(kbName));
   kbNameLen = strlen(kbName);
@@ -2490,10 +2510,11 @@ static void wifiJoin(const char *ssid, const char *pass) {   // connect only; sa
 }
 
 static void drawWifiKeys() {
-  bool name = kbTarget == 1;
+  bool name = kbTarget != 0;
   g->fillScreen(C_BG);
   drawHeader(name ? "NAME" : "PASSWORD");
-  if (name) printFit("Name for slot " + String(slotSel) + " (" + kbSsid + ")", 6, 24, 1, C_MUTED, 52);
+  if (kbTarget == 2) printFit(snapNote.length() ? snapNote : String("Name for this setup"), 6, 24, 1, snapNote.length() ? C_ORANGE : C_MUTED, 52);
+  else if (name) printFit("Name for slot " + String(slotSel) + " (" + kbSsid + ")", 6, 24, 1, C_MUTED, 52);
   else if (tryFailed) printFit("Did not connect: check the password", 6, 24, 1, C_ORANGE, 52);
   else if (kbTooShort) printFit("A Wi-Fi password has at least 8 characters", 6, 24, 1, C_ORANGE, 52);
   else printFit("for " + String(kbSsid), 6, 24, 1, C_MUTED, 52);
@@ -3346,19 +3367,163 @@ static void drawTxLevelPage() {
   flush();
 }
 
-// ---- Snapshots: load a saved configuration from the knob --------------------------------------------
+// ---- Frequency, colour code, RF power: change them with the knob, without a restart -------------------
+// modemSetRadio() sends them after the current transmission and saves them when the modem took them; a
+// frequency the modem refuses changes nothing. Only the amateur band in use now, and not the satellite parts (the modem
+// firmware refuses those too). The rules of the country are up to the user: the screen says so.
+static unsigned long rfLastInputMs = 0;
+static bool rfSent = false;                     // pushed since the screen opened: show what the modem says
+static unsigned long rfArmedMs = 0;             // Apply pushed once
+static bool rfArmed() { return rfArmedMs && millis() - rfArmedMs < 5000; }
+
+static const int FREQ_DIGITS = 8;               // 434.01250: MHz and 5 decimals
+static const uint32_t FREQ_STEP[FREQ_DIGITS] = {100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10};
+static uint32_t freqVal[2];                     // simplex: one; duplex: what the radio receives, what it sends
+static int freqRows = 1, freqSel = 0;           // freqSel: digit (row by row), then Apply, Back
+static bool freqEdit = false;                   // turning changes the digit
+
+static void freqOpen() {
+  freqRows = dmrRxFreq == dmrTxFreq ? 1 : 2;
+  freqVal[0] = dmrTxFreq; freqVal[1] = dmrRxFreq;
+  freqSel = 2; freqEdit = false; rfSent = false; rfArmedMs = 0;
+  rfLastInputMs = millis();
+}
+
+static bool freqChanged() { return freqVal[0] != dmrTxFreq || freqVal[freqRows - 1] != dmrRxFreq; }
+
+static int freqBand(uint32_t hz) {              // -1 = not an amateur band the modem can do
+  static const uint32_t BANDS[][2] = {{144000000, 148000000}, {220000000, 225000000}, {420000000, 450000000}, {902000000, 928000000}};
+  for (int i = 0; i < 4; i++) if (hz > BANDS[i][0] && hz < BANDS[i][1]) return i;
+  return -1;
+}
+
+static const char *freqCheck(uint32_t hz) {     // nullptr = fine
+  if ((hz >= 145800000 && hz <= 146000000) || (hz >= 435000000 && hz <= 438000000)) return "For satellites only, choose another one";
+  if (freqBand(hz) < 0) return "Outside the amateur bands";
+  // a hotspot is built for one band (its filter and antenna): from the knob it stays in the one in use
+  if (freqBand(dmrTxFreq) >= 0 && freqBand(hz) != freqBand(dmrTxFreq)) return "Another band: only on the web page";
+  return nullptr;
+}
+
+static const char *freqProblem() {
+  for (int i = 0; i < freqRows; i++) if (const char *p = freqCheck(freqVal[i])) return p;
+  return freqRows == 2 && freqVal[0] == freqVal[1] ? "RX and TX can not be the same" : nullptr;
+}
+
+// What the modem did with it, at y. False = nothing to tell
+static bool drawRadioState(int16_t y) {
+  bool live, fromRf;
+  currentAirState(live, fromRf);
+  const uint16_t red = RGB565(255, 90, 80);
+  if (!rfSent) return false;
+  switch (modemRadioState()) {
+    case MRS_WAITING:   centerText(live ? "Waiting for the end of the call..." : "Sending...", y, 1, C_ORANGE); break;
+    case MRS_OK:        centerText("Applied, the modem has confirmed it", y, 1, C_GREEN); break;
+    case MRS_REFUSED:   centerText("The modem refused it, nothing is changed", y, 1, red); break;
+    case MRS_NO_ANSWER: centerText("Saved, but the modem does not answer", y, 1, red); break;
+    default: return false;
+  }
+  return true;
+}
+
+static void drawFreqPage() {
+  g->fillScreen(C_BG);
+  drawHeader("FREQ");
+  const bool one = freqRows == 1;
+  const int size = one ? 4 : 3, cw = 6 * size;
+  const int16_t x0 = one ? (g->width() - 9 * cw - 30) / 2 : 78;
+  for (int r = 0; r < freqRows; r++) {
+    const int16_t y = one ? 40 : 30 + r * 34;
+    char b[12];
+    snprintf(b, sizeof(b), "%03lu.%05lu", (unsigned long)(freqVal[r] / 1000000UL), (unsigned long)(freqVal[r] % 1000000UL / 10));
+    bool changed = freqVal[r] != (r == 0 ? dmrTxFreq : dmrRxFreq);
+    if (!one) printFit(r == 0 ? "Radio RX" : "Radio TX", 8, y + 8, 1, C_MUTED, 10);
+    for (int i = 0; i < 9; i++) {
+      int d = r * FREQ_DIGITS + (i < 3 ? i : i - 1);
+      bool sel = i != 3 && d == freqSel;
+      int16_t x = x0 + i * cw;
+      if (sel) g->fillRoundRect(x - 2, y - 5, cw + 1, 8 * size + 8, 3, freqEdit ? C_ORANGE : C_ICON_OFF);
+      g->setTextSize(size);
+      g->setTextColor(sel && freqEdit ? C_BG : changed ? C_ORANGE : RGB565_WHITE);
+      g->setCursor(x, y); g->print(b[i]);
+    }
+    printFit("MHz", x0 + 9 * cw + 6, y + 8 * size - 9, 1, C_MUTED, 3);
+  }
+  const char *problem = freqProblem();
+  bool ready = freqChanged() && !problem && modemRadioState() != MRS_WAITING;
+  const int n = freqRows * FREQ_DIGITS;
+  auto button = [&](int16_t x, int16_t w, const char *t, bool sel, uint16_t face, uint16_t ink) {
+    g->fillRoundRect(x, 96, w, 20, 4, sel ? face : C_BAR);
+    g->setTextSize(1); g->setTextColor(sel ? C_BG : ink);
+    g->setCursor(x + (w - (int)strlen(t) * 6) / 2, 102); g->print(t);
+  };
+  bool armed = freqSel == n && rfArmed();
+  button(40, 150, armed ? "Push again to apply" : "Apply", freqSel == n, armed ? C_ORANGE : ready ? C_GREEN : C_MUTED, ready ? RGB565_WHITE : C_DIM);
+  button(200, 80, "Back", freqSel == n + 1, RGB565_WHITE, C_MUTED);
+  if (drawRadioState(124)) {
+    if (modemRadioState() == MRS_OK) centerText("Set your radio to it too", 138, 1, C_MUTED);
+  } else if (problem) {
+    centerText(problem, 124, 1, RGB565(255, 90, 80));
+  } else if (freqChanged()) {
+    centerText("Not in use yet. Check the rules of your country", 124, 1, C_ORANGE);
+    centerText("and set your radio to it too", 138, 1, C_ORANGE);
+  } else {
+    centerText("In use now", 124, 1, C_MUTED);
+  }
+  centerText(freqEdit ? "Turn=change the digit  Push=ready" : freqSel < n ? "Turn=choose  Push=change digit  Hold=back"
+                      : "Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static bool rvPower = false;                    // the value screen: RF power, else the colour code
+static int rvValue = 0;
+static int rvInUse() { return rvPower ? dmrRfPower : dmrColorCode; }
+
+static void rvOpen(bool power) {
+  rvPower = power; rvValue = rvInUse();
+  rfSent = false; rfLastInputMs = millis();
+}
+
+static void drawRadioValPage() {
+  g->fillScreen(C_BG);
+  drawHeader(rvPower ? "RF POWER" : "COLOR");
+  bool changed = rvValue != rvInUse();
+  centerText(String(rvValue), 32, 5, changed ? C_ORANGE : RGB565_WHITE);
+  const int16_t X = 30, W = g->width() - 2 * X, Y = 84;
+  g->fillRoundRect(X, Y, W, 6, 3, C_BAR);
+  g->fillRoundRect(X, Y, max(6, W * rvValue / (rvPower ? 255 : 15)), 6, 3, changed ? C_ORANGE : C_GREEN);
+  if (!drawRadioState(100)) {
+    if (changed) centerText("In use: " + String(rvInUse()) + ". Push to use " + String(rvValue), 100, 1, C_ORANGE);
+    else         centerText("In use now", 100, 1, C_MUTED);
+  }
+  if (rvPower) {
+    centerText("100 is the default, 255 is the most", 118, 1, C_MUTED);
+    centerText("Lower = less range, less power use", 130, 1, C_MUTED);
+  } else {
+    centerText("Set the same color code in your radio,", 118, 1, C_MUTED);
+    centerText("or it will not hear the hotspot", 130, 1, C_MUTED);
+  }
+  centerText("Turn=change  Push=apply  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+// ---- Snapshots: load a saved configuration from the knob, or save this one --------------------------------------------
 // The snapshots saved on the web page (System Backup > Flash Configurations, /config/<name>.txt on
 // LittleFS). Loading one from here applies only its radio / network / mode settings: Wi-Fi, web login,
 // MQTT, the board's pins and the screen stay as they are (configKeyIsDevice()). Then a restart.
-// Turn = choose, push = arm ("push again to load"), push again = load, hold = back.
+// Turn = choose, push = arm ("push again to load"), push again = load, hold = back. "Save this setup" asks
+// for a name (the Wi-Fi keyboard) and saves the settings in use, as Save to Flash on the web page does.
 static const int SNAP_MAX = 30, SNAP_ROWS = 5;
 static String snapNames[SNAP_MAX];
 static int snapCount = 0, snapSel = 0, snapTop = 0;
 static unsigned long snapArmedMs = 0;
+static bool snapNaming = false;                 // the name keyboard is open
+static unsigned long snapInputMs = 0;
+static String snapReplace;                      // OK was pushed for this name, but it exists: OK again replaces it
 static bool snapArmed() { return snapArmedMs && millis() - snapArmedMs < 5000; }
 
 static void snapOpen() {
-  snapCount = 0; snapSel = 0; snapTop = 0; snapArmedMs = 0;
+  snapCount = 0; snapSel = 0; snapTop = 0; snapArmedMs = 0; snapNaming = false;
   File dir = LittleFS.open("/config");
   if (dir && dir.isDirectory()) {
     for (File f = dir.openNextFile(); f && snapCount < SNAP_MAX; f = dir.openNextFile()) {
@@ -3386,33 +3551,57 @@ static void snapLoad(const String &name) {
   ESP.restart();
 }
 
+static bool snapExists(const String &name) { return LittleFS.exists("/config/" + name + ".txt"); }
+
+static void snapNameOpen() {                    // pre-filled with a free name, the cursor on OK
+  String n;
+  for (int i = 1; i < 100; i++) { n = "Setup " + String(i); if (!snapExists(n)) break; }
+  strlcpy(kbName, n.c_str(), sizeof(kbName));
+  kbNameLen = strlen(kbName);
+  kbMode = 0; kbTarget = 2; kbSel = kbKeyCount() - 1;
+  snapNote = ""; snapReplace = "";
+  snapNaming = true;
+}
+
+static void snapSave() {                        // OK on the keyboard
+  String name = kbName;
+  name.trim();
+  snapNote = "";
+  if (!name.length()) { snapNote = "Type a name first"; return; }
+  if (!snapshotNameValid(name)) { snapNote = "Only letters, digits, space, - and _"; return; }
+  if (modemRadioState() == MRS_WAITING) { snapNote = "The modem is still busy, try again"; return; }
+  if (snapExists(name) && snapReplace != name) { snapReplace = name; snapNote = "This name exists. OK again = replace it"; return; }
+  if (!snapExists(name) && snapCount >= SNAP_MAX) { snapNote = "The list is full, delete one on the web page"; return; }
+  size_t bytes;
+  if (!snapshotSaveFlash(name, bytes)) { snapNote = "Not saved: no room on the flash?"; return; }
+  addLogMessage("[TFT Task] Snapshot '" + name + "' saved from the menu (" + String((unsigned)bytes) + " bytes)");
+  snapOpen();
+  for (int i = 0; i < snapCount; i++) if (snapNames[i] == name) snapSel = i;
+  snapTop = max(0, min(snapSel, snapCount + 2 - SNAP_ROWS));
+  tftNotify("SNAPSHOTS", "Saved", name.c_str(), 2000);
+}
+
 static void drawSnapPage() {
+  if (snapNaming) { drawWifiKeys(); return; }
   g->fillScreen(C_BG);
   drawHeader("SNAPSHOTS");
-  if (!snapCount) {
-    centerText("No snapshots saved", 60, 1, C_MUTED);
-    centerText("Save one on the web page:", 80, 1, C_DIM);
-    centerText("System Backup > Save to Flash", 92, 1, C_DIM);
-    centerText("Push / Hold=back", g->height() - 12, 1, C_DIM);
-    flush();
-    return;
-  }
-  const int rows = snapCount + 1;                        // the last one is Back
+  const int rows = snapCount + 2;                        // the last ones are Save this setup and Back
+  if (!snapCount) centerText("Nothing saved yet", 84, 1, C_MUTED);
   for (int r = 0; r < SNAP_ROWS && snapTop + r < rows; r++) {
     int i = snapTop + r;
     int16_t y = 26 + r * 22;
     bool sel = i == snapSel;
     if (sel) g->fillRoundRect(6, y - 2, g->width() - 18, 20, 4, sel && snapArmed() ? RGB565(110, 70, 10) : C_BAR);
-    String label = i == snapCount ? String("Back") : sel && snapArmed() ? "Push again: load " + snapNames[i] : snapNames[i];
-    printFit(label, 14, y + 1, 2, sel ? RGB565_WHITE : C_MUTED, (g->width() - 34) / 12);
+    String label = i > snapCount ? String("Back") : i == snapCount ? String("Save this setup") : sel && snapArmed() ? "Push again: load " + snapNames[i] : snapNames[i];
+    printFit(label, 14, y + 1, 2, sel ? RGB565_WHITE : i == snapCount ? C_ORANGE : C_MUTED, (g->width() - 34) / 12);
   }
   if (rows > SNAP_ROWS) {                                // scroll bar
     int16_t h = 5 * 22, bh = max(8, h * SNAP_ROWS / rows), by = 24 + (h - bh) * snapTop / (rows - SNAP_ROWS);
     g->fillRect(g->width() - 6, 24, 3, h, C_BAR);
     g->fillRect(g->width() - 6, by, 3, bh, C_MUTED);
   }
-  centerText("Wi-Fi, login, screen stay. Restarts.", g->height() - 24, 1, C_DIM);
-  centerText("Turn=choose  Push twice=load  Hold=back", g->height() - 12, 1, C_DIM);
+  if (snapSel < snapCount) centerText("Wi-Fi, login, screen stay. Restarts.", g->height() - 24, 1, C_DIM);
+  centerText(snapSel < snapCount ? "Turn=choose  Push twice=load  Hold=back" : "Turn=choose  Push=select  Hold=back", g->height() - 12, 1, C_DIM);
   flush();
 }
 
@@ -3982,6 +4171,8 @@ static void drawPage() {
     case ScreenMode::Battery:     drawBatteryPage(); return;
     case ScreenMode::Calib:       drawCalibPage();  return;
     case ScreenMode::TxLevel:     drawTxLevelPage(); return;
+    case ScreenMode::Freq:        drawFreqPage();    return;
+    case ScreenMode::RadioVal:    drawRadioValPage(); return;
     case ScreenMode::Snap:        drawSnapPage();   return;
     case ScreenMode::Logo:        drawLogoPage();   return;
     case ScreenMode::Static:      drawStaticPage(); return;
@@ -4440,6 +4631,35 @@ static void wifiOpenPage() {                 // menu → Wi-Fi networks
   wifiStartScan();
 }
 
+// Knob on the on-screen keyboard (what is typed: kbTarget). True = OK pushed
+static bool kbInput(uint8_t ev) {
+  bool name = kbTarget != 0;
+  char *buf = name ? kbName : kbText;
+  uint8_t &len = name ? kbNameLen : kbLen;
+  const int cap = name ? (int)sizeof(kbName) - 1 : (int)sizeof(kbText) - 2;
+  int n = kbKeyCount();
+  if (ev == EV_RIGHT) kbSel = (kbSel + 1) % n;
+  else if (ev == EV_LEFT) kbSel = (kbSel + n - 1) % n;
+  else if (ev == EV_PUSH) {
+    int act; int16_t x, y, w;
+    char c = kbKey(kbSel, act, x, y, w);
+    if (act < 0 || act == KA_SPACE) {
+      if (len < cap) { buf[len++] = act < 0 ? c : ' '; buf[len] = 0; }
+    } else if (act == KA_DEL) {
+      if (len) buf[--len] = 0;
+    } else if (act == KA_CASE || act == KA_SYM) {
+      int before = n - KA_COUNT;                         // keep the cursor on the same action key
+      kbMode = act == KA_CASE ? (kbMode == 1 ? 0 : 1) : (kbMode == 2 ? 0 : 2);
+      kbSel = kbKeyCount() - KA_COUNT + (kbSel - before);
+    } else if (act == KA_SHOW) {
+      kbHide = !kbHide;
+    } else if (act == KA_OK) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Knob on the Wi-Fi page. Returns true when the page closes (hold on the saved list).
 static bool wifiInput(uint8_t ev) {
   bool back = ev == EV_PUSH_LONG;
@@ -4490,42 +4710,22 @@ static bool wifiInput(uint8_t ev) {
     case WV_KEYS: {
       bool name = kbTarget == 1;
       if (back) { wifiView = name ? WV_SLOT : WV_SCAN; return false; }
-      char *buf = name ? kbName : kbText;
-      uint8_t &len = name ? kbNameLen : kbLen;
-      const int cap = name ? (int)sizeof(kbName) - 1 : (int)sizeof(kbText) - 2;
-      int n = kbKeyCount();
       kbTooShort = false;
-      if (ev == EV_RIGHT) kbSel = (kbSel + 1) % n;
-      else if (ev == EV_LEFT) kbSel = (kbSel + n - 1) % n;
-      else if (ev == EV_PUSH) {
-        int act; int16_t x, y, w;
-        char c = kbKey(kbSel, act, x, y, w);
-        tryFailed = false;
-        if (act < 0 || act == KA_SPACE) {
-          if (len < cap) { buf[len++] = act < 0 ? c : ' '; buf[len] = 0; }
-        } else if (act == KA_DEL) {
-          if (len) buf[--len] = 0;
-        } else if (act == KA_CASE || act == KA_SYM) {
-          int before = n - KA_COUNT;                     // keep the cursor on the same action key
-          kbMode = act == KA_CASE ? (kbMode == 1 ? 0 : 1) : (kbMode == 2 ? 0 : 2);
-          kbSel = kbKeyCount() - KA_COUNT + (kbSel - before);
-        } else if (act == KA_SHOW) {
-          kbHide = !kbHide;
-        } else if (act == KA_OK) {
-          if (name) {                                    // save the joined network (empty name = keep)
-            if (wifiSaveJoined(slotSel, kbName)) {
-              wifiNote = "Saved in slot " + String(slotSel) + ": " + String(kbName[0] ? kbName : wifiSlotLabel[slotSel].c_str());
-              wifiNoteUntil = millis() + 4000;
-              int slots[WIFI_SLOT_COUNT];
-              int n2 = wifiSaved(slots);
-              for (int i = 0; i < n2; i++) if (slots[i] == slotSel) wifiSel = i;
-            }
-            wifiView = WV_SAVED;
-            wifiStartScan();
+      if (ev == EV_PUSH) tryFailed = false;
+      if (kbInput(ev)) {
+        if (name) {                                      // save the joined network (empty name = keep)
+          if (wifiSaveJoined(slotSel, kbName)) {
+            wifiNote = "Saved in slot " + String(slotSel) + ": " + String(kbName[0] ? kbName : wifiSlotLabel[slotSel].c_str());
+            wifiNoteUntil = millis() + 4000;
+            int slots[WIFI_SLOT_COUNT];
+            int n2 = wifiSaved(slots);
+            for (int i = 0; i < n2; i++) if (slots[i] == slotSel) wifiSel = i;
           }
-          else if (kbLen < 8) kbTooShort = true;
-          else wifiJoin(kbSsid, kbText);
+          wifiView = WV_SAVED;
+          wifiStartScan();
         }
+        else if (kbLen < 8) kbTooShort = true;
+        else wifiJoin(kbSsid, kbText);
       }
       return false;
     }
@@ -4582,18 +4782,70 @@ static bool txlInput(uint8_t ev) {              // true = back to the menu
   return false;
 }
 
+// Knob on the Frequency screen: turn = next digit / change it, push = pick it, hold = out. True = back to the menu
+static bool freqInput(uint8_t ev) {
+  rfLastInputMs = millis();
+  const int n = freqRows * FREQ_DIGITS, cells = n + 2;       // the digits, Apply, Back
+  bool turn = ev == EV_RIGHT || ev == EV_LEFT;
+  int dir = ev == EV_RIGHT ? 1 : -1;
+  if (ev == EV_PUSH_LONG) {
+    if (!freqEdit) return true;
+    freqEdit = false;
+  } else if (turn && freqEdit) {
+    int64_t v = (int64_t)freqVal[freqSel / FREQ_DIGITS] + dir * (int64_t)FREQ_STEP[freqSel % FREQ_DIGITS];
+    if (v >= 100000000 && v <= 999999990) freqVal[freqSel / FREQ_DIGITS] = (uint32_t)v;
+    rfSent = false;
+  } else if (turn) {
+    freqSel = (freqSel + cells + dir) % cells;
+    rfArmedMs = 0;
+  } else if (freqSel < n) {
+    freqEdit = !freqEdit;
+  } else if (freqSel == n + 1) {
+    return true;
+  } else if (freqChanged() && !freqProblem() && modemRadioState() != MRS_WAITING) {
+    if (!rfArmed()) { rfArmedMs = millis(); return false; }
+    rfArmedMs = 0; rfSent = true;
+    modemSetRadio(freqVal[freqRows - 1], freqVal[0], dmrColorCode, dmrRfPower);   // row 0 = what the radio receives
+  }
+  return false;
+}
+
+static bool rvInput(uint8_t ev) {               // colour code / RF power. True = back to the menu
+  rfLastInputMs = millis();
+  if (ev == EV_PUSH_LONG) return true;
+  if (ev == EV_PUSH) {
+    if (rvValue != rvInUse() && modemRadioState() != MRS_WAITING) {
+      rfSent = true;
+      modemSetRadio(dmrRxFreq, dmrTxFreq, rvPower ? dmrColorCode : (uint8_t)rvValue, rvPower ? (uint8_t)rvValue : dmrRfPower);
+    }
+    return false;
+  }
+  int dir = ev == EV_RIGHT ? 1 : -1;
+  if (rvPower) rvValue = constrain((dir > 0 ? rvValue / 5 + 1 : (rvValue + 4) / 5 - 1) * 5, 5, 255);
+  else         rvValue = constrain(rvValue + dir, 1, 15);
+  if (rvValue != rvInUse()) rfSent = false;
+  return false;
+}
+
 // Knob on the Snapshots screen (drawn by drawSnapPage() above). True = back to the menu
 static bool snapInput(uint8_t ev) {
+  snapInputMs = millis();
+  if (snapNaming) {
+    if (ev == EV_PUSH_LONG) { snapNaming = false; return false; }   // don't save
+    if (kbInput(ev)) snapSave();
+    else if (ev == EV_PUSH) { snapNote = ""; snapReplace = ""; }    // typed: another name
+    return false;
+  }
   if (ev == EV_PUSH_LONG) return true;
-  if (!snapCount) return ev == EV_PUSH;
   if (ev == EV_RIGHT || ev == EV_LEFT) {
     snapArmedMs = 0;
-    snapSel = (snapSel + (ev == EV_RIGHT ? 1 : snapCount)) % (snapCount + 1);
+    snapSel = (snapSel + (ev == EV_RIGHT ? 1 : snapCount + 1)) % (snapCount + 2);
     if (snapSel < snapTop) snapTop = snapSel;
     if (snapSel >= snapTop + SNAP_ROWS) snapTop = snapSel - SNAP_ROWS + 1;
   } else if (ev == EV_PUSH) {
-    if (snapSel == snapCount) return true;               // Back
-    if (!snapArmed()) snapArmedMs = millis();
+    if (snapSel > snapCount) return true;                // Back
+    if (snapSel == snapCount) snapNameOpen();
+    else if (!snapArmed()) snapArmedMs = millis();
     else snapLoad(snapNames[snapSel]);
   }
   return false;
@@ -5592,6 +5844,9 @@ static void tftTask(void *) {
                 break;
               }
               case MI_RADIO:  mode = ScreenMode::RadioSetup; break;
+              case MI_FREQ:   mode = ScreenMode::Freq; freqOpen(); break;
+              case MI_CCODE:  mode = ScreenMode::RadioVal; rvOpen(false); break;
+              case MI_RFPOWER: mode = ScreenMode::RadioVal; rvOpen(true); break;
               case MI_CALIB:  mode = ScreenMode::Calib; calibOpen(); break;
               case MI_TXLEVEL: mode = ScreenMode::TxLevel; txlOpen(); break;
               case MI_SNAP:   mode = ScreenMode::Snap; snapOpen(); break;
@@ -5664,7 +5919,7 @@ static void tftTask(void *) {
         lastDraw = 0;
         continue;
       }
-      if (mode == ScreenMode::Snap) {                  // Snapshots: turn = choose, push twice = load, hold = back
+      if (mode == ScreenMode::Snap) {                  // Snapshots: turn = choose, push twice = load, "Save this setup", hold = back
         if (snapInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
@@ -5674,6 +5929,12 @@ static void tftTask(void *) {
         calLastInputMs = millis();
         if (ev == EV_RIGHT || ev == EV_LEFT) calibTurn(ev == EV_RIGHT ? 1 : -1);
         else if (ev == EV_PUSH || ev == EV_PUSH_LONG) { calibClose(ev == EV_PUSH); mode = ScreenMode::Menu; }
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Freq || mode == ScreenMode::RadioVal) {   // Frequency / colour code, RF power: hold = back
+        if (mode == ScreenMode::Freq ? freqInput(ev) : rvInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -5819,6 +6080,18 @@ static void tftTask(void *) {
       static unsigned long calRefresh = 0;
       if (millis() - calLastInputMs < 180000UL) lastButtonMs = millis();
       if (calibPoll() || millis() - calRefresh > 300) { calRefresh = millis(); lastDraw = 0; }
+    }
+    // Snapshot name: typing takes a while
+    if (mode == ScreenMode::Snap && snapNaming) {
+      static unsigned long snapRefresh = 0;
+      if (millis() - snapInputMs < 180000UL) lastButtonMs = millis();
+      if (millis() - snapRefresh > 500) { snapRefresh = millis(); lastDraw = 0; }   // blinking cursor
+    }
+    // Frequency, colour code, power: the same
+    if (mode == ScreenMode::Freq || mode == ScreenMode::RadioVal) {
+      static unsigned long rfRefresh = 0;
+      if (millis() - rfLastInputMs < 180000UL) lastButtonMs = millis();
+      if (millis() - rfRefresh > 300) { rfRefresh = millis(); lastDraw = 0; }
     }
     // TX level: changing it and listening takes a while too; redraw for the modem's answer
     if (mode == ScreenMode::TxLevel) {

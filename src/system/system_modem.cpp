@@ -208,8 +208,9 @@ void sendFrequency(uint32_t rxFreq, uint32_t txFreq, uint8_t rfPower)
  * never re-evaluated for subsequent frames, so an intervening status frame
  * would permanently shadow the real ACK.
  */
-bool waitForModemAck(unsigned long timeout)
+bool waitForModemAck(unsigned long timeout, bool *nak)
 {
+  if (nak) *nak = false;
   unsigned long startTime = millis();
   uint8_t rxBuffer[32];
   uint8_t rxPtr = 0;
@@ -252,6 +253,7 @@ bool waitForModemAck(unsigned long timeout)
           addLogMessage("[MODEM Task] NAK received");
           if (mmdvmDebug) logModemBytes("RX NAK frame", rxBuffer, frameLen);
           publishMqtt(mqttModemTaskTopic.c_str(), "{\"event\":\"nak_received\"}");
+          if (nak) *nak = true;
           return false;
         }
 
@@ -755,11 +757,12 @@ void setupMMDVM()
  * Mirrors restoreModemAfterPocsag() in mmdvm_pocsag.cpp.
  * Returns true when the modem acknowledged the configuration.
  */
+static bool modemFreqAck = false, modemFreqNak = false;   // the modem's answer to the last SET_FREQ sent here
 static bool restoreModemAfterCwid(const char *logLine = "[MODEM Task] Modem restored after CW ID")
 {
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
   sendFrequency(dmrRxFreq, dmrTxFreq, dmrRfPower);
-  waitForModemAck(1000);
+  modemFreqAck = waitForModemAck(1000, &modemFreqNak);
   vTaskDelay(50 / portTICK_PERIOD_MS);
 
   uint8_t config[23];
@@ -804,6 +807,42 @@ void modemSetTxLevel(int level) {
     saveSettings();
   }
   modemRetuneRequested = true;
+}
+
+// New frequencies / colour code / power, see system_modem.h. Only the modem task changes the settings in use.
+struct ModemRadio { uint32_t rx, tx; uint8_t cc, power; };
+static ModemRadio radioWanted;
+static volatile ModemRadioState radioState = MRS_IDLE;
+static ModemRadio radioInUse() { return {dmrRxFreq, dmrTxFreq, dmrColorCode, dmrRfPower}; }
+static void radioUse(const ModemRadio &r) { dmrRxFreq = r.rx; dmrTxFreq = r.tx; dmrColorCode = r.cc; dmrRfPower = r.power; }
+ModemRadioState modemRadioState() { return radioState; }
+
+void modemSetRadio(uint32_t rxFreq, uint32_t txFreq, uint8_t colorCode, uint8_t rfPower) {
+  if (radioState == MRS_WAITING) return;           // one at a time
+  radioWanted = {rxFreq, txFreq, colorCode, rfPower};
+  radioState = MRS_WAITING;
+  modemRetuneRequested = true;
+}
+
+// The modem has answered (or not) to the settings of modemSetRadio(), which are in use now; old = those before
+static void radioFinish(const ModemRadio &old, bool configAck) {
+  extern void saveSettings();
+  extern void dmrRequestReconnect();
+  extern bool dmrServerEspNow;
+  const ModemRadio now = radioInUse();
+  String what = "RX " + String(now.rx) + " Hz, TX " + String(now.tx) + " Hz, colour code " + String(now.cc) + ", power " + String(now.power);
+  if (modemFreqNak) {
+    radioUse(old);
+    restoreModemAfterCwid(nullptr);
+    addLogMessage("[Settings] The modem refused " + what + " - the old settings stay");
+    radioState = MRS_REFUSED;
+    return;
+  }
+  saveSettings();
+  addLogMessage("[Settings] Radio settings from the menu: " + what);
+  // the DMR master shows the frequency and colour code of the login: log in again, as the DMR page does
+  if ((old.rx != now.rx || old.tx != now.tx || old.cc != now.cc) && !dmrServerEspNow) dmrRequestReconnect();
+  radioState = modemFreqAck && configAck ? MRS_OK : MRS_NO_ANSWER;
 }
 
 /*
@@ -959,8 +998,17 @@ void modemTask(void *parameter)
       }
     }
 
-    // New frequency offsets (Calibrate screen) or TX level (Modem Settings page): sent to the running modem between transmissions, the
-    // same way the modem is set back after a CW ID (idle, SET_FREQ with the offsets, SET_CONFIG).
+    // No modem to send them to: keep the new radio settings for when there is one
+    if (radioState == MRS_WAITING && !modemPresent && !pocsagTxInProgress)
+    {
+      ModemRadio old = radioInUse();
+      radioUse(radioWanted);
+      modemFreqAck = modemFreqNak = false;
+      radioFinish(old, false);
+    }
+
+    // New frequency offsets (Calibrate screen), TX level (web page, menu) or frequency / colour code / power
+    // (menu, modemSetRadio()): sent to the running modem between transmissions, the same way the modem is set back after a CW ID (idle, SET_FREQ with the offsets, SET_CONFIG).
     // From fernandofatech's CE fork.
     if (modemRetuneRequested && mmdvmReady && !pocsagTxInProgress && !dmrTxActive && !dmrRfRxActive)
     {
@@ -971,7 +1019,11 @@ void modemTask(void *parameter)
       uint8_t idleMode = MODE_IDLE;
       sendMMDVMCommand(CMD_SET_MODE, &idleMode, 1);
       waitForModemAck(1000);
+      const bool newRadio = radioState == MRS_WAITING;
+      const ModemRadio old = radioInUse();
+      if (newRadio) radioUse(radioWanted);
       bool ack = restoreModemAfterCwid(nullptr); // SET_FREQ (with the offsets) + SET_CONFIG (with the TX level)
+      if (newRadio) radioFinish(old, ack);
       pocsagTxInProgress = false;
       modemRetuneAck = ack;
       modemRetuneRunning = false;

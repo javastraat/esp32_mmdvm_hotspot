@@ -88,6 +88,13 @@ extern volatile bool modemRetuneAck;   // the last one was acknowledged by the m
 // New TX level (1-255): saved, and sent to the running modem as above, also when it is unchanged ("send it
 // again"). Used by the Modem Settings page and the TFT menu; then follow modemRetunePending() / modemRetuneAck.
 void modemSetTxLevel(int level);
+
+// Frequencies (Hz), colour code and RF power from the TFT menu, without a restart. The modem task sends them
+// between two transmissions and saves them when the modem took them; when it refuses the frequency the old
+// settings stay (and go back to the modem). Follow it with modemRadioState().
+enum ModemRadioState : uint8_t { MRS_IDLE, MRS_WAITING, MRS_OK, MRS_REFUSED, MRS_NO_ANSWER };
+void modemSetRadio(uint32_t rxFreq, uint32_t txFreq, uint8_t colorCode, uint8_t rfPower);
+ModemRadioState modemRadioState();
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 
@@ -100,6 +107,6 @@ void modemTask(void *parameter);
 void setupMMDVM();
 void sendMMDVMCommand(uint8_t command, uint8_t *data, uint8_t dataLength);
 void sendFrequency(uint32_t rxFreq, uint32_t txFreq, uint8_t rfPower);
-bool waitForModemAck(unsigned long timeout);
+bool waitForModemAck(unsigned long timeout, bool *nak = nullptr);   // nak: set to true when the modem refused it
 
 #endif // SYSTEM_MODEM_H

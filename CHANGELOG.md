@@ -22,6 +22,19 @@ for what's actually running, and the Firmware page for an update check.
 - **TFT: TX level with the knob.** **Radio > TX level** in the menu does the same as the web page: turn changes the level
   in steps of 5, push saves it and sends it to the modem (after the current call), and the screen says when the modem has
   confirmed it. So you can listen on your radio while you change it.
+- **TFT: frequency, colour code and RF power with the knob.** New in the **Radio** menu, without a reboot. Frequency:
+  push a digit, turn it, then **Apply** twice. Nothing changes before that. It is sent to the modem after the current
+  call, and saved when the modem has accepted it; if the modem refuses it, the old frequency stays. The knob only takes
+  the amateur band the hotspot is on now, without the satellite parts (435-438 and 145.8-146 MHz, which the MMDVM_HS
+  modem firmware refuses too). After a new frequency or colour code the hotspot logs in to the DMR network again, so the
+  network has the right values. Mind the rules of the country you are in, and change your radio too.
+- **TFT: save a snapshot with the knob.** **System > Snapshots > Save this setup** asks for a name and saves the settings
+  in use, like Save to Flash on the web page. A name that exists is only replaced after a second OK. Before, the knob
+  could only load snapshots.
+- **Saving a snapshot to flash is safer** (web page and knob): when the flash is full or the power fails while saving,
+  the snapshot that was there stays.
+- **Full manual corrected:** a snapshot does not hold the active mode, nor the settings of the YSF, D-Star, M17, P25 and
+  NXDN pages. The manual said it did.
 - **Pictures of the TFT screens in the manuals.** The full manual (section 13) now shows every screen: start-up, the
   pages, a call, the whole menu and what each item opens. The README and the short manual have a few of them. The
   firmware's own screen code draws them, with made-up callsigns and networks. Three old menu paths in the full manual

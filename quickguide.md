@@ -79,7 +79,7 @@ The icons on the right: modem, data to and from the network (green up, red down)
 <tr>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-talkgroups.png" width="200" alt="Talkgroups, or the reflectors of the mode"><br><sub>Talkgroups, or the reflectors of the mode</sub></td>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-mode.png" width="200" alt="Mode: DMR, YSF, D-Star, M17, P25, NXDN, cross modes"><br><sub>Mode: DMR, YSF, D-Star, M17, P25, NXDN, cross modes</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-radio.png" width="200" alt="Radio: setup, Calibrate, TX level, CW ID"><br><sub>Radio: setup, Calibrate, TX level, CW ID</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-radio.png" width="200" alt="Radio: frequency, power, Calibrate, TX level"><br><sub>Radio: frequency, power, Calibrate, TX level</sub></td>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-network.png" width="200" alt="Network: Wi-Fi, phone setup, web page"><br><sub>Network: Wi-Fi, phone setup, web page</sub></td>
 </tr>
 <tr>
@@ -103,7 +103,8 @@ The menu only shows what works in the active mode. The last choice is always **B
 | **Add a Wi-Fi network** | Network > Wi-Fi networks > Search for networks | Menu > Network > WiFi Config |
 | **Use it on the road** with my phone's hotspot | Network > Set up with phone | |
 | **Update the firmware** | System > Firmware update | Menu > System > Firmware |
-| **Save this setup** | | Menu > System > Backup/Restore > Save to Flash |
+| **Save this setup** | System > Snapshots > Save this setup | Menu > System > Backup/Restore > Save to Flash |
+| **Change the frequency** | Radio > Frequency: push a digit, turn it, then Apply twice. Change your radio too. | Menu > Settings > Modem Settings |
 | **Load a saved setup** | System > Snapshots, push twice | Menu > System > Backup/Restore |
 | **Send a mesh message** | UniversalMesh > Send Ch 1 | Menu > Network > UniversalMesh |
 | **Read the caller from a distance** | Settings > Call screen: big text | |

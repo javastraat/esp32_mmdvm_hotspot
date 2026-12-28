@@ -1618,7 +1618,7 @@ After 15 seconds without input the screen goes back to the main page by itself. 
 
 </details>
 
-Every screen has the same **top bar**: your callsign on the main page, a short page name elsewhere (for example **TG 204** = the linked talkgroup, **TGS** = talkgroups, **FAVS** = favourites, **REFS** = reflectors, **RF SETUP** = Radio setup, **PHONE** = Set up with phone, **MESH** = UniversalMesh; a name that does not fit next to the badge gets narrower letters), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, red when an unread 112 is among them. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
+Every screen has the same **top bar**: your callsign on the main page, a short page name elsewhere (for example **TG 204** = the linked talkgroup, **TGS** = talkgroups, **FAVS** = favourites, **REFS** = reflectors, **RF SETUP** = Radio setup, **FREQ** = Frequency, **COLOR** = Color code, **PHONE** = Set up with phone, **MESH** = UniversalMesh; a name that does not fit next to the badge gets narrower letters), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, red when an unread 112 is among them. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
 
 ### Menu
 Hold to open the menu. The first page has the groups; push one to open its own page. **Turn** chooses, **push** opens or does it, **hold** goes one page back (on the first page it closes the menu). The menu only offers what applies now: items for other modes are hidden. Many names show the current value (the linked reflector, the brightness, the battery charge).
@@ -1627,7 +1627,7 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 |---|---|
 | **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
 | **Mode: …** | The active voice mode |
-| **Radio** | Radio setup, Calibrate (DMR), TX level, Send CW ID |
+| **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code) |
 | **Settings** | Brightness, Screen off, Call screen, Menu style, Rotate 180, Boot logo, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, About |
@@ -1734,6 +1734,9 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | Item | What it does |
 |---|---|
 | **Radio setup** | What to program in your radio: frequency (or RX/TX for duplex), colour code, time slot, your ID and callsign. |
+| **Frequency: …** | Move the hotspot to another frequency, without a reboot (below). |
+| **Color code: …** | Only when the radio side is DMR. 1 to 15, must be the same in your radio (below). |
+| **RF power: …** | How strong the hotspot transmits (below). |
 | **Calibrate** | Only in DMR. Finds the modem's frequency offset by the bit error rate of your own transmissions (below). From Fernando's Community Edition. |
 | **TX level: …** | How strongly the modem modulates. Change it with the knob, without a reboot (below). |
 | **Send CW ID** | Transmits your callsign in Morse now. |
@@ -1744,6 +1747,11 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <table>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/radio-setup.png" width="250" alt="Radio setup"><br><sub>Radio setup</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-frequency.png" width="250" alt="Frequency"><br><sub>Frequency</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-color-code.png" width="250" alt="Color code"><br><sub>Color code</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/radio-rf-power.png" width="250" alt="RF power"><br><sub>RF power</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/radio-calibrate.png" width="250" alt="Calibrate"><br><sub>Calibrate</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/radio-txlevel.png" width="250" alt="TX level"><br><sub>TX level</sub></td>
 </tr>
@@ -1830,7 +1838,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 |---|---|
 | **System info** | Board, uptime, free memory (heap and PSRAM), CPU temperature, MAC address, battery. |
 | **Firmware update** | Online update without a computer (below). |
-| **Snapshots** | Load a configuration saved on the web page, for example a different network or frequency for another place (below). |
+| **Snapshots** | Save this setup under a name, or load one you saved before, for example a different network or frequency for another place (below). |
 | **Restart hotspot** | Push once: the label says "Push again to restart"; push again within 5 seconds to restart. Turning away or waiting cancels it. |
 | **About** | Version, board, authors and license. |
 
@@ -2024,6 +2032,45 @@ A modem that is slightly off frequency gives bit errors on your own calls (a hig
 
 The Calibrate screen comes from Fernando's (PU2TQF) Community Edition, all credit to him.
 
+### Frequency, colour code and RF power
+For another place: move the hotspot to a free frequency, without the web page and without a reboot.
+
+1. Menu > **Radio** > **Frequency**. You see the frequency in use.
+2. **Turn** to the digit you want to change and **push**: it turns orange. **Turn** changes it, **push** again when it is right.
+3. Turn to **Apply** and **push twice**. Nothing changes before that; **hold** goes back and drops it.
+4. The hotspot sends it to the modem, during a call after the end of the call. **Applied** means the modem has accepted it, and it is saved.
+5. Set your radio to the same frequency.
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/freq.png" width="250" alt="The frequency in use"><br><sub>The frequency in use</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/freq-digit.png" width="250" alt="Push a digit, turn it"><br><sub>Push a digit, turn it</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/freq-confirm.png" width="250" alt="Push Apply twice"><br><sub>Push Apply twice</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/freq-applied.png" width="250" alt="In use, set your radio too"><br><sub>In use, set your radio too</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/freq-satellite.png" width="250" alt="A satellite frequency is refused"><br><sub>A satellite frequency is refused</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/freq-duplex.png" width="250" alt="Duplex: both frequencies"><br><sub>Duplex: both frequencies</sub></td>
+</tr>
+</table>
+
+**Good to know:**
+- **You are responsible for the frequency.** The hotspot does not know which country you are in. Use the part of the band that is meant for hotspots there.
+- The knob only takes the amateur band the hotspot is on now: 144-148, 220-225, 420-450 or 902-928 MHz. Another band needs other hardware; that is only on the web page.
+- **435-438 MHz and 145.8-146 MHz are for amateur satellites.** The knob refuses them, and so does the MMDVM_HS firmware in most hotspot modems.
+- When the modem refuses a frequency, the screen says so and the old one stays.
+- On a duplex hotspot there are two lines, as in Radio setup: **Radio RX** is what your radio receives, **Radio TX** what it sends on.
+- After a new frequency or colour code the hotspot logs in to the DMR network again, so the network has the right values. That takes a few seconds.
+
+**Color code** (DMR) and **RF power** work like TX level: **turn**, then **push** to use it. The colour code is 1 to 15 and must be the same in your radio. RF power is 5 to 255 in steps of 5, 100 is the default; lower means less range and less power use.
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/color-code-change.png" width="250" alt="Colour code: turned, push to use it"><br><sub>Colour code: turned, push to use it</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/rf-power.png" width="250" alt="RF power"><br><sub>RF power</sub></td>
+</tr>
+</table>
+
 ### TX level
 How strongly the modem modulates (the deviation, not the power). **128 is normal.** Change it when your radio decodes the hotspot badly.
 
@@ -2115,22 +2162,25 @@ When a message comes in:
 The inbox is kept across a reboot. On OLED boards a 112 shows inverted until the button is pressed, and a Ch 1 message after the call.
 
 ### Snapshots: another setup from the knob
-For a hotspot that moves between places (home, car, holiday address), save a snapshot of each setup on the web page and switch between them with the knob:
+For a hotspot that moves between places (home, car, holiday address), save a snapshot of each setup and switch between them with the knob:
 
 1. Set the hotspot up for that place (network, talkgroups, frequency, mode...).
-2. On the web page, **Menu > System Backup**, type a name under **Flash Configurations** (for example `home` or `car-tgif`) and push **Save to Flash**.
+2. Save it with the knob: Menu > **System** > **Snapshots** > **Save this setup**. A name is filled in (Setup 1); push **OK** to use it, or change it with the keys: turn to a key, push types it, **del** takes the last one away. Use letters, digits, space, - and _. A name that exists is replaced after a second **OK**; **hold** goes back without saving. On the web page: **Menu > System Backup**, type a name under **Flash Configurations** (for example `home` or `car-tgif`) and push **Save to Flash**.
 3. On the hotspot: Menu > **System** > **Snapshots**, turn to the one you want, **push**: the row says "Push again: load ...", **push again** within 5 seconds. The hotspot applies it and restarts.
 
-- From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, the modes and their reflectors, POCSAG, CW ID.
+- From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, POCSAG, CW ID.
+- **Not in a snapshot:** the active mode, the settings of the YSF, D-Star, M17, P25 and NXDN pages (such as the reflector) and those of the cross modes. They stay as they are.
 - These stay as they are: **Wi-Fi networks**, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, time (NTP), the board's pins, the screen and the power profile. So a Wi-Fi network you added after saving the snapshot is kept.
 - Loading a snapshot on the web page (**Load**) still applies everything in it.
 - Only snapshots on flash are listed, not the ones on an SD card.
 - Hold goes back without loading.
+- A snapshot holds passwords (DMR network, Wi-Fi). Keep that in mind when you download one and give it to somebody.
 
 <table>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/snapshots.png" width="250" alt="Choose a snapshot"><br><sub>Choose a snapshot</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/snapshots-confirm.png" width="250" alt="Push again to load it"><br><sub>Push again to load it</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/snapshots-name.png" width="250" alt="Save this setup: the name"><br><sub>Save this setup: the name</sub></td>
 </tr>
 </table>
 

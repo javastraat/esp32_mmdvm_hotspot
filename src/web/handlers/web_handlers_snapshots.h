@@ -25,6 +25,12 @@
 #ifndef WEB_HANDLERS_SNAPSHOTS_H
 #define WEB_HANDLERS_SNAPSHOTS_H
 
+#include <Arduino.h>
+
 void registerSnapshotRoutes();
+
+// Snapshots on flash, shared by the web page and the TFT menu
+bool snapshotNameValid(const String &name);                    // letters, digits, space, - and _, at most 48
+bool snapshotSaveFlash(const String &name, size_t &bytes);     // the current settings; replaces one with this name
 
 #endif // WEB_HANDLERS_SNAPSHOTS_H
