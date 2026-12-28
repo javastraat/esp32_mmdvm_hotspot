@@ -4,6 +4,14 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-28
+
+- **TX level, without a reboot.** The Modem Settings page has a new field **TX level** (RF Settings card): how strongly
+  the modem modulates (deviation), 128 is normal. **Apply now** saves it and sends it to the running modem at once, or
+  after the current transmission, so you can change it in small steps and listen on your radio. The page says when the
+  modem has confirmed it. It was only a hidden setting before. A mode with its own TX level on its page keeps that one,
+  and the page says so. New route `/api/tx-level`.
+
 ## 2026-12-27
 
 - **Time zones: Vancouver, Edmonton and Winnipeg corrected.** British Columbia, Alberta and Manitoba no longer change

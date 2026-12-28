@@ -14,12 +14,15 @@
  * All routes registered here use the global `server` object (extern WebServer server).
  *
  * Routes:
- *   /api/save-rf-settings + reset  - RX/TX frequency, color code, RF power
+ *   /api/save-rf-settings + reset  - RX/TX frequency, color code, RF power, TX level
+ *   /api/tx-level (GET, POST)      - TX level, sent to the running modem without a reboot
  */
 
 #include "src/web/handlers/web_handlers_radio.h"
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "src/system/system_logger.h"      // addLogMessage()
+#include "src/system/system_modem.h"       // modemRetuneRequested, modemPresent
+#include "src/mmdvm/mmdvm_mode.h"          // mmdvmActiveTxLevel()
 #include "include/config.h"            // DMR_RX_FREQ, DMR_TX_FREQ, DMR_COLOR_CODE, DMR_RF_POWER
 
 // Runtime settings (defined in esp32-rtos-mmdvm.ino)
@@ -32,13 +35,51 @@ extern uint8_t cwidIntervalMin;
 extern bool cwidAtBoot;
 extern int32_t mmdvmRxOffset;
 extern int32_t mmdvmTxOffset;
+extern int mmdvmTxLevel;
 extern uint16_t rfTotSeconds;
 extern String userCallsign;
 extern volatile bool cwidTestRequested;
 extern void saveSettings();
 
+// TX level from a form field: a whole number 1-255 (0 would be a carrier without modulation), -1 = not valid
+static int parseTxLevel(const String &s)
+{
+  if (s.length() < 1 || s.length() > 3) return -1;
+  for (unsigned int i = 0; i < s.length(); i++) if (!isDigit(s[i])) return -1;
+  int v = s.toInt();
+  return v >= 1 && v <= 255 ? v : -1;
+}
+
+static void sendTxLevelState()
+{
+  bool own = false;
+  uint8_t active = mmdvmActiveTxLevel(own);
+  server.send(200, "application/json",
+              "{\"level\":" + String(mmdvmTxLevel) + ",\"pending\":" + (modemRetunePending() ? "true" : "false") +
+              ",\"ack\":" + (modemRetuneAck ? "true" : "false") + ",\"modem\":" + (modemPresent ? "true" : "false") +
+              ",\"mode\":\"" + mmdvmModeName(mmdvmActiveMode) + "\",\"mode_level\":" + String(active) +
+              ",\"mode_own\":" + (own ? "true" : "false") + "}");
+}
+
 void registerRadioRoutes()
 {
+  // TX level (deviation), live: saved, and sent to the modem by the modem task between transmissions
+  server.on("/api/tx-level", HTTP_GET, []() { sendTxLevelState(); });
+  server.on("/api/tx-level", HTTP_POST, []()
+            {
+    int level = parseTxLevel(server.arg("level"));
+    if (level < 0) {
+      server.send(400, "text/plain", "ERROR: TX level must be 1-255");
+      return;
+    }
+    if (level != mmdvmTxLevel) {
+      addLogMessage("[Settings] TX level " + String(mmdvmTxLevel) + " -> " + String(level));
+      mmdvmTxLevel = level;
+      saveSettings();
+    }
+    modemRetuneRequested = true;                   // also when unchanged: "send it again"
+    sendTxLevelState(); });
+
   server.on("/api/save-rf-settings", HTTP_POST, []()
             {
     if (!server.hasArg("rxfreq") || !server.hasArg("txfreq") || !server.hasArg("colorcode") || !server.hasArg("rfpower")) {
@@ -80,7 +121,15 @@ void registerRadioRoutes()
       server.send(400, "text/plain", "ERROR: TX time limit must be 0-3600 s");
       return;
     }
+
+    // TX level (optional, 1-255, 128 = normal deviation)
+    int txLevel = server.hasArg("txlevel") ? parseTxLevel(server.arg("txlevel")) : mmdvmTxLevel;
+    if (txLevel < 0) {
+      server.send(400, "text/plain", "ERROR: TX level must be 1-255");
+      return;
+    }
     rfTotSeconds = tot;
+    mmdvmTxLevel = txLevel;
 
     dmrRxFreq = rxFreq;
     dmrTxFreq = txFreq;
@@ -91,7 +140,8 @@ void registerRadioRoutes()
     saveSettings();
 
     addLogMessage("[Settings] RF settings updated: RX=" + String(dmrRxFreq) + " TX=" + String(dmrTxFreq) + " CC=" + String(dmrColorCode) + " Power=" + String(dmrRfPower) +
-                  " RXcorr=" + String(mmdvmRxOffset) + " TXcorr=" + String(mmdvmTxOffset) + " TOT=" + String(rfTotSeconds));
+                  " RXcorr=" + String(mmdvmRxOffset) + " TXcorr=" + String(mmdvmTxOffset) + " TOT=" + String(rfTotSeconds) +
+                  " TXlevel=" + String(mmdvmTxLevel));
     server.send(200, "text/plain", "RF settings saved: RX=" + String(rxFreq) + " Hz, TX=" + String(txFreq) + " Hz, CC=" + String(colorCode) + ", Power=" + String(rfPower)); });
 
   server.on("/api/reset-rf-settings", HTTP_POST, []()
@@ -103,6 +153,7 @@ void registerRadioRoutes()
     mmdvmRxOffset = MMDVM_RX_FREQ_OFFSET;
     mmdvmTxOffset = MMDVM_TX_FREQ_OFFSET;
     rfTotSeconds = 180;
+    mmdvmTxLevel = MMDVM_TX_LEVEL;
     saveSettings();
 
     addLogMessage("[Settings] RF settings reset to defaults");

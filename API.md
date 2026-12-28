@@ -196,6 +196,15 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 
 ## DMR & Radio
 
+### GET `/api/tx-level`
+- **Description:** The global TX level (deviation, 128 = normal) and whether the running modem has it.
+- **Response:** JSON, e.g. `{"level":128,"pending":false,"ack":true,"modem":true,"mode":"YSF","mode_level":120,"mode_own":true}`. `pending` = it still has to be sent (it waits for the end of a transmission), `ack` = the modem confirmed the last one sent since boot, `modem` = false when the modem does not answer, `mode_level` = the level the active mode uses, `mode_own` = that comes from the mode's own page, not from the global level.
+
+### POST `/api/tx-level`
+- **Description:** Saves the global TX level and sends it to the running modem between transmissions, no reboot.
+- **Request:** Form param `level` (1-255).
+- **Response:** The JSON above; 400 `ERROR: TX level must be 1-255`.
+
 ### POST `/api/m17-talk`
 The web player's talk button (M17 mode, linked to a reflector): `s=<session>&d=<hex>[&e=1]`. `d` holds 1-25 Codec 2
 3200 payloads of 16 bytes (32 hex characters, 40 ms each) encoded in the browser; `s` is one id per press of the

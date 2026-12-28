@@ -159,6 +159,7 @@ All pins are configurable via the web interface.
 
 #### RF Settings Page Cards
 - **RF Settings:** RX/TX frequency, color code, RF power, CW ID configuration.
+- **TX level:** how strongly the modem modulates (not the power), 128 is normal. If your radio decodes the hotspot badly, change it in steps of about 5, press **Apply now** and listen again. It works at once or after the current transmission, no reboot. The YSF, D-Star, M17, P25 and NXDN pages can have their own TX level; 0 there means this one.
 
 ---
 

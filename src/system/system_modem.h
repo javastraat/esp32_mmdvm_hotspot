@@ -79,9 +79,12 @@ extern bool modemPresent;
 // quick retries (10 s apart) are not over. Displays show "STARTING" / "Modem starting..." then, NO MODEM only after.
 bool modemSearching();
 
-// Set to send the frequencies (with the RX/TX offsets) to the running modem again: the modem task does
-// it between transmissions. Used by the Calibrate screen (from fernandofatech's CE fork).
+// Set to send the frequencies (with the RX/TX offsets) and the TX level to the running modem again: the
+// modem task does it between transmissions. Used by the Calibrate screen (from fernandofatech's CE fork)
+// and by the TX level on the Modem Settings page.
 extern volatile bool modemRetuneRequested;
+bool modemRetunePending();             // requested or being sent right now
+extern volatile bool modemRetuneAck;   // the last one was acknowledged by the modem
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 

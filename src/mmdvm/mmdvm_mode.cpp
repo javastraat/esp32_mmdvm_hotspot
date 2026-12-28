@@ -174,6 +174,24 @@ bool mmdvmModeSwitching() { return switching || requestedMode != 0xFF; }
 
 void mmdvmSaveBootMode(uint8_t mode) { saveMode(mode); }
 
+uint8_t mmdvmActiveTxLevel(bool &own) {
+  MmdvmConfigInput in;
+  const MmdvmModeOps *ops = mmdvmModeOps(mmdvmActiveMode);
+  if (ops && ops->configure) ops->configure(in);   // only fills in the mode's settings
+  uint8_t l = 0;
+  switch (mmdvmModemMode(mmdvmActiveMode)) {
+    case MMDVM_MODE_DSTAR: l = in.dstarLevel; break;
+    case MMDVM_MODE_DMR:   l = in.dmrLevel;   break;
+    case MMDVM_MODE_YSF:   l = in.ysfLevel;   break;
+    case MMDVM_MODE_P25:   l = in.p25Level;   break;
+    case MMDVM_MODE_NXDN:  l = in.nxdnLevel;  break;
+    case MMDVM_MODE_M17:   l = in.m17Level;   break;
+    default: break;
+  }
+  own = l != 0;
+  return own ? l : modemTxLevelByte();
+}
+
 void mmdvmReapplyConfig() {
   reapplyWanted = true;
   if (coreTaskHandle) xTaskNotifyGive(coreTaskHandle);
