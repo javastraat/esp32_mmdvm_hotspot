@@ -29,18 +29,18 @@ The latest versions are in [version.txt](version.txt) (stable) and [version_beta
 | **POCSAG** | ✅ Implemented | RF paging transmitter, queue management, whitelist/blacklist. Switched on and off without a reboot; a page waits until no mode is busy (3 s after network traffic, 10 s after RF, as MMDVMHost). Optional Chinese pager encoding (YD/T 1053), from fernandofatech's Community Edition fork |
 | **DAPNET** | ✅ Implemented | TCP paging network (or pages from UniversalMesh), message history, RIC filtering, no reboot when the settings change |
 | **YSF (System Fusion)** | ✅ Implemented | YSF reflectors (YSFP/YSFD/YSFU) with relink and FCS rooms, public lists with search/favourites, late-entry callsigns. From fernandofatech (PR #12) |
-| **M17** | ✅ New | M17 reflectors, from fernandofatech's Community Edition fork |
-| **NXDN** | ✅ New | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with an NXDN radio. |
-| **P25** | ✅ New | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. Not yet tested with a P25 radio. |
-| **C4FM > DMR** (cross mode) | ✅ New | A Yaesu in DN on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. From fernandofatech's Community Edition fork. Not yet tested on the air. |
-| **DMR > YSF** (cross mode) | ✅ New | A DMR radio on a YSF reflector or FCS room, both ways; only DN callers can be heard (VW needs a vocoder). Built on fernandofatech's C4FM/DMR conversion. Not yet tested on the air. |
-| **DMR > NXDN** (cross mode) | ✅ New | A DMR radio on an NXDN reflector, both ways, with your NXDN ID. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's AMBE+2 and NXDN code. Not yet tested on the air. |
-| **C4FM > NXDN** (cross mode) | ✅ New | A Yaesu in DN on an NXDN reflector, both ways, with your NXDN ID. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM/DMR and NXDN code. Not yet tested on the air. |
-| **NXDN > YSF** (cross mode) | ✅ New | An NXDN radio on a YSF reflector or FCS room, both ways; only DN callers can be heard (VW needs a vocoder). Built on fernandofatech's C4FM/DMR and NXDN code. Not yet tested on the air. |
-| **C4FM > P25** (cross mode) | ✅ New | A Yaesu in VW (voice wide) on a P25 reflector, both ways, with your DMR ID. No vocoder: the IMBE voice is re-packed. Built on fernandofatech's C4FM and P25 code. Not yet tested on the air. |
-| **P25 > YSF** (cross mode) | ✅ New | A P25 radio on a YSF reflector or FCS room, both ways; only VW callers can be heard (DN needs a vocoder). Built on fernandofatech's C4FM and P25 code. Not yet tested on the air. |
-| **NXDN > DMR** (cross mode) | ✅ New | An NXDN radio on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM > DMR and NXDN code. Not yet tested on the air. |
-| **D-Star** | ✅ New | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. Linking and hearing reflector calls tested; calls from a D-Star radio over RF, UR commands and the echo test not yet tested on the air. |
+| **M17** | ✅ Implemented | M17 reflectors, from fernandofatech's Community Edition fork |
+| **NXDN** | ✅ Implemented | NXDN reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. |
+| **P25** | ✅ Implemented | P25 reflectors (reflector = talkgroup), from fernandofatech's Community Edition fork. |
+| **C4FM > DMR** (cross mode) | ✅ Implemented | A Yaesu in DN on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. From fernandofatech's Community Edition fork. |
+| **DMR > YSF** (cross mode) | ✅ Implemented | A DMR radio on a YSF reflector or FCS room, both ways; only DN callers can be heard (VW needs a vocoder). Built on fernandofatech's C4FM/DMR conversion. |
+| **DMR > NXDN** (cross mode) | ✅ Implemented | A DMR radio on an NXDN reflector, both ways, with your NXDN ID. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's AMBE+2 and NXDN code. |
+| **C4FM > NXDN** (cross mode) | ✅ Implemented | A Yaesu in DN on an NXDN reflector, both ways, with your NXDN ID. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM/DMR and NXDN code. |
+| **NXDN > YSF** (cross mode) | ✅ Implemented | An NXDN radio on a YSF reflector or FCS room, both ways; only DN callers can be heard (VW needs a vocoder). Built on fernandofatech's C4FM/DMR and NXDN code. |
+| **C4FM > P25** (cross mode) | ✅ Implemented | A Yaesu in VW (voice wide) on a P25 reflector, both ways, with your DMR ID. No vocoder: the IMBE voice is re-packed. Built on fernandofatech's C4FM and P25 code. |
+| **P25 > YSF** (cross mode) | ✅ Implemented | A P25 radio on a YSF reflector or FCS room, both ways; only VW callers can be heard (DN needs a vocoder). Built on fernandofatech's C4FM and P25 code. |
+| **NXDN > DMR** (cross mode) | ✅ Implemented | An NXDN radio on a DMR talkgroup, both ways, through your DMR network login. No vocoder: the AMBE+2 voice is re-packed. Built on fernandofatech's C4FM > DMR and NXDN code. |
+| **D-Star** | ✅ Implemented | DCS, XRF (DExtra) and XLX reflectors, reflector list with search, your own reflector by host, UR commands and echo test, from fernandofatech's Community Edition fork. |
 
 One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross mode: C4FM > DMR, C4FM > NXDN, C4FM > P25, NXDN > DMR, NXDN > YSF, P25 > YSF, DMR > YSF or DMR > NXDN), switched without a reboot from the web or the TFT menu (see `src/mmdvm/MODES.md`). The multi-mode core and YSF (PR #12), the XLX idea, D-Star, M17, FCS, NXDN, P25, the C4FM > DMR cross mode and its AMBE+2 conversion, DMR SMS/GPS, the BrandMeister talkgroup list, the BrandMeister / TGIF Manager (static talkgroups), the Chinese pager encoding, the modem start-up fixes for battery boards, the design of the knob menu (reflector and talkgroup pickers, Link TG), its Calibrate screen and the Boot Screen Maker (TFT) come from [fernandofatech](https://github.com/fernandofatech) and his Community Edition fork, all credit to him.
 
@@ -49,16 +49,16 @@ One voice mode is active at a time (DMR, D-Star, YSF, M17, NXDN, P25, or a cross
 A radio in one mode on the network of another, both ways, without a vocoder (the same voice codec on both sides, only the
 error correction is re-packed). Menu **Cross Modes**; each is a mode of its own.
 
-| Cross mode | Your radio | Network | Voice the other way | Host tested | On the air |
-|---|---|---|---|---|---|
-| **C4FM > DMR** | Yaesu C4FM in DN | DMR talkgroup (your DMR login) | DMR calls on the talkgroup | ✅ 120 checks (fernandofatech's tests) | ⚠️ Not yet tested |
-| **DMR > YSF** | DMR, TS2 | YSF reflector / FCS room | DN callers only (VW / FR needs a vocoder) | ✅ 65 overs, bit exact | ⚠️ Not yet tested |
-| **NXDN > DMR** | NXDN 4800 | DMR talkgroup (your DMR login) | DMR calls on the talkgroup | ✅ 65 overs, bit exact | ⚠️ Not yet tested |
-| **DMR > NXDN** | DMR, TS2 | NXDN reflector (= NXDN talkgroup) | NXDN calls on the reflector | ✅ 65 overs, bit exact (the same streams) | ⚠️ Not yet tested |
-| **C4FM > NXDN** | Yaesu C4FM in DN | NXDN reflector (= NXDN talkgroup) | NXDN calls on the reflector | ✅ 65 overs, bit exact | ⚠️ Not yet tested |
-| **NXDN > YSF** | NXDN 4800 | YSF reflector / FCS room | DN callers only (VW / FR needs a vocoder) | ✅ 65 overs, bit exact (the same streams) | ⚠️ Not yet tested |
-| **C4FM > P25** | Yaesu C4FM in VW (Voice FR) | P25 reflector (= P25 talkgroup) | P25 calls on the reflector | ✅ 65 overs, bit exact | ⚠️ Not yet tested |
-| **P25 > YSF** | P25 phase 1 | YSF reflector / FCS room | VW callers only (DN needs a vocoder) | ✅ 65 overs, bit exact (the same streams) | ⚠️ Not yet tested |
+| Cross mode | Your radio | Network | Voice the other way | Host tested |
+|---|---|---|---|---|
+| **C4FM > DMR** | Yaesu C4FM in DN | DMR talkgroup (your DMR login) | DMR calls on the talkgroup | ✅ 120 checks (fernandofatech's tests) |
+| **DMR > YSF** | DMR, TS2 | YSF reflector / FCS room | DN callers only (VW / FR needs a vocoder) | ✅ 65 overs, bit exact |
+| **NXDN > DMR** | NXDN 4800 | DMR talkgroup (your DMR login) | DMR calls on the talkgroup | ✅ 65 overs, bit exact |
+| **DMR > NXDN** | DMR, TS2 | NXDN reflector (= NXDN talkgroup) | NXDN calls on the reflector | ✅ 65 overs, bit exact (the same streams) |
+| **C4FM > NXDN** | Yaesu C4FM in DN | NXDN reflector (= NXDN talkgroup) | NXDN calls on the reflector | ✅ 65 overs, bit exact |
+| **NXDN > YSF** | NXDN 4800 | YSF reflector / FCS room | DN callers only (VW / FR needs a vocoder) | ✅ 65 overs, bit exact (the same streams) |
+| **C4FM > P25** | Yaesu C4FM in VW (Voice FR) | P25 reflector (= P25 talkgroup) | P25 calls on the reflector | ✅ 65 overs, bit exact |
+| **P25 > YSF** | P25 phase 1 | YSF reflector / FCS room | VW callers only (DN needs a vocoder) | ✅ 65 overs, bit exact (the same streams) |
 
 Codecs: AMBE+2 for DMR, C4FM DN and NXDN; IMBE for P25 and C4FM VW.
 D-Star (AMBE) and M17 (Codec 2) have no partner with the same codec.
