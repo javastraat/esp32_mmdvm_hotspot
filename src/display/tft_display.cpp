@@ -631,7 +631,11 @@ static void currentAirState(bool &live, bool &fromRf) {
 // Top bar, the same on every screen except the left text (a page title here; the call screen
 // prints the station callsign instead via the same layout) - state badge (TX / IDLE / OFFLINE),
 // battery and status icons always shown, so they're visible no matter which screen you're on.
-static void drawHeader(const String &title) {
+// A title is never cut: too long for the large letters next to the badge -> narrower ones. Keep titles
+// short (8 letters fit next to every badge, 10 next to IDLE).
+static int16_t u8W(const String &s);           // below, with the big text call screen
+static void drawHeader(String title) {
+  title.replace(" > ", ">");                   // cross modes: "C4FM>DMR"
   g->drawFastHLine(0, 20, g->width(), RGB565(30, 55, 70));   // page colour + divider, like the call screen
   bool live, fromRf;
   currentAirState(live, fromRf);
@@ -648,11 +652,28 @@ static void drawHeader(const String &title) {
     if (ex < badgeRight + 3) { ex = badgeX - 19; titleRight = ex; }
     iconMail(ex, 3, c);
   }
-  int maxChars = max(1, (titleRight - 12) / 12);
+  int16_t room = titleRight - 12;
   g->setTextColor(RGB565_WHITE);
-  g->setTextSize(2);
-  g->setCursor(6, 3);
-  g->print(title.length() > (unsigned)maxChars ? title.substring(0, maxChars) : title);
+  if ((int)title.length() * 12 - 2 <= room) {
+    g->setTextSize(2);
+    g->setCursor(6, 3);
+    g->print(title);
+    return;
+  }
+  g->setTextSize(1);
+  g->setFont(u8g2_font_helvB14_tf);
+  bool fits = u8W(title) <= room;
+  if (!fits) { g->setFont(u8g2_font_helvR10_tf); fits = u8W(title) <= room; }
+  if (fits) {
+    g->setCursor(6, 16);
+    g->print(title);
+    g->setFont((const GFXfont *)nullptr);
+  } else {                                     // the small 6x8 letters
+    g->setFont((const GFXfont *)nullptr);
+    g->setCursor(6, 7);
+    g->print(title.substring(0, max(1, room / 6)));
+  }
+  g->setTextSize(2);                           // as after a large title
 }
 
 static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {
@@ -2078,7 +2099,7 @@ static void drawMenuPage() {
   g->fillScreen(C_BG);
   String title = menuGroup == MG_HOME ? String("MENU") : String(MENU_ITEMS[menuGroup]);
   title.toUpperCase();
-  drawHeader(title);
+  drawHeader(menuGroup == MG_TG ? String("GROUPS") : title);
   menuBuild();
   const char *hint = menuGroup == MG_HOME ? "Turn=choose  Push=select  Hold=close" : "Turn=choose  Push=select  Hold=back";
   if (tftMenuWheel) {
@@ -2167,7 +2188,7 @@ static void drawRadioPage() {
   extern uint32_t dmrRxFreq, dmrTxFreq, userDmrId;
   extern uint8_t dmrColorCode;
   g->fillScreen(C_BG);
-  drawHeader("RADIO SETUP");
+  drawHeader("RF SETUP");
   auto mhz = [](uint32_t hz) { char b[16]; snprintf(b, sizeof(b), "%lu.%04lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 100)); return String(b); };
   bool simplex = dmrRxFreq == dmrTxFreq;
   auto row = [&](int y, const char *k, const String &v, uint8_t size, uint16_t c) {
@@ -2633,7 +2654,7 @@ static String qrWifiEscape(const String &v) {
 static void drawPhonePage() {
   extern String wifiApSsid, wifiApPassword;
   g->fillScreen(C_BG);
-  drawHeader("SET UP WITH PHONE");
+  drawHeader("PHONE");
   uint32_t left = wifiSetupApLeftMs();
   const char *hint = "Turn=next  Push=menu  Hold=main screen";
   if (!left || !softAPActive) {                           // asked for, not up yet - or its time is over
@@ -2714,7 +2735,7 @@ static void drawFirmwarePage() {
   DeviceFwState st = deviceFwState();
   bool beta = firmwareVersion.indexOf("_BETA") != -1;
   g->fillScreen(C_BG);
-  drawHeader("FIRMWARE UPDATE");
+  drawHeader("UPDATE");
   auto row = [&](int y, const char *k, const String &v, uint16_t c) {
     g->setTextSize(1); g->setTextColor(C_MUTED); g->setCursor(8, y); g->print(k);
     printFit(v, 90, y, 1, c, 37);
@@ -3634,7 +3655,7 @@ static double meshDistanceKm(float lat, float lon) {   // from this hotspot (set
 
 static void drawMeshTop() {
   g->fillScreen(C_BG);
-  drawHeader("UNIVERSALMESH");
+  drawHeader("MESH");
   int n = espnowInboxCount(), u = espnowInboxUnread();
   String rows[MT_COUNT] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")",
                             "Send Ch 1", "Send 112", "Mesh info",
@@ -3663,7 +3684,7 @@ static void drawMeshTop() {
 static void drawMeshInbox() {
   g->fillScreen(C_BG);
   int n = espnowInboxCount();
-  drawHeader("INBOX (" + String(n) + ")");
+  drawHeader("INBOX " + String(n));
   const int ROWS = 5;
   const int16_t ROW_H = 26, Y0 = 28;
   if (!n) {
@@ -3703,7 +3724,7 @@ static void drawMeshMessage() {
   if (meshMsg >= n) meshMsg = n - 1;
   if (meshMsg < 0 || !espnowInboxGet(meshMsg, m)) { meshView = MV_INBOX; drawMeshInbox(); return; }
   g->fillScreen(m.is112 ? RGB565(90, 0, 0) : C_BG);
-  drawHeader(m.is112 ? String("112 EMERGENCY") : "Ch " + String(m.slot == 0 ? "1" : String(m.slot)));
+  drawHeader(m.is112 ? String("112") : "Ch " + String(m.slot == 0 ? "1" : String(m.slot)));
   if (strlen(m.text) <= 110) drawWrapped(m.text, 32, 2, RGB565_WHITE, 25, 5, 18);
   else                       drawWrapped(m.text, 28, 1, RGB565_WHITE, 50, 10, 10);
   String who = m.out ? String("sent by this hotspot to ") + (m.allWijks ? "all Wijks" : "own Wijk") : meshFrom(m);
@@ -3717,7 +3738,7 @@ static void drawMeshMsgMenu() {
   int n = espnowInboxCount();
   if (meshMsg >= n || !espnowInboxGet(meshMsg, m)) { meshView = MV_INBOX; drawMeshInbox(); return; }
   g->fillScreen(C_BG);
-  drawHeader("MESSAGE " + String(meshMsg + 1) + "/" + String(n));
+  drawHeader("MSG " + String(meshMsg + 1) + "/" + String(n));
   if (tftMenuWheel) {
     static const WheelIcon ICONS[MM_COUNT] = {{80, WC_BACK, 0, nullptr}, {271, WC_MESH, 0, nullptr}, {271, WC_RED, 0, nullptr}};   // bins
     String name = meshMenuSel == MM_BACK ? String("Back") : meshMenuSel == MM_DELETE ? String("Delete")
@@ -3820,7 +3841,7 @@ static void drawMeshPick() {
 
 static void drawMeshKeys() {                     // same keyboard as the Wi-Fi password (kbMode / kbSel)
   g->fillScreen(C_BG);
-  drawHeader(meshIs112 ? "112 MESSAGE" : "Ch 1 MESSAGE");
+  drawHeader(meshIs112 ? "112 TEXT" : "Ch 1 TEXT");
   printFit(String(meshTextLen) + "/" + String(MESH_SEND_MAX) + "   OK = next, hold = back", 6, 24, 1, C_MUTED, 52);
   g->drawRoundRect(2, 34, g->width() - 4, 20, 3, C_DIM);
   const int fit = (g->width() - 16) / 12;
@@ -4785,7 +4806,7 @@ static void drawPickPage() {
   if (pkKind == PK_TGR && !tgrLink()) { drawHeader(title); centerText("Mode not active", 70, 1, C_MUTED); flush(); return; }
   switch (pkView) {
     case PV_GROUPS: {                                  // C4FM / NXDN > DMR: Worldwide, the countries, Other
-      drawHeader(pkAddStatic ? String("ADD STATIC TG") : x2dTg() ? String(title) + " TG " + String(x2dTg()) : String(title));
+      drawHeader(pkAddStatic ? String("ADD TG") : x2dTg() ? "TG " + String(x2dTg()) : String(title));
       const TgDirData *d = tgDirData();
       if (!d) { listMessage(pkDirStateText()); break; }
       int n = d->groupCount;
@@ -4798,10 +4819,10 @@ static void drawPickPage() {
       break;
     }
     case PV_LIST: {
-      String head = pkKind == PK_DSTAR ? (pkListKind == 0 ? "D-STAR FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
-                  : pkKind == PK_M17 ? "M17 REFLECTORS"
-                  : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TALKGROUPS" : " FAVS")
-                  : pkAddStatic ? "ADD STATIC TG" : pkListKind ? "DMR TALKGROUPS" : "DMR FAVS";
+      String head = pkKind == PK_DSTAR ? (pkListKind == 0 ? "FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
+                  : pkKind == PK_M17 ? "M17 REFS"
+                  : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TGS" : " FAVS")
+                  : pkAddStatic ? "ADD TG" : pkListKind ? "DMR TGS" : "DMR FAVS";
       drawHeader(head);
       if (!pkDir()) { listMessage(pkDirStateText()); break; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
@@ -5099,7 +5120,7 @@ static void staticOpen() {
 
 static void drawStaticPage() {
   g->fillScreen(C_BG);
-  drawHeader(String("STATIC TGS (") + stNet() + ")");
+  drawHeader("STATIC");
   const BmApiState *s = stState();
   if (!s) { flush(); return; }
   if (stConfirm) {

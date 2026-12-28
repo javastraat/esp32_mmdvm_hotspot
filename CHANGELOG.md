@@ -23,6 +23,9 @@ for what's actually running, and the Firmware page for an update check.
   pages, a call, the whole menu and what each item opens. The README and the short manual have a few of them. The
   firmware's own screen code draws them, with made-up callsigns and networks. Three old menu paths in the full manual
   are corrected (Wi-Fi networks, Firmware update, Battery).
+- **TFT: page titles are no longer cut off.** Next to the state badge there was only room for about 9 letters, so
+  "DMR TG 204" showed as "DMR TG 20". The long titles in the top bar are shorter now (TG 204, RF SETUP, PHONE, MESH),
+  and one that still does not fit gets narrower letters. The names in the menu itself are the same as before.
 
 ## 2026-12-27
 
