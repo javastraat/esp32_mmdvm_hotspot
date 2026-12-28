@@ -5,24 +5,22 @@ This manual provides a complete guide to every feature, page, card, and configur
 ---
 
 ## Table of Contents
-1. Introduction
-2. Hardware Overview
-3. Getting Started
-4. Web Interface Overview
-5. Main Page (Detailed)
-6. System Info Page (Detailed)
-7. System Hardware Page (Detailed)
-8. System Status Page (Detailed)
-9. System Files Page (Detailed)
-10. Serial Monitor Page (Detailed)
-11. Mode Pages (DMR, YSF, D-Star, P25, NXDN, M17, POCSAG, DAPNET) (Detailed)
-12. Service Pages (WiFi, Firmware, Admin, MQTT, WireGuard, SD Card) (Detailed)
-13. TFT Boards: Screen and Knob
-14. Configuration & Setup
-15. Troubleshooting
-16. Glossary
-17. Appendix: Source File References
-18. Advanced Usage Scenarios & Best Practices
+1. [Introduction](#1-introduction)
+2. [Hardware Overview](#2-hardware-overview)
+3. [Getting Started](#3-getting-started)
+4. [Web Interface Overview](#4-web-interface-overview)
+5. [Main Page (Detailed)](#5-main-page-detailed)
+6. [System Info Page (Detailed)](#6-system-info-page-detailed)
+7. [System Hardware Page (Detailed)](#7-system-hardware-page-detailed)
+8. [System Status Page (Detailed)](#8-system-status-page-detailed)
+9. [System Files Page (Detailed)](#9-system-files-page-detailed)
+10. [Serial Monitor Page (Detailed)](#10-serial-monitor-page-detailed)
+11. [Mode Pages (DMR, YSF, D-Star, P25, NXDN, M17, POCSAG, DAPNET) (Detailed)](#11-mode-pages-dmr-ysf-d-star-p25-nxdn-m17-pocsag-dapnet-detailed)
+12. [Service Pages (WiFi, Firmware, Admin, MQTT, WireGuard, SD Card) (Detailed)](#12-service-pages-wifi-firmware-admin-mqtt-wireguard-sd-card-detailed)
+13. [TFT Boards: Screen and Knob](#13-tft-boards-screen-and-knob)
+14. [Advanced Usage Scenarios & Best Practices](#14-advanced-usage-scenarios--best-practices)
+
+Also: [License](#license) | [Resources and Documentation](#resources-and-documentation)
 
 ---
 
@@ -2169,7 +2167,7 @@ Every unit reads its battery a little differently (the chip's ADC and the voltag
 
 ---
 
-## 18. Advanced Usage Scenarios & Best Practices
+## 14. Advanced Usage Scenarios & Best Practices
 
 This section provides practical, real-world scenarios, advanced tips, and best practices for every major page, card, and button in the ESP32 MMDVM Hotspot web interface. Use these examples to maximize reliability, performance, and ease of use in the field.
 
