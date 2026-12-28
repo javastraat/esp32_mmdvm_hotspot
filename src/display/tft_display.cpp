@@ -66,6 +66,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/system_fwupdate.h"
 #include "src/web/handlers/web_handlers_config.h"   // applyConfigString() (Snapshots screen)
 #include "src/web/handlers/web_handlers_snapshots.h"   // snapshotSaveFlash()
+#include "src/web/include/timezones.h"              // TIME_ZONES (Time zone screen)
 #include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
 #include "src/system/system_dmrfavs.h"             // DMR favourite talkgroups
 #include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
@@ -1816,11 +1817,12 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, Snap, Logo, Static, Mesh };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
 extern uint8_t dmrColorCode, dmrRfPower;
+extern uint8_t tftScreenTimeoutMin;     // minutes, 0 = never (NVS "tft_timeout")
 static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when needed
   char b[16];
   if (hz % 100) snprintf(b, sizeof(b), "%lu.%05lu", (unsigned long)(hz / 1000000UL), (unsigned long)(hz % 1000000UL / 10));
@@ -1829,13 +1831,13 @@ static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when nee
 }
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
-                MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_ABOUT, MI_BACK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
+                MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Rotate 180", "Call screen", "Menu style", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
                                      "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
-                                     "Firmware update", "Send CW ID", "Restart hotspot", "About", "Back",
+                                     "Firmware update", "Send CW ID", "Restart hotspot", "Switch off", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 
@@ -1916,12 +1918,14 @@ static void menuBuild() {
       menuAdd(MI_WIFI); menuAdd(MI_PHONE); menuAdd(MI_QR);
       break;
     case MG_SETTINGS:
-      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
-      menuAdd(MI_LOGO); menuAdd(MI_POWER);
+      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_TIMEOUT); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
+      menuAdd(MI_LOGO); menuAdd(MI_TZONE); menuAdd(MI_POWER);
       if (BOARD.hasBattery) { menuAdd(MI_BATTERY); menuAdd(MI_BATSAVER); }
       break;
     case MG_SYSTEM:
-      menuAdd(MI_SYSTEM); menuAdd(MI_FIRMWARE); menuAdd(MI_SNAP); menuAdd(MI_RESTART); menuAdd(MI_ABOUT);
+      menuAdd(MI_SYSTEM); menuAdd(MI_FIRMWARE); menuAdd(MI_SNAP); menuAdd(MI_RESTART);
+      if (BOARD.hasBattery) menuAdd(MI_OFF);
+      menuAdd(MI_ABOUT);
       break;
     default: {
       bool mesh = espnowMeshReady(), unread = mesh && espnowInboxUnread() > 0;
@@ -1965,7 +1969,7 @@ static int menuTop = 0;                                   // first item shown
 // the TG it drops when known, and says "sent" for a few seconds after a push (stays in the menu)
 static unsigned long unlinkSentMs = 0;
 // "Restart hotspot" needs a second push within a few seconds (CE does the same)
-static unsigned long restartArmedMs = 0;
+static unsigned long restartArmedMs = 0;                 // Restart or Switch off pushed once
 static bool restartArmed() { return restartArmedMs && millis() - restartArmedMs < 5000; }
 static String menuTgrLabel();
 static String menuX2dLabel();
@@ -1990,7 +1994,10 @@ static String menuLabel(int i) {
     if (unlinkSentMs && millis() - unlinkSentMs < 3000) return "Disconnect: sent (4000)";
     return dmrLinkedTg[2] ? "Disconnect TG " + String(dmrLinkedTg[2]) : String(MENU_ITEMS[i]);
   }
-  if (i == MI_RESTART && restartArmed()) return "Push again to restart";
+  const bool armed = restartArmed() && i == menuItems[menuIndex];   // only the item that was pushed
+  if (i == MI_RESTART && armed) return "Push again to restart";
+  if (i == MI_OFF && armed) return "Push again: off";
+  if (i == MI_TIMEOUT) return "Screen timeout: " + (tftScreenTimeoutMin ? String(tftScreenTimeoutMin) + " min" : String("never"));
   if (i == MI_PHONE && wifiSetupApOn()) return "Set up with phone: on";
   if (i == MI_MESH) {
     int u = espnowInboxUnread();
@@ -2037,6 +2044,8 @@ static WheelIcon menuIcon(int i) {
     case MG_SETTINGS:   return {129, WC_SET, 0, nullptr};      // gear
     case MI_BRIGHT:     return {259, WC_SET, 0, nullptr};      // sun
     case MI_SCREEN_OFF: return {223, WC_SET, 0, nullptr};      // moon
+    case MI_TIMEOUT:    return {123, WC_SET, 0, nullptr};      // clock
+    case MI_TZONE:      return {175, WC_SET, 0, nullptr};      // globe
     case MI_CALLSCR:    return {208, WC_SET, 0, nullptr};      // map
     case MI_STYLE:      return {200, WC_SET, 0, nullptr};      // list with blocks
     case MI_ROTATE:     return {243, WC_SET, 0, nullptr};      // round arrow
@@ -2049,6 +2058,7 @@ static WheelIcon menuIcon(int i) {
     case MI_FIRMWARE:   return {125, WC_SYS, 0, nullptr};      // cloud, down
     case MI_SNAP:       return {99, WC_SYS, 0, nullptr};       // box
     case MI_RESTART:    return {235, WC_SYS, 0, nullptr};      // power
+    case MI_OFF:        return {121, WC_SYS, 0, nullptr};      // cross
     case MI_ABOUT:      return {240, WC_SYS, 0, nullptr};      // question mark
     case MI_MESH:       return {WHEEL_MESH, WC_MESH, espnowMeshReady() ? espnowInboxUnread() : 0, nullptr};
     default:            return {80, WC_BACK, 0, nullptr};      // arrow left
@@ -2079,9 +2089,11 @@ static String menuWhat(int i) {
     case MI_WIFI:       return "Switch to another network or add one";
     case MI_PHONE:      return "Do the settings on your phone";
     case MI_QR:         return "Scan the code to open the web page";
-    case MG_SETTINGS:   return "Screen, menu, power and battery";
+    case MG_SETTINGS:   return "Screen, menu, time zone, power, battery";
     case MI_BRIGHT:     return "Push to change: full, mid, dim";
     case MI_SCREEN_OFF: return "Dark until you turn or push the knob";
+    case MI_TIMEOUT:    return "Push to change: dark after this many minutes";
+    case MI_TZONE:      return "The right clock in another country";
     case MI_CALLSCR:    return "Push to change: map or big text";
     case MI_STYLE:      return "Push to change: wheel or simple list";
     case MI_ROTATE:     return "Turn the picture upside down";
@@ -2094,6 +2106,7 @@ static String menuWhat(int i) {
     case MI_FIRMWARE:   return "Look for a new version and install it";
     case MI_SNAP:       return "Save this setup or load another one";
     case MI_RESTART:    return restartArmed() ? "Push again to restart, turn to cancel" : "Push twice to restart";
+    case MI_OFF:        return restartArmed() ? "Push again to switch off, turn to cancel" : "Push twice. A push on the knob starts it again";
     case MI_ABOUT:      return "Version, makers and license";
     case MI_MESH:       return "Messages over UniversalMesh: read and send";
     default:            return menuGroup == MG_HOME ? "Close the menu" : "Back to the first page";
@@ -3507,6 +3520,50 @@ static void drawRadioValPage() {
   flush();
 }
 
+// ---- Time zone: the list of the web page (Network > Time) --------------------------------------------
+// Turn = choose, push = use it (saved, the clock changes at once), hold or Back = back.
+extern String ntpTimezone;                      // POSIX rule, "" = offsets in seconds (web page)
+extern bool ntpEnabled;
+void applyTimeConfig();                         // system_ntp.cpp
+static int tzSel = 0;                           // row in TIME_ZONES, TIME_ZONE_COUNT = Back
+
+static int tzInUse() {                          // several places can have the same rule: the first, as on the web page
+  for (int i = 0; i < TIME_ZONE_COUNT; i++) if (ntpTimezone == TIME_ZONES[i].posix) return i;
+  return -1;
+}
+static void tzOpen() { tzSel = max(0, tzInUse()); }
+
+static void tzUse(int i) {
+  extern void saveSettings();
+  ntpTimezone = TIME_ZONES[i].posix;
+  saveSettings();
+  if (ntpEnabled) applyTimeConfig();
+  addLogMessage(String("[TFT Task] Time zone: ") + TIME_ZONES[i].label + " (menu)");
+}
+
+static void drawTimeZonePage() {
+  g->fillScreen(C_BG);
+  drawHeader("TIME ZONE");
+  const int rows = TIME_ZONE_COUNT + 1, used = tzInUse(), top = listTop(tzSel, rows);
+  for (int i = top; i < rows && i < top + LIST_ROWS; i++) {
+    int16_t y = 28 + (i - top) * 18;
+    bool sel = i == tzSel, on = i == used;
+    if (sel) g->fillRoundRect(2, y - 5, g->width() - 8, 18, 3, C_BAR);
+    if (on) g->fillCircle(8, y + 3, 3, C_GREEN);
+    printFit(i == TIME_ZONE_COUNT ? "Back" : TIME_ZONES[i].label, 15, y, 1, on ? C_GREEN : sel ? RGB565_WHITE : C_MUTED, 50);
+  }
+  int h = 18 * LIST_ROWS - 6, bar = max(8, h * LIST_ROWS / rows);
+  g->fillRect(g->width() - 3, 23, 2, h, C_BAR);
+  g->fillRect(g->width() - 3, 23 + (h - bar) * top / (rows - LIST_ROWS), 2, bar, C_MUTED);
+  time_t now = time(nullptr);
+  char b[40] = "The clock is not set yet";
+  if (!ntpEnabled) strlcpy(b, "Internet time is off (web page)", sizeof(b));
+  else if (now > 1700000000) { struct tm t; localtime_r(&now, &t); strftime(b, sizeof(b), "Time here: %H:%M", &t); }
+  centerText(b, g->height() - 24, 1, C_MUTED);
+  centerText("Turn=choose  Push=use it  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
 // ---- Snapshots: load a saved configuration from the knob, or save this one --------------------------------------------
 // The snapshots saved on the web page (System Backup > Flash Configurations, /config/<name>.txt on
 // LittleFS). Loading one from here applies only its radio / network / mode settings: Wi-Fi, web login,
@@ -4172,6 +4229,7 @@ static void drawPage() {
     case ScreenMode::Calib:       drawCalibPage();  return;
     case ScreenMode::TxLevel:     drawTxLevelPage(); return;
     case ScreenMode::Freq:        drawFreqPage();    return;
+    case ScreenMode::TimeZone:    drawTimeZonePage(); return;
     case ScreenMode::RadioVal:    drawRadioValPage(); return;
     case ScreenMode::Snap:        drawSnapPage();   return;
     case ScreenMode::Logo:        drawLogoPage();   return;
@@ -4368,13 +4426,35 @@ extern String mqttSensorTaskTopic;
 // button wakes it (the ESP32 starts from the beginning).
 static const float BAT_CUTOFF_V = 3.30f;                // the curve's 0 % point
 static const unsigned BAT_LOW_READINGS = 10;
+static void sleepUntilButton();
 static void batteryShutdown(float v) {
   setBacklight(BRIGHTNESS_STEPS[lastOnStep]);
   drawMessageScreen("BATTERY", "Empty, shutting down", "Connect USB, press a button");
   addLogMessage("[Battery] EMPTY (" + String(v, 2) + " V) - shutting down, a button wakes it");
   publishMqtt(mqttSensorTaskTopic.c_str(), ("{\"event\":\"battery_shutdown\",\"volts\":" + String(v, 2) + "}").c_str());
   vTaskDelay(pdMS_TO_TICKS(5000));                      // the message stays readable, MQTT goes out
+  sleepUntilButton();
+}
+
+// Menu > System > Switch off: the same sleep
+static void switchOff() {
+  setBacklight(BRIGHTNESS_STEPS[lastOnStep]);
+  drawMessageScreen("SYSTEM", "Switching off", "Push the knob to start again");
+  addLogMessage("[System] Switched off from the device menu, a button wakes it");
+  publishMqtt(mqttSensorTaskTopic.c_str(), "{\"event\":\"switched_off\"}");
+  vTaskDelay(pdMS_TO_TICKS(2500));
+  sleepUntilButton();
+}
+
+// Screen off, modem held in reset, deep sleep. The pins stay locked after waking: tftReleaseSleepPins()
+static void sleepUntilButton() {
   setBacklight(0);
+  for (int i = 0; i < 100; i++) {                       // a button still held down would wake it at once
+    bool down = false;
+    for (int pin : {BOARD.buttonPin, BOARD.button2Pin}) if (pin >= 0 && digitalRead(pin) == LOW) down = true;
+    if (!down) break;
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
   if (BOARD.mmdvmResetPin >= 0) {
     pinMode(BOARD.mmdvmResetPin, OUTPUT); digitalWrite(BOARD.mmdvmResetPin, LOW);
     gpio_hold_en((gpio_num_t)BOARD.mmdvmResetPin);
@@ -4396,6 +4476,15 @@ static void batteryShutdown(float v) {
     esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW);
   }
   esp_deep_sleep_start();
+}
+
+void tftReleaseSleepPins() {
+  gpio_deep_sleep_hold_dis();
+  for (int pin : {BOARD.mmdvmResetPin, BOARD.tftPowerPin, BOARD.buttonPin, BOARD.button2Pin}) {
+    if (pin < 0) continue;
+    gpio_hold_dis((gpio_num_t)pin);
+    if (rtc_gpio_is_valid_gpio((gpio_num_t)pin)) rtc_gpio_deinit((gpio_num_t)pin);   // a normal pin again
+  }
 }
 
 static void batteryReport() {
@@ -4436,7 +4525,6 @@ bool tftBatteryStatus(float &volts, int &percent, bool &usb) {
 // ---- Screen timeout: backlight off after N minutes without activity (0 = never) --------------
 // Activity = button, web brightness change, call / page / system message on screen. The first button
 // press only wakes the screen. The backlight step itself (brightness) is not changed.
-extern uint8_t tftScreenTimeoutMin;      // Settings (NVS "tft_timeout")
 static unsigned long lastUserActivity = 0;
 static bool screenAsleep = false;
 static bool screenOffByMenu = false;     // "Screen off" in the menu: the next input only switches it on again
@@ -4779,6 +4867,15 @@ static bool txlInput(uint8_t ev) {              // true = back to the menu
     case EV_PUSH:  modemSetTxLevel(txlValue); txlSent = true; break;
     case EV_PUSH_LONG: return true;
   }
+  return false;
+}
+
+static bool tzInput(uint8_t ev) {               // time zone list. True = back to the menu
+  if (ev == EV_PUSH_LONG) return true;
+  if (ev == EV_RIGHT) tzSel = min(tzSel + 1, TIME_ZONE_COUNT);
+  else if (ev == EV_LEFT) tzSel = max(tzSel - 1, 0);
+  else if (tzSel == TIME_ZONE_COUNT) return true;
+  else tzUse(tzSel);
   return false;
 }
 
@@ -5763,7 +5860,7 @@ static void tftTask(void *) {
           case EV_LEFT:  menuIndex = (menuIndex + menuCount - 1) % menuCount; wheelTurn(-1); break;
           case EV_PUSH:
             wheelTurnMs = 0;
-            if (menuItems[menuIndex] != MI_RESTART) restartArmedMs = 0;
+            if (menuItems[menuIndex] != MI_RESTART && menuItems[menuIndex] != MI_OFF) restartArmedMs = 0;
             switch ((MenuItem)menuItems[menuIndex]) {
               case MG_TG: case MG_RADIO: case MG_NET: case MG_SETTINGS: case MG_SYSTEM:
                 menuOpen(menuItems[menuIndex]);
@@ -5815,6 +5912,17 @@ static void tftTask(void *) {
                 addLogMessage(String("[TFT Task] Battery saver ") + (tftBatterySaver ? "on" : "off") + " (menu)");
                 break;
               }
+              case MI_TIMEOUT: {                         // never, 1, 5, 10, 30 min; cycles in place
+                extern void saveSettings();
+                static const uint8_t T[] = {1, 5, 10, 30};
+                uint8_t next = 0;
+                for (uint8_t t : T) if (!next && t > tftScreenTimeoutMin) next = t;
+                tftScreenTimeoutMin = next;
+                saveSettings();
+                addLogMessage("[TFT Task] Screen timeout " + (next ? String(next) + " min" : String("off")) + " (menu)");
+                break;
+              }
+              case MI_TZONE: mode = ScreenMode::TimeZone; tzOpen(); break;
               case MI_CALLSCR: {                         // map / big text; cycles in place
                 extern void saveSettings();
                 tftBigCall = !tftBigCall;
@@ -5882,6 +5990,10 @@ static void tftTask(void *) {
                 delay(800);
                 ESP.restart();
                 break;
+              case MI_OFF:                               // the same: push twice
+                if (!restartArmed()) { restartArmedMs = millis(); break; }
+                switchOff();
+                break;
               case MI_ABOUT: mode = ScreenMode::About; break;
               case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
               case MI_BACK:  if (!menuUp()) mode = ScreenMode::Normal; break;
@@ -5935,6 +6047,12 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Freq || mode == ScreenMode::RadioVal) {   // Frequency / colour code, RF power: hold = back
         if (mode == ScreenMode::Freq ? freqInput(ev) : rvInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::TimeZone) {              // Time zone: push = use it (stays here), hold = back
+        if (tzInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;

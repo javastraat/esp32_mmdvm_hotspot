@@ -34,8 +34,18 @@ for what's actually running, and the Firmware page for an update check.
   could only load snapshots.
 - **Saving a snapshot to flash is safer** (web page and knob): when the flash is full or the power fails while saving,
   the snapshot that was there stays.
-- **Full manual corrected:** a snapshot does not hold the active mode, nor the settings of the YSF, D-Star, M17, P25 and
-  NXDN pages. The manual said it did.
+- **Snapshots and export/import now hold the mode settings too:** the active mode and the settings of YSF, D-Star, M17,
+  P25, NXDN and the cross modes. So "home" can be DMR and "car" YSF on your reflector. They were never in it, although the
+  full manual said so. Snapshots you saved before still load; they leave the modes as they are. Save them again to add
+  the mode settings. Older firmware can read a new snapshot and skips the mode settings.
+- **Loading a snapshot with the knob keeps your favourites**, of the reflectors and also the DMR ones. Loading it on the
+  web page still replaces everything.
+- **TFT: screen timeout, time zone and Switch off with the knob.** Settings > **Screen timeout** (never, 1, 5, 10 or 30
+  minutes), Settings > **Time zone** (the list of the web page, the clock changes at once) and, on boards with a battery,
+  System > **Switch off** (push twice): the modem and the screen go off and the hotspot sleeps until you push the knob.
+  Fernando's Community Edition has the screen timeout in its menu too.
+- **Fixed: black screen and no modem after an empty battery.** When the battery is empty the hotspot switches itself off.
+  After waking it with the button, the screen and the modem could stay off until the power was removed.
 - **Pictures of the TFT screens in the manuals.** The full manual (section 13) now shows every screen: start-up, the
   pages, a call, the whole menu and what each item opens. The README and the short manual have a few of them. The
   firmware's own screen code draws them, with made-up callsigns and networks. Three old menu paths in the full manual

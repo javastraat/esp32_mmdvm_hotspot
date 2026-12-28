@@ -13,8 +13,11 @@
  *
  * Reads and writes ALL keys from the 'mmdvm' NVS namespace directly via the
  * ESP-IDF iterator, so no maintenance is needed when new settings are added.
+ * The active mode and the settings of the YSF, D-Star, M17, P25, NXDN and cross
+ * modes have a namespace of their own (MODE_NVS): they come after it.
  *
  * Export format:  key:type=value   (one per line, lines starting with # are comments)
+ * Mode settings:  #@namespace key:type=value   (older firmware reads these lines as comments and skips them)
  * Supported types: u8, i8, u16, i16, u32, i32, u64, i64, str
  *
  * Routes:
@@ -25,6 +28,7 @@
 #include "src/web/handlers/web_handlers_config.h"
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "src/system/system_logger.h"      // addLogMessage()
+#include "src/mmdvm/mmdvm_mode.h"          // mmdvmActiveMode
 
 #include <vector>
 #include <algorithm>
@@ -36,26 +40,18 @@ extern "C" {
 
 extern void loadSettings();
 
-// ---------------------------------------------------------------------------
-// generateConfigString() — dump all 'mmdvm' NVS keys as key:type=value text.
-// Shared by the export-config HTTP route and the snapshot-save handler.
-// ---------------------------------------------------------------------------
-String generateConfigString()
+// Namespaces of the mode settings. The active mode is "active" in "mmode".
+static const char *const MODE_NVS[] = {"mmode", "ysf", "dstar", "m17", "p25", "nxdn", "xmode"};
+static const int MODE_NVS_COUNT = sizeof(MODE_NVS) / sizeof(MODE_NVS[0]);
+
+// All keys of one namespace as sorted "<prefix>key:type=value" lines. False = it does not exist (never saved)
+static bool readNamespace(const char *ns, const String &prefix, std::vector<String> &lines)
 {
-    String config = "# ESP32 MMDVM Configuration Export\n";
-    config += "# Generated: " + String(millis() / 1000) + "s uptime\n";
-    config += "# Format: key:type=value  (types: u8 i8 u16 i16 u32 i32 u64 i64 str)\n\n";
-
     nvs_handle_t handle;
-    if (nvs_open("mmdvm", NVS_READONLY, &handle) != ESP_OK) {
-        config += "# ERROR: Could not open NVS namespace\n";
-        return config;
-    }
+    if (nvs_open(ns, NVS_READONLY, &handle) != ESP_OK) return false;
 
-    // Collect all entries first, then sort by key name
-    std::vector<String> lines;
     nvs_iterator_t it = NULL;
-    esp_err_t err = nvs_entry_find("nvs", "mmdvm", NVS_TYPE_ANY, &it);
+    esp_err_t err = nvs_entry_find("nvs", ns, NVS_TYPE_ANY, &it);
 
     while (err == ESP_OK) {
         nvs_entry_info_t info;
@@ -118,7 +114,7 @@ String generateConfigString()
         }
 
         if (!skip) {
-            lines.push_back(String(info.key) + ":" + typeName + "=" + value);
+            lines.push_back(prefix + info.key + ":" + typeName + "=" + value);
         }
         err = nvs_entry_next(&it);
     }
@@ -128,25 +124,54 @@ String generateConfigString()
     std::sort(lines.begin(), lines.end(), [](const String& a, const String& b) {
         return a.compareTo(b) < 0;
     });
+    return true;
+}
 
+// ---------------------------------------------------------------------------
+// generateConfigString() — dump all 'mmdvm' NVS keys as key:type=value text, then the mode settings.
+// Shared by the export-config HTTP route and the snapshot-save handler.
+// ---------------------------------------------------------------------------
+String generateConfigString()
+{
+    String config = "# ESP32 MMDVM Configuration Export\n";
+    config += "# Generated: " + String(millis() / 1000) + "s uptime\n";
+    config += "# Format: key:type=value  (types: u8 i8 u16 i16 u32 i32 u64 i64 str)\n\n";
+
+    std::vector<String> lines;
+    if (!readNamespace("mmdvm", "", lines)) {
+        config += "# ERROR: Could not open NVS namespace\n";
+        return config;
+    }
     for (const auto& line : lines) config += line + "\n";
-    config += "\n# Total: " + String(lines.size()) + " keys\n";
+    size_t total = lines.size();
+
+    config += "\n# Active mode and mode settings (#@namespace key:type=value)\n";
+    for (const char *ns : MODE_NVS) {
+        lines.clear();
+        readNamespace(ns, String("#@") + ns + " ", lines);
+        // the mode was never switched on this hotspot: write down the one it runs
+        if (!strcmp(ns, "mmode") && lines.empty()) lines.push_back("#@mmode active:u8=" + String(mmdvmActiveMode));
+        for (const auto& line : lines) config += line + "\n";
+        total += lines.size();
+    }
+    config += "\n# Total: " + String(total) + " keys\n";
     return config;
 }
 
 // ---------------------------------------------------------------------------
-// applyConfigString() — parse key:type=value and write directly to NVS.
+// applyConfigString() — parse key:type=value and write directly to NVS. The mode settings (#@ lines) are
+// used after a restart; a file without them (older firmware) leaves them as they are.
 // Returns the number of keys written. Calls loadSettings() to sync globals.
 // Shared by the import-config HTTP route and the snapshot-load handler.
 // ---------------------------------------------------------------------------
-// Device settings: kept as they are when a snapshot is loaded from the knob menu (radioOnly)
+// Device settings and favourites: kept as they are when a snapshot is loaded from the knob menu (radioOnly)
 bool configKeyIsDevice(const String& key)
 {
     static const char *const PREFIX[] = {"wifi_", "web_", "eth_", "wg_", "ota_", "mqtt_", "mq_", "mdns_",
                                          "dns_fb_", "ntp_", "oled_", "tft_", "i2c_", "spi_", "sd_", "sdcard_", "enc_"};
     static const char *const EXACT[] = {"button_pin", "led_pin", "mmdvm_rst", "mmdvm_boot", "mmdvm_rx", "mmdvm_tx",
                                         "mmdvm_wakeup", "mmdvm_baud", "initialized", "hs_height", "pwr_mode",
-                                        "fw_banner", "fw_chk_h"};
+                                        "fw_banner", "fw_chk_h", "dmr_favs"};
     for (const char *p : PREFIX) if (key.startsWith(p)) return true;
     for (const char *e : EXACT) if (key == e) return true;
     return false;
@@ -154,8 +179,9 @@ bool configKeyIsDevice(const String& key)
 
 int applyConfigString(const String& body, bool radioOnly)
 {
-    nvs_handle_t handle;
-    if (nvs_open("mmdvm", NVS_READWRITE, &handle) != ESP_OK) return 0;
+    nvs_handle_t mainHandle, modeHandle[MODE_NVS_COUNT];
+    bool modeOpen[MODE_NVS_COUNT] = {};
+    if (nvs_open("mmdvm", NVS_READWRITE, &mainHandle) != ESP_OK) return 0;
 
     int imported = 0;
     int lineStart = 0;
@@ -168,6 +194,14 @@ int applyConfigString(const String& body, bool radioOnly)
         line.trim();
         lineStart = lineEnd + 1;
 
+        int mode = -1;                                         // index in MODE_NVS
+        if (line.startsWith("#@")) {
+            int sp = line.indexOf(' ');
+            String ns = sp > 0 ? line.substring(2, sp) : String("");
+            for (int i = 0; i < MODE_NVS_COUNT; i++) if (ns == MODE_NVS[i]) mode = i;
+            if (mode < 0) continue;                            // unknown, from newer firmware
+            line = line.substring(sp + 1);
+        }
         if (line.length() == 0 || line.startsWith("#")) continue;
 
         int eq = line.indexOf('=');
@@ -185,7 +219,13 @@ int applyConfigString(const String& body, bool radioOnly)
         String typeName = keyType.substring(colon + 1);
 
         if (key.length() == 0 || key.length() > 15) continue;  // NVS key max 15 chars
-        if (radioOnly && configKeyIsDevice(key)) continue;
+        if (radioOnly && (mode < 0 ? configKeyIsDevice(key) : key == "favs" || key == "fcsfavs")) continue;
+
+        if (mode >= 0 && !modeOpen[mode]) {
+            if (nvs_open(MODE_NVS[mode], NVS_READWRITE, &modeHandle[mode]) != ESP_OK) continue;
+            modeOpen[mode] = true;
+        }
+        nvs_handle_t handle = mode < 0 ? mainHandle : modeHandle[mode];
 
         esp_err_t err = ESP_FAIL;
         if      (typeName == "u8")  err = nvs_set_u8 (handle, key.c_str(), (uint8_t) val.toInt());
@@ -202,8 +242,9 @@ int applyConfigString(const String& body, bool radioOnly)
         if (err == ESP_OK) imported++;
     }
 
-    nvs_commit(handle);
-    nvs_close(handle);
+    nvs_commit(mainHandle);
+    nvs_close(mainHandle);
+    for (int i = 0; i < MODE_NVS_COUNT; i++) if (modeOpen[i]) { nvs_commit(modeHandle[i]); nvs_close(modeHandle[i]); }
 
     loadSettings();  // Refresh all runtime globals from the updated NVS
 
@@ -229,6 +270,6 @@ void registerConfigRoutes()
         }
         int imported = applyConfigString(body);
         addLogMessage("[System] Configuration imported: " + String(imported) + " settings applied");
-        server.send(200, "text/plain", "Configuration imported: " + String(imported) + " settings applied");
+        server.send(200, "text/plain", "Configuration imported: " + String(imported) + " settings applied. Restart to use the mode settings.");
     });
 }

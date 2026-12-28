@@ -1629,8 +1629,8 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | **Mode: …** | The active voice mode |
 | **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code) |
-| **Settings** | Brightness, Screen off, Call screen, Menu style, Rotate 180, Boot logo, Power, Battery, Battery saver |
-| **System** | System info, Firmware update, Snapshots, Restart hotspot, About |
+| **Settings** | Brightness, Screen off, Screen timeout, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
+| **System** | System info, Firmware update, Snapshots, Restart hotspot, Switch off (with a battery), About |
 | **UniversalMesh** | Only while UniversalMesh is on. With new messages it is the first item. |
 
 <table>
@@ -1801,10 +1801,12 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 |---|---|
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
+| **Screen timeout: …** | Push to change: never, 1, 5, 10 or 30 minutes. The screen goes dark after that time without a call or input. Same setting as on the web page. |
 | **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
 | **Menu style: …** | Push to switch between **simple** (list) and **wheel** (icons). Saved. |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |
 | **Boot logo** | Choose the colour logo shown at start-up, with a full-screen preview; downloads the logo pack first when there is none on the hotspot (below). |
+| **Time zone** | The right clock in another country (below). |
 | **Power: …** | Push to cycle the power profile: performance / balanced / saver (CPU speed and Wi-Fi power save when idle). Saved. |
 | **Battery: …** | Only on boards with a battery. Charge, voltage and battery calibration; **Battery is full** / **Reset to default** (below). The label shows the charge, or "USB". |
 | **Battery saver: …** | Only on boards with a battery. **On** (the default): on battery (USB unplugged) the **Full** brightness shows as **Mid**, to make the battery last longer; Mid and Dim stay as they are, on USB nothing changes. Push to switch it on / off. Saved. From Fernando's Community Edition. |
@@ -1816,6 +1818,10 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/set-brightness.png" width="250" alt="Brightness"><br><sub>Brightness</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-screen-off.png" width="250" alt="Screen off"><br><sub>Screen off</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-timeout.png" width="250" alt="Screen timeout"><br><sub>Screen timeout</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/set-timezone.png" width="250" alt="Time zone"><br><sub>Time zone</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-call-screen.png" width="250" alt="Call screen"><br><sub>Call screen</sub></td>
 </tr>
 <tr>
@@ -1840,6 +1846,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Firmware update** | Online update without a computer (below). |
 | **Snapshots** | Save this setup under a name, or load one you saved before, for example a different network or frequency for another place (below). |
 | **Restart hotspot** | Push once: the label says "Push again to restart"; push again within 5 seconds to restart. Turning away or waiting cancels it. |
+| **Switch off** | Only on boards with a battery. Push twice, like Restart. The modem and the screen go off and the hotspot sleeps; a push on the knob (or a button) starts it again. It still uses a very little power, so unplug the battery when you store it for a long time. |
 | **About** | Version, board, authors and license. |
 
 <details>
@@ -1854,6 +1861,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/sys-restart.png" width="250" alt="Restart hotspot"><br><sub>Restart hotspot</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/sys-restart-confirm.png" width="250" alt="Restart: the second push"><br><sub>Restart: the second push</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/sys-off.png" width="250" alt="Switch off"><br><sub>Switch off</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/sys-about.png" width="250" alt="About"><br><sub>About</sub></td>
 </tr>
 <tr>
@@ -2089,6 +2097,22 @@ How strongly the modem modulates (the deviation, not the power). **128 is normal
 
 It is the same setting as **TX level** on the web page (Modem Settings). A mode with its own TX level uses that one; the screen says so.
 
+### Time zone
+For the right clock in another country, also without the web page.
+
+1. Menu > **Settings** > **Time zone**. The list opens on the time zone in use (green).
+2. **Turn** to the place with the right time, **push** to use it. The clock changes at once, without a restart, and **Time here** shows the new time.
+3. **Hold**, or **Back** at the end of the list, goes back.
+
+Summer time goes by itself. It is the same list as on the web page (Network page).
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/timezone.png" width="250" alt="The time zone in use"><br><sub>The time zone in use</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/timezone-uk.png" width="250" alt="Pushed: another one"><br><sub>Pushed: another one</sub></td>
+</tr>
+</table>
+
 ### Boot logo
 1. Menu > **Settings** > **Boot logo**. The first row is **Default logo** (no colour logo at start-up).
 2. No logos on the hotspot yet: turn to **Download the logo pack** and push. The hotspot downloads the pack from GitHub (about 1.6 MB on flash, needs Wi-Fi) and shows the progress. When the flash does not have enough room, it says so and writes nothing.
@@ -2168,8 +2192,9 @@ For a hotspot that moves between places (home, car, holiday address), save a sna
 2. Save it with the knob: Menu > **System** > **Snapshots** > **Save this setup**. A name is filled in (Setup 1); push **OK** to use it, or change it with the keys: turn to a key, push types it, **del** takes the last one away. Use letters, digits, space, - and _. A name that exists is replaced after a second **OK**; **hold** goes back without saving. On the web page: **Menu > System Backup**, type a name under **Flash Configurations** (for example `home` or `car-tgif`) and push **Save to Flash**.
 3. On the hotspot: Menu > **System** > **Snapshots**, turn to the one you want, **push**: the row says "Push again: load ...", **push again** within 5 seconds. The hotspot applies it and restarts.
 
-- From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, POCSAG, CW ID.
-- **Not in a snapshot:** the active mode, the settings of the YSF, D-Star, M17, P25 and NXDN pages (such as the reflector) and those of the cross modes. They stay as they are.
+- From the knob, only the radio, network and mode settings of the snapshot are loaded: callsign and IDs, DMR network, servers and password, talkgroups, frequencies, colour code, power, offsets, POCSAG, CW ID, the active mode and the settings of the YSF, D-Star, M17, P25, NXDN and cross modes (such as the reflector).
+- Your **favourites** (talkgroups and reflectors) also stay as they are.
+- A snapshot from before the release with the mode settings in it leaves the modes as they are. Save it again to add them.
 - These stay as they are: **Wi-Fi networks**, Ethernet, WireGuard, web login, OTA, MQTT, mDNS, DNS, time (NTP), the board's pins, the screen and the power profile. So a Wi-Fi network you added after saving the snapshot is kept.
 - Loading a snapshot on the web page (**Load**) still applies everything in it.
 - Only snapshots on flash are listed, not the ones on an SD card.

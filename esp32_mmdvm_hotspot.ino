@@ -1125,6 +1125,9 @@ static void nvsDropWifiDriverCopy()
  */
 void setup()
 {
+#if BOARD_HAS_TFT
+  tftReleaseSleepPins();             // woken by a button after Switch off / an empty battery
+#endif
   Serial.begin(115200);
   delay(1000);
 

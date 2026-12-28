@@ -103,10 +103,10 @@ The menu only shows what works in the active mode. The last choice is always **B
 | **Add a Wi-Fi network** | Network > Wi-Fi networks > Search for networks | Menu > Network > WiFi Config |
 | **Use it on the road** with my phone's hotspot | Network > Set up with phone | |
 | **Update the firmware** | System > Firmware update | Menu > System > Firmware |
-| **Save this setup** | System > Snapshots > Save this setup | Menu > System > Backup/Restore > Save to Flash |
-| **Change the frequency** | Radio > Frequency: push a digit, turn it, then Apply twice. Change your radio too. | Menu > Settings > Modem Settings |
-| **Load a saved setup** | System > Snapshots, push twice | Menu > System > Backup/Restore |
+| **Change the frequency** | Radio > Frequency: push a digit, turn it, Apply twice | Menu > Settings > Modem Settings |
+| **Save this setup, or load one** | System > Snapshots | Menu > System > Backup/Restore |
 | **Send a mesh message** | UniversalMesh > Send Ch 1 | Menu > Network > UniversalMesh |
+| **Switch it off** (battery) | System > Switch off, push twice; a push starts it | |
 | **Read the caller from a distance** | Settings > Call screen: big text | |
 
 <table>
