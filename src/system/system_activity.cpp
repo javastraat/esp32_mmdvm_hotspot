@@ -23,6 +23,8 @@
 #include <new>       // placement new (call history in PSRAM)
 #include <esp_heap_caps.h>
 
+String jsonEscape(const String &s);          // sdcard_handlers.cpp
+
 extern String hotspotLatitude, hotspotLongitude;   // Hotspot Config (own position for the Live View map)
 
 // One mutex for all activity data (created on first use)
@@ -551,9 +553,7 @@ String getPocsagTxHistoryJson() {
     // newest first
     int idx = (pocsagTxHistoryHead - 1 - i + POCSAG_TX_HISTORY_SIZE) % POCSAG_TX_HISTORY_SIZE;
     if (i > 0) json += ",";
-    String escapedMsg = pocsagTxHistory[idx].message;
-    escapedMsg.replace("\\", "\\\\");
-    escapedMsg.replace("\"", "\\\"");
+    String escapedMsg = jsonEscape(pocsagTxHistory[idx].message);   // also line breaks and other control characters
     json += "{\"ric\":\"" + pocsagTxHistory[idx].ric + "\"";
     json += ",\"msg\":\"" + escapedMsg + "\"";
     json += ",\"time\":\"" + pocsagTxHistory[idx].time + "\"}";

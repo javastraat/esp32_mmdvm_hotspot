@@ -26,6 +26,7 @@
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
 #include "src/system/system_dirgate.h"   // dirGateQuietForMs(): radio and list downloads quiet
+#include "src/system/time_mark.h"
 
 extern String firmwareVersion;
 
@@ -183,7 +184,7 @@ static void autoCheckTick() {
   bool due = first ? now >= AUTO_FIRST_MS : age >= (unsigned long)fwCheckHours * 3600000UL;
   if (!due) { waitingSince = 0; return; }
 
-  if (!waitingSince) waitingSince = now | 1;
+  if (!waitingSince) waitingSince = timeMark(now);
   unsigned long need = now - waitingSince > AUTO_RELAX_MS ? AUTO_QUIET_SHORT_MS : AUTO_QUIET_MS;
   if (dirGateQuietForMs() < need) return;
   if (webLastPageMs && now - webLastPageMs < need) return;

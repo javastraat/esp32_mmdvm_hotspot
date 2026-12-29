@@ -24,6 +24,7 @@
  */
 
 #include "src/display/tft_display.h"
+#include "src/system/time_mark.h"
 
 #if BOARD_HAS_TFT
 
@@ -1678,7 +1679,7 @@ void tftMeshMessage(bool is112, const char *ch, const char *from, const char *te
     strlcpy(chatCh, ch ? ch : "", sizeof(chatCh));
     clockHHMM(chatWhen, sizeof(chatWhen));
     chatUntil = 0;
-    chatSetMs = millis() | 1;
+    chatSetMs = timeMark(millis());
   }
 }
 

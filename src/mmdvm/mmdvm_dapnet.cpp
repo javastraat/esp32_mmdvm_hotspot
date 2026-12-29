@@ -28,6 +28,7 @@
 #include "src/system/net_resolve.h"   // netHostByName(): WiFi.hostByName is not task-safe (CE f78a48a)
 #include "src/system/system_logger.h"
 #include "src/mmdvm/mmdvm_dapnet.h"
+#include <lwip/sockets.h>
 #include <time.h>
 #include "src/mmdvm/mmdvm_pocsag.h"
 #include <WiFi.h>
@@ -37,6 +38,8 @@
 #include "src/services/system_espnow.h"
 #include <new>              // placement new (message history in PSRAM)
 #include <esp_heap_caps.h>
+
+String jsonEscape(const String &s);          // sdcard_handlers.cpp
 
 extern String firmwareVersion;
 extern String dapnetServer;
@@ -96,18 +99,27 @@ static DapnetMsgEntry *dapnetMsgHistoryAlloc() {
 static int dapnetMsgHistoryCount = 0;
 static int dapnetMsgHistoryHead  = 0; // next write slot
 
+// The DAPNET task writes the history, the web task reads it: a String replaced while it is read can crash
+static SemaphoreHandle_t historyMutex() {
+    static SemaphoreHandle_t m = xSemaphoreCreateMutex();
+    return m;
+}
+
 static void addToMessageHistory(uint32_t ric, uint8_t func, const String& msg) {
     char timeBuf[9];
     time_t now = time(nullptr);
     struct tm* t = localtime(&now);
     snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
     if (!dapnetMsgHistoryAlloc()) return;
+    xSemaphoreTake(historyMutex(), portMAX_DELAY);
     dapnetMsgHistory[dapnetMsgHistoryHead] = {ric, func, msg, String(timeBuf)};
     dapnetMsgHistoryHead = (dapnetMsgHistoryHead + 1) % DAPNET_MSG_HISTORY;
     if (dapnetMsgHistoryCount < DAPNET_MSG_HISTORY) dapnetMsgHistoryCount++;
+    xSemaphoreGive(historyMutex());
 }
 
 String getDapnetMessageHistoryJson() {
+    xSemaphoreTake(historyMutex(), portMAX_DELAY);
     int count = dapnetMsgHistory ? dapnetMsgHistoryCount : 0;
     String json = "{\"count\":" + String(count) + ",\"items\":[";
     // Walk from oldest → newest
@@ -115,14 +127,13 @@ String getDapnetMessageHistoryJson() {
     for (int i = 0; i < count; i++) {
         int idx = (start + i) % DAPNET_MSG_HISTORY;
         if (i > 0) json += ",";
-        String escapedMsg = dapnetMsgHistory[idx].msg;
-        escapedMsg.replace("\\", "\\\\");
-        escapedMsg.replace("\"", "\\\"");
+        String escapedMsg = jsonEscape(dapnetMsgHistory[idx].msg);   // also line breaks and other control characters
         json += "{\"ric\":" + String(dapnetMsgHistory[idx].ric) +
                 ",\"func\":" + String(dapnetMsgHistory[idx].func) +
                 ",\"msg\":\"" + escapedMsg + "\"" +
                 ",\"time\":\"" + dapnetMsgHistory[idx].receivedTime + "\"}";
     }
+    xSemaphoreGive(historyMutex());
     json += "]}";
     return json;
 }
@@ -194,9 +205,7 @@ static int handlePageLine(const String& line)
                   " msg=" + message);
 
     // Escape quotes in message before embedding in JSON
-    String escapedMsg = message;
-    escapedMsg.replace("\\", "\\\\");
-    escapedMsg.replace("\"", "\\\"");
+    String escapedMsg = jsonEscape(message);   // also line breaks and other control characters
     publishMqtt(mqttDapnetTaskTopic.c_str(),
                 "{\"event\":\"page\""
                 ",\"ric\":" + String(ric) +
@@ -308,6 +317,13 @@ void dapnetTask(void* parameter)
             continue;
         }
         addLogMessage("[DAPNET Task] TCP connected");
+        // Notice a server or router that vanished without closing the connection (about 2 minutes): without
+        // this the task stayed "logged in" and no page ever came again
+        int on = 1, idle = 60, every = 15, count = 4;
+        tcp.setSocketOption(SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+        tcp.setSocketOption(IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+        tcp.setSocketOption(IPPROTO_TCP, TCP_KEEPINTVL, &every, sizeof(every));
+        tcp.setSocketOption(IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
         publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"connected\"}");
 
         // ── Send login (auth key not published to MQTT) ─────────────────────

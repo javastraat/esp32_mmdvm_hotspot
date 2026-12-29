@@ -695,6 +695,13 @@ int m17WebTalk(uint32_t session, const uint8_t *payloads, int n, bool end) {
 
 bool m17WebTalking() { return wtActive || wtWaiting; }
 
+// Since the browser's last post. The mark is read before the clock: the web task can post after the caller
+// took its "now", and "now - mark" would then wrap and end the talk ("the browser went quiet").
+static unsigned long wtQuietMs() {
+  unsigned long at = wtLastPostMs;
+  return millis() - at;
+}
+
 static void wtLoop(unsigned long now) {
   if (!wtActive && !wtWaiting) return;
   if (rfActive || netActive) { wtEnd(rfActive ? "the radio took over" : "a network call came in"); return; }
@@ -704,7 +711,7 @@ static void wtLoop(unsigned long now) {
     portENTER_CRITICAL(&wtMux);
     queued = wtCount;
     portEXIT_CRITICAL(&wtMux);
-    if (queued < WT_PREBUFFER && !wtEndReq && now - wtLastPostMs < WT_GAP_MS) return;
+    if (queued < WT_PREBUFFER && !wtEndReq && wtQuietMs() < WT_GAP_MS) return;
     if (!queued) { wtEnd("nothing to send"); return; }
     uint8_t dst[6], src[6], lsf[M17_LSF_LEN];
     if (!m17EncodeCallsign(m17LinkedName().c_str(), dst) || !m17EncodeCallsign(myCall, src)) { wtEnd("callsign"); return; }
@@ -729,7 +736,7 @@ static void wtLoop(unsigned long now) {
   uint8_t pay[M17_PAYLOAD_LEN];
   if (!wtPop(pay)) {
     if (wtEndReq) { wtEnd("released"); return; }
-    if (now - wtLastPostMs > WT_GAP_MS) { wtEnd("the browser went quiet"); return; }
+    if (wtQuietMs() > WT_GAP_MS) { wtEnd("the browser went quiet"); return; }
     // A late post: wait for it instead of putting silence in the middle of a word (that only pushed the rest
     // later and later); receivers keep a call for more than a second without frames. After WT_HOLD_MS, a
     // silence frame keeps the stream alive.

@@ -23,6 +23,7 @@
 #include "include/config.h"
 
 
+#include "src/mmdvm/pocsag_codec.h"   // POCSAG_RIC_MAX
 #include "src/mmdvm/mmdvm_pocsag.h"
 
 void handleApiPocsagSend(WebServer &server) {
@@ -52,6 +53,10 @@ void handleApiPocsagSend(WebServer &server) {
     return;
   }
   uint32_t ric = (uint32_t)server.arg("ric").toInt();
+  if (ric < 1 || ric > POCSAG_RIC_MAX) {
+    server.send(400, "application/json", "{\"success\":false,\"error\":\"RIC must be 1 to 2097151 (the number set in the pager)\"}");
+    return;
+  }
   String message = server.arg("message");
 
   // Optional: encoding=numeric or encoding=alpha (default alpha)

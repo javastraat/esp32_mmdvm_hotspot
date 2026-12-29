@@ -33,6 +33,7 @@ volatile bool firmwareReadyMessageActive = false;
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_SH110X.h>
 #include <qrcode.h>                     // set up with phone: Wi-Fi QR code, bundled with the arduino-esp32 framework
+#include "src/system/time_mark.h"
 
 // External runtime settings from .ino
 extern bool oledSh1106;   // false = SSD1306 (default), true = SH1106 clone module
@@ -999,7 +1000,7 @@ void oledNotify(const char *title, const char *text, const char *bottom, uint32_
   oledNotifyAlarm = alarm;
   oledNotifyWake = alarm;
   oledNotifyUntil = alarm ? millis() + ms : 0;   // a plain notice starts its time when it shows
-  oledNotifySetMs = millis() | 1;
+  oledNotifySetMs = timeMark(millis());
 }
 
 // alarm = which kind is asked for (the OLED loop checks alarms before calls, plain notices after them)

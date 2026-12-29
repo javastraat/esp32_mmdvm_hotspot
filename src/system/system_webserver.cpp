@@ -120,6 +120,7 @@
 #include "src/web/handlers/web_handlers_snapshots.h"
 #include "src/web/handlers/web_handlers_telegram_settings.h"
 #include "src/web/pages/service_telegram.h"
+#include "src/system/time_mark.h"
 #include "src/web/handlers/web_handlers_espnow_settings.h"
 #include "src/web/pages/service_espnow.h"
 #include "src/web/handlers/web_handlers_bootlogos.h"
@@ -362,7 +363,7 @@ void webServerTask(void *parameter) {
     {   // a page being loaded (not the 1 s polls of an open dashboard): the update check waits for quiet
       extern volatile unsigned long webLastPageMs;
       const String &u = srv.uri();
-      if (!u.startsWith("/api/") && !u.startsWith("/js/")) webLastPageMs = millis() | 1;
+      if (!u.startsWith("/api/") && !u.startsWith("/js/")) webLastPageMs = timeMark(millis());
     }
     // Setup wizard on a brand-new hotspot (default callsign AND default web password): no login
     // needed, the default password is public anyway. Everything else stays protected.
@@ -799,10 +800,18 @@ void handleRoot()
   addLogMessage("[WebServer] Root page served");
 }
 
+// Did this request come in on the setup AP? With the AP and the home network up at the same time the
+// address the client connected to tells them apart.
+static bool requestOverSetupAp()
+{
+  return softAPActive && server.client().localIP() == WiFi.softAPIP();
+}
+
 void handleNotFound()
 {
-  // In AP/captive-portal mode redirect everything unknown to the main page
-  if (softAPActive) {
+  // Asked over the setup AP: everything unknown goes to the main page (captive portal). Over the home
+  // network it is a plain 404, also while "Set up with phone" keeps the AP up next to it.
+  if (requestOverSetupAp()) {
     handleCaptivePortal();
     return;
   }
@@ -811,6 +820,13 @@ void handleNotFound()
 
 void handleCaptivePortal()
 {
+  // One of the phone check addresses opened over the home network: the AP address is not reachable
+  // there (and is 0.0.0.0 without the AP), stay on this host
+  if (!requestOverSetupAp()) {
+    server.sendHeader("Location", "/", true);
+    server.send(302, "text/plain", "");
+    return;
+  }
   String apIp = WiFi.softAPIP().toString();
   // On the setup AP (fallback after every saved network failed, or "Set up with phone") a hotspot that
   // is set up already is there for Wi-Fi (e.g. the phone's own hotspot on the road): open the Wi-Fi page

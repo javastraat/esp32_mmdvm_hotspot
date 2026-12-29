@@ -91,6 +91,7 @@ void mmdvmRadioSettingsChanged();
 bool mmdvmTxEnqueue(const uint8_t *payload, uint8_t len);
 void mmdvmTxClear();
 int  mmdvmTxQueued();
+int  mmdvmFillModemConfig(uint8_t mode, uint8_t state, uint8_t cfg[23]);   // SET_CONFIG of a mode; state 0xFF = the mode itself
 bool mmdvmModemTransmitting();                    // queue not empty or modem still on the air
 
 // Counters (/api/mode-core)

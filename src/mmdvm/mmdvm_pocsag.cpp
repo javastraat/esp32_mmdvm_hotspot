@@ -21,6 +21,7 @@
 #include "src/mmdvm/mmdvm_pocsag.h"
 #include "src/mmdvm/pocsag_yd1053.h"   // Chinese pager encoding, by fernandofatech (CE PR #61)
 #include "src/mmdvm/mmdvm_dmr.h"
+#include "src/mmdvm/pocsag_codec.h"
 #include "src/mmdvm/mmdvm_mode.h"      // active mode, core TX state (POCSAG waits for every mode)
 #include "src/mmdvm/mmdvm_ysf.h"
 #include "src/mmdvm/mmdvm_dstar.h"
@@ -28,6 +29,7 @@
 #include "src/mmdvm/mmdvm_p25.h"
 #include "src/mmdvm/mmdvm_nxdn.h"
 #include "src/system/system_activity.h"   // dmrCallOnAir(): a call (any mode) on the air
+#include "src/system/time_mark.h"
 #include <WiFi.h>
 #include "src/system/system_eth.h"
 #include <vector>
@@ -35,6 +37,8 @@
 #include "src/services/service_mqtt.h"
 #include "src/services/service_telegram.h"
 #include "src/services/system_espnow.h"
+
+String jsonEscape(const String &s);          // sdcard_handlers.cpp
 
 extern bool espnowSenderEnabled;
 extern bool espnowPocsagEnabled;
@@ -55,13 +59,6 @@ extern uint8_t dmrColorCode;
 extern bool modeDstarEnabled, modeDmrEnabled, modeYsfEnabled;
 extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled, modeM17Enabled;
 
-// POCSAG protocol constants (ITU-R M.584-2)
-#define POCSAG_SYNC_WORD        0x7CD215D8U
-#define POCSAG_IDLE_WORD        0x7A89C197U
-#define POCSAG_FRAME_WORDS      17U   // 1 sync + 16 data words
-#define POCSAG_FRAME_BYTES      68U   // 17 * 4
-#define POCSAG_FRAME_ADDRESSES  8U    // 8 address slots per batch
-
 // Functional codes (defined in mmdvm_pocsag.h, mirrored here for internal use)
 #ifndef FUNCTIONAL_NUMERIC
 #define FUNCTIONAL_NUMERIC       0U
@@ -69,107 +66,6 @@ extern bool modeP25Enabled, modeNxdnEnabled, modePocsagEnabled, modeM17Enabled;
 #define FUNCTIONAL_ALERT2        2U
 #define FUNCTIONAL_ALPHANUMERIC  3U
 #endif
-
-// --- POCSAG codeword check bits (ITU-R M.584-2, Annex 1) ---
-// A codeword is 32 bits: bits 31..11 carry the 21 message bits (flag + 20),
-// bits 10..1 are BCH(31,21) check bits, bit 0 makes the total parity even.
-// BCH generator: g(x) = x^10 + x^9 + x^8 + x^6 + x^5 + x^3 + 1
-static constexpr uint32_t POCSAG_BCH_GENERATOR = 0x769U;
-
-static void addBCHAndParity(uint32_t &word)
-{
-  // Remainder of (message · x^10) / g(x), computed on the 31-bit polynomial.
-  uint32_t poly = word >> 1;                     // message in bits 30..10, zeros below
-  poly &= ~0x3FFU;
-  for (int bit = 30; bit >= 10; --bit) {
-    if (poly & (1UL << bit))
-      poly ^= POCSAG_BCH_GENERATOR << (bit - 10);
-  }
-
-  word = (word & 0xFFFFF800U) | (poly << 1);   // insert 10 check bits at 10..1
-  word |= (uint32_t)__builtin_parity(word);    // even parity over all 32 bits
-}
-
-// --- Address codeword (ITU-R M.584-2) ---
-// bit 31 = 0 (address flag), bits 30..13 = RIC without its lowest 3 bits
-// (those select the frame in the batch), bits 12..11 = function bits:
-// 0 = numeric, 1 = alert 1, 2 = alert 2, 3 = alphanumeric.
-static uint32_t makeAddressWord(uint32_t ric, uint8_t functional)
-{
-  uint32_t functionBits = (functional <= 3U) ? functional : FUNCTIONAL_NUMERIC;
-  uint32_t word = ((ric >> 3) << 13) | (functionBits << 11);
-  addBCHAndParity(word);
-  return word;
-}
-
-// --- Pack numeric message into 32-bit POCSAG data words (4 bits/digit, 5 per word) ---
-// POCSAG numeric encoding uses bit-reversed BCD, packed MSB-first, 5 codes per 20-bit word
-static std::vector<uint32_t> packNumeric(const String &message)
-{
-  // Bit-reversed BCD table: index = digit ('0'-'9'), value = 4-bit code
-  static const uint8_t bcdTable[10] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9};
-
-  std::vector<uint32_t> words;
-  uint32_t word = 0x80000000U; // bit 31 = 1 marks data word
-  unsigned int n = 0U;         // bits used in current word (max 20)
-
-  size_t msgLen = message.length();
-  if (msgLen > 40U) msgLen = 40U; // 5 digits/word × 8 words max per frame
-
-  for (size_t i = 0U; i < msgLen; i++) {
-    char c = message[i];
-    uint8_t code;
-    if (c >= '0' && c <= '9')      code = bcdTable[c - '0'];
-    else if (c == ' ')              code = 0x05U; // space
-    else if (c == '-')              code = 0x0BU; // dash
-    else                            code = 0x05U; // unknown → space
-
-    // Pack 4 bits MSB-first into bits 30..11 of the word
-    for (int b = 3; b >= 0; b--) {
-      if ((code >> b) & 0x01U)
-        word |= (1UL << (30U - n));
-      n++;
-      if (n == 20U) {
-        addBCHAndParity(word);
-        words.push_back(word);
-        word = 0x80000000U;
-        n = 0U;
-      }
-    }
-  }
-
-  if (n > 0U) {
-    addBCHAndParity(word);
-    words.push_back(word);
-  }
-
-  return words;
-}
-
-// --- Alphanumeric message (ITU-R M.584-2) ---
-// Characters are 7-bit, sent least significant bit first, as one continuous
-// bit stream spread over the 20 message bits (30..11) of data codewords
-// (bit 31 = 1 marks a data codeword).
-static std::vector<uint32_t> packASCII(const String &message)
-{
-  size_t chars = message.length();
-  if (chars > 80U) chars = 80U;
-  const size_t totalBits = chars * 7U;
-
-  std::vector<uint32_t> words;
-  for (size_t start = 0; start < totalBits; start += 20U) {
-    uint32_t word = 0x80000000U;
-    for (size_t k = 0; k < 20U && start + k < totalBits; k++) {
-      size_t bit = start + k;
-      uint8_t ch = (uint8_t)message[bit / 7U];
-      if ((ch >> (bit % 7U)) & 0x01U)
-        word |= (1UL << (30U - k));
-    }
-    addBCHAndParity(word);
-    words.push_back(word);
-  }
-  return words;
-}
 
 // --- Helper: write a uint32_t to a byte buffer (big-endian) ---
 static void wordToBytes(uint32_t word, uint8_t *buf)
@@ -280,19 +176,15 @@ static void sendPocsagFrame(uint32_t ric, const String &message, uint8_t functio
 {
   const char *encName = (functional == FUNCTIONAL_NUMERIC) ? "NUMERIC" : "ALPHANUMERIC";
   addLogMessage(String("[POCSAG] TX: RIC=") + String(ric) + " ENC=" + encName + " MSG='" + message + "'");
-  String escapedMsg = message;
-  escapedMsg.replace("\\", "\\\\");
-  escapedMsg.replace("\"", "\\\"");
+  String escapedMsg = jsonEscape(message);   // also line breaks and other control characters
   String pocsagJson = String("{\"ric\":") + ric + ",\"functional\":" + functional + ",\"message\":\"" + escapedMsg + "\"}";
   publishMqtt(mqttPocsagTaskTopic.c_str(), pocsagJson);
 
-  // Build address word with the requested functional code
-  uint32_t addrWord = makeAddressWord(ric, functional);
 
   // Pack message into data words using the correct encoding
   std::vector<uint32_t> msgWords;
   if (functional == FUNCTIONAL_NUMERIC) {
-    msgWords = packNumeric(message);
+    msgWords = packNumeric(message.c_str());
   } else if (pocsagChinesePager && message.length() > 0) {
     // Chinese pagers (YD/T 1053): applied here, at the air interface, so every source
     // (DAPNET, ESP-NOW relay, test page, API) gets it once while the queue, MQTT, Telegram
@@ -301,44 +193,14 @@ static void sendPocsagFrame(uint32_t ric, const String &message, uint8_t functio
     char enc[POCSAG_MSG_MAX_LEN + 1];
     size_t n = pocsagYd1053Encode(message.c_str(), enc, sizeof(enc));
     addLogMessage(String("[POCSAG] Chinese pager encoding: ") + String(message.length()) + " -> " + String(n) + " bytes");
-    msgWords = packASCII(String(enc));
+    msgWords = packASCII(enc);
   } else {
-    msgWords = packASCII(message);
+    msgWords = packASCII(message.c_str());
   }
 
-  // Build the complete 17-word POCSAG frame
-  uint32_t frame[POCSAG_FRAME_WORDS];
-  frame[0] = POCSAG_SYNC_WORD;
-  for (unsigned int i = 1U; i < POCSAG_FRAME_WORDS; i++) {
-    frame[i] = POCSAG_IDLE_WORD;
-  }
-
-  // Place address + message words at the correct slot
-  unsigned int slot = ric % POCSAG_FRAME_ADDRESSES;
-  unsigned int pos = slot * 2U + 1U;
-  if (pos < POCSAG_FRAME_WORDS) {
-    frame[pos] = addrWord;
-    pos++;
-  }
-  for (size_t i = 0U; i < msgWords.size() && pos < POCSAG_FRAME_WORDS; i++) {
-    frame[pos] = msgWords[i];
-    pos++;
-    if (i + 1 < msgWords.size() && pos >= POCSAG_FRAME_WORDS)
-      addLogMessage("[POCSAG] Warning: message truncated — exceeded frame capacity");
-  }
-
-  // Convert frame words to bytes (big-endian)
-  uint8_t frameBytes[POCSAG_FRAME_BYTES];
-  for (unsigned int i = 0U; i < POCSAG_FRAME_WORDS; i++) {
-    wordToBytes(frame[i], &frameBytes[i * 4]);
-  }
-
-  // Conditionally invert frame polarity
-  if (POCSAG_INVERT_POLARITY) {
-    for (unsigned int i = 0U; i < POCSAG_FRAME_BYTES; i++) {
-      frameBytes[i] ^= 0xFF;
-    }
-  }
+  // One batch per CMD_POCSAG_DATA; the modem sends them back to back
+  std::vector<uint32_t> words = pocsagBuildBatches(ric, functional, msgWords);
+  const size_t batches = words.size() / POCSAG_FRAME_WORDS;
 
   // Reset modem to IDLE before every CMD_POCSAG_DATA.
   // The firmware's IO.process() calls io.ifConf(prev_state) after each POCSAG
@@ -355,12 +217,20 @@ static void sendPocsagFrame(uint32_t ric, const String &message, uint8_t functio
   // Update OLED display with this message's RIC and text
   setPocsagTxInfo(String(ric), message);
 
-  // Send via MMDVM serial protocol
-  sendMMDVMCommand(CMD_POCSAG_DATA, frameBytes, POCSAG_FRAME_BYTES);
-  waitForModemAck(200); // no ACK on success, only NAK on failure
+  // Send via MMDVM serial protocol. A batch is 453 ms on the air (544 bits at 1200 baud), and the next one
+  // is in the modem's buffer well before that.
+  for (size_t b = 0; b < batches; b++) {
+    uint8_t frameBytes[POCSAG_FRAME_BYTES];
+    for (unsigned int i = 0U; i < POCSAG_FRAME_WORDS; i++)
+      wordToBytes(words[b * POCSAG_FRAME_WORDS + i], &frameBytes[i * 4]);
+    if (POCSAG_INVERT_POLARITY)
+      for (unsigned int i = 0U; i < POCSAG_FRAME_BYTES; i++) frameBytes[i] ^= 0xFF;
+    sendMMDVMCommand(CMD_POCSAG_DATA, frameBytes, POCSAG_FRAME_BYTES);
+    waitForModemAck(b + 1 < batches ? 50 : 200);   // no ACK on success, only NAK on failure
+  }
 
-  // Wait for RF transmission to complete (~1.1s + guard)
-  vTaskDelay(2500 / portTICK_PERIOD_MS);
+  // Wait for RF transmission to complete (~1.1s + guard, more for a long page)
+  vTaskDelay((2500 + (batches - 1) * 460) / portTICK_PERIOD_MS);
 }
 
 // --- Restore modem to normal mode after POCSAG ---
@@ -371,25 +241,9 @@ static void restoreModemAfterPocsag()
   waitForModemAck(1000);
   vTaskDelay(50 / portTICK_PERIOD_MS);
 
+  // The active mode's own settings (levels, hang time, YSF low deviation), as a mode switch sends them
   uint8_t config[23];
-  memset(config, 0, sizeof(config));
-  config[0] = 0x80;
-  uint8_t modeEnables = 0x00;
-  if (modeDstarEnabled) modeEnables |= 0x01;
-  if (modeDmrEnabled)   modeEnables |= 0x02;
-  if (modeYsfEnabled)   modeEnables |= 0x04;
-  if (modeP25Enabled)   modeEnables |= 0x08;
-  if (modeNxdnEnabled)  modeEnables |= 0x10;
-  if (modeM17Enabled)   modeEnables |= 0x40;
-  if (modePocsagEnabled) modeEnables |= 0x20;
-  config[1] = modeEnables;
-  config[2] = MMDVM_TX_DELAY;
-  config[3] = MODE_IDLE;
-  config[4] = 0xFF;  config[5] = 0xFF;
-  config[6] = dmrColorCode;
-  config[9] = modemTxLevelByte(); config[10] = modemTxLevelByte(); config[11] = modemTxLevelByte();
-  config[12] = modemTxLevelByte(); config[15] = modemTxLevelByte(); config[17] = modemTxLevelByte();
-  config[21] = modemTxLevelByte();
+  mmdvmFillModemConfig(mmdvmActiveMode, MODE_IDLE, config);
   while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read(); // flush before SET_CONFIG
   sendMMDVMCommand(CMD_SET_CONFIG, config, 23);
   waitForModemAck(1000);
@@ -444,18 +298,23 @@ bool queuePocsagMessage(uint32_t ric, const String& message, uint8_t functional)
     return false;
   }
 
+  if (ric < 1 || ric > POCSAG_RIC_MAX) {           // e.g. a 7-digit DMR ID: no pager can have this number
+    addLogMessage("[POCSAG] RIC " + String(ric) + " is not possible (1 to 2097151) - dropped");
+    return false;
+  }
+
   // Whitelist / blacklist gate — checked before anything hits the queue
   // extern String pocsagBlacklist;
   // extern String pocsagWhitelist;
   if (ricInList(ric, pocsagBlacklist)) {
     addLogMessage("[POCSAG] RIC " + String(ric) + " blocked by blacklist - dropped");
-    String pocsagJson = String("{\"event\":\"blacklist_drop\",\"ric\":") + ric + ",\"functional\":" + functional + ",\"message\":\"" + message + "\"}";
+    String pocsagJson = String("{\"event\":\"blacklist_drop\",\"ric\":") + ric + ",\"functional\":" + functional + ",\"message\":\"" + jsonEscape(message) + "\"}";
     publishMqtt(mqttPocsagTaskTopic.c_str(), pocsagJson);
     return false;
   }
   if (pocsagWhitelist.length() > 0 && !ricInList(ric, pocsagWhitelist)) {
     addLogMessage("[POCSAG] RIC " + String(ric) + " not in whitelist - dropped");
-    String pocsagJson = String("{\"event\":\"whitelist_drop\",\"ric\":") + ric + ",\"functional\":" + functional + ",\"message\":\"" + message + "\"}";
+    String pocsagJson = String("{\"event\":\"whitelist_drop\",\"ric\":") + ric + ",\"functional\":" + functional + ",\"message\":\"" + jsonEscape(message) + "\"}";
     publishMqtt(mqttPocsagTaskTopic.c_str(), pocsagJson);
     return false;
   }
@@ -551,16 +410,15 @@ static bool pocsagRfBusy() {
 // Note when the radio was last busy; called every 100 ms, also while the queue is empty
 static void pocsagTrackRadio() {
   unsigned long now = millis();
-  if (pocsagNetBusy()) lastNetBusyMs = now | 1;
-  if (pocsagRfBusy())  lastRfBusyMs  = now | 1;
+  if (pocsagNetBusy()) lastNetBusyMs = timeMark(now);
+  if (pocsagRfBusy())  lastRfBusyMs  = timeMark(now);
 }
 
 static bool pocsagRadioQuiet() {
   pocsagTrackRadio();
   unsigned long now = millis();
-  if (lastNetBusyMs && now - lastNetBusyMs < POCSAG_NET_HANG_MS) return false;
-  if (lastRfBusyMs  && now - lastRfBusyMs  < POCSAG_RF_HANG_MS)  return false;
-  return true;
+  return !timeMarkWithin(lastNetBusyMs, now, POCSAG_NET_HANG_MS) &&
+         !timeMarkWithin(lastRfBusyMs, now, POCSAG_RF_HANG_MS);
 }
 
 /*
