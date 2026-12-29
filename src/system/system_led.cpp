@@ -14,6 +14,7 @@
 
 #include "src/system/system_led.h"
 #include "src/system/system_logger.h"
+#include "src/system/psram_task.h"
 #include "src/services/service_mqtt.h"
 #include <WiFi.h>
 #include "src/system/system_eth.h"
@@ -25,7 +26,8 @@ TaskHandle_t ledTaskHandle = NULL;
 
 void initLedTask()
 {
-  BaseType_t result = xTaskCreatePinnedToCore(
+  // Stack in PSRAM: this task may not use the flash (psram_task.h)
+  BaseType_t result = startPsramTask(
       ledTask,
       "LED Task",
       LED_TASK_STACK,
