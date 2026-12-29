@@ -2285,6 +2285,7 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 - **Inbox:** the last 20 Channel 1, Home and 112 messages, newest first (112 red, Ch 1 and Home green, sent ones blue; an orange dot for the ones that were new). Opening it marks them as read. Push to read a message; turn to go to an older or newer one.
 - **Push on an open message:** a small menu with **Back** (the cursor starts here), **Delete** (removes this message) and **Delete all** (the row turns red: push again within 5 seconds to delete them all; turning cancels). Hold goes straight back to the inbox.
 - **Send Ch 1:** **To:** own Wijk or all Wijks, then a ready-made text with your callsign (CQ, QRV, Test, 73) or **Type a message...** with the on-screen keyboard. A confirm screen shows the text: push sends it and shows the result.
+- **Send Home** (only with a Home channel, see the UniversalMesh page): the same, with the texts OK, On my way, Call me and Test. It is encrypted and always goes to your own Wijk.
 - **Send 112:** the same, with emergency texts. It always goes to every Wijk. The confirm screen is red: push twice within 5 seconds to send.
 - **Mesh info:** the coordinator, your Wijk and the name you are registered under, packet counters, and the Wijks heard, with route, signal, distance, clients and age. Turn to scroll.
 - **Ch 1 on screen: on / off:** show Channel 1 messages on the screen or not (also on the web page). A 112 always shows.
@@ -2320,6 +2321,8 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/mesh-info.png" width="250" alt="Mesh info opened"><br><sub>Mesh info opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-send-home.png" width="250" alt="Send Home"><br><sub>Send Home</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-send-home-text.png" width="250" alt="Send Home: choose a text"><br><sub>Send Home: choose a text</sub></td>
 </tr>
 </table>
 

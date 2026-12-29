@@ -102,6 +102,7 @@ const char *espnowSetHome(const String &name, const String &salt, const String &
 // {"on":bool,"name":"...","salt":"...","heard":n,"ago":s}: never the key. heard: messages and sensor readings
 // received on it since the start (0 = nothing yet: other name, salt or key, or nobody sends)
 String espnowGetHomeJson();
+bool   espnowHomeReady();                       // a Home channel is set and in use (any task)
 
 // ── Mesh inbox: Channel 1 chat and 112 emergency messages (UniversalMesh v2) ──
 // Always compiled. JSON for the web page (newest first); markRead = what is listed counts as seen.

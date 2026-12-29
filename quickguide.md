@@ -107,7 +107,7 @@ The menu only shows what works in the active mode. The last choice is always **B
 | **Save this setup, or load one** | System > Snapshots | Menu > System > Backup/Restore |
 | **Switch a service on or off** (DAPNET, Telegram, MQTT) | Network > Services | Menu > Messaging |
 | **Send a page** (POCSAG) | Mode > POCSAG: on, then Pager > Send page | Menu > Modes > POCSAG Mode |
-| **Send a mesh message** | UniversalMesh > Send Ch 1 | Menu > Network > UniversalMesh |
+| **Send a mesh message** | UniversalMesh > Send Ch 1 or Send Home | Menu > Network > UniversalMesh |
 | **Switch it off** (battery) | System > Switch off, push twice; a push starts it | |
 | **Read the caller from a distance** | Settings > Call screen: big text | |
 

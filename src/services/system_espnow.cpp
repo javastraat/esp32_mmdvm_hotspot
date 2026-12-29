@@ -967,6 +967,14 @@ static void jsonEsc(String& out, const char* s) {
   }
 }
 
+bool espnowHomeReady() {
+  #if ESPNOW_SENDER
+  return _meshReady && _homeOn;
+  #else
+  return false;
+  #endif
+}
+
 String espnowGetHomeJson() {
   String json = "{\"on\":";
   uint32_t heard = 0, ago = 0;
