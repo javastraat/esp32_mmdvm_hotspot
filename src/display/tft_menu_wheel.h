@@ -15,8 +15,8 @@
  * Turning the knob slides them. Below: the name, one line that says what it does, a dot per item.
  * Only the drawing, no hotspot state: tft_display.cpp fills the items.
  *
- * Icons: Open Iconic (iconic.com/open, MIT license), as fonts in the U8g2 library; the mesh, the walkie-talkie
- * and the radio tower are drawn here.
+ * Icons: Open Iconic (iconic.com/open, MIT license), as fonts in the U8g2 library; the mesh, the walkie-talkie,
+ * the radio tower and the pager are drawn here.
  * A tile can have a short text instead of an icon (the modes).
  */
 
@@ -34,6 +34,7 @@ struct WheelIcon {
 static const uint16_t WHEEL_MESH = 1;                             // the UniversalMesh icon, in its own colours
 static const uint16_t WHEEL_HT = 2;                               // walkie-talkie
 static const uint16_t WHEEL_TOWER = 3;                            // radio tower
+static const uint16_t WHEEL_PAGER = 4;                            // pager
 
 static const uint16_t WHEEL_BG = RGB565(8, 20, 30);              // = C_BG, C_MUTED, C_BAR of the other screens
 static const uint16_t WHEEL_MUTED = RGB565(170, 185, 195);
@@ -107,6 +108,21 @@ static void wheelTowerIcon(Arduino_GFX *g, int16_t cx, int16_t cy, int16_t is, u
       }
 }
 
+// Pager: a wide box with a screen (two lines of text) and three buttons
+static void wheelPagerIcon(Arduino_GFX *g, int16_t cx, int16_t cy, int16_t is, uint16_t tile, uint16_t ink) {
+  auto at = [&](int n) { return (int16_t)lroundf(n * is / 48.0f); };
+  auto box = [&](int x, int y, int w, int h, int r, uint16_t c) {
+    int16_t bw = max(1, at(x + w) - at(x)), bh = max(1, at(y + h) - at(y));
+    if (r) g->fillRoundRect(cx + at(x), cy + at(y), bw, bh, max((int16_t)1, at(r)), c);
+    else   g->fillRect(cx + at(x), cy + at(y), bw, bh, c);
+  };
+  box(-24, -18, 48, 36, 6, ink);                                  // body
+  box(-19, -13, 38, 17, 2, tile);                                 // screen
+  box(-15, -9, 30, 3, 0, ink);                                    // text
+  box(-15, -3, 20, 3, 0, ink);
+  for (int x : {-19, -5, 9}) box(x, 9, 10, 4, 1, tile);           // buttons
+}
+
 // Text in a tile: 4 sizes, 0 = the largest
 static const uint8_t *const WHEEL_FONTS[] = {u8g2_font_helvB18_tf, u8g2_font_helvB14_tf, u8g2_font_helvB10_tf, u8g2_font_helvB08_tf};
 static const uint8_t WHEEL_CAP[] = {19, 14, 11, 8};               // height of the capitals
@@ -166,6 +182,8 @@ static void wheelTile(Arduino_GFX *g, const WheelIcon &w, float pos, int16_t cy)
     wheelHtIcon(g, cx, cy, is, tile, ink);
   } else if (w.icon == WHEEL_TOWER) {
     wheelTowerIcon(g, cx, cy, is, ink);
+  } else if (w.icon == WHEEL_PAGER) {
+    wheelPagerIcon(g, cx, cy, is, tile, ink);
   } else {
     char u[3];                                                      // the code as UTF-8 (all codes are below 0x800)
     if (w.icon < 0x80) { u[0] = (char)w.icon; u[1] = 0; }

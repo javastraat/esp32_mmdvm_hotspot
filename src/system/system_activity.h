@@ -112,5 +112,7 @@ void         setPocsagTxInfo(const String& ric, const String& message);
 void         clearPocsagTxDisplay();    // end of the on-screen display (history is kept)
 PocsagTxInfo getPocsagTxInfo();
 String       getPocsagTxHistoryJson();  // last 15 transmitted messages (web interface)
+uint32_t     pocsagTxTotal();            // pages sent since the start (the last 15 are kept)
+bool         pocsagTxGet(int i, String &ric, String &message, String &time);   // i = 0 is the newest
 
 #endif // SYSTEM_ACTIVITY_H

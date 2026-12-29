@@ -25,8 +25,10 @@ extern volatile bool dapnetLoggedIn;
 
 void initDapnetTask();
 void dapnetRequestReconnect();   // log out and in again with the saved settings (or go idle when off)
-void pocsagDapnetApply();        // web page changed POCSAG / DAPNET: start tasks, reconnect, no reboot
+void pocsagDapnetApply();        // POCSAG / DAPNET changed (web page, TFT menu): start tasks, reconnect, no reboot
 void dapnetTask(void* parameter);
 String getDapnetMessageHistoryJson();
+uint32_t dapnetRxTotal();        // pages received since the start (the last 15 are kept)
+bool dapnetRxGet(int i, uint32_t &ric, String &message, String &time);   // i = 0 is the newest
 
 #endif // MMDVM_DAPNET_H

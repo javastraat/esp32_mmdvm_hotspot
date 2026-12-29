@@ -70,6 +70,9 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/web/include/timezones.h"              // TIME_ZONES (Time zone screen)
 #include "src/web/handlers/web_handlers_bootlogos.h" // logo pack download (Boot logo screen)
 #include "src/system/system_dmrfavs.h"             // DMR favourite talkgroups
+#include "src/mmdvm/mmdvm_pocsag.h"                // Pager screen: send a page, what waits
+#include "src/mmdvm/mmdvm_dapnet.h"                // Pager screen: received pages; POCSAG on / off
+#include "src/mmdvm/pocsag_codec.h"                // POCSAG_RIC_MAX
 #include "src/system/system_bmapi.h"               // static talkgroups (BrandMeister / TGIF Manager)
 #include "src/services/system_espnow.h"            // UniversalMesh inbox / mesh info (UniversalMesh screen)
 #include "src/display/tft_menu_wheel.h"     // menu style "Wheel"
@@ -1818,7 +1821,7 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
@@ -1832,11 +1835,11 @@ static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when nee
 }
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
                                      "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "Switch off", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
@@ -1935,6 +1938,7 @@ static void menuBuild() {
       menuAddTg();
       if (menuCount - before > 1) { menuCount = before; menuAdd(MG_TG); }   // one item: no group around it
       menuAdd(MI_MODE); menuAdd(MG_RADIO); menuAdd(MG_NET); menuAdd(MG_SETTINGS); menuAdd(MG_SYSTEM);
+      if (modePocsagEnabled) menuAdd(MI_PAGER);              // only while POCSAG is on
       if (mesh && !unread) menuAdd(MI_MESH);                 // only while UniversalMesh is on
       break;
     }
@@ -2020,7 +2024,7 @@ static String menuLabel(int i) {
 static const uint16_t WC_TG = RGB565(30, 130, 75), WC_MODE = RGB565(45, 95, 190), WC_RADIO = RGB565(200, 95, 20),
                       WC_NET = RGB565(0, 125, 145), WC_SET = RGB565(115, 75, 170), WC_SYS = RGB565(170, 45, 60),
                       WC_MESH = RGB565(0, 95, 135), WC_BACK = RGB565(75, 90, 105), WC_FAV = RGB565(185, 130, 0), WC_RED = RGB565(190, 25, 30),
-                      WC_OFF = RGB565(45, 55, 65);
+                      WC_OFF = RGB565(45, 55, 65), WC_PAGER = RGB565(150, 50, 110);
 static WheelIcon menuIcon(int i) {
   switch (i) {
     case MG_TG:         return {228, WC_TG, 0, nullptr};       // people
@@ -2061,6 +2065,7 @@ static WheelIcon menuIcon(int i) {
     case MI_RESTART:    return {235, WC_SYS, 0, nullptr};      // power
     case MI_OFF:        return {121, WC_SYS, 0, nullptr};      // cross
     case MI_ABOUT:      return {240, WC_SYS, 0, nullptr};      // question mark
+    case MI_PAGER:      return {WHEEL_PAGER, WC_PAGER, 0, nullptr};
     case MI_MESH:       return {WHEEL_MESH, WC_MESH, espnowMeshReady() ? espnowInboxUnread() : 0, nullptr};
     default:            return {80, WC_BACK, 0, nullptr};      // arrow left
   }
@@ -2077,7 +2082,7 @@ static String menuWhat(int i) {
     case MI_TGREFL:     return "Choose the talkgroup to talk on";
     case MI_STATIC:     return "Talkgroups that always stay on";
     case MI_UNLINK:     return "Leave the talkgroup you linked";
-    case MI_MODE:       return "Choose DMR, YSF, D-Star or another mode";
+    case MI_MODE:       return "DMR, YSF or another mode, POCSAG on / off";
     case MG_RADIO:      return "Frequency, power, calibrate, TX level, CW ID";
     case MI_RADIO:      return "What to program in your radio";
     case MI_FREQ:       return "Move the hotspot to another frequency";
@@ -2110,6 +2115,7 @@ static String menuWhat(int i) {
     case MI_OFF:        return restartArmed() ? "Push again to switch off, turn to cancel" : "Push twice. A push on the knob starts it again";
     case MI_ABOUT:      return "Version, makers and license";
     case MI_MESH:       return "Messages over UniversalMesh: read and send";
+    case MI_PAGER:      return "Send a page, see what came in and went out";
     default:            return menuGroup == MG_HOME ? "Close the menu" : "Back to the first page";
   }
 }
@@ -2845,7 +2851,8 @@ static int modeSel = 0;
 static int modeTop = 0;                                   // first row shown (scrolls, like the menu)
 static const int MODE_ROWS = 5;
 static const uint8_t MODE_BACK = 0xFE;                    // the last row: back to the menu
-static uint8_t modeChoices[MMDVM_MODE_COUNT + 2];
+static const uint8_t MODE_PAGES = 0xFD;                  // POCSAG on / off: runs next to the voice mode
+static uint8_t modeChoices[MMDVM_MODE_COUNT + 3];
 static int modeChoiceCount = 0;
 
 // Shown in this fixed order, implemented or not - "coming soon" modes stay visible (greyed, not
@@ -2859,6 +2866,7 @@ static void modeBuild() {
   modeChoiceCount = 0;
   for (uint8_t m : MODE_ORDER) modeChoices[modeChoiceCount++] = m;
   modeChoices[modeChoiceCount++] = MMDVM_MODE_NONE;
+  modeChoices[modeChoiceCount++] = MODE_PAGES;
   modeChoices[modeChoiceCount++] = MODE_BACK;
 }
 
@@ -2878,6 +2886,7 @@ static bool modeActiveConnected() {
 // Wheel style: the tile has the mode's name. Green = the active mode, blue = a mode, purple = a cross mode
 static WheelIcon modeIcon(uint8_t m) {
   if (m == MODE_BACK) return {80, WC_BACK, 0, nullptr};
+  if (m == MODE_PAGES) return {0, modePocsagEnabled ? WC_TG : WC_PAGER, 0, "POCSAG"};
   uint16_t c = m == mmdvmActiveMode ? WC_TG : m == MMDVM_MODE_NONE ? WC_BACK : WC_MODE;
   switch (m) {
     case MMDVM_MODE_NONE:  return {235, c, 0, nullptr};   // power
@@ -2902,10 +2911,17 @@ static WheelIcon modeIcon(uint8_t m) {
   }
 }
 
+static String modeLabel(uint8_t m) {
+  if (m == MODE_BACK) return "Back";
+  if (m == MODE_PAGES) return String("POCSAG: ") + (modePocsagEnabled ? "on" : "off");
+  return m == MMDVM_MODE_NONE ? "Off" : mmdvmModeName(m);
+}
+
 static String modeWhat(uint8_t m) {
   if (mmdvmModeSwitching()) return "Switching...";
   if (mmdvmCoreStats.lastSwitchError[0]) return mmdvmCoreStats.lastSwitchError;
   if (m == MODE_BACK) return "Back to the menu";
+  if (m == MODE_PAGES) return modePocsagEnabled ? "On, next to the voice mode. Push: off" : "Pages, next to the voice mode. Push: on";
   if (m == mmdvmActiveMode) return m == MMDVM_MODE_NONE ? "On now: no voice mode" : modeActiveConnected() ? "On now, connected" : "On now, not connected yet";
   if (m != MMDVM_MODE_NONE && !mmdvmModeImplemented(m)) return "Not in this version yet";
   switch (m) {
@@ -2927,10 +2943,10 @@ static void drawModePage() {
   g->fillScreen(C_BG);
   drawHeader("MODE");
   if (tftMenuWheel) {
-    WheelIcon icons[MMDVM_MODE_COUNT + 2];
+    WheelIcon icons[MMDVM_MODE_COUNT + 3];
     for (int i = 0; i < modeChoiceCount; i++) icons[i] = modeIcon(modeChoices[i]);
     uint8_t m = modeChoices[modeSel];
-    wheelDraw(g, icons, modeChoiceCount, modeSel, wheelShift(), m == MODE_BACK ? "Back" : m == MMDVM_MODE_NONE ? "Off" : mmdvmModeName(m), modeWhat(m));
+    wheelDraw(g, icons, modeChoiceCount, modeSel, wheelShift(), modeLabel(m), modeWhat(m));
     centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
     flush();
     return;
@@ -2945,12 +2961,13 @@ static void drawModePage() {
     int16_t y = Y0 + r * ROW_H;
     bool sel = i == modeSel;
     uint8_t m = modeChoices[i];
-    bool implemented = m == MMDVM_MODE_NONE || m == MODE_BACK || mmdvmModeImplemented(m);
+    bool implemented = m == MMDVM_MODE_NONE || m == MODE_BACK || m == MODE_PAGES || mmdvmModeImplemented(m);
     bool active = m == mmdvmActiveMode;
     if (sel) g->fillRoundRect(4, y - 4, BAR_X - 10, ROW_H - 2, 3, C_BAR);
-    String label = m == MODE_BACK ? String("Back") : m == MMDVM_MODE_NONE ? String("Off") : String(mmdvmModeName(m));
+    String label = modeLabel(m);
     uint16_t c;
     if (!implemented) { label += " (soon)"; c = C_DIM; }
+    else if (m == MODE_PAGES) c = modePocsagEnabled ? C_GREEN : C_RED_DIM;
     else if (active)  { c = modeActiveConnected() ? C_GREEN : C_GREEN_DIM; }
     else              { c = m == MODE_BACK ? C_MUTED : C_RED_DIM; }
     printFit(label, 12, y, 2, sel ? RGB565_WHITE : c, 23);
@@ -4228,13 +4245,14 @@ static void drawMeshPick() {
   flush();
 }
 
-static void drawMeshKeys() {                     // same keyboard as the Wi-Fi password (kbMode / kbSel)
+// Typing a message (UniversalMesh, Pager): the keyboard of the Wi-Fi password (kbMode / kbSel)
+static void drawTextKeys(const char *title, const String &line, const char *text) {
   g->fillScreen(C_BG);
-  drawHeader(meshIs112 ? "112 TEXT" : "Ch 1 TEXT");
-  printFit(String(meshTextLen) + "/" + String(MESH_SEND_MAX) + "   OK = next, hold = back", 6, 24, 1, C_MUTED, 52);
+  drawHeader(title);
+  printFit(line, 6, 24, 1, C_MUTED, 52);
   g->drawRoundRect(2, 34, g->width() - 4, 20, 3, C_DIM);
   const int fit = (g->width() - 16) / 12;
-  String shown = meshText;
+  String shown = text;
   if ((int)shown.length() > fit) shown = shown.substring(shown.length() - fit);
   printFit(shown, 7, 37, 2, RGB565_WHITE, fit);
   if ((millis() / 500) % 2) g->fillRect(7 + shown.length() * 12, 37, 2, 15, C_GREEN);   // cursor
@@ -4257,6 +4275,11 @@ static void drawMeshKeys() {                     // same keyboard as the Wi-Fi p
     }
   }
   flush();
+}
+
+static void drawMeshKeys() {
+  drawTextKeys(meshIs112 ? "112 TEXT" : "Ch 1 TEXT",
+               String(meshTextLen) + "/" + String(MESH_SEND_MAX) + "   OK = next, hold = back", meshText);
 }
 
 static void drawMeshConfirm() {
@@ -4299,6 +4322,260 @@ static void drawMeshPage() {
   }
 }
 
+// ---- Pager (only while POCSAG is on): send a page, the pages from DAPNET, the pages that went out -------
+// The modem only transmits POCSAG, so "Received" is what DAPNET (or the mesh) handed to this hotspot.
+extern uint32_t dapnetRic, userDmrId;
+extern bool pocsagServerEspNow;
+enum PagerView : uint8_t { PGV_TOP, PGV_NUM, PGV_NUMKEYS, PGV_TEXT, PGV_TEXTKEYS, PGV_CONFIRM, PGV_RECV, PGV_SENT, PGV_MSG };
+enum : uint8_t { PT_SEND, PT_RECV, PT_SENT, PT_BACK, PT_COUNT };
+enum PagerState : uint8_t { PGS_ASK, PGS_WAITING, PGS_SENDING, PGS_SENT, PGS_REFUSED };
+static uint8_t pagerView = PGV_TOP;
+static int pagerSel = 0, pagerTop = 0;           // chosen row and first row shown, of the page on the screen
+static bool pagerSentList = false;               // the list and the open page are "Sent" (else "Received")
+static uint32_t pagerSeen = 0;                   // pagerTotal() of the last look: how far the rows moved
+static unsigned long pagerInputMs = 0;
+static uint32_t pagerRic = 0;                    // where the page goes
+static char pagerDigits[8] = "";                 // number being typed
+static int  pagerDigitsLen = 0;
+static bool pagerBadNumber = false;
+static char pagerText[POCSAG_MSG_MAX_LEN + 1] = "";
+static int  pagerTextLen = 0;
+static char pagerTyped[POCSAG_MSG_MAX_LEN + 1] = "";   // own text, kept until it is sent
+static int  pagerTypedLen = 0;
+static uint8_t  pagerState = PGS_ASK;
+static uint32_t pagerJob = 0;                    // our page is out when pocsagTxTotal() is higher than this
+static const char *pagerWhy = "";                // PGS_REFUSED: the reason
+
+// The last numbers used, newest first (NVS "pager")
+static const int PAGER_RECENT = 5;
+static uint32_t pagerRecent[PAGER_RECENT];
+static void pagerLoadRecent() {
+  static bool loaded = false;
+  if (loaded) return;
+  loaded = true;
+  Preferences p;
+  if (p.begin("pager", true)) { p.getBytes("recent", pagerRecent, sizeof(pagerRecent)); p.end(); }
+  for (uint32_t &r : pagerRecent) if (r > POCSAG_RIC_MAX) r = 0;
+}
+static uint32_t pagerOwn() {                     // the number on the POCSAG page, else the DMR ID (when a pager can have it)
+  uint32_t r = dapnetRic ? dapnetRic : userDmrId;
+  return r <= POCSAG_RIC_MAX ? r : 0;
+}
+static void pagerRemember(uint32_t ric) {
+  if (ric == pagerOwn() || ric == pagerRecent[0]) return;
+  int i = 0;
+  while (i < PAGER_RECENT - 1 && pagerRecent[i] != ric) i++;
+  for (; i > 0; i--) pagerRecent[i] = pagerRecent[i - 1];
+  pagerRecent[0] = ric;
+  Preferences p;
+  if (p.begin("pager", false)) { p.putBytes("recent", pagerRecent, sizeof(pagerRecent)); p.end(); }
+}
+// Numbers to choose from: your own, then the last ones used. After them: Type a number, Back
+static int pagerNumbers(uint32_t *out) {
+  int n = 0;
+  uint32_t own = pagerOwn();
+  if (own) out[n++] = own;
+  for (uint32_t r : pagerRecent) if (r && r != own) out[n++] = r;
+  return n;
+}
+
+static const char *const PAGER_QUICK[] = {"Test de ", "QRV de ", "Call me de ", "73 de "};
+static const int PAGER_QUICKS = sizeof(PAGER_QUICK) / sizeof(PAGER_QUICK[0]);
+
+static void pagerShow(uint8_t view, int sel = 0) {
+  pagerView = view; pagerSel = sel; pagerTop = 0;
+  if (view == PGV_NUMKEYS || view == PGV_TEXTKEYS) { kbSel = 0; kbMode = 0; pagerBadNumber = false; }
+}
+static void pagerOpen() { pagerLoadRecent(); pagerShow(PGV_TOP); pagerInputMs = millis(); }
+
+struct PagerRow { uint32_t ric; String text, time; bool waiting; };
+static uint32_t pagerTotal() { return pagerSentList ? pocsagTxTotal() + pocsagWaitingCount() : dapnetRxTotal(); }
+static int pagerRows(bool sent) {
+  return sent ? min<int>(pocsagTxTotal(), 15) + pocsagWaitingCount() : min<int>(dapnetRxTotal(), 15);
+}
+static bool pagerGet(int i, PagerRow &r) {       // i = 0 is the newest; Sent starts with what still waits
+  r.waiting = false;
+  if (!pagerSentList) return dapnetRxGet(i, r.ric, r.text, r.time);
+  PocsagQueueItem q;
+  int w = pocsagWaitingCount();
+  if (i < w && pocsagWaitingGet(i, q)) { r.ric = q.ric; r.text = q.message; r.time = ""; r.waiting = true; return true; }
+  String ric;
+  if (!pocsagTxGet(i - w, ric, r.text, r.time)) return false;
+  r.ric = strtoul(ric.c_str(), nullptr, 10);
+  return true;
+}
+// New pages push the rows down: the chosen one stays chosen (on the first row of the list: the newest)
+static void pagerFollow() {
+  uint32_t now = pagerTotal();
+  if (pagerSel > 0 || pagerView == PGV_MSG) pagerSel = max(0, pagerSel + (int)(now - pagerSeen));
+  pagerSeen = now;
+  int last = pagerRows(pagerSentList) - (pagerView == PGV_MSG ? 1 : 0);   // a list has Back after the pages
+  pagerSel = max(0, min(pagerSel, last));
+}
+static void pagerOpenList(bool sent) {
+  pagerSentList = sent;
+  pagerSeen = pagerTotal();
+  pagerShow(sent ? PGV_SENT : PGV_RECV);
+}
+
+static void drawPagerTop() {
+  g->fillScreen(C_BG);
+  drawHeader("PAGER");
+  int waiting = pocsagWaitingCount(), sent = min<int>(pocsagTxTotal(), 15);
+  String rows[PT_COUNT] = {"Send page", "Received (" + String(pagerRows(false)) + ")",
+                           "Sent (" + String(sent) + (waiting ? ", " + String(waiting) + " waiting" : String("")) + ")", "Back"};
+  if (tftMenuWheel) {
+    static const char *const WHAT[PT_COUNT] = {"To a pager near this hotspot", "The last pages from DAPNET",
+                                               "What went out, and what still waits", "Back to the menu"};
+    const WheelIcon icons[PT_COUNT] = {{114, WC_PAGER, 0, nullptr}, {156, WC_PAGER, 0, nullptr}, {199, WC_PAGER, waiting, nullptr}, {80, WC_BACK, 0, nullptr}};
+    wheelDraw(g, icons, PT_COUNT, pagerSel, wheelShift(), rows[pagerSel], WHAT[pagerSel]);
+  } else {
+    for (int r = 0; r < PT_COUNT; r++) {
+      int16_t y = 28 + r * 26;
+      bool sel = r == pagerSel;
+      if (sel) g->fillRoundRect(4, y - 4, g->width() - 8, 24, 3, C_BAR);
+      printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 24);
+    }
+  }
+  centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+// Rows in big letters (choose a number, choose a text)
+static void drawPagerRows(const char *title, const String *rows, int n) {
+  const int ROWS = 5;
+  const int16_t ROW_H = 26, Y0 = 28;
+  g->fillScreen(C_BG);
+  drawHeader(title);
+  if (pagerSel < pagerTop) pagerTop = pagerSel;
+  if (pagerSel >= pagerTop + ROWS) pagerTop = pagerSel - ROWS + 1;
+  for (int r = 0; r < ROWS && pagerTop + r < n; r++) {
+    int i = pagerTop + r;
+    int16_t y = Y0 + r * ROW_H;
+    if (i == pagerSel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+    printFit(rows[i], 12, y, 2, i == pagerSel ? RGB565_WHITE : C_MUTED, 24);
+  }
+  meshScrollbar(pagerTop, ROWS, n, Y0, ROW_H);
+  centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawPagerNumbers() {
+  uint32_t nums[PAGER_RECENT + 1];
+  int n = pagerNumbers(nums);
+  String rows[PAGER_RECENT + 3];
+  for (int i = 0; i < n; i++) rows[i] = String(nums[i]) + (nums[i] == pagerOwn() ? " (yours)" : "");
+  rows[n] = "Type a number...";
+  rows[n + 1] = "Back";
+  drawPagerRows("SEND TO", rows, n + 2);
+}
+
+static void drawPagerTexts() {
+  String rows[PAGER_QUICKS + 2];
+  rows[0] = "Type a message...";
+  for (int i = 0; i < PAGER_QUICKS; i++) rows[i + 1] = PAGER_QUICK[i] + userCallsign;
+  rows[PAGER_QUICKS + 1] = "Back";
+  drawPagerRows("TEXT", rows, PAGER_QUICKS + 2);
+}
+
+static void drawPagerList() {
+  pagerFollow();
+  int n = pagerRows(pagerSentList);
+  const int ROWS = 5;
+  const int16_t ROW_H = 26, Y0 = 28;
+  g->fillScreen(C_BG);
+  drawHeader(pagerSentList ? "SENT" : "RECEIVED");
+  if (!n) {
+    centerText("No pages yet", 60, 2, C_MUTED);
+    centerText(pagerSentList ? "Send one with Send page" : dapnetEnabled ? "Pages from DAPNET show here"
+               : "DAPNET is off: switch it on on the web page", 90, 1, C_DIM);
+  } else {
+    if (pagerSel < pagerTop) pagerTop = pagerSel;
+    if (pagerSel >= pagerTop + ROWS) pagerTop = pagerSel - ROWS + 1;
+    if (pagerTop > max(0, n + 1 - ROWS)) pagerTop = max(0, n + 1 - ROWS);
+    uint32_t own = pagerOwn();
+    for (int r = 0; r < ROWS && pagerTop + r <= n; r++) {
+      int i = pagerTop + r;
+      int16_t y = Y0 + r * ROW_H;
+      bool sel = i == pagerSel;
+      if (sel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+      if (i == n) { printFit("Back", 12, y, 2, sel ? RGB565_WHITE : C_MUTED, 24); break; }
+      PagerRow p;
+      if (!pagerGet(i, p)) break;
+      bool mine = p.ric == own;
+      printFit(p.waiting ? String("waiting") : p.time.substring(0, 5), 8, y - 2, 1, p.waiting ? C_ORANGE : C_DIM, 7);
+      printFit(String(p.ric), 8, y + 8, 1, mine ? C_GREEN : C_MUTED, 7);
+      printFit(p.text, 58, y, 2, sel ? RGB565_WHITE : mine ? C_GREEN : C_MUTED, 20);
+    }
+    meshScrollbar(pagerTop, ROWS, n + 1, Y0, ROW_H);
+  }
+  centerText(!n ? "Push / Hold=back" : pagerSel == n ? "Push=back" : "Push=read  Hold=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+static void drawPagerMessage() {
+  pagerFollow();
+  PagerRow p;
+  if (!pagerGet(pagerSel, p)) { pagerShow(pagerSentList ? PGV_SENT : PGV_RECV); drawPagerList(); return; }
+  g->fillScreen(C_BG);
+  drawHeader(pagerSentList ? "SENT" : "RECEIVED");
+  if (p.text.length() <= 125) drawWrapped(p.text.c_str(), 32, 2, RGB565_WHITE, 25, 5, 18);
+  else                        drawWrapped(p.text.c_str(), 28, 1, RGB565_WHITE, 50, 10, 10);
+  bool mine = p.ric == pagerOwn();
+  centerText("to pager " + String(p.ric) + (mine ? " (yours)  " : "  ") + (p.waiting ? String("waiting") : p.time),
+             g->height() - 26, 1, p.waiting ? C_ORANGE : mine ? C_GREEN : C_MUTED);
+  centerText(String(pagerSel + 1) + "/" + String(pagerRows(pagerSentList)) + "  Turn=older/newer  Push=back", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+// Where our page is: pages go out in the order they were queued, so it is out when the counter passes it
+static void pagerFollowJob() {
+  if (pagerState != PGS_WAITING && pagerState != PGS_SENDING) return;
+  uint32_t out = pocsagTxTotal();
+  if (out > pagerJob) pagerState = out == pagerJob + 1 && pocsagTxInProgress ? PGS_SENDING : PGS_SENT;
+}
+
+static void drawPagerConfirm() {
+  pagerFollowJob();
+  g->fillScreen(C_BG);
+  drawHeader("SEND PAGE");
+  drawWrapped(pagerText, 30, 2, RGB565_WHITE, 25, 4, 18);
+  centerText("to pager " + String(pagerRic) + (pagerRic == pagerOwn() ? " (yours)" : ""), g->height() - 56, 1, C_MUTED);
+  String line, hint = "Push=done";
+  uint16_t c = C_ORANGE;
+  switch (pagerState) {
+    case PGS_ASK:     hint = "Push=send   Hold=back"; break;
+    case PGS_SENDING: line = "Sending..."; break;
+    case PGS_SENT:    line = "Sent"; c = C_GREEN; break;
+    case PGS_REFUSED: line = "Not sent"; c = RGB565_RED; hint = String(pagerWhy) + "   Push=done"; break;
+    default:
+      line = pocsagWaitReason == POCSAG_WAIT_CALL ? "Queued: call on the air" : pocsagWaitReason == POCSAG_WAIT_RF ? "Queued: your radio"
+           : "Queued: other pages first";
+      hint = "It goes out by itself   Push=done";
+  }
+  if (line.length()) centerText(line, g->height() - 40, 2, c);
+  centerText(hint, g->height() - 11, 1, pagerState == PGS_REFUSED ? C_ORANGE : C_DIM);
+  flush();
+}
+
+static void drawPagerPage() {
+  switch (pagerView) {
+    case PGV_NUM:      drawPagerNumbers(); break;
+    case PGV_NUMKEYS:
+      drawTextKeys("NUMBER", pagerBadNumber ? "A pager number is 1 to " + String(POCSAG_RIC_MAX)
+                                            : String("The number set in the pager   OK = next, hold = back"), pagerDigits);
+      break;
+    case PGV_TEXT:     drawPagerTexts(); break;
+    case PGV_TEXTKEYS:
+      drawTextKeys("TEXT", String(pagerTypedLen) + "/" + String(POCSAG_MSG_MAX_LEN) + "   OK = next, hold = back", pagerTyped);
+      break;
+    case PGV_CONFIRM:  drawPagerConfirm(); break;
+    case PGV_RECV: case PGV_SENT: drawPagerList(); break;
+    case PGV_MSG:      drawPagerMessage(); break;
+    default:           drawPagerTop(); break;
+  }
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -4324,6 +4601,7 @@ static void drawPage() {
     case ScreenMode::Logo:        drawLogoPage();   return;
     case ScreenMode::Static:      drawStaticPage(); return;
     case ScreenMode::Mesh:        drawMeshPage();   return;
+    case ScreenMode::Pager:       drawPagerPage();  return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -4652,6 +4930,32 @@ static int phoneInput(uint8_t ev) {
   return 0;
 }
 
+// Knob on the keyboard of drawTextKeys(): 0 = goes on, 1 = OK (there is a text), -1 = hold, back
+static int textKeys(uint8_t ev, char *buf, int &len, int maxLen, bool digits = false) {
+  if (ev == EV_PUSH_LONG) return -1;
+  int n = kbKeyCount();
+  if (ev == EV_RIGHT) kbSel = (kbSel + 1) % n;
+  else if (ev == EV_LEFT) kbSel = (kbSel + n - 1) % n;
+  else if (ev == EV_PUSH) {
+    int act; int16_t x, y, w;
+    char c = kbKey(kbSel, act, x, y, w);
+    if (act < 0 || act == KA_SPACE) {
+      if (len < maxLen && (!digits || isdigit((uint8_t)c))) { buf[len++] = act < 0 ? c : ' '; buf[len] = 0; }
+    } else if (act == KA_DEL) {
+      if (len) buf[--len] = 0;
+    } else if (act == KA_CASE || act == KA_SYM) {
+      int before = n - KA_COUNT;                         // keep the cursor on the same action key
+      kbMode = act == KA_CASE ? (kbMode == 1 ? 0 : 1) : (kbMode == 2 ? 0 : 2);
+      kbSel = kbKeyCount() - KA_COUNT + (kbSel - before);
+    } else if (act == KA_SHOW) {                         // "clear" here
+      len = 0; buf[0] = 0;
+    } else if (act == KA_OK && len) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 // UniversalMesh screen input (screens above, after drawMeshPage)
 // true = leave the screen (back to the menu)
 static bool meshInput(uint8_t ev) {
@@ -4699,28 +5003,9 @@ static bool meshInput(uint8_t ev) {
       return false;
     }
     case MV_KEYS: {
-      if (ev == EV_PUSH_LONG) { meshView = MV_PICK; return false; }
-      int n = kbKeyCount();
-      if (ev == EV_RIGHT) kbSel = (kbSel + 1) % n;
-      else if (ev == EV_LEFT) kbSel = (kbSel + n - 1) % n;
-      else if (ev == EV_PUSH) {
-        int act; int16_t x, y, w;
-        char c = kbKey(kbSel, act, x, y, w);
-        if (act < 0 || act == KA_SPACE) {
-          if (meshTextLen < MESH_SEND_MAX) { meshText[meshTextLen++] = act < 0 ? c : ' '; meshText[meshTextLen] = 0; }
-        } else if (act == KA_DEL) {
-          if (meshTextLen) meshText[--meshTextLen] = 0;
-        } else if (act == KA_CASE || act == KA_SYM) {
-          int before = n - KA_COUNT;                     // keep the cursor on the same action key
-          kbMode = act == KA_CASE ? (kbMode == 1 ? 0 : 1) : (kbMode == 2 ? 0 : 2);
-          kbSel = kbKeyCount() - KA_COUNT + (kbSel - before);
-        } else if (act == KA_SHOW) {                     // "clear" here
-          meshTextLen = 0; meshText[0] = 0;
-        } else if (act == KA_OK && meshTextLen) {
-          meshReq = 0; meshArmedMs = 0;
-          meshView = MV_CONFIRM;
-        }
-      }
+      int r = textKeys(ev, meshText, meshTextLen, MESH_SEND_MAX);
+      if (r < 0) meshView = MV_PICK;
+      else if (r > 0) { meshReq = 0; meshArmedMs = 0; meshView = MV_CONFIRM; }
       return false;
     }
     case MV_CONFIRM:
@@ -4794,6 +5079,102 @@ static bool meshInput(uint8_t ev) {
   return false;
 }
 
+
+// Pager screens (above, after drawMeshPage). true = back to the menu
+static void pagerSend() {
+  uint32_t out = pocsagTxTotal();
+  pagerJob = out + pocsagWaitingCount();                 // the pages before ours go out first
+  if (queuePocsagMessage(pagerRic, pagerText)) {
+    pagerState = PGS_WAITING;
+    pagerRemember(pagerRic);
+    addLogMessage("[TFT Task] Page to " + String(pagerRic) + " from the menu");
+    return;
+  }
+  pagerState = PGS_REFUSED;
+  pagerWhy = !pocsagQueue ? "POCSAG is still starting" : uxQueueMessagesWaiting(pocsagQueue) >= POCSAG_QUEUE_SIZE ? "Too many pages wait"
+           : "Black or white list on the web page";
+}
+
+static bool pagerInput(uint8_t ev) {
+  pagerInputMs = millis();
+  int dir = ev == EV_RIGHT ? 1 : ev == EV_LEFT ? -1 : 0;
+  auto turn = [&](int n) { pagerSel = (pagerSel + dir + n) % n; };
+  switch (pagerView) {
+    case PGV_TOP:
+      if (dir) { turn(PT_COUNT); wheelTurn(dir); }
+      else if (ev == EV_PUSH_LONG || pagerSel == PT_BACK) return true;
+      else if (pagerSel == PT_SEND) pagerShow(PGV_NUM);
+      else pagerOpenList(pagerSel == PT_SENT);
+      return false;
+    case PGV_NUM: {
+      uint32_t nums[PAGER_RECENT + 1];
+      int n = pagerNumbers(nums);
+      if (dir) turn(n + 2);
+      else if (ev == EV_PUSH_LONG || pagerSel > n) pagerShow(PGV_TOP, PT_SEND);
+      else if (pagerSel == n) pagerShow(PGV_NUMKEYS);
+      else { pagerRic = nums[pagerSel]; pagerShow(PGV_TEXT); }
+      return false;
+    }
+    case PGV_NUMKEYS: {
+      uint32_t nums[PAGER_RECENT + 1];
+      if (!dir) pagerBadNumber = false;
+      int r = textKeys(ev, pagerDigits, pagerDigitsLen, 7, true);
+      if (r < 0) pagerShow(PGV_NUM, pagerNumbers(nums));
+      else if (r > 0) {
+        uint32_t v = strtoul(pagerDigits, nullptr, 10);
+        if (v < 1 || v > POCSAG_RIC_MAX) pagerBadNumber = true;
+        else { pagerRic = v; pagerShow(PGV_TEXT); }
+      }
+      return false;
+    }
+    case PGV_TEXT:
+      if (dir) turn(PAGER_QUICKS + 2);
+      else if (ev == EV_PUSH_LONG || pagerSel > PAGER_QUICKS) pagerShow(PGV_NUM);
+      else if (pagerSel == 0) pagerShow(PGV_TEXTKEYS);
+      else {
+        strlcpy(pagerText, (PAGER_QUICK[pagerSel - 1] + userCallsign).c_str(), sizeof(pagerText));
+        pagerState = PGS_ASK;
+        pagerShow(PGV_CONFIRM);
+      }
+      return false;
+    case PGV_TEXTKEYS: {
+      int r = textKeys(ev, pagerTyped, pagerTypedLen, POCSAG_MSG_MAX_LEN);
+      if (r < 0) pagerShow(PGV_TEXT);
+      else if (r > 0) {
+        strlcpy(pagerText, pagerTyped, sizeof(pagerText));
+        pagerState = PGS_ASK;
+        pagerShow(PGV_CONFIRM);
+      }
+      return false;
+    }
+    case PGV_CONFIRM:
+      if (dir) return false;
+      if (pagerState == PGS_ASK) {
+        if (ev == EV_PUSH_LONG) pagerShow(PGV_TEXT);
+        else pagerSend();
+      } else {                                           // sent, waiting (goes on by itself) or refused
+        if (pagerState != PGS_REFUSED && !strcmp(pagerText, pagerTyped)) { pagerTypedLen = 0; pagerTyped[0] = 0; }
+        pagerShow(PGV_TOP, pagerState == PGS_REFUSED ? PT_SEND : PT_SENT);
+      }
+      return false;
+    case PGV_RECV: case PGV_SENT: {
+      pagerFollow();
+      int n = pagerRows(pagerSentList);
+      if (dir && n) turn(n + 1);
+      else if (!dir && (ev == EV_PUSH_LONG || pagerSel >= n)) pagerShow(PGV_TOP, pagerSentList ? PT_SENT : PT_RECV);
+      else if (!dir) pagerView = PGV_MSG;
+      return false;
+    }
+    case PGV_MSG: {
+      pagerFollow();
+      int n = pagerRows(pagerSentList);
+      if (dir && n) turn(n);
+      else if (!dir) pagerView = pagerSentList ? PGV_SENT : PGV_RECV;
+      return false;
+    }
+  }
+  return false;
+}
 
 // ---- Wi-Fi networks: knob input and background results (fernandofatech's CE fork, adapted) ------
 static void wifiConnectSlot(int slot) {      // a saved network: connect now (nothing is saved)
@@ -4927,7 +5308,7 @@ static bool wifiInput(uint8_t ev) {
 // Knob on the Mode screen. Returns true when it goes back to the menu.
 static bool modeSelectable(int i) {
   uint8_t m = modeChoices[i];
-  return m == MMDVM_MODE_NONE || m == MODE_BACK || mmdvmModeImplemented(m);
+  return m == MMDVM_MODE_NONE || m == MODE_BACK || m == MODE_PAGES || mmdvmModeImplemented(m);
 }
 
 // Knob on the Boot logo screen (drawn by drawLogoPage() above). Rows: 0 = default, 1..logoCount =
@@ -5061,6 +5442,12 @@ static bool modeInput(uint8_t ev) {
     wheelTurn(dir);
   } else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeChoices[modeSel] == MODE_BACK) {
     return true;
+  } else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeChoices[modeSel] == MODE_PAGES) {   // stays on the screen
+    extern void saveSettings();
+    modePocsagEnabled = !modePocsagEnabled;
+    saveSettings();
+    addLogMessage(String("[TFT Task] POCSAG ") + (modePocsagEnabled ? "on" : "off") + " (menu)");
+    pocsagDapnetApply();                                // starts the tasks, DAPNET logs in or out; no restart
   } else if (ev == EV_PUSH && modeSel < modeChoiceCount && modeSelectable(modeSel) &&
              modeChoices[modeSel] != mmdvmActiveMode) {
     mmdvmRequestMode(modeChoices[modeSel], "knob menu");   // stays on the screen: it shows the switch
@@ -6277,6 +6664,7 @@ static void tftTask(void *) {
                 break;
               case MI_ABOUT: mode = ScreenMode::About; break;
               case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
+              case MI_PAGER: mode = ScreenMode::Pager; pagerOpen(); break;
               case MI_BACK:  if (!menuUp()) mode = ScreenMode::Normal; break;
               default: break;
             }
@@ -6302,6 +6690,12 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Mesh) {                  // UniversalMesh: inbox / message / mesh info
         if (meshInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Pager) {                 // Pager: send a page, received, sent
+        if (pagerInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -6467,6 +6861,15 @@ static void tftTask(void *) {
       if (millis() - meshLastInputMs < 60000UL) lastButtonMs = millis();
       if (millis() - meshRefresh > 1000) { meshRefresh = millis(); lastDraw = 0; }
     }
+    // Pager: typing, and a page that waits for a call to end, take a while - stay up to 3 minutes without
+    // input, on the other pages 1 minute. POCSAG switched off on the web page: leave it
+    if (mode == ScreenMode::Pager) {
+      static unsigned long pagerRefresh = 0;
+      bool slow = pagerView == PGV_NUMKEYS || pagerView == PGV_TEXTKEYS || pagerView == PGV_CONFIRM;
+      if (!modePocsagEnabled) { mode = ScreenMode::Menu; lastDraw = 0; }
+      if (millis() - pagerInputMs < (slow ? 180000UL : 60000UL)) lastButtonMs = millis();
+      if (millis() - pagerRefresh > 500) { pagerRefresh = millis(); lastDraw = 0; }
+    }
     // Boot logo: stay while the pack downloads (can take a minute), redraw its progress
     if (mode == ScreenMode::Logo) {
       static unsigned long logoRefresh = 0;
@@ -6506,7 +6909,8 @@ static void tftTask(void *) {
     if (tftMenuWheel && wheelTurnMs &&                  // the wheel is sliding (only on the pages that have one)
         (mode == ScreenMode::Menu || mode == ScreenMode::Mode || (mode == ScreenMode::Ysf && ysfView == YV_CHOOSER) ||
          (mode == ScreenMode::Pick && pkView == PV_CHOOSER) ||
-         (mode == ScreenMode::Mesh && (meshView == MV_TOP || meshView == MV_MSGMENU)))) lastDraw = 0;
+         (mode == ScreenMode::Mesh && (meshView == MV_TOP || meshView == MV_MSGMENU)) ||
+         (mode == ScreenMode::Pager && pagerView == PGV_TOP))) lastDraw = 0;
     if (mode == ScreenMode::Battery) {
       static unsigned long batRedraw = 0;
       float f, raw; int left;

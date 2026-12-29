@@ -98,6 +98,7 @@ static DapnetMsgEntry *dapnetMsgHistoryAlloc() {
 }
 static int dapnetMsgHistoryCount = 0;
 static int dapnetMsgHistoryHead  = 0; // next write slot
+static uint32_t dapnetMsgCounter = 0; // all pages received since the start
 
 // The DAPNET task writes the history, the web task reads it: a String replaced while it is read can crash
 static SemaphoreHandle_t historyMutex() {
@@ -115,7 +116,26 @@ static void addToMessageHistory(uint32_t ric, uint8_t func, const String& msg) {
     dapnetMsgHistory[dapnetMsgHistoryHead] = {ric, func, msg, String(timeBuf)};
     dapnetMsgHistoryHead = (dapnetMsgHistoryHead + 1) % DAPNET_MSG_HISTORY;
     if (dapnetMsgHistoryCount < DAPNET_MSG_HISTORY) dapnetMsgHistoryCount++;
+    dapnetMsgCounter++;
     xSemaphoreGive(historyMutex());
+}
+
+uint32_t dapnetRxTotal() {
+    xSemaphoreTake(historyMutex(), portMAX_DELAY);
+    uint32_t n = dapnetMsgCounter;
+    xSemaphoreGive(historyMutex());
+    return n;
+}
+
+bool dapnetRxGet(int i, uint32_t &ric, String &message, String &time) {
+    xSemaphoreTake(historyMutex(), portMAX_DELAY);
+    bool ok = dapnetMsgHistory && i >= 0 && i < dapnetMsgHistoryCount;
+    if (ok) {
+        const DapnetMsgEntry &e = dapnetMsgHistory[(dapnetMsgHistoryHead - 1 - i + DAPNET_MSG_HISTORY) % DAPNET_MSG_HISTORY];
+        ric = e.ric; message = e.msg; time = e.receivedTime;
+    }
+    xSemaphoreGive(historyMutex());
+    return ok;
 }
 
 String getDapnetMessageHistoryJson() {

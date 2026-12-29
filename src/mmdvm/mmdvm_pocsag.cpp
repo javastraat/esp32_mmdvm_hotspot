@@ -270,6 +270,34 @@ PocsagQueueItem pocsagQueueDisplay[POCSAG_QUEUE_SIZE];
 volatile uint8_t pocsagQueueDisplayCount = 0;
 static portMUX_TYPE pocsagDisplayMux = portMUX_INITIALIZER_UNLOCKED;
 
+// The page the task took from the queue, until it goes out (it may wait long for a quiet radio)
+static PocsagQueueItem pocsagHeld;
+static bool pocsagHolds = false;
+volatile uint8_t pocsagWaitReason = POCSAG_WAIT_NONE;
+
+static void pocsagRelease() {
+  taskENTER_CRITICAL(&pocsagDisplayMux);
+  pocsagHolds = false;
+  taskEXIT_CRITICAL(&pocsagDisplayMux);
+  pocsagWaitReason = POCSAG_WAIT_NONE;
+}
+
+int pocsagWaitingCount() {
+  taskENTER_CRITICAL(&pocsagDisplayMux);
+  int n = pocsagQueueDisplayCount + (pocsagHolds ? 1 : 0);
+  taskEXIT_CRITICAL(&pocsagDisplayMux);
+  return n;
+}
+
+bool pocsagWaitingGet(int i, PocsagQueueItem &out) {
+  taskENTER_CRITICAL(&pocsagDisplayMux);
+  int n = pocsagQueueDisplayCount;
+  bool ok = i >= 0 && (i < n || (i == n && pocsagHolds));
+  if (ok) out = i < n ? pocsagQueueDisplay[n - 1 - i] : pocsagHeld;
+  taskEXIT_CRITICAL(&pocsagDisplayMux);
+  return ok;
+}
+
 // Check whether a RIC appears in a comma-separated list string
 static bool ricInList(uint32_t ric, const String& list) {
   if (list.length() == 0) return false;
@@ -468,6 +496,8 @@ void pocsagTask(void *parameter)
           pocsagQueueDisplay[i] = pocsagQueueDisplay[i + 1];
         pocsagQueueDisplayCount = pocsagQueueDisplayCount - 1;
       }
+      pocsagHeld = item;
+      pocsagHolds = true;
       taskEXIT_CRITICAL(&pocsagDisplayMux);
     } else {
       // Idle timeout — resync shadow count against actual queue depth.
@@ -485,6 +515,7 @@ void pocsagTask(void *parameter)
     }
     if (!modePocsagEnabled) {                      // switched off while this one was waiting
       addLogMessage("[POCSAG Task] POCSAG is off - RIC " + String(item.ric) + " dropped");
+      pocsagRelease();
       if (modemInPocsagMode) {
         restoreModemAfterPocsag();
         modemInPocsagMode = false;
@@ -503,9 +534,16 @@ void pocsagTask(void *parameter)
           modemInPocsagMode = false;
           pocsagTxInProgress = false;
         }
-        while (!pocsagRadioQuiet()) {
+        while (modePocsagEnabled && !pocsagRadioQuiet()) {
+          pocsagWaitReason = lastRfBusyMs && millis() - lastRfBusyMs < POCSAG_RF_HANG_MS ? POCSAG_WAIT_RF : POCSAG_WAIT_CALL;
           vTaskDelay(100 / portTICK_PERIOD_MS);
         }
+        if (!modePocsagEnabled) {                  // switched off during the wait
+          addLogMessage("[POCSAG Task] POCSAG is off - RIC " + String(item.ric) + " dropped");
+          pocsagRelease();
+          continue;
+        }
+        pocsagWaitReason = POCSAG_WAIT_NONE;
         addLogMessage("[POCSAG Task] Radio quiet (3 s after network / 10 s after RF) - proceeding");
       }
 
@@ -530,6 +568,7 @@ void pocsagTask(void *parameter)
         setModemPocsagMode();
       }
 
+      pocsagRelease();                             // from here it is in the list of sent pages
       sendPocsagFrame(item.ric, String(item.message), item.functional);
 
       // Restore only when the queue is now empty so we don't pay the

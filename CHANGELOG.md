@@ -6,6 +6,19 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-29
 
+**Pager with the knob (TFT boards)**
+
+- **Mode > POCSAG: on / off:** paging runs next to the voice mode. A push switches it at once, no restart.
+- **New menu item Pager,** while POCSAG is on, with its own icon:
+  - **Send page:** to your own number, one of the last 5 you used, or one you type. With a ready-made text (Test, QRV,
+    Call me, 73) or your own text of up to 80 characters. The screen shows when the page waits for a call to end and
+    when it is sent.
+  - **Received:** the last 15 pages from DAPNET, the ones to your own number in green.
+  - **Sent:** the last 15 pages that went out, and the ones that still wait.
+- **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
+
+**From Fernando**
+
 All of this is from Fernando (fernandofatech, PU2TQF), all credit to him (PR #30, and the first one from his
 Community Edition):
 

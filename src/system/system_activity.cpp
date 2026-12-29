@@ -510,6 +510,7 @@ static PocsagTxEntry *pocsagTxHistoryAlloc() {
 }
 static int pocsagTxHistoryCount = 0;
 static int pocsagTxHistoryHead  = 0; // next write slot
+static uint32_t pocsagTxCounter = 0; // all pages sent since the start
 
 void setPocsagTxInfo(const String& ric, const String& message) {
   ActivityLock lock;
@@ -523,6 +524,7 @@ void setPocsagTxInfo(const String& ric, const String& message) {
     pocsagTxHistoryHead = (pocsagTxHistoryHead + 1) % POCSAG_TX_HISTORY_SIZE;
     if (pocsagTxHistoryCount < POCSAG_TX_HISTORY_SIZE) pocsagTxHistoryCount++;
   }
+  pocsagTxCounter++;
 
   pocsagTxRic = ric;
   pocsagTxMessage = message;
@@ -543,6 +545,19 @@ PocsagTxInfo getPocsagTxInfo() {
   info.message      = pocsagTxMessage;
   info.displayUntil = pocsagTxDisplayUntil;
   return info;
+}
+
+uint32_t pocsagTxTotal() {
+  ActivityLock lock;
+  return pocsagTxCounter;
+}
+
+bool pocsagTxGet(int i, String &ric, String &message, String &time) {
+  ActivityLock lock;
+  if (!pocsagTxHistory || i < 0 || i >= pocsagTxHistoryCount) return false;
+  const PocsagTxEntry &e = pocsagTxHistory[(pocsagTxHistoryHead - 1 - i + POCSAG_TX_HISTORY_SIZE) % POCSAG_TX_HISTORY_SIZE];
+  ric = e.ric; message = e.message; time = e.time;
+  return true;
 }
 
 String getPocsagTxHistoryJson() {

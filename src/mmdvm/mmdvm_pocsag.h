@@ -41,6 +41,12 @@ extern QueueHandle_t pocsagQueue;
 extern PocsagQueueItem pocsagQueueDisplay[POCSAG_QUEUE_SIZE];
 extern volatile uint8_t pocsagQueueDisplayCount;
 
+// Pages that did not go out yet, newest first: the queue and the one that waits for a quiet radio (TFT menu)
+int  pocsagWaitingCount();
+bool pocsagWaitingGet(int i, PocsagQueueItem &out);
+enum : uint8_t { POCSAG_WAIT_NONE, POCSAG_WAIT_CALL, POCSAG_WAIT_RF };
+extern volatile uint8_t pocsagWaitReason;   // what the first page waits for: a call, or the user's own radio
+
 // Create the message queue (call unconditionally at startup)
 void initPocsagQueue();
 

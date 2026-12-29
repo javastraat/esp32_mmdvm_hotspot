@@ -1626,11 +1626,12 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | First page | What is in it |
 |---|---|
 | **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
-| **Mode: …** | The active voice mode |
+| **Mode: …** | The active voice mode, and POCSAG on / off |
 | **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code) |
 | **Settings** | Brightness, Screen off, Screen timeout, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, Switch off (with a battery), About |
+| **Pager** | Only while POCSAG is on: send a page, the pages received and sent |
 | **UniversalMesh** | Only while UniversalMesh is on. With new messages it is the first item. |
 
 <table>
@@ -1647,6 +1648,9 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/menu-universalmesh.png" width="250" alt="UniversalMesh"><br><sub>UniversalMesh</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/menu-new-messages.png" width="250" alt="UniversalMesh with 2 new messages"><br><sub>UniversalMesh with 2 new messages</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-pager.png" width="250" alt="Pager"><br><sub>Pager</sub></td>
+</tr>
+<tr>
 <td align="center" valign="top" width="260"><img src="images/manual/menu-back.png" width="250" alt="Back"><br><sub>Back</sub></td>
 </tr>
 </table>
@@ -1678,7 +1682,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
 | **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list or by its number, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
-| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). |
+| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). The last item is **POCSAG: on / off**: paging runs next to the voice mode, a push switches it at once. |
 
 <details>
 <summary><b>Pictures: the Talkgroups page (DMR)</b></summary>
@@ -1724,6 +1728,9 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <td align="center" valign="top" width="260"><img src="images/manual/mode-ysf2p25.png" width="250" alt="C4FM > P25"><br><sub>C4FM > P25</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/mode-p252ysf.png" width="250" alt="P25 > YSF"><br><sub>P25 > YSF</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/mode-off.png" width="250" alt="Off"><br><sub>Off</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-pocsag.png" width="250" alt="POCSAG: on, next to the voice mode"><br><sub>POCSAG: on, next to the voice mode</sub></td>
 </tr>
 </table>
 
@@ -1876,6 +1883,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 
 | Item | What it does |
 |---|---|
+| **Pager** | Only while POCSAG is on. Send a page, and read the pages received and sent (below). |
 | **UniversalMesh** | Only while UniversalMesh is on. The chat / 112 inbox, send a Ch 1 or 112 message, mesh info (below). With unread messages it says **UniversalMesh (N new)** and is the **first item of the menu**. |
 | **Back** | One page back; on the first page it closes the menu (the same as holding). It is the last choice of every menu page. The long lists (talkgroups, reflectors, countries) and the keyboard have no Back: hold to go back there. |
 
@@ -2148,6 +2156,49 @@ Summer time goes by itself. It is the same list as on the web page (Network page
 </table>
 
 The logo pack is the same one as on the web page (**System Extras > Bootlogos**); it is kept in `/bootlogos_tft` on flash. Logos you made with the **Boot Screen Maker** (section 9) are in the same list, under the name you gave them. A logo set from the file browser that is not in the pack shows no "(in use)".
+
+### Pager (POCSAG)
+Send a page with the knob, and read what came in and what went out. Menu > **Pager**; it is in the menu while POCSAG is on (Menu > **Mode** > **POCSAG: on / off**, or the POCSAG web page). POCSAG runs next to the voice mode, so DMR or another mode stays on.
+
+- **Send page:** first the number: your own (the DAPNET RIC, or else your DMR ID when a pager can have that number), the last 5 you used, or **Type a number...** (1 to 2097151). Then a ready-made text with your callsign (Test, QRV, Call me, 73) or **Type a message...** with the on-screen keyboard, up to 80 characters. A screen shows the page: push sends it.
+- **After the push** the screen says what happens: **Queued: call on the air**, **Queued: your radio**, **Queued: other pages first**, **Sending...** and **Sent**. It goes out after 3 seconds of silence on the network, or 10 seconds after your own radio; on a busy talkgroup that can take a while. A page never goes out in the middle of a call. You can leave the screen, it goes out by itself.
+- **Not sent:** the line below says why, for example the black or white list on the POCSAG web page.
+- **Received:** the last 15 pages from DAPNET (or from UniversalMesh, when that is the source), newest first. Pages to your own number are green. The hotspot can only send POCSAG over the air, it does not hear other transmitters.
+- **Sent:** the last 15 pages that went out, with the ones that still wait on top (orange).
+- In both lists: push to read a page, turn to go to an older or newer one.
+
+Switching POCSAG off also drops the pages that still wait. Both lists are empty after a restart.
+
+<details>
+<summary><b>Pictures: Pager</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-pager.png" width="250" alt="Pager in the menu"><br><sub>Pager in the menu</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-send.png" width="250" alt="Send page"><br><sub>Send page</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-number.png" width="250" alt="Choose the number"><br><sub>Choose the number</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-text.png" width="250" alt="Choose a text"><br><sub>Choose a text</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-type.png" width="250" alt="or type one"><br><sub>or type one</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-confirm.png" width="250" alt="Check and push"><br><sub>Check and push</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-waiting.png" width="250" alt="It waits for the call to end"><br><sub>It waits for the call to end</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-done.png" width="250" alt="Sent"><br><sub>Sent</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-received-choice.png" width="250" alt="Received"><br><sub>Received</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-received.png" width="250" alt="Received opened (green: to your number)"><br><sub>Received opened (green: to your number)</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-message.png" width="250" alt="A page"><br><sub>A page</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-sent-choice.png" width="250" alt="Sent"><br><sub>Sent</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/pager-sent.png" width="250" alt="Sent opened, one still waits"><br><sub>Sent opened, one still waits</sub></td>
+</tr>
+</table>
+
+</details>
 
 ### UniversalMesh messages
 Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
