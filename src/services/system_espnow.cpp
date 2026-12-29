@@ -279,7 +279,7 @@ static void inboxDirty() { _inboxDirtyMs = timeMark(millis()); }
 
 // Sending: requests from the web / TFT tasks go through a queue, so only the mesh task talks to the
 // library. One result is kept: the last request handled.
-struct MeshSendReq { uint32_t req; bool is112; bool all; char text[MESH_SEND_MAX + 1]; };
+struct MeshSendReq { uint32_t req; bool is112; bool all; bool home; char text[MESH_SEND_MAX + 1]; };
 static QueueHandle_t     _sendQ = nullptr;
 static volatile uint32_t _sendReqSeq = 0;           // last request number handed out
 static volatile uint32_t _sendDone = 0;             // last request number handled
@@ -288,8 +288,20 @@ static char              _sendErr[64] = "";
 
 static bool inboxIsText(uint8_t t) { return t == UM_PAYLOAD_CHAT_TEXT || t == UM_PAYLOAD_EMERGENCY_TEXT; }
 
+// Home channel: what the web page wants (under _coordMux), set in the library by the mesh task
+struct HomeChannel { char name[24]; char salt[32]; char key[33]; };   // the sizes of UMChannelSlot
+static HomeChannel       _homeWanted = {};
+static volatile bool     _homeChanged = false;
+static volatile bool     _homeOn = false;           // set in the library
+static volatile uint32_t _homeHeard = 0;            // packets received on it since then
+static volatile uint32_t _homeHeardMs = 0;
+
 static void onMeshReceiveV2(const MeshPacketV2* pkt, const uint8_t* plain, size_t plainLen,
                             bool is112, const uint8_t* senderMac) {
+  if (_homeOn && meshObj->findChannelSlotByHash(pkt->channelHash) == MESH_SLOT_HOME) {   // readings count too
+    _homeHeardMs = millis();
+    _homeHeard = _homeHeard + 1;
+  }
   // Chat and 112 only (sensor data and the like have their own users)
   if (!_inbox || !(is112 || inboxIsText(pkt->payloadType))) return;
   if (xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(20)) != pdTRUE) return;
@@ -376,17 +388,20 @@ static void inboxAnnounceNew() {
     meshShortMac(m.src, src);
     meshShortMac(m.wijk, wijk);
     String from = String(src) + " @ " + (m.wijkName[0] ? String(m.wijkName) : String(wijk));
-    String ch = m.is112 ? "112" : (m.slot == 0 ? "1" : "slot " + String(m.slot));
-    addLogMessage(String(m.is112 ? "[MESH] 112 ALERT " : "[MESH] Chat Ch ") + (m.is112 ? "" : ch + " ") +
-                  "from " + from + ": " + m.text);
+    bool home = !m.is112 && m.slot == MESH_SLOT_HOME;
+    String ch = meshChannelName(m);
+    // Home is private: who sent it, not the text (the log goes to Serial, the web page and files)
+    if (home) addLogMessage("[MESH] Home message from " + from + ", " + String((unsigned)strlen(m.text)) + " characters");
+    else addLogMessage(String(m.is112 ? "[MESH] 112 ALERT " : "[MESH] Chat Ch ") + (m.is112 ? "" : ch + " ") +
+                       "from " + from + ": " + m.text);
     if (m.is112) forward112(m, from);
-    // On the screen: 112 = red alarm screen until a button push; Ch 1 = short notice when no call is on
-    if (!m.is112 && !meshCh1Notice) continue;        // Ch 1 on the screen switched off (still logged / in the inbox)
+    // On the screen: 112 = red alarm screen until a button push; Ch 1 / Home = short notice when no call is on
+    if (!m.is112 && !(home ? meshHomeNotice : meshCh1Notice)) continue;   // switched off (still logged / in the inbox)
 #if BOARD_HAS_TFT
     tftMeshMessage(m.is112, ch.c_str(), from.c_str(), m.text);
 #else
     if (m.is112) oledNotify("112 EMERGENCY", m.text, ("from " + from).c_str(), 120000, true);
-    else         oledNotify(("Mesh Ch " + ch).c_str(), m.text, from.c_str(), 8000, false);
+    else         oledNotify((home ? String("Mesh Home") : "Mesh Ch " + ch).c_str(), m.text, from.c_str(), 8000, false);
 #endif
   }
 }
@@ -481,6 +496,8 @@ static void meshSendPending() {
   bool ok;
   if (r.is112) {
     ok = meshObj->sendEmergency112(UM_PAYLOAD_EMERGENCY_TEXT, (const uint8_t*)r.text, len, 0x01);
+  } else if (r.home) {
+    ok = _homeOn && meshObj->sendHome(UM_PAYLOAD_CHAT_TEXT, 0x01, (const uint8_t*)r.text, len);   // false = never sent unencrypted
   } else {
     uint8_t target[6];
     memset(target, r.all ? 0xFF : 0x00, 6);         // FF..FF = all Wijks, 00..00 = own Wijk only
@@ -490,9 +507,10 @@ static void meshSendPending() {
   if (!ok) {
     strlcpy(_sendErr, r.is112 ? "not sent: the same 112 was sent less than a minute ago"
                               : "not sent: the mesh refused it", sizeof(_sendErr));
-    addLogMessage(String("[MESH] ") + (r.is112 ? "112" : "Ch 1") + " " + _sendErr);
+    addLogMessage(String("[MESH] ") + (r.is112 ? "112" : r.home ? "Home" : "Ch 1") + " " + _sendErr);
   } else {
-    addLogMessage(String(r.is112 ? "[MESH] 112 SENT to all Wijks: " : (r.all ? "[MESH] Ch 1 sent to all Wijks: " : "[MESH] Ch 1 sent to own Wijk: ")) + r.text);
+    if (r.home) addLogMessage("[MESH] Home message sent, " + String((unsigned)len) + " characters");
+    else addLogMessage(String(r.is112 ? "[MESH] 112 SENT to all Wijks: " : (r.all ? "[MESH] Ch 1 sent to all Wijks: " : "[MESH] Ch 1 sent to own Wijk: ")) + r.text);
     if (_inbox && xSemaphoreTake(_inboxMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
       bool allRead = _inboxRead == _inboxSeq;
       MeshInboxMsg& m = _inbox[_inboxSeq % MESH_INBOX_SIZE];
@@ -505,9 +523,9 @@ static void meshSendPending() {
       memcpy(m.wijk, meshObj->homeWijkMac(), 6);
       strlcpy(m.wijkName, meshObj->homeWijkName(), sizeof(m.wijkName));
       m.is112 = r.is112;
-      m.slot = r.is112 ? 1 : 0;
+      m.slot = r.is112 ? 1 : r.home ? MESH_SLOT_HOME : 0;
       m.out = true;
-      m.allWijks = r.is112 || r.all;
+      m.allWijks = r.is112 || (r.all && !r.home);
       strlcpy(m.text, r.text, sizeof(m.text));
       _inboxSeq++;
       if (allRead) _inboxRead = _inboxSeq;          // our own message is never "new"
@@ -567,6 +585,36 @@ static void coordinatorTick(const String &nodeName) {
   }
 }
 
+// ── Home channel (mesh task: the library's channels are only used there) ─────
+// configureFromConfig() sets more than the channels: everything else gets the value it has now.
+static void homeApply(const String &nodeName, float lat, float lon) {
+  static_assert(MESH_SLOT_HOME == UM_WIJK_CHANNEL_SLOT, "Home channel slot");
+  static_assert(sizeof(HomeChannel::name) == sizeof(UMChannelSlot::channelId) && sizeof(HomeChannel::salt) == sizeof(UMChannelSlot::salt) &&
+                sizeof(HomeChannel::key) == sizeof(UMChannelSlot::key), "Home channel sizes");
+  UMNodeConfig *cfg = (UMNodeConfig*)heap_caps_calloc(1, sizeof(UMNodeConfig), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!cfg) cfg = (UMNodeConfig*)calloc(1, sizeof(UMNodeConfig));
+  if (!cfg) return;                                  // no memory now: tried again, _homeChanged stays set
+  UMConfig::loadDefaults(*cfg);                      // as the library's constructor
+  strlcpy(cfg->nodeName, nodeName.c_str(), sizeof(cfg->nodeName));
+  cfg->latitude = lat;
+  cfg->longitude = lon;
+  if (!umMacIsZero(meshObj->preferredWijkMac())) umMacToString(meshObj->preferredWijkMac(), cfg->preferredWijkMac);
+  UMChannelSlot &s = cfg->channels[MESH_SLOT_HOME];
+  portENTER_CRITICAL(&_coordMux);
+  memcpy(s.channelId, _homeWanted.name, sizeof(s.channelId));
+  memcpy(s.salt, _homeWanted.salt, sizeof(s.salt));
+  memcpy(s.key, _homeWanted.key, sizeof(s.key));
+  _homeChanged = false;
+  portEXIT_CRITICAL(&_coordMux);
+  s.enabled = s.channelId[0] && s.key[0];            // without a key the library takes one that every board knows
+  meshObj->configureFromConfig(*cfg);
+  _homeHeard = 0;
+  _homeOn = meshObj->channelAt(MESH_SLOT_HOME).valid;
+  addLogMessage(_homeOn ? "[MESH] Home channel on: " + String(s.channelId) : String("[MESH] Home channel off"));
+  memset(cfg, 0, sizeof(*cfg));
+  free(cfg);
+}
+
 // ── Background mesh task ───────────────────────────────────────────────────
 static void espnowMeshTask(void* param) {
   uint8_t tmpMac[6];
@@ -612,6 +660,8 @@ static void espnowMeshTask(void* param) {
   meshObj->setNodeName(nodeName.c_str());
   float lat = atof(hotspotLatitude.c_str()), lon = atof(hotspotLongitude.c_str());
   if (lat != 0.0f || lon != 0.0f) meshObj->setLocation(lat, lon);
+  if (_homeWanted.name[0]) homeApply(nodeName, lat, lon);
+  else _homeChanged = false;
 
   // Always a node — the coordinator is a separate dedicated device
   if (!meshObj->begin(ESPNOW_MESH_CHANNEL, MESH_NODE)) {
@@ -645,6 +695,7 @@ static void espnowMeshTask(void* param) {
 
   for (;;) {
     meshObj->update();
+    if (_homeChanged) homeApply(nodeName, lat, lon);
     coordinatorTick(nodeName);                       // before anything is sent
     inboxAnnounceNew();
     meshSendPending();
@@ -664,8 +715,20 @@ static void espnowMeshTask(void* param) {
 
 // ── Public API ─────────────────────────────────────────────────────────────
 
+static void homeWant() {                             // the settings, for the mesh task
+  HomeChannel h = {};
+  strlcpy(h.name, meshHomeName.c_str(), sizeof(h.name));
+  strlcpy(h.salt, meshHomeSalt.c_str(), sizeof(h.salt));
+  strlcpy(h.key,  meshHomeKey.c_str(),  sizeof(h.key));
+  portENTER_CRITICAL(&_coordMux);
+  _homeWanted = h;
+  _homeChanged = true;
+  portEXIT_CRITICAL(&_coordMux);
+}
+
 void initEspNow() {
   if (!umParseMacString(espnowCoordinator.substring(0, 17).c_str(), _coordWanted)) memset(_coordWanted, 0, 6);
+  homeWant();
   espnowDmrNetQueue = xQueueCreate(8, sizeof(EspNowDmrNetPacket));
   if (!espnowDmrNetQueue) {
     addLogMessage("[MESH] Failed to create DMR queue");
@@ -856,6 +919,33 @@ bool espnowChooseCoordinator(const String &mac) {
   #endif
 }
 
+// ── Home channel ─────────────────────────────────────────────────────────────
+const char *espnowSetHome(const String &name, const String &salt, const String &key) {
+  #if ESPNOW_SENDER
+  if (!name.length()) {                              // off
+    meshHomeName = meshHomeSalt = meshHomeKey = "";
+    homeWant();
+    return nullptr;
+  }
+  // The rules of the coordinator (UniversalMesh, UniversalMeshGUI): lengths in bytes
+  if (name.length() > 23) return "the name is too long (23 characters at most)";
+  if (name == "1" || name == "112") return "channel 1 and 112 already exist, use the name of your Home channel";
+  if (salt.length() > 31) return "the salt is too long (31 characters at most)";
+  if (!key.length() && !meshHomeKey.length()) return "the key is missing";
+  if (key.length() && (key.length() < 16 || key.length() > 32)) return "the key must be 16 to 32 characters";
+  for (const String *s : {&name, &salt, &key})
+    for (size_t i = 0; i < s->length(); i++) if ((uint8_t)(*s)[i] < 0x20 || (*s)[i] == 0x7F) return "a character that cannot be used";
+  meshHomeName = name;
+  meshHomeSalt = salt;
+  if (key.length()) meshHomeKey = key;
+  homeWant();
+  return nullptr;
+  #else
+  (void)name; (void)salt; (void)key;
+  return "UniversalMesh is not built in";
+  #endif
+}
+
 // ── Mesh inbox JSON ──────────────────────────────────────────────────────────
 // {"on":bool,"unread":n,"msgs":[{id,ago,t,from,wijk,ch,e,text}, ...]} newest first. markRead: everything
 // listed now counts as seen. Always compiled (UniversalMesh off or not built: "on":false).
@@ -875,6 +965,24 @@ static void jsonEsc(String& out, const char* s) {
     else if (c < 0x20) out += ' ';
     else out += (char)c;
   }
+}
+
+String espnowGetHomeJson() {
+  String json = "{\"on\":";
+  uint32_t heard = 0, ago = 0;
+  #if ESPNOW_SENDER
+  json += _homeOn ? "true" : "false";
+  heard = _homeHeard;
+  ago = heard ? (millis() - _homeHeardMs) / 1000 : 0;
+  #else
+  json += "false";
+  #endif
+  json += ",\"name\":\"";
+  jsonEsc(json, meshHomeName.c_str());
+  json += "\",\"salt\":\"";
+  jsonEsc(json, meshHomeSalt.c_str());
+  json += "\",\"heard\":" + String(heard) + ",\"ago\":" + String(ago) + "}";
+  return json;
 }
 
 String espnowGetInboxJson(bool markRead) {
@@ -898,7 +1006,7 @@ String espnowGetInboxJson(bool markRead) {
     json += "{\"id\":" + String(m.id) + ",\"k\":" + String(inboxKey(m)) + ",\"ago\":" + String(m.restored ? 0 : (nowMs - m.ms) / 1000) + ",\"t\":" + String(m.epoch) +
             ",\"from\":\"" + src + "\",\"wijk\":\"";
     jsonEsc(json, m.wijkName[0] ? m.wijkName : wijk);
-    json += "\",\"ch\":\"" + String(m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot))) +
+    json += "\",\"ch\":\"" + meshChannelName(m) +
             "\",\"e\":" + (m.is112 ? "true" : "false") + ",\"out\":" + (m.out ? "true" : "false") + ",\"old\":" + (m.restored ? "true" : "false") +
             ",\"all\":" + (m.allWijks ? "true" : "false") + ",\"new\":" + (m.id >= _inboxRead ? "true" : "false") + ",\"text\":\"";
     jsonEsc(json, m.text);
@@ -954,19 +1062,21 @@ int espnowInboxUnread() {
   #endif
 }
 
-bool espnowInboxUnread112() {
+static bool inboxUnreadOf(bool is112) {              // an unread 112, or an unread Home message
   #if ESPNOW_SENDER
   if (!_inbox) return false;
   uint32_t seq = _inboxSeq, first = seq > MESH_INBOX_SIZE ? seq - MESH_INBOX_SIZE : 0;
   for (uint32_t id = max(_inboxRead, first); id < seq; id++) {      // no lock: flags only, read once
     const MeshInboxMsg &m = _inbox[id % MESH_INBOX_SIZE];
-    if (m.is112 && !m.out) return true;
+    if (!m.out && m.is112 == is112 && (is112 || m.slot == MESH_SLOT_HOME)) return true;
   }
-  return false;
   #else
-  return false;
+  (void)is112;
   #endif
+  return false;
 }
+bool espnowInboxUnread112()  { return inboxUnreadOf(true); }
+bool espnowInboxUnreadHome() { return inboxUnreadOf(false); }
 
 bool espnowInboxGet(int newest, MeshInboxMsg &out) {
   #if ESPNOW_SENDER
@@ -1078,9 +1188,10 @@ int espnowMeshWijks(MeshWijkInfo *out, int maxN) {
 }
 
 // ── Sending (web page, device menu) ─────────────────────────────────────────
-int espnowMeshSend(bool is112, bool allWijks, const char *text) {
+int espnowMeshSend(bool is112, bool allWijks, const char *text, bool home) {
   #if ESPNOW_SENDER
   if (!_meshReady || !_sendQ) { strlcpy(_sendErr, "UniversalMesh is off", sizeof(_sendErr)); return 0; }
+  if (home && !_homeOn) { strlcpy(_sendErr, "no Home channel set", sizeof(_sendErr)); return 0; }
   MeshSendReq r = {};
   // printable text only (UTF-8 kept), spaces trimmed, at most MESH_SEND_MAX bytes (not cut inside a character)
   size_t n = 0;
@@ -1100,11 +1211,12 @@ int espnowMeshSend(bool is112, bool allWijks, const char *text) {
   if (!n) { strlcpy(_sendErr, "empty message", sizeof(_sendErr)); return 0; }
   r.is112 = is112;
   r.all = allWijks;
+  r.home = home && !is112;
   r.req = ++_sendReqSeq;
   if (xQueueSend(_sendQ, &r, pdMS_TO_TICKS(100)) != pdTRUE) { strlcpy(_sendErr, "busy, try again", sizeof(_sendErr)); return 0; }
   return (int)r.req;
   #else
-  (void)is112; (void)allWijks; (void)text;
+  (void)is112; (void)allWijks; (void)text; (void)home;
   return 0;
   #endif
 }

@@ -68,6 +68,17 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Request:** Form param: `mac`, the MAC address of a coordinator, or `auto`.
 - **Response:** Plain text; HTTP 400 with `ERROR: not a valid address` for anything else.
 
+### GET `/api/mesh/home`
+- **Description:** The Home channel (encrypted). The key is never given.
+- **Response:** `{ "on": true, "name": "Demo home", "salt": "", "heard": 5, "ago": 9 }`. `on`: set and in use. `heard`:
+  messages and sensor readings received on it since it was set or since the start, `ago`: seconds since the last one.
+
+### POST `/api/mesh/home`
+- **Description:** Set or remove the Home channel. Applies at once and is kept across a reboot.
+- **Request:** Form params: `name` (at most 23 bytes, empty = remove the channel), `salt` (at most 31), `key` (16 to 32, empty =
+  keep the saved one). The same as on the coordinator.
+- **Response:** Plain text; HTTP 400 with `ERROR: <reason>` when something is not right.
+
 ### GET `/api/mesh/inbox?read=1`
 - **Description:** The inbox, newest first. With `read=1` the listed messages count as read (the web page does
   this while it is open).
@@ -85,14 +96,14 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 	`id`: number in the inbox (renumbered after a delete). `k`: key of the message (from its text and time), sent
 	back with a delete. `ago`: seconds since it came in (0 for a message from before the reboot). `t`: Unix time,
 	0 when the clock was not set. `from` / `wijk`: the sender's short MAC and its Wijk (name when known). `ch`:
-	`"1"`, `"112"` or a channel slot. `e`: 112. `out`: sent by this hotspot (`all`: to all Wijks). `old`: from
+	`"1"`, `"Home"`, `"112"` or a channel slot. `e`: 112. `out`: sent by this hotspot (`all`: to all Wijks). `old`: from
 	before the last reboot. `new`: not read yet. `on` is `false` while UniversalMesh is off.
 
 ### POST `/api/mesh/send`
 - **Description:** Send a message into the mesh. Waits for the result (normally ~10 ms, at most 1.5 s).
-- **Request:** Form params: `ch` (`1` or `112`), `to` (`own` or `all`, Ch 1 only; a 112 always goes to every
-  Wijk), `text`.
-- **Response:** Plain text: `OK: sent`, `OK: 112 sent to all Wijks`, `OK: queued (the mesh is busy)`, or
+- **Request:** Form params: `ch` (`1`, `home` or `112`), `to` (`own` or `all`, Ch 1 only; a 112 always goes to every
+  Wijk, a Home message to the own one), `text`.
+- **Response:** Plain text: `OK: sent`, `OK: sent on the Home channel, to your own Wijk`, `OK: 112 sent to all Wijks`, `OK: queued (the mesh is busy)`, or
   `ERROR: <reason>` (400 / 500), for example when the same 112 was sent less than a minute ago.
 
 ### POST `/api/mesh/inbox/delete`
@@ -106,8 +117,8 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Response:** Plain text: `OK`
 
 ### POST `/api/mesh/ch1-notice`
-- **Description:** Show Channel 1 messages on the hotspot's screen or not (a 112 always shows). Applies at once.
-- **Request:** Form param: `on` (`1` or `0`).
+- **Description:** Show Channel 1 or Home messages on the hotspot's screen or not (a 112 always shows). Applies at once.
+- **Request:** Form params: `on` (`1` or `0`), `ch` (`home` for Home messages, else Channel 1).
 - **Response:** Plain text with the new state.
 
 ### POST `/api/save-telegram-112`

@@ -47,7 +47,7 @@ static String buildNvsHtml(const String& ns)
   static const char* SENSITIVE[] = {
     "wifi_pass","wifi_pass1","wifi_pass2","wifi_pass3","wifi_pass4","wifi_pass5",
     "wifi_ap_pass","dmr_pass","dapnet_key","mqtt_pass","web_pass","ota_pass","wg_pub_key",
-    "tg_token","mqtt_cmd_tok","hp_pass"
+    "tg_token","mqtt_cmd_tok","hp_pass","mesh_home_key"
   };
 
   int keyCount = 0;

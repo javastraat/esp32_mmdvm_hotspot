@@ -649,11 +649,11 @@ static void drawHeader(String title) {
   int16_t badgeX = drawStateBadge(live, fromRf, true);
   int16_t batteryLeft = drawBattery(g->width() - 6, 7);
   int16_t iconsLeft = drawStatusIcons(batteryLeft - 6, 3);
-  // Unread UniversalMesh messages: envelope, red with an unread 112, else orange. Next to the icons when
+  // Unread UniversalMesh messages: envelope, red with an unread 112, blue with an unread Home message, else orange. Next to the icons when
   // the state badge leaves room (it is centred), otherwise left of the badge (the title gets shorter).
   int16_t titleRight = badgeX;
   if (espnowMeshReady() && espnowInboxUnread() > 0) {
-    uint16_t c = espnowInboxUnread112() ? RGB565(230, 40, 40) : C_ORANGE;
+    uint16_t c = espnowInboxUnread112() ? RGB565(230, 40, 40) : espnowInboxUnreadHome() ? RGB565(60, 150, 255) : C_ORANGE;
     int16_t badgeRight = g->width() - badgeX;
     int16_t ex = iconsLeft - 20;
     if (ex < badgeRight + 3) { ex = badgeX - 19; titleRight = ex; }
@@ -1759,7 +1759,7 @@ static bool drawChatNotice() {                     // Ch 1 message: once no call
   }
   if ((long)(chatUntil - millis()) <= 0) { chatSetMs = 0; return false; }
   g->fillScreen(C_BG);
-  drawHeader(String("MESH Ch ") + chatCh);
+  drawHeader(!strcmp(chatCh, "Home") ? String("MESH HOME") : String("MESH Ch ") + chatCh);
   if (strlen(chatText) <= 110) drawWrapped(chatText, 36, 2, RGB565_WHITE, 25, 5, 18);
   else                         drawWrapped(chatText, 32, 1, RGB565_WHITE, 50, 10, 10);
   String from = String("from ") + chatFrom + (chatWhen[0] ? String("  ") + chatWhen : String(""));
@@ -4123,7 +4123,7 @@ static void drawMeshInbox() {
   const int16_t ROW_H = 26, Y0 = 28;
   if (!n) {
     centerText("No messages yet", 60, 2, C_MUTED);
-    centerText("Ch 1 and 112 messages show here", 90, 1, C_DIM);
+    centerText("Ch 1, Home and 112 messages show here", 90, 1, C_DIM);
   } else {
     if (meshSel > n) meshSel = n;                          // n = the last row, Back
     if (meshSel < meshTop) meshTop = meshSel;
@@ -4137,7 +4137,7 @@ static void drawMeshInbox() {
       MeshInboxMsg m;
       if (!espnowInboxGet(i, m)) break;
       // tag: 112 red, channel green; a dot for messages that were new when the inbox opened
-      String tag = m.is112 ? "112" : (m.slot == 0 ? "1" : String(m.slot));
+      String tag = meshChannelName(m);
       g->fillRoundRect(8, y - 1, 28, 16, 3, m.is112 ? RGB565(170, 30, 35) : m.out ? RGB565(25, 60, 110) : RGB565(20, 70, 45));
       g->setTextSize(1);
       g->setTextColor(RGB565_WHITE);
@@ -4158,7 +4158,7 @@ static void drawMeshMessage() {
   if (meshMsg >= n) meshMsg = n - 1;
   if (meshMsg < 0 || !espnowInboxGet(meshMsg, m)) { meshView = MV_INBOX; drawMeshInbox(); return; }
   g->fillScreen(m.is112 ? RGB565(90, 0, 0) : C_BG);
-  drawHeader(m.is112 ? String("112") : "Ch " + String(m.slot == 0 ? "1" : String(m.slot)));
+  drawHeader(m.is112 || m.slot == MESH_SLOT_HOME ? meshChannelName(m) : "Ch " + meshChannelName(m));
   if (strlen(m.text) <= 110) drawWrapped(m.text, 32, 2, RGB565_WHITE, 25, 5, 18);
   else                       drawWrapped(m.text, 28, 1, RGB565_WHITE, 50, 10, 10);
   String who = m.out ? String("sent by this hotspot to ") + (m.allWijks ? "all Wijks" : "own Wijk") : meshFrom(m);

@@ -295,7 +295,7 @@ The settings of each mode (reflector, talkgroup, NAC, RAN) are on its own page u
 - Lists all enabled system services:
 	- **MQTT**: For automation and event publishing.
 	- **WireGuard**: For secure VPN access.
-	- **UniversalMesh**: **CONNECTED** once the hotspot is registered in a Wijk, **NOT CONNECTED** while it still searches for a coordinator. Unread mesh messages change the badge to **N NEW** (orange), or **112 NEW** (red) when an unread 112 is among them; that row then moves to the top of the list. Opening the UniversalMesh page reads them.
+	- **UniversalMesh**: **CONNECTED** once the hotspot is registered in a Wijk, **NOT CONNECTED** while it still searches for a coordinator. Unread mesh messages change the badge to **N NEW** (orange, blue when a Home message is among them), or **112 NEW** (red) when an unread 112 is among them; that row then moves to the top of the list. Opening the UniversalMesh page reads them.
 - Shows status indicators for each service (connected/disconnected, active/inactive).
 - Provides configuration links to service settings pages.
 
@@ -1459,14 +1459,29 @@ In the **Mesh Status** card. The first dot is the coordinator: green = found, or
 
 A choice applies at once, without a reboot, and is kept across a reboot. **Only coordinators on the Wi-Fi channel of your hotspot are in the list:** one on another channel cannot be heard.
 
+#### UniversalMesh Page: Home channel
+An encrypted channel of your own, inside your Wijk. Only devices with the same name, salt and key can read it.
+
+1. Fill in the **name** (at most 23 characters), the **salt** (at most 31, may be empty) and the **key** (16 to 32 characters), exactly as on your coordinator, also the capitals and spaces. Click **Save**.
+2. Look at the dot:
+	- **Green:** something was heard on the channel, a message or a reading of a sensor, so the three are right.
+	- **Orange:** nothing heard yet. Nobody sent anything, or one of the three is different.
+	- **Grey:** no Home channel set, or UniversalMesh is off.
+
+- **Home messages on the screen:** show them on the hotspot's screen or not (on by default).
+- **Remove:** switches the channel off and forgets the name, salt and key.
+- The page never shows a saved key. Leave the field empty to keep it.
+- The messages are in **Mesh Messages** (below), marked **Home**. Readings of sensors are not shown there.
+- The log shows who sent a Home message and how long it was, not the text.
+
 #### UniversalMesh Page: Mesh Messages Card
-**Header:** `<h3>Mesh Messages</h3>` (below the three settings cards of the UniversalMesh page)
-**Purpose:** The Channel 1 chat and 112 emergency messages of the mesh: read them, send them, delete them.
+**Header:** `<h3>Mesh Messages</h3>` (below the settings cards of the UniversalMesh page)
+**Purpose:** The Channel 1 chat, Home channel and 112 emergency messages of the mesh: read them, send them, delete them.
 **Fields:**
 - **Inbox:** the last 20 messages, newest first, with channel, sender and its Wijk (by name when known), time and text. 112 is red, messages sent by this hotspot are blue, unread ones say **new**. Refreshes every 5 seconds. The header shows how many are new.
 - **× on a message:** deletes that message.
 - **Clear messages:** deletes all of them (after a confirmation).
-- **Send box:** type a text, choose **own Wijk** or **all Wijks**, and click **Send Ch 1**. **Send 112** always goes to every Wijk, after a confirmation.
+- **Send box:** type a text, choose **own Wijk** or **all Wijks**, and click **Send Ch 1**. **Send Home** (only with a Home channel) is encrypted and always goes to your own Wijk. **Send 112** always goes to every Wijk, after a confirmation.
 - **Ch 1 messages on the screen:** show Channel 1 messages on the hotspot's screen or not (on by default). A 112 always shows.
 **Step-by-Step Usage:**
 1. Open the UniversalMesh page; the inbox loads by itself. What you see counts as read.
@@ -1630,7 +1645,7 @@ After 15 seconds without input the screen goes back to the main page by itself. 
 
 </details>
 
-Every screen has the same **top bar**: your callsign on the main page, a short page name elsewhere (for example **TG 204** = the linked talkgroup, **TGS** = talkgroups, **FAVS** = favourites, **REFS** = reflectors, **RF SETUP** = Radio setup, **FREQ** = Frequency, **COLOR** = Color code, **PHONE** = Set up with phone, **MESH** = UniversalMesh; a name that does not fit next to the badge gets narrower letters), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, red when an unread 112 is among them. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
+Every screen has the same **top bar**: your callsign on the main page, a short page name elsewhere (for example **TG 204** = the linked talkgroup, **TGS** = talkgroups, **FAVS** = favourites, **REFS** = reflectors, **RF SETUP** = Radio setup, **FREQ** = Frequency, **COLOR** = Color code, **PHONE** = Set up with phone, **MESH** = UniversalMesh; a name that does not fit next to the badge gets narrower letters), the state badge, battery and status icons (Wi-Fi, network, modem). The badge shows **IDLE** (connected, nobody talking), **TX** / **RX** (a call from the network / from your radio), **OFFLINE** (not logged in to the network, or no reflector linked), **STARTING** (orange: the modem is still starting, normal for the first seconds after switching on) or **NO MODEM** (red: the modem did not answer at all, not even after the retries: not connected, or wrong pins in Modem Settings). With UniversalMesh on, an **envelope** next to the status icons shows unread mesh messages: orange, blue when an unread Home message is among them, red when an unread 112 is. The **dots** just above the bottom hint show which of the four pages you are on. Screens that need it show a hint at the bottom (e.g. "Push=link  Hold=back").
 
 ### Menu
 Hold to open the menu. The first page has the groups; push one to open its own page. **Turn** chooses, **push** opens or does it, **hold** goes one page back (on the first page it closes the menu). The menu only offers what applies now: items for other modes are hidden. Many names show the current value (the linked reflector, the brightness, the battery charge).
@@ -2267,7 +2282,7 @@ Switching POCSAG off also drops the pages that still wait. Both lists are empty 
 ### UniversalMesh messages
 Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 
-- **Inbox:** the last 20 Channel 1 and 112 messages, newest first (112 red, Ch 1 green, sent ones blue; an orange dot for the ones that were new). Opening it marks them as read. Push to read a message; turn to go to an older or newer one.
+- **Inbox:** the last 20 Channel 1, Home and 112 messages, newest first (112 red, Ch 1 and Home green, sent ones blue; an orange dot for the ones that were new). Opening it marks them as read. Push to read a message; turn to go to an older or newer one.
 - **Push on an open message:** a small menu with **Back** (the cursor starts here), **Delete** (removes this message) and **Delete all** (the row turns red: push again within 5 seconds to delete them all; turning cancels). Hold goes straight back to the inbox.
 - **Send Ch 1:** **To:** own Wijk or all Wijks, then a ready-made text with your callsign (CQ, QRV, Test, 73) or **Type a message...** with the on-screen keyboard. A confirm screen shows the text: push sends it and shows the result.
 - **Send 112:** the same, with emergency texts. It always goes to every Wijk. The confirm screen is red: push twice within 5 seconds to send.

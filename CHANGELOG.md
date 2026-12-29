@@ -48,6 +48,11 @@ for what's actually running, and the Firmware page for an update check.
 
 - **Modes card on the home page:** POCSAG is right under the active mode now, so you see at a glance what is running. The
   other modes are below the line, under "Switch to".
+- **UniversalMesh: Home channel, an encrypted channel of your own.** Fill in the same name, salt and key as on your
+  coordinator (UniversalMesh page). Home messages come into the same inbox as Ch 1 and 112, marked **Home**, and **Send
+  Home** sends one to your own Wijk. Showing them on the hotspot's screen is a switch. It applies at once, no reboot.
+- **A blue envelope on the TFT for an unread Home message** (orange = Ch 1, red = 112). The UniversalMesh badge on the
+  home page gets the same colours.
 - **UniversalMesh: choose the coordinator.** With more than one coordinator nearby you can pick the one to use, on the
   UniversalMesh page (Mesh Status > Use coordinator). It applies at once and is kept across a reboot. *Automatic* is the
   default: the first one that answers.

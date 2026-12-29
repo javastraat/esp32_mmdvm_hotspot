@@ -71,7 +71,7 @@ Later updates need no cable: see "Update the firmware" below. They keep your set
 | <img src="images/manual/bar-starting.png" width="240" alt="STARTING"> | The modem is starting, normal just after switching on |
 | <img src="images/manual/bar-no-modem.png" width="240" alt="NO MODEM"> | The modem does not answer |
 
-The icons on the right: modem, data to and from the network (green up, red down), Wi-Fi, battery. An envelope means unread UniversalMesh messages: orange, or red for a 112.
+The icons on the right: modem, data to and from the network (green up, red down), Wi-Fi, battery. An envelope means unread UniversalMesh messages: orange, blue for Home, red for a 112.
 
 ## The menu (hold the knob)
 

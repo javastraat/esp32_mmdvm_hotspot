@@ -299,15 +299,16 @@ void registerAdminRoutes()
     json += "{\"id\":\"dapnet\",\"label\":\"DAPNET\",\"enabled\":" + String(dapnetEnabled ? "true" : "false") + ",\"connected\":" + String(dapnetLoggedIn ? "true" : "false") + "},";
     json += "{\"id\":\"telegram\",\"label\":\"Telegram\",\"enabled\":" + String(telegramEnabled ? "true" : "false") + "},";
     json += "{\"id\":\"mdns\",\"label\":\"mDNS\",\"enabled\":" + String(mdnsEnabled ? "true" : "false") + "},";
-    // UniversalMesh: on as at boot (sender or a relay), connected = registered in a Wijk; unread / unread112
-    // turn the badge into "N NEW" (orange) or "112 NEW" (red), as the envelope on the TFT
+    // UniversalMesh: on as at boot (sender or a relay), connected = registered in a Wijk; unread / unread112 / unreadHome
+    // turn the badge into "N NEW" (orange, blue with a Home message) or "112 NEW" (red), as the envelope on the TFT
     {
       bool meshOn = espnowSenderEnabled || dmrServerEspNow || pocsagServerEspNow;
       MeshInfo mi;
       bool meshReg = espnowMeshInfo(mi) && mi.registered;
       json += "{\"id\":\"mesh\",\"label\":\"UniversalMesh\",\"enabled\":" + String(meshOn ? "true" : "false") +
               ",\"connected\":" + String(meshReg ? "true" : "false") +
-              ",\"unread\":" + String(espnowInboxUnread()) + ",\"unread112\":" + String(espnowInboxUnread112() ? "true" : "false") + "}";
+              ",\"unread\":" + String(espnowInboxUnread()) + ",\"unread112\":" + String(espnowInboxUnread112() ? "true" : "false") +
+              ",\"unreadHome\":" + String(espnowInboxUnreadHome() ? "true" : "false") + "}";
     }
     json += "]";
     server.send(200, "application/json", json); });

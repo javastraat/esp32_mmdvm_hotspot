@@ -11,7 +11,7 @@
 /*
  * service_espnow.h - ESP-NOW / UniversalMesh Configuration Page
  *
- * Three cards:
+ * Cards:
  *   1. UniversalMesh       — on / off (this hotspot joins the mesh as a node; the coordinator is a separate device),
  *                            debug log. Shown on and locked while DMR or POCSAG takes its traffic from the mesh.
  *                            (The setting is still called "sender": espnowSenderEnabled, NVS espnow_sender.)
@@ -19,6 +19,8 @@
  *                            and which coordinator: automatic or one of those heard (/api/mesh/coordinators)
  *   3. Forward to the mesh — what this hotspot forwards: DMR or POCSAG (one at a time); the other voice modes are
  *                            listed greyed out until the mesh carries them. DMR hops.
+ *   4. Home channel        — name, salt and key of the encrypted channel (/api/mesh/home; the key never comes back to the page)
+ *   5. Mesh Messages       — inbox, send (Ch 1, Home, 112)
  *
  * No MAC address inputs — UniversalMesh auto-discovers peers via PING/PONG; a chosen coordinator comes from the list.
  * Receiver mode is automatic: selecting ESP-NOW as the DMR server source
@@ -46,7 +48,7 @@ extern bool   pocsagServerEspNow;
 String getServiceEspnowPageHTML()
 {
   HtmlOut html;
-  html.reserve(28000);
+  html.reserve(33000);
   html = "<!DOCTYPE html><html lang='en'><head>";
   html += "<meta charset='UTF-8'>";
   html += "<meta name='viewport' content='width=device-width, initial-scale=1.0'>";
@@ -153,10 +155,39 @@ String getServiceEspnowPageHTML()
   html += "</div>";
   html += "</div>";
 
-  // ── Card: Mesh messages (Channel 1 chat and 112) ──────────────────────────
+  // ── Card 4: Home channel (encrypted) ──────────────────────────────────────
+  bool homeSet = meshHomeName.length();
+  html += "<div class='card'>";
+  html += "<h3>Home channel</h3>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>An encrypted channel of your own, inside your Wijk. "
+          "Fill in the same name, salt and key as on your coordinator, also the capitals and spaces. The messages are in "
+          "<em>Mesh Messages</em> below. Readings of sensors on this channel are not shown there.</p>";
+  html += "<div class='metric'><span id='home-dot' style='display:inline-block;width:10px;height:10px;border-radius:50%;background:#ccc;margin-right:8px;'></span>"
+          "<span id='home-state' style='font-size:0.88em;'>Loading...</span></div>";
+  html += "<div class='metric'><label class='metric-label' for='home-name'>Name:</label>"
+          "<input type='text' id='home-name' maxlength='23' autocomplete='off' style='width:180px;' value='" + htmlEscape(meshHomeName) + "'></div>";
+  html += "<div class='metric'><label class='metric-label' for='home-salt'>Salt:</label>"
+          "<input type='text' id='home-salt' maxlength='31' autocomplete='off' placeholder='may be empty' style='width:180px;' value='" + htmlEscape(meshHomeSalt) + "'></div>";
+  html += "<div class='metric'><label class='metric-label' for='home-key'>Key:</label>"
+          // a text field shown as dots: with type=password the browser's password manager wants to save the key as the web login
+          "<input type='text' id='home-key' maxlength='32' autocomplete='off' autocapitalize='off' spellcheck='false' "
+          "data-bwignore data-1p-ignore data-lpignore='true' placeholder='" +
+          String(homeSet ? "saved, empty = keep it" : "16 to 32 characters") + "' style='width:180px;-webkit-text-security:disc;'></div>";
+  html += "<div class='metric'><span class='metric-label'>Home messages on the screen:</span>"
+          "<label class='switch'><input type='checkbox' id='mesh-home-ntf'" + String(meshHomeNotice ? " checked" : "") +
+          " onchange=\"meshNtf(this,'home')\"><span class='slider'></span></label></div>";
+  html += "<p id='home-status' style='font-size:0.85em;margin:6px 0 0;'></p>";
+  html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
+  html += "<button class='btn btn-success' onclick='saveHome()'>Save</button>";
+  html += "<button class='btn btn-danger' onclick='removeHome()'>Remove</button>";
+  html += "</div>";
+  html += "<p style='font-size:0.82em;color:var(--text-muted);margin-top:8px;'>Applies at once, no reboot.</p>";
+  html += "</div>";
+
+  // ── Card: Mesh messages (Channel 1 chat, Home and 112) ────────────────────
   html += "<div class='card' style='grid-column:1/-1;'>";
   html += "<h3>Mesh Messages <span id='inbox-unread' style='font-size:0.7em;'></span></h3>";
-  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Channel 1 chat and 112 emergency messages "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Channel 1 chat, Home channel and 112 emergency messages "
           "that reach this hotspot, and the ones it sent, newest first. The last " + String(MESH_INBOX_SIZE) + " are kept, also across a reboot. "
           "A 112 also shows on the hotspot's screen (and goes to Telegram / MQTT when that is on there).</p>";
   // Send: Ch 1 to the own Wijk or all Wijks; 112 (always all Wijks) behind a confirmation
@@ -165,12 +196,13 @@ String getServiceEspnowPageHTML()
           "onkeydown=\"if(event.key==='Enter')meshSend('1')\">";
   html += "<select id='mesh-to'><option value='own'>Own Wijk</option><option value='all'>All Wijks</option></select>";
   html += "<button class='btn btn-success' onclick=\"meshSend('1')\">Send Ch 1</button>";
+  html += "<button class='btn btn-primary' id='send-home' style='display:none' title='Encrypted, to your own Wijk only' onclick=\"meshSend('home')\">Send Home</button>";
   html += "<button class='btn btn-danger' onclick=\"meshSend('112')\">Send 112</button>";
   html += "</div>";
   html += "<p id='mesh-send-status' style='font-size:0.85em;margin:-4px 0 10px;'></p>";
   html += "<div class='metric'><span class='metric-label'>Ch 1 messages on the screen:</span>"
           "<label class='switch'><input type='checkbox' id='mesh-ch1-ntf'" + String(meshCh1Notice ? " checked" : "") +
-          " onchange='meshCh1Ntf(this)'><span class='slider'></span></label></div>";
+          " onchange=\"meshNtf(this,'1')\"><span class='slider'></span></label></div>";
   html += "<p style='font-size:0.8em;color:var(--text-muted);margin:-4px 0 12px;'>A short notice after a call. A 112 always shows (red, until a push). Applies at once.</p>";
   html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
   html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
@@ -307,6 +339,25 @@ fetch('/api/mesh/coordinator',{method:'POST',headers:{'Content-Type':'applicatio
 .then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'#2e7d32':'#c62828';
 coordShown='';loadCoords();setTimeout(updateDots,700);});}).catch(function(){st.textContent='Network error';st.style.color='#c62828';coordShown='';loadCoords();});}
 loadCoords();setInterval(loadCoords,5000);
+function homeAgo(s){return s<60?s+' s ago':s<3600?Math.floor(s/60)+' min ago':Math.floor(s/3600)+' h ago';}
+function loadHome(){fetch('/api/mesh/home').then(function(r){return r.json();}).then(function(d){
+var t=document.getElementById('home-state');
+document.getElementById('home-dot').style.background=!d.on?'#ccc':d.heard?'#4CAF50':'#FF9800';
+t.textContent=!d.name?'Not set':!d.on?'Set, UniversalMesh is off':d.heard?'On, last heard '+homeAgo(d.ago)+' ('+d.heard+' received)':'On, nothing heard yet';
+t.title=d.on&&!d.heard?'Nobody sent anything yet, or the name, salt or key is different on the coordinator':'';
+document.getElementById('send-home').style.display=d.on?'':'none';}).catch(function(){});}
+function postHome(body,done){var st=document.getElementById('home-status');st.textContent='Saving...';st.style.color='';
+fetch('/api/mesh/home',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+.then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'#2e7d32':'#c62828';
+if(r.ok)done();setTimeout(loadHome,300);});}).catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
+function saveHome(){var n=document.getElementById('home-name'),s=document.getElementById('home-salt'),k=document.getElementById('home-key');
+if(!n.value){var st=document.getElementById('home-status');st.textContent='Fill in the name. To switch the channel off: Remove.';st.style.color='#c62828';return;}
+postHome('name='+encodeURIComponent(n.value)+'&salt='+encodeURIComponent(s.value)+'&key='+encodeURIComponent(k.value),
+function(){k.value='';k.placeholder='saved, empty = keep it';});}
+function removeHome(){if(!confirm('Remove the Home channel from this hotspot? The name, salt and key are forgotten.'))return;
+postHome('name=',function(){['name','salt','key'].forEach(function(x){document.getElementById('home-'+x).value='';});
+document.getElementById('home-key').placeholder='16 to 32 characters';});}
+loadHome();setInterval(loadHome,5000);
 function inboxEsc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function inboxWhen(m){if(m.t){var d=new Date(m.t*1000);return d.toLocaleDateString()+' '+d.toLocaleTimeString();}
 if(m.old)return 'before the last reboot';var a=m.ago;return a<60?a+' s ago':a<3600?Math.floor(a/60)+' min ago':Math.floor(a/3600)+' h ago';}
@@ -318,12 +369,12 @@ u.textContent=d.unread?'('+d.unread+' new)':'';
 inboxMsgs=d.msgs;
 if(!d.msgs.length){el.innerHTML='<p style="color:var(--text-muted)">No messages yet.</p>';return;}
 el.innerHTML=d.msgs.map(function(m,i){
-var bg=m.e?'rgba(198,40,40,0.22)':'rgba(128,128,128,0.10)',bd=m.e?'#e53935':(m.out?'#1e88e5':'#4CAF50');
+var bg=m.e?'rgba(198,40,40,0.22)':'rgba(128,128,128,0.10)',bd=m.e?'#e53935':(m.out?'#1e88e5':m.ch==='Home'?'#8e24aa':'#4CAF50');
 var who=m.out?'sent by this hotspot to '+(m.all?'all Wijks':'own Wijk'):inboxEsc(m.from)+' @ '+inboxEsc(m.wijk);
 return '<div style="border-left:4px solid '+bd+';background:'+bg+';padding:6px 10px;margin-bottom:6px;border-radius:4px;position:relative;">'+
 '<button onclick="inboxDel('+i+')" title="Delete this message" style="position:absolute;top:4px;right:6px;border:none;background:none;'+
 'color:var(--text-muted);font-size:1.1em;cursor:pointer;padding:0 4px;">&times;</button>'+
-'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);padding-right:20px;">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':'Ch '+inboxEsc(m.ch))+
+'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);padding-right:20px;">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':m.ch==='Home'?'<b>Home</b>':'Ch '+inboxEsc(m.ch))+
 ' &middot; '+who+' &middot; '+inboxWhen(m)+(m.new?' &middot; <b>new</b>':'')+'</div>'+
 '<div style="margin-top:2px;word-break:break-word;">'+inboxEsc(m.text)+'</div></div>';}).join('');
 }).catch(function(){});}
@@ -336,8 +387,8 @@ fetch('/api/mesh/send',{method:'POST',headers:{'Content-Type':'application/x-www
 body:'ch='+ch+'&to='+to+'&text='+encodeURIComponent(txt)}).then(function(r){return r.text().then(function(x){
 st.textContent=x.replace(/^(OK|ERROR): /,'');st.style.color=r.ok?'#2e7d32':'#c62828';if(r.ok){t.value='';loadInbox();}});})
 .catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
-function meshCh1Ntf(el){var st=document.getElementById('mesh-send-status');
-fetch('/api/mesh/ch1-notice',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})
+function meshNtf(el,ch){var st=document.getElementById(ch==='home'?'home-status':'mesh-send-status');
+fetch('/api/mesh/ch1-notice',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')+'&ch='+ch})
 .then(function(r){return r.text().then(function(x){st.textContent=x;st.style.color=r.ok?'#2e7d32':'#c62828';});})
 .catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}
 function inboxDel(i){var m=inboxMsgs[i];if(!m)return;

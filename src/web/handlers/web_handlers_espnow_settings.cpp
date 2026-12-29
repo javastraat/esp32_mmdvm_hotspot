@@ -16,6 +16,7 @@
  *   POST /api/reset-espnow-sender   reset sender settings to defaults
  *   POST /api/save-espnow-modes     DMR + POCSAG forward toggles, DMR mesh hops (TTL 0-4)
  *   POST /api/reset-espnow-modes    reset mode settings to defaults
+ *   GET/POST /api/mesh/home         the Home channel (encrypted): name, salt, key
  *   GET  /api/espnow-peer-status    mesh status JSON (live, no reboot needed)
  *
  * Setting changes take effect at next boot (ESP-NOW is initialized once in setup()).
@@ -105,26 +106,46 @@ void registerEspnowSettingsRoutes()
     server.send(200, "text/plain", espnowCoordinator.length() ? "Only this coordinator is used now" : "Automatic: the first one that answers");
   });
 
+  // ── Home channel ──────────────────────────────────────────────────────────
+  // GET: never gives the key. POST name, salt, key (empty = keep the saved one); empty name = off. Applies at once
+  server.on("/api/mesh/home", HTTP_ANY, []() {
+    if (server.method() != HTTP_POST) { server.send(200, "application/json; charset=utf-8", espnowGetHomeJson()); return; }
+    if (!server.hasArg("name")) { server.send(400, "text/plain", "ERROR: no name"); return; }
+    if (const char *err = espnowSetHome(server.arg("name"), server.arg("salt"), server.arg("key"))) {
+      server.send(400, "text/plain", String("ERROR: ") + err);
+      return;
+    }
+    saveSettings();
+    server.send(200, "text/plain", meshHomeName.length() ? "Home channel saved" : "Home channel removed");
+  });
+
   // ── Mesh inbox: Channel 1 chat and 112 emergency messages ─────────────────
   // GET ?read=1: what is listed counts as seen (the page does this while it is open)
   server.on("/api/mesh/inbox", HTTP_GET, []() {
     server.send(200, "application/json; charset=utf-8", espnowGetInboxJson(server.arg("read") == "1"));
   });
-  // POST ch=1|112, to=own|all (Ch 1 only; 112 always goes to every Wijk), text. Waits for the mesh task
+  // POST ch=1|112|home, to=own|all (Ch 1 only; 112 always goes to every Wijk, home to the own one), text. Waits for the mesh task
   // (normally ~10 ms, at most 1.5 s) so the page gets the result.
   server.on("/api/mesh/send", HTTP_POST, []() {
     bool is112 = server.arg("ch") == "112";
-    int req = espnowMeshSend(is112, server.arg("to") == "all", server.arg("text").c_str());
+    int req = espnowMeshSend(is112, server.arg("to") == "all", server.arg("text").c_str(), server.arg("ch") == "home");
     if (!req) { server.send(400, "text/plain", String("ERROR: ") + espnowMeshSendError()); return; }
     unsigned long start = millis();
     int res = 0;
     while ((res = espnowMeshSendResult(req)) == 0 && millis() - start < 1500) delay(10);
-    if (res > 0) server.send(200, "text/plain", is112 ? "OK: 112 sent to all Wijks" : "OK: sent");
+    if (res > 0) server.send(200, "text/plain", is112 ? "OK: 112 sent to all Wijks" : server.arg("ch") == "home" ? "OK: sent on the Home channel, to your own Wijk" : "OK: sent");
     else if (res == 0) server.send(200, "text/plain", "OK: queued (the mesh is busy)");
     else server.send(500, "text/plain", String("ERROR: ") + espnowMeshSendError());
   });
-  // POST on=1|0: Ch 1 messages on the hotspot's screen (112 always shows). Applies at once.
+  // POST on=1|0: Ch 1 messages (with ch=home: Home messages) on the hotspot's screen (112 always shows). Applies at once.
   server.on("/api/mesh/ch1-notice", HTTP_POST, []() {
+    if (server.arg("ch") == "home") {
+      meshHomeNotice = server.arg("on") == "1";
+      saveSettings();
+      addLogMessage(String("[MESH] Home messages on the screen: ") + (meshHomeNotice ? "on" : "off"));
+      server.send(200, "text/plain", meshHomeNotice ? "Home messages show on the screen" : "Home messages no longer show on the screen");
+      return;
+    }
     meshCh1Notice = server.arg("on") == "1";
     saveSettings();
     addLogMessage(String("[MESH] Ch 1 messages on the screen: ") + (meshCh1Notice ? "on" : "off"));

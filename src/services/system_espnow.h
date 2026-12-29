@@ -38,6 +38,8 @@ extern bool   espnowDmrEnabled;
 extern bool   espnowPocsagEnabled;
 extern uint8_t espnowDmrHops;   // mesh TTL for DMR frames (0-4), read at every send
 extern String espnowCoordinator;   // "" = automatic, else "<MAC> <name>" (web task only, see espnowChooseCoordinator())
+extern String meshHomeName, meshHomeSalt, meshHomeKey;   // Home channel, no name = off (web task only, see espnowSetHome())
+extern bool   meshHomeNotice;   // Home messages on the screen
 extern bool   meshCh1Notice;    // Ch 1 messages on the screen (112 always shows); read at every message
 
 #if ESPNOW_SENDER
@@ -92,6 +94,15 @@ String espnowGetCoordinatorsJson();
 // "auto" or a MAC address: at once, and in espnowCoordinator (the caller saves the settings). false = no valid address
 bool   espnowChooseCoordinator(const String &mac);
 
+// ── Home channel (always compiled, web task) ─────────────────────────────────
+// An encrypted channel of your own: name, salt and key must be the same as on the coordinator. At once, and in
+// meshHomeName / Salt / Key (the caller saves the settings). Empty key = keep the saved one, empty name = Home channel
+// off (all three forgotten). Returns nullptr when set, else why not.
+const char *espnowSetHome(const String &name, const String &salt, const String &key);
+// {"on":bool,"name":"...","salt":"...","heard":n,"ago":s}: never the key. heard: messages and sensor readings
+// received on it since the start (0 = nothing yet: other name, salt or key, or nobody sends)
+String espnowGetHomeJson();
+
 // ── Mesh inbox: Channel 1 chat and 112 emergency messages (UniversalMesh v2) ──
 // Always compiled. JSON for the web page (newest first); markRead = what is listed counts as seen.
 // Kept across a reboot in /mesh_inbox.bin on LittleFS (saved a few seconds after each change).
@@ -107,9 +118,14 @@ struct MeshInboxMsg {
   bool     out;           // sent by this hotspot (src = us)
   bool     allWijks;      // sent: to all Wijks (else own Wijk only)
   bool     restored;      // from before the last reboot (loaded from flash): ms is meaningless then
-  int8_t   slot;          // channel slot: 0 = public channel 1, 1 = 112, 2-4 = custom, -1 = unknown
+  int8_t   slot;          // channel slot: 0 = public channel 1, 1 = 112, 2 = Home, 3-4 = custom, -1 = unknown
   char     text[189];     // printable text (max payload 188 bytes)
 };
+#define MESH_SLOT_HOME 2
+// "112", "1", "Home" or the number of the slot
+static inline String meshChannelName(const MeshInboxMsg &m) {
+  return m.is112 ? String("112") : m.slot == 0 ? String("1") : m.slot == MESH_SLOT_HOME ? String("Home") : String(m.slot);
+}
 String espnowGetInboxJson(bool markRead);
 void   espnowClearInbox();
 // For the device menu (UniversalMesh screen). Safe from any task.
@@ -117,6 +133,7 @@ bool   espnowMeshReady();                       // UniversalMesh on and started
 int    espnowInboxCount();                      // messages kept (max MESH_INBOX_SIZE)
 int    espnowInboxUnread();
 bool   espnowInboxUnread112();                  // an unread 112 among them (top bar envelope red)
+bool   espnowInboxUnreadHome();                 // an unread Home message among them (envelope blue)
 bool   espnowInboxGet(int newest, MeshInboxMsg &out);   // 0 = newest
 void   espnowInboxMarkRead();
 bool   espnowInboxDelete(uint32_t id, uint32_t key = 0);   // one message, by MeshInboxMsg.id; key (web): its "k" must match
@@ -144,10 +161,11 @@ struct MeshWijkInfo {
 int espnowMeshWijks(MeshWijkInfo *out, int maxN);   // known Wijks, number copied
 
 // Sending (web page, device menu). The mesh task sends it within ~10 ms; the message then also goes
-// into the inbox (marked as sent). 112 always goes to every Wijk; Ch 1 to the own Wijk or to all.
+// into the inbox (marked as sent). 112 always goes to every Wijk; Ch 1 to the own Wijk or to all;
+// home: encrypted on the Home channel, to the own Wijk.
 // Returns a request number (> 0), or 0 when refused at once (see espnowMeshSendError()).
 #define MESH_SEND_MAX 160                       // bytes of text (the payload limit is 188)
-int  espnowMeshSend(bool is112, bool allWijks, const char *text);
+int  espnowMeshSend(bool is112, bool allWijks, const char *text, bool home = false);
 int  espnowMeshSendResult(int req);             // 0 = still sending, 1 = sent, -1 = not sent
 const char *espnowMeshSendError();              // why the last one was refused / not sent
 

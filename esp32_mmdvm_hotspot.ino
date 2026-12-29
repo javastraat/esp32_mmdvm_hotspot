@@ -347,6 +347,8 @@ bool espnowDmrEnabled      = ESPNOW_DMR;
 bool espnowPocsagEnabled   = ESPNOW_POCSAG;
 uint8_t espnowDmrHops      = ESPNOW_DMR_HOPS;
 String espnowCoordinator   = "";                  // "" = automatic, else "<MAC> <name>" of the chosen coordinator
+String meshHomeName, meshHomeSalt, meshHomeKey;           // UniversalMesh Home channel (encrypted), no name = off
+bool meshHomeNotice        = true;              // its messages on the screen
 bool meshCh1Notice         = MESH_CH1_NOTICE;   // UniversalMesh Ch 1 messages on the screen (112 always)
 
 // Helper: get string from NVS, but treat empty strings as "not set" and return the default
@@ -645,6 +647,10 @@ void loadSettings()
     espnowDmrHops         = preferences.getUChar("espnow_dmrhops", ESPNOW_DMR_HOPS);
     if (espnowDmrHops > 4) espnowDmrHops = 4;
     espnowCoordinator     = preferences.getString("espnow_coord", "");
+    meshHomeName          = preferences.getString("mesh_home_name", "");
+    meshHomeSalt          = preferences.getString("mesh_home_salt", "");
+    meshHomeKey           = preferences.getString("mesh_home_key",  "");
+    meshHomeNotice        = preferences.getBool("mesh_home_ntf", true);
     meshCh1Notice         = preferences.getBool("mesh_ch1_ntf",  MESH_CH1_NOTICE);
 
     addLogMessage("[Settings] Loaded from NVS");
@@ -1093,6 +1099,10 @@ void saveSettings()
   nvsCheck(preferences.putBool("espnow_pocsag", espnowPocsagEnabled), "espnow_pocsag");
   nvsCheck(preferences.putUChar("espnow_dmrhops", espnowDmrHops), "espnow_dmrhops");
   nvsPutString("espnow_coord", espnowCoordinator);
+  nvsPutString("mesh_home_name", meshHomeName);
+  nvsPutString("mesh_home_salt", meshHomeSalt);
+  nvsPutString("mesh_home_key", meshHomeKey);
+  nvsCheck(preferences.putBool("mesh_home_ntf", meshHomeNotice), "mesh_home_ntf");
   nvsCheck(preferences.putBool("mesh_ch1_ntf", meshCh1Notice), "mesh_ch1_ntf");
 
   nvsCheck(preferences.putBool("initialized", true), "initialized");
