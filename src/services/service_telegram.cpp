@@ -28,7 +28,7 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <esp_heap_caps.h>
-#include "freertos/idf_additions.h"     // xTaskCreatePinnedToCoreWithCaps()
+#include "src/system/psram_task.h"
 #include "src/system/system_eth.h"
 #include "src/mmdvm/mmdvm_pocsag.h"  // FUNCTIONAL_NUMERIC
 
@@ -193,8 +193,7 @@ static bool queueTelegram(const char *message, bool test)
 
 // ─── Background task ─────────────────────────────────────────────────────────
 
-// Its stack is in PSRAM, which can't be reached while the flash is written or read directly. So nothing in this task may
-// use the flash: no settings (NVS), no LittleFS, no OTA, no ESP.getSketchSize(). Network, TLS and the log are fine
+// Stack in PSRAM: nothing in this task may use the flash (psram_task.h)
 static void telegramTask(void *parameter)
 {
   addLogMessage("[Telegram] Task started");
@@ -239,15 +238,8 @@ void initTelegramTask()
   }
 
   // Core 0 — leaves core 1 for MMDVM/POCSAG tasks
-  BaseType_t result = pdFAIL;
-  if (psramFound()) {
-    result = xTaskCreatePinnedToCoreWithCaps(telegramTask, "Telegram Task", TELEGRAM_TASK_STACK, NULL,
-                                             TELEGRAM_TASK_PRIORITY, &telegramTaskHandle, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  }
-  if (result != pdPASS) {
-    result = xTaskCreatePinnedToCore(telegramTask, "Telegram Task", TELEGRAM_TASK_STACK, NULL,
+  BaseType_t result = startPsramTask(telegramTask, "Telegram Task", TELEGRAM_TASK_STACK, NULL,
                                      TELEGRAM_TASK_PRIORITY, &telegramTaskHandle, 0);
-  }
 
   if (result != pdPASS) {
     addLogMessage("[Telegram] ERROR: Task creation failed");

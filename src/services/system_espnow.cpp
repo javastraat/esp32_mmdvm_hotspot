@@ -52,6 +52,7 @@
 #include <algorithm>                          // std::rotate (inbox delete)
 #include "src/services/service_telegram.h"   // sendTelegramMessage(): 112 forwarded to Telegram
 #include "src/services/service_mqtt.h"       // publishMqtt(): 112 on MQTT_MESH_112_TOPIC
+#include "src/system/psram_task.h"
 #include <LittleFS.h>                        // the inbox is kept across a reboot
 #include "src/system/time_mark.h"
 #if BOARD_HAS_TFT
@@ -81,7 +82,7 @@ static void espnowDiscoveryTask(void* param) {
   WiFiUDP udp;
   if (!udp.begin(ESPNOW_DISCOVERY_PORT)) {
     addLogMessage("[MESH] Discovery: failed to bind UDP port " + String(ESPNOW_DISCOVERY_PORT));
-    vTaskDelete(nullptr);
+    endPsramTask();
     return;
   }
   addLogMessage("[MESH] Discovery responder on UDP port " + String(ESPNOW_DISCOVERY_PORT));
@@ -111,7 +112,8 @@ static void espnowDiscoveryTask(void* param) {
 }
 
 void initEspNowDiscovery() {
-  xTaskCreatePinnedToCore(espnowDiscoveryTask, "espnow_disc", 3072, nullptr, 1, nullptr, 0);
+  // Stack in PSRAM: this task may not use the flash (psram_task.h)
+  startPsramTask(espnowDiscoveryTask, "espnow_disc", 3072, nullptr, 1, nullptr, 0);
 }
 
 // ============================================================================

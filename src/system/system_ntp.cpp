@@ -14,6 +14,7 @@
 
 // ...existing code...
 #include "src/system/system_ntp.h"
+#include "src/system/psram_task.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_eth.h"
 #include "include/config.h"
@@ -122,7 +123,7 @@ void ntpTask(void *parameter);
 void initNtpTask()
 {
   // Create NTP task on core 0 with normal priority
-  BaseType_t result = xTaskCreatePinnedToCore(
+  BaseType_t result = startPsramTask(                // stack in PSRAM: this task may not use the flash (psram_task.h)
       ntpTask,           // Task function
       "NTP Task",        // Task name
       NTP_TASK_STACK,    // Stack size

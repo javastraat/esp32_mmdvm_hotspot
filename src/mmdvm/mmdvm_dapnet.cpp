@@ -38,6 +38,7 @@
 #include "src/services/system_espnow.h"
 #include <new>              // placement new (message history in PSRAM)
 #include <esp_heap_caps.h>
+#include "src/system/psram_task.h"
 
 String jsonEscape(const String &s);          // sdcard_handlers.cpp
 
@@ -447,7 +448,7 @@ void dapnetTask(void* parameter)
 void initDapnetTask()
 {
     if (dapnetTaskHandle != nullptr) return;
-    BaseType_t result = xTaskCreatePinnedToCore(
+    BaseType_t result = startPsramTask(          // stack in PSRAM: this task may not use the flash (psram_task.h)
         dapnetTask,
         "DAPNET Task",
         MMDVM_DAPNET_STACK,
