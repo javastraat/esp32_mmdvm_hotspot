@@ -4006,7 +4006,7 @@ enum : uint8_t { MM_BACK, MM_DELETE, MM_DELALL, MM_COUNT };
 static int meshMenuSel = 0;
 static uint32_t meshMenuId = 0;                  // MeshInboxMsg.id of the message the menu is for
 // Top list rows
-enum : uint8_t { MT_INBOX, MT_SEND1, MT_SENDHOME, MT_SEND112, MT_INFO, MT_CH1NTF, MT_BACK, MT_COUNT };
+enum : uint8_t { MT_INBOX, MT_SEND1, MT_SENDHOME, MT_SEND112, MT_INFO, MT_CH1NTF, MT_HOMENTF, MT_BACK, MT_COUNT };
 static uint8_t meshView = MV_TOP;
 static int meshSel = 0, meshTop = 0, meshMsg = 0, meshInfoTop = 0;
 static int meshNewAtOpen = 0;                    // unread when the inbox was opened: those rows get a dot
@@ -4092,29 +4092,33 @@ static double meshDistanceKm(float lat, float lon) {   // from this hotspot (set
   return 2 * R * atan2(sqrt(a), sqrt(1 - a));
 }
 
-// The rows of the top list that are there now (Send Home only with a Home channel); turning skips the others
-static bool meshTopShown(int i) { return i != MT_SENDHOME || espnowHomeReady(); }
+// The rows of the top list that are there now (the Home ones only with a Home channel); turning skips the others
+static bool meshTopShown(int i) { return (i != MT_SENDHOME && i != MT_HOMENTF) || espnowHomeReady(); }
 static int meshTopStep(int sel, int dir) {
   do sel = (sel + dir + MT_COUNT) % MT_COUNT; while (!meshTopShown(sel));
   return sel;
 }
 
 static void drawMeshTop() {
-  if (!meshTopShown(meshSel)) meshSel = MT_SEND1;          // the Home channel was removed meanwhile
+  if (!meshTopShown(meshSel)) meshSel--;                   // the row above it: the Home channel was removed meanwhile
   g->fillScreen(C_BG);
   drawHeader("MESH");
   int n = espnowInboxCount(), u = espnowInboxUnread();
   String rows[MT_COUNT] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")",
                             "Send Ch 1", "Send Home", "Send 112", "Mesh info",
-                            String("Ch 1 on screen: ") + (meshCh1Notice ? "on" : "off"), "Back" };
+                            String("Ch 1 on screen: ") + (meshCh1Notice ? "on" : "off"),
+                            String("Home on screen: ") + (meshHomeNotice ? "on" : "off"), "Back" };
   if (tftMenuWheel) {
     static const char *const WHAT[MT_COUNT] = {"Read the messages you got", "Send a message to your neighbourhood",
                                                "Encrypted, to your own Home channel",
                                                "Emergency: a red alarm on every screen", "Who is in the mesh, and how far away",
-                                               "Push to change: show new Ch 1 messages", "Back to the menu"};
+                                               "Push to change: show new Ch 1 messages",
+                                               "Push to change: show new Home messages", "Back to the menu"};
+    const uint16_t HOME = RGB565(35, 100, 200);            // the blue of the envelope
     const WheelIcon icons[MT_COUNT] = {{156, WC_MESH, u, nullptr}, {114, WC_MESH, 0, nullptr},
-                                       {184, RGB565(35, 100, 200), 0, nullptr}, {280, WC_RED, 0, nullptr},
-                                       {WHEEL_MESH, WC_MESH, 0, nullptr}, {222, WC_MESH, 0, nullptr}, {80, WC_BACK, 0, nullptr}};
+                                       {184, HOME, 0, nullptr}, {280, WC_RED, 0, nullptr},
+                                       {WHEEL_MESH, WC_MESH, 0, nullptr}, {222, WC_MESH, 0, nullptr},
+                                       {222, HOME, 0, nullptr}, {80, WC_BACK, 0, nullptr}};
     WheelIcon shown[MT_COUNT];
     int k = 0, at = 0;
     for (int i = 0; i < MT_COUNT; i++) {
@@ -4127,15 +4131,26 @@ static void drawMeshTop() {
     flush();
     return;
   }
-  const bool seven = meshTopShown(MT_SENDHOME);            // seven rows: a little closer together
-  int16_t y = seven ? 26 : 28;
-  for (int r = 0; r < MT_COUNT; r++) {
-    if (!meshTopShown(r)) continue;
-    bool sel = r == meshSel;
-    if (sel) g->fillRoundRect(4, y - (seven ? 2 : 3), g->width() - 8, seven ? 18 : 21, 3, r == MT_SEND112 ? RGB565(120, 20, 25) : C_BAR);
-    printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : (r == MT_SEND112 ? RGB565(230, 90, 90) : C_MUTED), 24);
-    y += seven ? 19 : 22;
+  // six rows fit; with the Home ones it scrolls
+  const int ROWS = 6;
+  static int top = 0;
+  int list[MT_COUNT], count = 0, at = 0;
+  for (int i = 0; i < MT_COUNT; i++) {
+    if (!meshTopShown(i)) continue;
+    if (i == meshSel) at = count;
+    list[count++] = i;
   }
+  if (at < top) top = at;
+  if (at >= top + ROWS) top = at - ROWS + 1;
+  top = constrain(top, 0, max(0, count - ROWS));
+  for (int k = 0; k < ROWS && top + k < count; k++) {
+    int r = list[top + k];
+    int16_t y = 28 + k * 22;
+    bool sel = r == meshSel;
+    if (sel) g->fillRoundRect(4, y - 3, g->width() - (count > ROWS ? 14 : 8), 21, 3, r == MT_SEND112 ? RGB565(120, 20, 25) : C_BAR);
+    printFit(rows[r], 12, y, 2, sel ? RGB565_WHITE : (r == MT_SEND112 ? RGB565(230, 90, 90) : C_MUTED), 24);
+  }
+  meshScrollbar(top, ROWS, count, 28, 22);
   centerText("Push=open  Hold=back", g->height() - 11, 1, C_DIM);
   flush();
 }
@@ -5273,6 +5288,12 @@ static bool meshInput(uint8_t ev) {
           extern void saveSettings();
           saveSettings();
           addLogMessage(String("[TFT Task] Ch 1 messages on the screen: ") + (meshCh1Notice ? "on" : "off"));
+        }
+        else if (meshSel == MT_HOMENTF) {                  // Home messages on the screen: on / off
+          meshHomeNotice = !meshHomeNotice;
+          extern void saveSettings();
+          saveSettings();
+          addLogMessage(String("[TFT Task] Home messages on the screen: ") + (meshHomeNotice ? "on" : "off"));
         }
         else return true;
       }

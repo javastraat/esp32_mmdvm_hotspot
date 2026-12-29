@@ -51,7 +51,10 @@ for what's actually running, and the Firmware page for an update check.
 - **UniversalMesh: Home channel, an encrypted channel of your own.** Fill in the same name, salt and key as on your
   coordinator (UniversalMesh page). Home messages come into the same inbox as Ch 1 and 112, marked **Home**, and **Send
   Home** sends one to your own Wijk, on the web page or with the knob (UniversalMesh menu: a ready-made text or your
-  own). Showing them on the hotspot's screen is a switch. It applies at once, no reboot.
+  own). It applies at once, no reboot.
+- **UniversalMesh: new card "Pop-ups on the screen"** (UniversalMesh page). It has the switches that show a new Ch 1 or
+  Home message on the hotspot's screen. The Ch 1 switch was hard to find, below the messages. **Home on screen: on /
+  off** is also in the UniversalMesh menu on the TFT, next to the one for Ch 1. A 112 always shows.
 - **A blue envelope on the TFT for an unread Home message** (orange = Ch 1, red = 112). The UniversalMesh badge on the
   home page gets the same colours.
 - **UniversalMesh: choose the coordinator.** With more than one coordinator nearby you can pick the one to use, on the

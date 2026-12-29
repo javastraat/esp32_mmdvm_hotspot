@@ -20,7 +20,8 @@
  *   3. Forward to the mesh — what this hotspot forwards: DMR or POCSAG (one at a time); the other voice modes are
  *                            listed greyed out until the mesh carries them. DMR hops.
  *   4. Home channel        — name, salt and key of the encrypted channel (/api/mesh/home; the key never comes back to the page)
- *   5. Mesh Messages       — inbox, send (Ch 1, Home, 112)
+ *   5. Pop-ups on the screen — Ch 1 / Home messages as a short notice on the hotspot's screen (/api/mesh/ch1-notice)
+ *   6. Mesh Messages       — inbox, send (Ch 1, Home, 112)
  *
  * No MAC address inputs — UniversalMesh auto-discovers peers via PING/PONG; a chosen coordinator comes from the list.
  * Receiver mode is automatic: selecting ESP-NOW as the DMR server source
@@ -173,15 +174,27 @@ String getServiceEspnowPageHTML()
           "<input type='text' id='home-key' maxlength='32' autocomplete='off' autocapitalize='off' spellcheck='false' "
           "data-bwignore data-1p-ignore data-lpignore='true' placeholder='" +
           String(homeSet ? "saved, empty = keep it" : "16 to 32 characters") + "' style='width:180px;-webkit-text-security:disc;'></div>";
-  html += "<div class='metric'><span class='metric-label'>Home messages on the screen:</span>"
-          "<label class='switch'><input type='checkbox' id='mesh-home-ntf'" + String(meshHomeNotice ? " checked" : "") +
-          " onchange=\"meshNtf(this,'home')\"><span class='slider'></span></label></div>";
   html += "<p id='home-status' style='font-size:0.85em;margin:6px 0 0;'></p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveHome()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='removeHome()'>Remove</button>";
   html += "</div>";
   html += "<p style='font-size:0.82em;color:var(--text-muted);margin-top:8px;'>Applies at once, no reboot.</p>";
+  html += "</div>";
+
+  // ── Card 5: Pop-ups on the hotspot's screen ───────────────────────────────
+  html += "<div class='card'>";
+  html += "<h3>Pop-ups on the screen</h3>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Show a new message on the screen of the hotspot for a few seconds, "
+          "when no call is on. Off: it still comes into <em>Mesh Messages</em>.</p>";
+  html += "<div class='metric'><span class='metric-label'>Ch 1 messages:</span>"
+          "<label class='switch'><input type='checkbox' id='mesh-ch1-ntf'" + String(meshCh1Notice ? " checked" : "") +
+          " onchange=\"meshNtf(this,'1')\"><span class='slider'></span></label></div>";
+  html += "<div class='metric' id='home-ntf-row'" + String(homeSet ? "" : " style='display:none'") + "><span class='metric-label'>Home messages:</span>"
+          "<label class='switch'><input type='checkbox' id='mesh-home-ntf'" + String(meshHomeNotice ? " checked" : "") +
+          " onchange=\"meshNtf(this,'home')\"><span class='slider'></span></label></div>";
+  html += "<p id='ntf-status' style='font-size:0.85em;margin:6px 0 0;'></p>";
+  html += "<p style='font-size:0.82em;color:var(--text-muted);margin-top:8px;'>A 112 always shows (red, until a push). Applies at once, no reboot.</p>";
   html += "</div>";
 
   // ── Card: Mesh messages (Channel 1 chat, Home and 112) ────────────────────
@@ -200,10 +213,6 @@ String getServiceEspnowPageHTML()
   html += "<button class='btn btn-danger' onclick=\"meshSend('112')\">Send 112</button>";
   html += "</div>";
   html += "<p id='mesh-send-status' style='font-size:0.85em;margin:-4px 0 10px;'></p>";
-  html += "<div class='metric'><span class='metric-label'>Ch 1 messages on the screen:</span>"
-          "<label class='switch'><input type='checkbox' id='mesh-ch1-ntf'" + String(meshCh1Notice ? " checked" : "") +
-          " onchange=\"meshNtf(this,'1')\"><span class='slider'></span></label></div>";
-  html += "<p style='font-size:0.8em;color:var(--text-muted);margin:-4px 0 12px;'>A short notice after a call. A 112 always shows (red, until a push). Applies at once.</p>";
   html += "<div id='inbox-list' style='max-height:420px;overflow-y:auto;'>Loading...</div>";
   html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
   html += "<button class='btn btn-danger' onclick='clearInbox()'>Clear messages</button>";
@@ -345,7 +354,7 @@ var t=document.getElementById('home-state');
 document.getElementById('home-dot').style.background=!d.on?'#ccc':d.heard?'#4CAF50':'#FF9800';
 t.textContent=!d.name?'Not set':!d.on?'Set, UniversalMesh is off':d.heard?'On, last heard '+homeAgo(d.ago)+' ('+d.heard+' received)':'On, nothing heard yet';
 t.title=d.on&&!d.heard?'Nobody sent anything yet, or the name, salt or key is different on the coordinator':'';
-document.getElementById('send-home').style.display=d.on?'':'none';}).catch(function(){});}
+document.getElementById('send-home').style.display=d.on?'':'none';document.getElementById('home-ntf-row').style.display=d.name?'':'none';}).catch(function(){});}
 function postHome(body,done){var st=document.getElementById('home-status');st.textContent='Saving...';st.style.color='';
 fetch('/api/mesh/home',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
 .then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'#2e7d32':'#c62828';
@@ -387,7 +396,7 @@ fetch('/api/mesh/send',{method:'POST',headers:{'Content-Type':'application/x-www
 body:'ch='+ch+'&to='+to+'&text='+encodeURIComponent(txt)}).then(function(r){return r.text().then(function(x){
 st.textContent=x.replace(/^(OK|ERROR): /,'');st.style.color=r.ok?'#2e7d32':'#c62828';if(r.ok){t.value='';loadInbox();}});})
 .catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
-function meshNtf(el,ch){var st=document.getElementById(ch==='home'?'home-status':'mesh-send-status');
+function meshNtf(el,ch){var st=document.getElementById('ntf-status');
 fetch('/api/mesh/ch1-notice',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')+'&ch='+ch})
 .then(function(r){return r.text().then(function(x){st.textContent=x;st.style.color=r.ok?'#2e7d32':'#c62828';});})
 .catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}

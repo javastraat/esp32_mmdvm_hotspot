@@ -290,7 +290,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | WiFi Config | `/system-wifi` | 6 stored networks, setup access point, WiFi scan |
 | Network Config | `/system-network` | Hostname and network, time zone, web login (on/off, port, password), Ethernet |
 | WireGuard VPN | `/service-wireguard` | Keys, endpoint, DNS, allowed IPs |
-| UniversalMesh | `/service-espnow` | Forward BrandMeister into the mesh, DMR / POCSAG forwarding, coordinator, Wijk registration, DMR source, packet counters, Home channel (encrypted), Mesh Messages (Ch 1 / Home / 112 inbox, send, delete, Ch 1 and Home on the screen on / off) |
+| UniversalMesh | `/service-espnow` | Forward BrandMeister into the mesh, DMR / POCSAG forwarding, coordinator, Wijk registration, DMR source, packet counters, Home channel (encrypted), pop-ups on the screen (Ch 1 / Home on or off), Mesh Messages (Ch 1 / Home / 112 inbox, send, delete) |
 | DAPNET | `/service-dapnet` | DAPNET server and login, source (DAPNET or UniversalMesh), received messages |
 | HamPager | `/service-hampager` | Account and sending paging messages |
 | Telegram | `/service-telegram` | Bot settings, test message, POCSAG pages forwarded to Telegram, UniversalMesh 112 forwarded to Telegram |

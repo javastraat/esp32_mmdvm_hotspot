@@ -1468,11 +1468,18 @@ An encrypted channel of your own, inside your Wijk. Only devices with the same n
 	- **Orange:** nothing heard yet. Nobody sent anything, or one of the three is different.
 	- **Grey:** no Home channel set, or UniversalMesh is off.
 
-- **Home messages on the screen:** show them on the hotspot's screen or not (on by default).
 - **Remove:** switches the channel off and forgets the name, salt and key.
 - The page never shows a saved key. Leave the field empty to keep it.
 - The messages are in **Mesh Messages** (below), marked **Home**. Readings of sensors are not shown there.
 - The log shows who sent a Home message and how long it was, not the text.
+
+#### UniversalMesh Page: Pop-ups on the screen
+Show a new message on the hotspot's screen for a few seconds, when no call is on. Both switches are on by default and apply at once, without a reboot.
+
+- **Ch 1 messages:** the Channel 1 chat.
+- **Home messages:** only shown when a Home channel is set.
+
+Off: the message still comes into **Mesh Messages**. A 112 always shows. On TFT boards the same two switches are in the UniversalMesh menu.
 
 #### UniversalMesh Page: Mesh Messages Card
 **Header:** `<h3>Mesh Messages</h3>` (below the settings cards of the UniversalMesh page)
@@ -1482,7 +1489,6 @@ An encrypted channel of your own, inside your Wijk. Only devices with the same n
 - **× on a message:** deletes that message.
 - **Clear messages:** deletes all of them (after a confirmation).
 - **Send box:** type a text, choose **own Wijk** or **all Wijks**, and click **Send Ch 1**. **Send Home** (only with a Home channel) is encrypted and always goes to your own Wijk. **Send 112** always goes to every Wijk, after a confirmation.
-- **Ch 1 messages on the screen:** show Channel 1 messages on the hotspot's screen or not (on by default). A 112 always shows.
 **Step-by-Step Usage:**
 1. Open the UniversalMesh page; the inbox loads by itself. What you see counts as read.
 2. To chat, type a message, pick own Wijk or all Wijks, and click Send Ch 1. The result shows under the box, and the message is added to the inbox as sent.
@@ -2289,6 +2295,7 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 - **Send 112:** the same, with emergency texts. It always goes to every Wijk. The confirm screen is red: push twice within 5 seconds to send.
 - **Mesh info:** the coordinator, your Wijk and the name you are registered under, packet counters, and the Wijks heard, with route, signal, distance, clients and age. Turn to scroll.
 - **Ch 1 on screen: on / off:** show Channel 1 messages on the screen or not (also on the web page). A 112 always shows.
+- **Home on screen: on / off** (only with a Home channel): the same for Home messages.
 
 <details>
 <summary><b>Pictures: UniversalMesh</b></summary>
@@ -2324,15 +2331,18 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 <td align="center" valign="top" width="260"><img src="images/manual/mesh-send-home.png" width="250" alt="Send Home"><br><sub>Send Home</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/mesh-send-home-text.png" width="250" alt="Send Home: choose a text"><br><sub>Send Home: choose a text</sub></td>
 </tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-home.png" width="250" alt="Home on screen"><br><sub>Home on screen</sub></td>
+</tr>
 </table>
 
 </details>
 
 When a message comes in:
 - **112:** a red full screen with a blinking border, the message, the sender, its Wijk and the time. It stays over everything (except updates and a reboot) until you push, for 2 minutes at most. The screen wakes at full brightness and goes back to its own brightness afterwards.
-- **Ch 1:** a short notice (8 seconds) once no call is on.
+- **Ch 1 and Home:** a short notice (8 seconds) once no call is on, unless you switched it off.
 
-The inbox is kept across a reboot. On OLED boards a 112 shows inverted until the button is pressed, and a Ch 1 message after the call.
+The inbox is kept across a reboot. On OLED boards a 112 shows inverted until the button is pressed, and a Ch 1 or Home message after the call.
 
 ### Snapshots: another setup from the knob
 For a hotspot that moves between places (home, car, holiday address), save a snapshot of each setup and switch between them with the knob:
