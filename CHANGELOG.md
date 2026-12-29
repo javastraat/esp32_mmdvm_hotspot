@@ -4,6 +4,25 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-29
+
+All of this is from Fernando (fernandofatech, PU2TQF), all credit to him (PR #30):
+
+- **Pager (POCSAG), fixed: long pages were cut off.** A page had to fit in one block, and for some pager numbers (RIC)
+  that was only 2 characters. A page now runs on into the next blocks, up to 80 characters.
+- **Pager, fixed: extra zeros at the end of numeric pages.** `U`, `*`, `(` and `)` can be sent in a numeric page too.
+- **Pager number (RIC): 1 to 2097151.** No pager can have a higher number, so it is refused with a message now. The page
+  used your DMR ID as the default; if that is too high, the field is empty.
+- **Fixed: a page could go out in the middle of a call.** The check for a quiet radio could be wrong by 1 ms. The same
+  kind of time check is corrected in other places too.
+- **After a page the modem gets the settings of the active mode back** (levels, hang time, YSF low deviation), not the
+  defaults.
+- **DAPNET notices a dead connection** after about 2 minutes and logs in again. Before, it could stay "logged in" and
+  receive nothing. Reading the message history while a page comes in is safe now.
+- **Set up with phone:** while it is on, an unknown address opened over your home network no longer sends you to
+  192.168.4.1.
+- **Pages with line breaks** or other special characters no longer break the lists on the web page.
+
 ## 2026-12-28
 
 - **TFT: a new knob menu, with groups and a wheel of icons.** The menu was one long list. Now large icons turn with the
