@@ -1427,7 +1427,7 @@ You change network settings; reboot device to apply changes.
 - **Subscribe Status Indicator:** Shows if device is receiving events.
 - **Connect Button:** Initiates connection to broker.
 - **Disconnect Button:** Ends broker connection.
-- **Save Button:** Saves MQTT configuration.
+- **Save Button:** Saves MQTT configuration. It works at once: MQTT connects again with the new settings, no reboot. On TFT boards MQTT can also be switched on or off with the knob (Menu > Network > Services).
 - **Reset Button:** Restores default MQTT settings.
 **Step-by-Step Usage:**
 1. Enter broker address, port, and token as required.
@@ -1630,7 +1630,7 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
 | **Mode: …** | The active voice mode, and POCSAG on / off |
 | **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
-| **Network** | Wi-Fi networks, Set up with phone, Web page (QR code) |
+| **Network** | Wi-Fi networks, Set up with phone, Web page (QR code), Services |
 | **Settings** | Brightness, Screen off, Screen timeout, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, Switch off (with a battery), About |
 | **Pager** | Only while POCSAG is on: send a page, the pages received and sent |
@@ -1782,6 +1782,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Wi-Fi networks** | Switch between saved networks, or search for a new one and join it (below). |
 | **Set up with phone** | Starts the setup Wi-Fi (MMDVM-Setup) right away, also while the hotspot is connected, and shows a QR code: the phone camera joins it, then the web page opens by itself: the setup wizard on a new hotspot, otherwise the Wi-Fi page after the login (to add your phone's hotspot on the road). Turn for the next code (open the page) and for "stop now". It runs 10 minutes, longer while a phone is still on it; then the hotspot goes back to its saved networks. Without it, the setup Wi-Fi only starts after every saved network has failed a few times. |
 | **Web page (QR code)** | A QR code with the address of the web page: point your phone camera at the screen. |
+| **Services** | DAPNET, Telegram, MQTT, WireGuard and UniversalMesh: on / off, and do they work? (below) |
 
 <details>
 <summary><b>Pictures: the Network page</b></summary>
@@ -1791,6 +1792,9 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <td align="center" valign="top" width="260"><img src="images/manual/net-wifi.png" width="250" alt="Wi-Fi networks"><br><sub>Wi-Fi networks</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/net-phone.png" width="250" alt="Set up with phone"><br><sub>Set up with phone</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/net-qr.png" width="250" alt="Web page (QR code)"><br><sub>Web page (QR code)</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/net-services.png" width="250" alt="Services"><br><sub>Services</sub></td>
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/phone-join.png" width="250" alt="Set up with phone: join its Wi-Fi"><br><sub>Set up with phone: join its Wi-Fi</sub></td>
@@ -2158,6 +2162,54 @@ Summer time goes by itself. It is the same list as on the web page (Network page
 </table>
 
 The logo pack is the same one as on the web page (**System Extras > Bootlogos**); it is kept in `/bootlogos_tft` on flash. Logos you made with the **Boot Screen Maker** (section 9) are in the same list, under the name you gave them. A logo set from the file browser that is not in the pack shows no "(in use)".
+
+### Services
+Switch the services of the hotspot on or off with the knob, see if they work, and set the things that need no typing. Menu > **Network** > **Services**. The colour of the tile: **green** = on and it works, **orange** = on, but no connection (yet), **grey** = off. The UniversalMesh tile keeps its own colours.
+
+Push on a service to open its page:
+
+| Service | On / off | More on its page |
+|---|---|---|
+| **DAPNET** | at once | Details: server, login, the last page. It needs POCSAG; while POCSAG is off the hotspot is logged out, and it logs in again by itself when POCSAG goes on. |
+| **Telegram** | at once | **Send a test message** (shows if it arrived, or why not), **Forward pages** (POCSAG pages to the numbers from the web page), **Forward 112**, Details |
+| **MQTT** | at once | **Publish 112**, Details: broker, status topic |
+| **WireGuard** | push twice, the hotspot restarts | Details: own address, server |
+| **UniversalMesh** | push twice, the hotspot restarts | **Share DMR** and **Share pages** with hotspots nearby (at once) |
+
+- Servers, passwords, keys and tokens are typed on the web page. A service that is not set up yet says so and cannot be switched on here.
+- UniversalMesh cannot be switched off while DMR or DAPNET takes its traffic from it.
+
+<details>
+<summary><b>Pictures: Services</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/net-services.png" width="250" alt="Services, on the Network page"><br><sub>Services, on the Network page</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-dapnet.png" width="250" alt="DAPNET: on and logged in"><br><sub>DAPNET: on and logged in</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-telegram.png" width="250" alt="Telegram"><br><sub>Telegram</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/services-mqtt.png" width="250" alt="MQTT: connected"><br><sub>MQTT: connected</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-wireguard.png" width="250" alt="WireGuard: off"><br><sub>WireGuard: off</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-mesh.png" width="250" alt="UniversalMesh"><br><sub>UniversalMesh</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/services-dapnet-switch.png" width="250" alt="The page of DAPNET: push = off"><br><sub>The page of DAPNET: push = off</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-dapnet-details.png" width="250" alt="DAPNET: Details"><br><sub>DAPNET: Details</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-telegram-test.png" width="250" alt="Telegram: test message"><br><sub>Telegram: test message</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/services-telegram-pages.png" width="250" alt="Telegram: forward pages"><br><sub>Telegram: forward pages</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-mqtt-112.png" width="250" alt="MQTT: publish 112"><br><sub>MQTT: publish 112</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-mesh-dmr.png" width="250" alt="UniversalMesh: share DMR"><br><sub>UniversalMesh: share DMR</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/services-wireguard-switch.png" width="250" alt="WireGuard: push twice"><br><sub>WireGuard: push twice</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/services-wireguard-again.png" width="250" alt="The second push restarts"><br><sub>The second push restarts</sub></td>
+</tr>
+</table>
+
+</details>
 
 ### Pager (POCSAG)
 Send a page with the knob, and read what came in and what went out. Menu > **Pager**; it is in the menu while POCSAG is on (Menu > **Mode** > **POCSAG: on / off**, or the POCSAG web page). POCSAG runs next to the voice mode, so DMR or another mode stays on.

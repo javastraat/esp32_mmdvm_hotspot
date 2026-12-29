@@ -57,6 +57,7 @@ extern String mqttPocsagTaskTopic;
 extern String mqttSubscribeTopic;
 extern uint16_t mqttSendHardwareInfo;
 extern bool mqttHardwareInfoLog;
+#include "src/services/service_mqtt.h"   // mqttApply
 extern String mqttCommandToken;
 extern void saveSettings();
 extern bool mqtt112Forward;   // UniversalMesh 112 on MQTT (defined in the .ino)
@@ -80,6 +81,7 @@ void registerMqttSettingsRoutes()
     }
     mqttEnabled = (server.arg("enabled") == "1");
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT service: " + String(mqttEnabled ? "Enabled" : "Disabled"));
     server.send(200, "text/plain", "MQTT service saved: " + String(mqttEnabled ? "Enabled" : "Disabled")); });
 
@@ -87,6 +89,7 @@ void registerMqttSettingsRoutes()
             {
     mqttEnabled = MQTT_ENABLED;
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT service reset to default");
     server.send(200, "text/plain", "MQTT service reset to default"); });
 
@@ -110,6 +113,7 @@ void registerMqttSettingsRoutes()
     mqttBroker = broker;
     mqttPort = port;
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT broker: " + mqttBroker + ":" + String(mqttPort));
     server.send(200, "text/plain", "MQTT broker saved: " + mqttBroker + ":" + String(mqttPort)); });
 
@@ -118,6 +122,7 @@ void registerMqttSettingsRoutes()
     mqttBroker = MQTT_BROKER;
     mqttPort = MQTT_PORT;
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT broker reset to default");
     server.send(200, "text/plain", "MQTT broker reset to default"); });
 
@@ -131,6 +136,7 @@ void registerMqttSettingsRoutes()
     mqttUser = server.arg("user");
     mqttPassword = server.arg("pass");
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT authentication updated");
     server.send(200, "text/plain", "MQTT authentication saved"); });
 
@@ -139,6 +145,7 @@ void registerMqttSettingsRoutes()
     mqttUser = MQTT_USER;
     mqttPassword = MQTT_PASSWORD;
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT authentication reset to default");
     server.send(200, "text/plain", "MQTT authentication reset to default"); });
 
@@ -154,6 +161,7 @@ void registerMqttSettingsRoutes()
     mqttHardwareTopic = server.arg("hw");
     mqttSubscribeTopic = server.arg("sub");
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT topics updated");
     server.send(200, "text/plain", "MQTT topics saved"); });
 
@@ -164,6 +172,7 @@ void registerMqttSettingsRoutes()
     mqttHardwareTopic = MQTT_HARDWARE_TOPIC;
     mqttSubscribeTopic = MQTT_SUBSCRIBE_TOPIC;
     saveSettings();
+    mqttApply();
     addLogMessage("[Settings] MQTT topics reset to default");
     server.send(200, "text/plain", "MQTT topics reset to default"); });
 

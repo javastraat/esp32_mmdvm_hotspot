@@ -39,6 +39,13 @@ void initTelegramTask();
 // Queue a message for async delivery (non-blocking, safe from any RTOS task)
 bool sendTelegramMessage(const String &message);
 
+// Test message from the TFT menu, sent by the task: the menu goes on. telegramTestError: why it failed, a few words
+enum TelegramTestState : uint8_t { TG_TEST_NONE, TG_TEST_RUNS, TG_TEST_OK, TG_TEST_FAILED };
+extern volatile uint8_t telegramTestState;
+extern char telegramTestError[40];
+extern volatile bool telegramLastFailed;   // the last message did not arrive
+bool sendTelegramTest();
+
 // Synchronous send - blocks caller until done; use only from web handlers (test button)
 bool sendTelegramSync(const String &message, String &errorOut);
 

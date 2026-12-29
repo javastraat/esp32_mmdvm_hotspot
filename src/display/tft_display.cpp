@@ -59,7 +59,8 @@
 #include "src/web/include/bm_servers.h"   // findKnownServer(): is the DMR master a BrandMeister one
 // The saved YSF reflector number for the YSF menu; 0 when an FCS room is linked (its number is a room)
 static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
-#include "src/services/service_mqtt.h"  // publishMqtt (battery)
+#include "src/services/service_mqtt.h"  // publishMqtt (battery), mqttApply (Services screen)
+#include "src/services/service_telegram.h"
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
@@ -1821,7 +1822,7 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
@@ -1836,11 +1837,11 @@ static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when nee
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
 enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
-                MI_WIFI, MI_PHONE, MI_QR, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
+                MI_WIFI, MI_PHONE, MI_QR, MI_SERVICES, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
 static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
-                                     "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)",
+                                     "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)", "Services",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "Switch off", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
@@ -1919,7 +1920,7 @@ static void menuBuild() {
       menuAdd(MI_CWID);
       break;
     case MG_NET:
-      menuAdd(MI_WIFI); menuAdd(MI_PHONE); menuAdd(MI_QR);
+      menuAdd(MI_WIFI); menuAdd(MI_PHONE); menuAdd(MI_QR); menuAdd(MI_SERVICES);
       break;
     case MG_SETTINGS:
       menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_TIMEOUT); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
@@ -2046,6 +2047,7 @@ static WheelIcon menuIcon(int i) {
     case MI_WIFI:       return {281, WC_NET, 0, nullptr};
     case MI_PHONE:      return {230, WC_NET, 0, nullptr};      // phone
     case MI_QR:         return {179, WC_NET, 0, nullptr};      // four squares
+    case MI_SERVICES:   return {239, WC_NET, 0, nullptr};      // puzzle piece
     case MG_SETTINGS:   return {129, WC_SET, 0, nullptr};      // gear
     case MI_BRIGHT:     return {259, WC_SET, 0, nullptr};      // sun
     case MI_SCREEN_OFF: return {223, WC_SET, 0, nullptr};      // moon
@@ -2091,10 +2093,11 @@ static String menuWhat(int i) {
     case MI_CALIB:      return "Bad audio? Tune the modem to your radio";
     case MI_TXLEVEL:    return "How strongly the modem modulates";
     case MI_CWID:       return "Send your callsign in Morse now";
-    case MG_NET:        return "Wi-Fi, set up with phone, web page";
+    case MG_NET:        return "Wi-Fi, phone setup, web page, services";
     case MI_WIFI:       return "Switch to another network or add one";
     case MI_PHONE:      return "Do the settings on your phone";
     case MI_QR:         return "Scan the code to open the web page";
+    case MI_SERVICES:   return "DAPNET, Telegram, MQTT, WireGuard: on / off";
     case MG_SETTINGS:   return "Screen, menu, time zone, power, battery";
     case MI_BRIGHT:     return "Push to change: full, mid, dim";
     case MI_SCREEN_OFF: return "Dark until you turn or push the knob";
@@ -4584,6 +4587,238 @@ static void drawPagerPage() {
   }
 }
 
+// ---- Services (Network > Services): DAPNET, Telegram, MQTT, WireGuard, UniversalMesh --------------
+// Every service has a page: on / off, what can be chosen with the knob, and its state. Servers, passwords
+// and keys are typed on the web page; a service without them cannot be switched on here.
+// WireGuard and UniversalMesh start only at boot: push twice, the hotspot restarts.
+extern void saveSettings();
+extern bool wgEnabled, espnowSenderEnabled, espnowDmrEnabled, espnowPocsagEnabled;
+extern volatile bool dapnetLoggedIn;
+extern bool wireguardConnected;
+extern String dapnetServer, dapnetAuthKey, dapnetNodeCs, mqttBroker, mqttStatusTopic;
+extern String wgLocalIp, wgPrivateKey, wgPublicKey, wgEndpoint, wgAllowedIps;
+extern uint16_t mqttPort, wgEndpointPort, mqttSendHardwareInfo;
+
+enum : uint8_t { SV_DAPNET, SV_TELEGRAM, SV_MQTT, SV_WG, SV_MESH, SV_BACK, SV_COUNT };
+enum : uint8_t { SI_SWITCH, SI_TEST, SI_PAGES, SI_112, SI_MESHDMR, SI_MESHPOCSAG, SI_INFO, SI_BACK, SI_COUNT };
+enum : uint8_t { SVV_TOP, SVV_SERVICE, SVV_INFO };
+static const char *const SV_NAME[SV_COUNT] = {"DAPNET", "Telegram", "MQTT", "WireGuard", "UniversalMesh", "Back"};
+static uint8_t svView = SVV_TOP, svService = SV_DAPNET;
+static int svSel = 0, svTop = 0;
+static uint8_t svItems[SI_COUNT];                // of the service on the screen
+static int svCount = 0;
+static unsigned long svInputMs = 0;
+static unsigned long svArmedMs = 0;              // the switch was pushed once: the second push restarts
+static const char *svNote = "";                  // why a push did nothing, for a few seconds
+static unsigned long svNoteMs = 0;
+
+static bool svArmed() { return svArmedMs && millis() - svArmedMs < 5000; }
+static void svSay(const char *t) { svNote = t; svNoteMs = millis(); }
+static bool svMeshNeeded() { return dmrServerEspNow || pocsagServerEspNow; }   // the mesh starts for that anyway
+static bool svRestarts(int s) { return s == SV_WG || s == SV_MESH; }
+
+static bool svOn(int s) {
+  switch (s) {
+    case SV_DAPNET:   return dapnetEnabled;
+    case SV_TELEGRAM: return telegramEnabled;
+    case SV_MQTT:     return mqttEnabled;
+    case SV_WG:       return wgEnabled;
+    case SV_MESH:     return espnowSenderEnabled || svMeshNeeded();
+  }
+  return false;
+}
+static bool svSetUp(int s) {                     // is there enough to start it?
+  switch (s) {
+    case SV_DAPNET:   return pocsagServerEspNow || (dapnetServer.length() && dapnetAuthKey.length());
+    case SV_TELEGRAM: return telegramBotToken.length() && telegramChatId.length();
+    case SV_MQTT:     return mqttBroker.length();
+    case SV_WG:       return wgPrivateKey.length() && wgPublicKey.length() && wgEndpoint.length() && wgLocalIp.length();
+  }
+  return true;
+}
+static bool svUp(int s) {                        // it is on: does it work?
+  switch (s) {
+    case SV_DAPNET:   return modePocsagEnabled && dapnetLoggedIn;
+    case SV_TELEGRAM: return svSetUp(s) && !telegramLastFailed;
+    case SV_MQTT:     return mqttConnected;
+    case SV_WG:       return wireguardConnected;
+    case SV_MESH:     return espnowMeshReady();
+  }
+  return false;
+}
+static String svLogin() { String c = dapnetNodeCs.length() ? dapnetNodeCs : userCallsign; c.toUpperCase(); return c; }
+static String svState(int s) {                   // in one line, "" = nothing more than on or off
+  if (!svOn(s)) return svSetUp(s) ? "" : "Not set up yet: do that on the web page";
+  bool up = svUp(s);
+  switch (s) {
+    case SV_DAPNET:
+      if (!modePocsagEnabled) return "Waits for POCSAG: switch it on under Mode";
+      if (pocsagServerEspNow) return "On, pages come from UniversalMesh";
+      return up ? "Logged in as " + svLogin() : String("On, not logged in yet");
+    case SV_TELEGRAM: return up ? "" : svSetUp(s) ? "On, the last message did not arrive" : "On, but not set up: use the web page";
+    case SV_MQTT:     return up ? "Connected to " + mqttBroker.substring(0, 34) : String("On, no connection yet");
+    case SV_WG:       return up ? "On, own address " + wgLocalIp : String("On, not started yet");
+    case SV_MESH:     return svMeshNeeded() ? "On, DMR or DAPNET takes its traffic from it" : up ? "" : "On, starting";
+  }
+  return "";
+}
+static WheelIcon svIcon(int s) {                 // green = works, orange = on but no connection, grey = off
+  static const uint16_t ICON[SV_COUNT] = {WHEEL_PAGER, 250, 270, 252, WHEEL_MESH, 80};   // share, arrows, shield
+  return {ICON[s], s == SV_BACK ? WC_BACK : !svOn(s) ? WC_OFF : svUp(s) ? WC_TG : WC_RADIO, 0, nullptr};
+}
+
+static void svBuild() {                          // the items of the service on the screen
+  uint8_t had = svCount && svSel < svCount ? svItems[svSel] : (uint8_t)SI_SWITCH;
+  svCount = 0;
+  svItems[svCount++] = SI_SWITCH;
+  bool on = svOn(svService);
+  if (svService == SV_TELEGRAM && on) svItems[svCount++] = SI_TEST;
+  if (svService == SV_TELEGRAM) svItems[svCount++] = SI_PAGES;
+  if (svService == SV_TELEGRAM || svService == SV_MQTT) svItems[svCount++] = SI_112;
+  if (svService == SV_MESH) { svItems[svCount++] = SI_MESHDMR; svItems[svCount++] = SI_MESHPOCSAG; }
+  if (svService != SV_MESH) svItems[svCount++] = SI_INFO;    // the mesh has its own page: UniversalMesh > Mesh info
+  svItems[svCount++] = SI_BACK;
+  svSel = 0;
+  for (int i = 0; i < svCount; i++) if (svItems[i] == had) svSel = i;
+}
+static String svLabel(int item) {
+  auto onOff = [](const char *name, bool on) { return String(name) + (on ? ": on" : ": off"); };
+  switch (item) {
+    case SI_SWITCH:     return svArmed() ? String("Push again to restart") : onOff(SV_NAME[svService], svOn(svService));
+    case SI_TEST:       return "Send a test message";
+    case SI_PAGES:      return onOff("Forward pages", telegramRicForwardEnabled);
+    case SI_112:        return svService == SV_MQTT ? onOff("Publish 112", mqtt112Forward) : onOff("Forward 112", telegram112Forward);
+    case SI_MESHDMR:    return onOff("Share DMR", espnowDmrEnabled);
+    case SI_MESHPOCSAG: return onOff("Share pages", espnowPocsagEnabled);
+    case SI_INFO:       return "Details";
+  }
+  return "Back";
+}
+static String svWhat(int item) {
+  if (svNoteMs && millis() - svNoteMs < 4000) return svNote;
+  switch (item) {
+    case SI_SWITCH:
+      if (svArmed()) return String("It will be ") + (svOn(svService) ? "off" : "on") + " after the restart, turn to cancel";
+      {
+        String st = svState(svService);
+        const char *off = svOn(svService) ? "off" : "on";      // what a push makes it
+        if (svRestarts(svService) && svSetUp(svService) && !(svService == SV_MESH && svMeshNeeded()))
+          return st.length() ? st + ". Push twice: restarts" : String("Push twice to switch it ") + off + ", restarts";
+        return st.length() ? st : String("Push to switch it ") + off;
+      }
+    case SI_TEST:
+      switch (telegramTestState) {
+        case TG_TEST_RUNS:   return "Sending...";
+        case TG_TEST_OK:     return "Sent, look in Telegram";
+        case TG_TEST_FAILED: return "Not sent: " + String(telegramTestError);
+      }
+      return "To see if it works";
+    case SI_PAGES:      return telegramRicList.length() ? "Numbers: " + telegramRicList.substring(0, 36) : String("Fill in the pager numbers on the web page");
+    case SI_112:        return "Emergency messages from UniversalMesh";
+    case SI_MESHDMR:    return "Calls from the network, for hotspots nearby";
+    case SI_MESHPOCSAG: return "Pages, for hotspots nearby";
+    case SI_INFO:       return "Server, login and state";
+  }
+  return "Back to the services";
+}
+static uint16_t svWhatColour(int item) {
+  if (svNoteMs && millis() - svNoteMs < 4000) return C_ORANGE;
+  if (item == SI_SWITCH && svArmed()) return C_ORANGE;
+  if (item == SI_TEST && telegramTestState == TG_TEST_FAILED) return C_ORANGE;
+  if (item == SI_TEST && telegramTestState == TG_TEST_OK) return C_GREEN;
+  return C_MUTED;
+}
+static WheelIcon svItemIcon(int item) {
+  switch (item) {
+    case SI_SWITCH:     return svIcon(svService);
+    case SI_TEST:       return {114, WC_NET, 0, nullptr};                                         // speech balloon
+    case SI_PAGES:      return {WHEEL_PAGER, telegramRicForwardEnabled ? WC_TG : WC_OFF, 0, nullptr};
+    case SI_112:        return {0, (svService == SV_MQTT ? mqtt112Forward : telegram112Forward) ? WC_TG : WC_OFF, 0, "112"};
+    case SI_MESHDMR:    return {0, espnowDmrEnabled ? WC_TG : WC_OFF, 0, "DMR"};
+    case SI_MESHPOCSAG: return {WHEEL_PAGER, espnowPocsagEnabled ? WC_TG : WC_OFF, 0, nullptr};
+    case SI_INFO:       return {188, WC_NET, 0, nullptr};                                         // i
+  }
+  return {80, WC_BACK, 0, nullptr};
+}
+
+static void svOpen() { svView = SVV_TOP; svSel = svTop = 0; svArmedMs = svNoteMs = 0; svInputMs = millis(); }
+
+static void drawServicesList(const String *rows, int n, const String &what, uint16_t colour) {   // simple style
+  const int ROWS = 5;
+  const int16_t ROW_H = 25, Y0 = 26;
+  if (svSel < svTop) svTop = svSel;
+  if (svSel >= svTop + ROWS) svTop = svSel - ROWS + 1;
+  svTop = max(0, min(svTop, n - ROWS));
+  for (int r = 0; r < ROWS && svTop + r < n; r++) {
+    int i = svTop + r;
+    int16_t y = Y0 + r * ROW_H;
+    if (i == svSel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+    printFit(rows[i], 12, y, 2, i == svSel ? RGB565_WHITE : C_MUTED, 24);
+  }
+  meshScrollbar(svTop, ROWS, n, Y0, ROW_H);
+  centerText(what, g->height() - 11, 1, colour);
+}
+
+static void drawServicesInfo() {
+  struct Line { const char *name; String value; } l[4];
+  int n = 0;
+  l[n++] = {"State", svOn(svService) ? (!svUp(svService) ? "No connection" : svService == SV_WG ? "Started" : "Connected") : "Off"};
+  switch (svService) {
+    case SV_DAPNET: {
+      if (dapnetEnabled && !modePocsagEnabled) l[0].value = "Waits for POCSAG";
+      l[n++] = {"Server", pocsagServerEspNow ? String("UniversalMesh") : dapnetServer};
+      l[n++] = {"Login", svLogin()};
+      uint32_t ric; String text, time;
+      l[n++] = {"Last page", dapnetRxGet(0, ric, text, time) ? time + " to " + String(ric) : String("none yet")};
+      break;
+    }
+    case SV_TELEGRAM:
+      l[0].value = !telegramEnabled ? "Off" : !svSetUp(SV_TELEGRAM) ? "Not set up" : telegramLastFailed ? "Last message failed" : "On";
+      l[n++] = {"Chat ID", telegramChatId.length() ? telegramChatId : String("not set")};
+      l[n++] = {"Pager numbers to forward", telegramRicList.length() ? telegramRicList : String("none")};
+      break;
+    case SV_MQTT:
+      l[n++] = {"Broker", mqttBroker + ":" + String(mqttPort)};
+      l[n++] = {"Status topic", mqttStatusTopic};
+      l[n++] = {"Hardware info", "every " + String(mqttSendHardwareInfo) + " seconds"};
+      break;
+    case SV_WG:
+      l[n++] = {"Own address", wgLocalIp};
+      l[n++] = {"Server", wgEndpoint.length() ? wgEndpoint + ":" + String(wgEndpointPort) : String("not set")};
+      l[n++] = {"Through the tunnel", wgAllowedIps};
+      break;
+  }
+  for (int i = 0; i < n; i++) {
+    printFit(l[i].name, 8, 26 + i * 32, 1, C_MUTED, 50);
+    printFit(l[i].value, 8, 36 + i * 32, 2, i ? RGB565_WHITE : !svOn(svService) ? C_MUTED : svUp(svService) ? C_GREEN : C_ORANGE, 25);
+  }
+  centerText("Push / Hold=back", g->height() - 11, 1, C_DIM);
+}
+
+static void drawServicesPage() {
+  g->fillScreen(C_BG);
+  static const char *const TITLE[] = {"DAPNET", "TELEGRAM", "MQTT", "WIREGUARD", "MESH"};
+  drawHeader(svView == SVV_TOP ? "SERVICES" : TITLE[svService]);
+  if (svView == SVV_INFO) { drawServicesInfo(); flush(); return; }
+  const bool top = svView == SVV_TOP;
+  if (!top) svBuild();
+  const int n = top ? (int)SV_COUNT : svCount;
+  auto label = [&](int i) { return !top ? svLabel(svItems[i]) : i == SV_BACK ? String("Back") : String(SV_NAME[i]) + (svOn(i) ? ": on" : ": off"); };
+  String what = !top ? svWhat(svItems[svSel]) : svSel == SV_BACK ? String("Back to Network") : svState(svSel).length() ? svState(svSel) : String("Push to open");
+  uint16_t colour = top ? C_MUTED : svWhatColour(svItems[svSel]);
+  if (tftMenuWheel) {
+    WheelIcon icons[SI_COUNT];
+    for (int i = 0; i < n; i++) icons[i] = top ? svIcon(i) : svItemIcon(svItems[i]);
+    wheelDraw(g, icons, n, svSel, wheelShift(), label(svSel), what, colour);
+    centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
+  } else {
+    String rows[SI_COUNT];
+    for (int i = 0; i < n; i++) rows[i] = label(i);
+    drawServicesList(rows, n, what, colour);
+  }
+  flush();
+}
+
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
   if (BRIGHTNESS_STEPS[brightnessStep] == 0 && !snapshotRequested) return;
@@ -4610,6 +4845,7 @@ static void drawPage() {
     case ScreenMode::Static:      drawStaticPage(); return;
     case ScreenMode::Mesh:        drawMeshPage();   return;
     case ScreenMode::Pager:       drawPagerPage();  return;
+    case ScreenMode::Services:    drawServicesPage(); return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -5179,6 +5415,95 @@ static bool pagerInput(uint8_t ev) {
       else if (!dir) pagerView = pagerSentList ? PGV_SENT : PGV_RECV;
       return false;
     }
+  }
+  return false;
+}
+
+// Services screens (above, before drawPage)
+// On / off. DAPNET, Telegram and MQTT at once; WireGuard and UniversalMesh with a restart (push twice)
+static void svToggle() {
+  const int s = svService;
+  const bool on = !svOn(s);
+  if (on && !svSetUp(s)) { svSay("Set it up on the web page first"); return; }
+  if (s == SV_MESH && svMeshNeeded()) { svSay("DMR or DAPNET needs it: see the web page"); return; }
+  if (svRestarts(s) && !svArmed()) { svArmedMs = millis(); return; }
+  svArmedMs = 0;
+  bool ok = true;
+  switch (s) {
+    case SV_DAPNET:   dapnetEnabled = on; break;
+    case SV_TELEGRAM:
+      telegramEnabled = on;
+      telegramTestState = TG_TEST_NONE;
+      if (on) { initTelegramTask(); ok = telegramTaskHandle != nullptr; if (!ok) telegramEnabled = false; }
+      break;
+    case SV_MQTT:     mqttEnabled = on; break;
+    case SV_WG:       wgEnabled = on; break;
+    case SV_MESH:     espnowSenderEnabled = on; break;
+  }
+  if (!ok) { svSay("Not enough memory, restart the hotspot"); return; }
+  saveSettings();
+  addLogMessage(String("[TFT Task] ") + SV_NAME[s] + (on ? " on" : " off") + " (menu)");
+  if (s == SV_DAPNET) pocsagDapnetApply();
+  if (s == SV_MQTT) mqttApply();
+  if (svRestarts(s)) {
+    drawMessageScreen("SERVICES", "Restarting...", (String(SV_NAME[s]) + (on ? " on" : " off")).c_str());
+    delay(800);
+    ESP.restart();
+  }
+}
+
+static bool svInput(uint8_t ev) {                // true = back to the menu
+  svInputMs = millis();
+  const int dir = ev == EV_RIGHT ? 1 : ev == EV_LEFT ? -1 : 0;
+  if (svView == SVV_INFO) {
+    if (!dir) svView = SVV_SERVICE;
+    return false;
+  }
+  if (svView == SVV_SERVICE) svBuild();
+  const int n = svView == SVV_TOP ? (int)SV_COUNT : svCount;
+  if (dir) {
+    svSel = (svSel + dir + n) % n;
+    svArmedMs = svNoteMs = 0;
+    wheelTurn(dir);
+    return false;
+  }
+  wheelTurnMs = 0;
+  if (svView == SVV_TOP) {
+    if (ev == EV_PUSH_LONG || svSel == SV_BACK) return true;
+    svService = svSel;
+    svView = SVV_SERVICE;
+    svSel = svTop = svCount = 0;
+    if (telegramTestState != TG_TEST_RUNS) telegramTestState = TG_TEST_NONE;
+    return false;
+  }
+  const int item = svItems[svSel];
+  if (item != SI_SWITCH || ev == EV_PUSH_LONG) svArmedMs = 0;
+  svNoteMs = 0;
+  if (ev == EV_PUSH_LONG || item == SI_BACK) {
+    svView = SVV_TOP;
+    svSel = svService;
+    svTop = 0;
+    return false;
+  }
+  auto flip = [](bool &v, const char *name) {
+    v = !v;
+    saveSettings();
+    addLogMessage(String("[TFT Task] ") + name + (v ? " on" : " off") + " (menu)");
+  };
+  switch (item) {
+    case SI_SWITCH: svToggle(); break;
+    case SI_TEST:   if (telegramTestState != TG_TEST_RUNS && !sendTelegramTest()) svSay("Busy, try again in a moment"); break;
+    case SI_PAGES:
+      if (!telegramRicForwardEnabled && !telegramRicList.length()) svSay("Fill in the pager numbers on the web page first");
+      else flip(telegramRicForwardEnabled, "Telegram: forward pages");
+      break;
+    case SI_112:
+      if (svService == SV_MQTT) flip(mqtt112Forward, "MQTT: publish 112");
+      else flip(telegram112Forward, "Telegram: forward 112");
+      break;
+    case SI_MESHDMR:    flip(espnowDmrEnabled, "UniversalMesh: share DMR"); break;
+    case SI_MESHPOCSAG: flip(espnowPocsagEnabled, "UniversalMesh: share pages"); break;
+    case SI_INFO:       svView = SVV_INFO; break;
   }
   return false;
 }
@@ -6672,6 +6997,7 @@ static void tftTask(void *) {
               case MI_ABOUT: mode = ScreenMode::About; break;
               case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
               case MI_PAGER: mode = ScreenMode::Pager; pagerOpen(); break;
+              case MI_SERVICES: mode = ScreenMode::Services; svOpen(); break;
               case MI_BACK:  if (!menuUp()) mode = ScreenMode::Normal; break;
               default: break;
             }
@@ -6703,6 +7029,12 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Pager) {                 // Pager: send a page, received, sent
         if (pagerInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Services) {              // DAPNET, Telegram, MQTT, WireGuard, UniversalMesh
+        if (svInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -6877,6 +7209,12 @@ static void tftTask(void *) {
       if (millis() - pagerInputMs < (slow ? 180000UL : 60000UL)) lastButtonMs = millis();
       if (millis() - pagerRefresh > 500) { pagerRefresh = millis(); lastDraw = 0; }
     }
+    // Services: the state changes by itself (connecting, test message)
+    if (mode == ScreenMode::Services) {
+      static unsigned long svRefresh = 0;
+      if (millis() - svInputMs < 60000UL) lastButtonMs = millis();
+      if (millis() - svRefresh > 500) { svRefresh = millis(); lastDraw = 0; }
+    }
     // Boot logo: stay while the pack downloads (can take a minute), redraw its progress
     if (mode == ScreenMode::Logo) {
       static unsigned long logoRefresh = 0;
@@ -6917,6 +7255,7 @@ static void tftTask(void *) {
         (mode == ScreenMode::Menu || mode == ScreenMode::Mode || (mode == ScreenMode::Ysf && ysfView == YV_CHOOSER) ||
          (mode == ScreenMode::Pick && pkView == PV_CHOOSER) ||
          (mode == ScreenMode::Mesh && (meshView == MV_TOP || meshView == MV_MSGMENU)) ||
+         (mode == ScreenMode::Services && svView != SVV_INFO) ||
          (mode == ScreenMode::Pager && pagerView == PGV_TOP))) lastDraw = 0;
     if (mode == ScreenMode::Battery) {
       static unsigned long batRedraw = 0;

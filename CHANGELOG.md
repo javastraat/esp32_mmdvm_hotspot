@@ -19,6 +19,16 @@ for what's actually running, and the Firmware page for an update check.
   the queue (10 pages) is full, the last of those makes room for yours. Before, on a busy talkgroup your page waited
   behind all of them, or was refused.
 - The queue on the web page now also shows the page that waits for a call to end.
+
+**Services with the knob (TFT boards)**
+
+- **Network > Services:** DAPNET, Telegram, MQTT, WireGuard and UniversalMesh on or off, and at a glance if they work (green =
+  works, orange = no connection, grey = off). DAPNET, Telegram and MQTT switch at once; WireGuard and UniversalMesh need a
+  restart (push twice).
+- **On the page of a service:** its server and login, a **Telegram test message** that says why it failed, forward pages and
+  112 to Telegram, publish 112 on MQTT, share DMR and pages over UniversalMesh. Servers, passwords and keys stay on the web page.
+- **MQTT without a reboot,** also on the web page: switched on or off, or another broker, login or topic works at once. No
+  button on the MQTT page restarts the hotspot any more.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
 **From Fernando**

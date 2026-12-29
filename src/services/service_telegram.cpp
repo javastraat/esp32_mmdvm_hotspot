@@ -47,7 +47,12 @@ TaskHandle_t telegramTaskHandle = NULL;
 
 struct TelegramQueueItem {
   char message[TELEGRAM_MSG_MAX];
+  bool test;                       // from the TFT menu, which shows the result
 };
+
+volatile uint8_t telegramTestState = TG_TEST_NONE;
+char telegramTestError[40] = "";
+volatile bool telegramLastFailed = false;
 
 // Per-RIC cooldown tracking
 #define TELEGRAM_RIC_TRACK_MAX 20
@@ -157,6 +162,18 @@ static bool doTelegramPost(const String &message, String &errOut)
   return true;
 }
 
+// The reason in a few words, for the small screen (the log has all of it)
+static const char *telegramShortError(const String &err)
+{
+  if (err.startsWith("HTTP 401") || err.startsWith("HTTP 404")) return "wrong bot token";
+  if (err.startsWith("HTTP 400") || err.startsWith("HTTP 403")) return "wrong chat ID";
+  if (err.startsWith("HTTP -"))      return "no connection to Telegram";
+  if (err.startsWith("No network"))  return "no network";
+  if (err.startsWith("Bot token"))   return "no bot token";
+  if (err.startsWith("Chat ID"))     return "no chat ID";
+  return "see the log";
+}
+
 // ─── Background task ─────────────────────────────────────────────────────────
 
 static void telegramTask(void *parameter)
@@ -166,9 +183,18 @@ static void telegramTask(void *parameter)
 
   while (true) {
     if (xQueueReceive(telegramQueue, &item, portMAX_DELAY) == pdTRUE) {
-      if (!telegramEnabled) continue;
+      if (!telegramEnabled) {
+        if (item.test) telegramTestState = TG_TEST_NONE;
+        continue;
+      }
       String err;
-      if (doTelegramPost(String(item.message), err)) {
+      bool ok = doTelegramPost(String(item.message), err);
+      telegramLastFailed = !ok;
+      if (item.test) {
+        strlcpy(telegramTestError, ok ? "" : telegramShortError(err), sizeof(telegramTestError));
+        telegramTestState = ok ? TG_TEST_OK : TG_TEST_FAILED;
+      }
+      if (ok) {
         addLogMessage("[Telegram] Message sent OK");
       } else {
         addLogMessage("[Telegram] Send failed: " + err);
@@ -181,6 +207,7 @@ static void telegramTask(void *parameter)
 
 void initTelegramTask()
 {
+  if (telegramTaskHandle != NULL) return;
   if (telegramQueue == NULL) {
     telegramQueue = xQueueCreate(TELEGRAM_QUEUE_SIZE, sizeof(TelegramQueueItem));
   }
@@ -208,7 +235,20 @@ bool sendTelegramMessage(const String &message)
   if (telegramQueue == NULL || !telegramEnabled) return false;
   TelegramQueueItem item;
   strlcpy(item.message, message.c_str(), sizeof(item.message));
+  item.test = false;
   return xQueueSend(telegramQueue, &item, 0) == pdTRUE;
+}
+
+bool sendTelegramTest()
+{
+  if (telegramQueue == NULL || !telegramEnabled || telegramTestState == TG_TEST_RUNS) return false;
+  TelegramQueueItem item;
+  strlcpy(item.message, "Test message from ESP32 MMDVM Hotspot", sizeof(item.message));
+  item.test = true;
+  telegramTestState = TG_TEST_RUNS;
+  if (xQueueSend(telegramQueue, &item, 0) == pdTRUE) return true;
+  telegramTestState = TG_TEST_NONE;
+  return false;
 }
 
 bool sendTelegramSync(const String &message, String &errorOut)

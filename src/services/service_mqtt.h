@@ -26,6 +26,9 @@ extern bool mqtt112Forward;       // UniversalMesh 112 messages on MQTT_MESH_112
 // Initialize MQTT task
 void initMqttTask();
 
+// MQTT switched on or off, or its settings changed (web page, TFT menu): start, stop or connect again. No reboot
+void mqttApply();
+
 // Publish functions
 bool publishMqtt(const char *topic, const char *payload);
 bool publishMqtt(const char *topic, String payload);

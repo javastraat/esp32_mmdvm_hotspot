@@ -19,6 +19,7 @@
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include "src/system/build_info.h"
+#include "src/system/time_mark.h"
 
 extern String mqttMqttClientTaskTopic;
 extern String mqttHardwareTopic;
@@ -26,6 +27,7 @@ extern bool mqttHardwareInfoLog;
 extern uint16_t mqttSendHardwareInfo;
 
 // Runtime settings (loaded from NVS in main .ino)
+extern bool mqttEnabled;
 extern String mqttBroker;
 extern uint16_t mqttPort;
 extern String mqttUser;
@@ -57,6 +59,7 @@ void publishHardwareInfo();
  */
 void initMqttTask()
 {
+  if (mqttTaskHandle != NULL) return;              // runs already (switched on again)
   // Configure MQTT client (server is set in reconnectMqtt() so runtime changes take effect)
   mqttClient.setCallback(mqttCallback);
 
@@ -241,6 +244,27 @@ void reconnectMqtt()
   }
 }
 
+// Settings changed. "Save All" on the web page saves every card by itself: connect again once, a moment after the last one
+static const unsigned long MQTT_APPLY_MS = 1500;
+static volatile unsigned long mqttChangedMs = 0;    // 0 = nothing changed
+
+void mqttApply()
+{
+  mqttChangedMs = timeMark(millis());
+  if (mqttEnabled) initMqttTask();
+}
+
+// MQTT task only
+static void closeMqtt()
+{
+  if (!mqttClient.connected()) { mqttConnected = false; return; }
+  mqttClient.publish(mqttStatusTopic.c_str(), "{\"status\":\"disconnected\"}");
+  mqttConnected = false;                            // publishMqtt() in the other tasks stops here
+  vTaskDelay(100 / portTICK_PERIOD_MS);             // one that runs right now can finish
+  mqttClient.disconnect();
+  addLogMessage("[MQTT Task] Disconnected");
+}
+
 /*
  * MQTT task - maintains connection and handles communication
  */
@@ -260,6 +284,25 @@ void mqttTask(void *parameter)
   // Main MQTT loop
   while (true)
   {
+    if (!mqttEnabled)                               // switched off: stay idle
+    {
+      closeMqtt();
+      vTaskDelay(200 / portTICK_PERIOD_MS);
+      continue;
+    }
+    unsigned long changed = mqttChangedMs;
+    if (changed)                                    // switched on, or other settings: connect (again) with them
+    {
+      if (millis() - changed < MQTT_APPLY_MS)       // maybe more settings follow: wait, so it connects only once
+      {
+        vTaskDelay(100 / portTICK_PERIOD_MS);
+        continue;
+      }
+      if (mqttChangedMs == changed) mqttChangedMs = 0;
+      closeMqtt();
+      lastMqttAttempt = millis() - MQTT_RECONNECT_INTERVAL;
+    }
+
     // Maintain connection
     if (!mqttClient.connected())
     {
