@@ -63,6 +63,7 @@
 #include "src/system/system_origin.h"
 #include "src/system/system_heapdebug.h"
 #include "src/system/system_fwcheck.h"
+#include "src/system/system_telemetry.h"
 #include "src/system/system_fwupdate.h"   // processDeviceFirmwareUpdate()
 #include "src/system/system_activity.h"   // getDmrTodayJson() (/api/today)
 #if BOARD_HAS_TFT
@@ -661,6 +662,20 @@ void webServerTask(void *parameter) {
     saveSettings();
     server.send(200, "text/plain", msg);
   });
+  // Optional usage report: the two switches on the Firmware page, and what it sends (system_telemetry.h)
+  server.on("/api/telemetry", HTTP_GET, []() {
+    String payload = telemetryPayload();
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "application/json", String("{\"on\":") + (telemetryOn() ? "true" : "false") + ",\"map\":" +
+                (telemetryOnMap() ? "true" : "false") + ",\"state\":\"" + telemetryState() + "\",\"report\":" +
+                (payload.length() ? payload : String("null")) + "}");
+  });
+  server.on("/api/telemetry", HTTP_POST, []() {
+    bool on = server.hasArg("on") ? server.arg("on") == "1" : telemetryOn();
+    telemetrySet(on, server.hasArg("map") ? server.arg("map") == "1" : telemetryOnMap());
+    server.send(200, "text/plain", !on ? "Usage report off, your record on the server is deleted"
+                                       : telemetryOnMap() ? "Usage report on, your callsign shows on the map" : "Usage report on, anonymous");
+  });
   server.on("/api/firmware-check/card", HTTP_GET, []() {   // the Firmware page fills in the check result in place
     RemoteFirmwareInfo r = getRemoteFirmwareInfo();
     server.sendHeader("X-Fw-Running", (r.running || !r.checked) ? "1" : "0");
@@ -717,6 +732,7 @@ void webServerTask(void *parameter) {
 
   server.onNotFound(handleNotFound);
   server.begin(webServerPort);
+  telemetrySetup();
   if (psramFound()) heap_caps_malloc_extmem_enable(128);   // back to the normal threshold
   addLogMessage("[WebServer Task] Server started on port " + String(webServerPort));
   while (true)
@@ -725,6 +741,8 @@ void webServerTask(void *parameter) {
 
     // Remote firmware check requested by the Firmware page (runs here, not in a separate task)
     processRemoteFirmwareCheck();
+    // Optional usage report (off by default, Firmware page)
+    processTelemetry();
     // Firmware download asked for from the device menu (TFT "Firmware update"), same reason
     processDeviceFirmwareUpdate();
     // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)

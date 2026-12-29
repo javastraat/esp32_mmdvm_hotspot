@@ -46,6 +46,14 @@ for what's actually running, and the Firmware page for an update check.
 - **The name of the talkgroup next to its number during a call** (BrandMeister, when the hotspot has the talkgroup list).
 - **During a call the grey line at the bottom is gone,** so the bottom row is easier to read. It is back when the call ends.
 
+**Optional usage report (all boards)**
+
+- **New card on the Firmware page, off by default:** switched on, the hotspot sends an anonymous report about every 6 hours,
+  only when the radio is quiet: a random ID, version, board, uptime, reset reason, free memory, Wi-Fi signal, mode and
+  network name. The page shows exactly what is sent. A second switch adds your callsign to the public map.
+- **Switching it off deletes the record on the server.** The server is run by fernandofatech (PU2TQF), and the numbers of this
+  firmware are public for any web page: [docs/telemetry.md](docs/telemetry.md).
+
 **Web page**
 
 - **Modes card on the home page:** POCSAG is right under the active mode now, so you see at a glance what is running. The

@@ -27,6 +27,7 @@
 #include "src/web/include/utils.h"
 #include "include/config.h"
 #include "src/system/system_fwcheck.h"
+#include "src/system/system_telemetry.h"
 #include "src/system/build_info.h"
 
 // External references
@@ -210,6 +211,32 @@ String getSystemFirmwarePageHTML()
   // html += "<input type='file' id='firmware-file' accept='.bin' style='display: none;' />";
   // html += "<div id='update-status' style='margin-top: 10px; padding: 10px; display: none;'></div>";
   // html += "</div>";
+
+  // Card: optional usage report (off by default)
+  html += "<div class='card'><h3>Usage Report (optional)</h3>"
+          "<p style='font-size:0.9em;'>Helps to see which versions and boards are in use. Off by default. When you switch it "
+          "on, the hotspot sends a small report about every 6 hours: a random ID, firmware version, board, uptime, last reset "
+          "reason, free memory, Wi-Fi signal, active mode and network name. No callsign, DMR ID, Wi-Fi name or password. The "
+          "server is run by Fernando (PU2TQF); it stores no IP address, only the city and provider the connection comes from. "
+          "Switching it off deletes your record.</p>";
+  html += "<label style='display:flex;gap:8px;align-items:center;font-size:0.9em;cursor:pointer;'>"
+          "<input type='checkbox' id='tel-on' onchange='telSet()'" + String(telemetryOn() ? " checked" : "") +
+          ">Send the anonymous usage report</label>";
+  html += "<label style='display:flex;gap:8px;align-items:center;margin-top:6px;font-size:0.9em;cursor:pointer;'>"
+          "<input type='checkbox' id='tel-map' onchange='telSet()'" + String(telemetryOnMap() ? " checked" : "") +
+          (telemetryOn() ? "" : " disabled") + ">Also show my callsign on the public map (location rounded to about 10 km)</label>";
+  html += "<div class='metric'><span class='metric-label'>State:</span><span class='metric-value' id='tel-state'>" + telemetryState() + "</span></div>";
+  html += "<details><summary style='cursor:pointer;font-size:0.9em;'>What is sent</summary><pre id='tel-json' "
+          "style='white-space:pre-wrap;word-break:break-all;font-size:0.8em;'></pre></details>"
+          "<p style='font-size:0.85em;'><a href='https://hotspot.moretes.com/map/' target='_blank' rel='noopener'>Public map and numbers</a></p>";
+  html += "<script>function telShow(){fetch('/api/telemetry').then(function(r){return r.json();}).then(function(d){"
+          "document.getElementById('tel-state').textContent=d.state;"
+          "document.getElementById('tel-json').textContent=d.report?JSON.stringify(d.report,null,1):'Nothing: the report is off.';});}"
+          "function telSet(){var on=document.getElementById('tel-on'),m=document.getElementById('tel-map');"
+          "if(!on.checked)m.checked=false;m.disabled=!on.checked;"
+          "fetch('/api/telemetry',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},"
+          "body:'on='+(on.checked?1:0)+'&map='+(m.checked?1:0)}).then(function(r){return r.text();}).then(function(t){showAlert(t);telShow();});}"
+          "telShow();</script></div>";
 
   // Card 2: MMDVM Modem Firmware
   html += "<div class='card'>";

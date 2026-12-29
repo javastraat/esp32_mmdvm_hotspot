@@ -24,6 +24,7 @@
  */
 
 #include "src/display/tft_display.h"
+#include "src/system/system_telemetry.h"
 #include "src/system/time_mark.h"
 
 #if BOARD_HAS_TFT
@@ -578,6 +579,7 @@ static void bootScreenWithRecovery() {
           preferences.begin("mmdvm", false);
           preferences.clear();
           preferences.end();
+          telemetryClear();
           delay(1500);
           setBacklight(0);
           ESP.restart();

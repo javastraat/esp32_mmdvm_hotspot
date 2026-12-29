@@ -133,6 +133,7 @@ UniversalMesh: their pages say so in mesh mode.
 - Over-the-air updates for the ESP32 (stable and beta) and for the modem, from the **Firmware** page; on TFT boards also from the knob menu (**System > Firmware update**, push to reboot into it)
 - The device checks for a new version after boot and every few hours when the radio is quiet, and shows a banner on every page when one is available
 - The device only accepts the firmware file made for its own board
+- **Optional usage report**, off by default: a switch on the **Firmware** page sends an anonymous report every 6 hours (version, board, mode), so everybody can see what is in use. What is sent and stored, and how to show the numbers on a web page: [docs/telemetry.md](docs/telemetry.md)
 - Install or repair over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/)
 
 ### Storage
