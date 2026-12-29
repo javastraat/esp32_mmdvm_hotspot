@@ -38,6 +38,12 @@ for what's actually running, and the Firmware page for an update check.
   could leave the hotspot waiting for up to 47 seconds.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
+**Big text call screen (TFT boards)**
+
+- **The callsign is about 30% larger.** One that is too long for that gets a smaller size, so it never runs into the flag.
+- **The name of the talkgroup next to its number during a call** (BrandMeister, when the hotspot has the talkgroup list).
+- **During a call the grey line at the bottom is gone,** so the bottom row is easier to read. It is back when the call ends.
+
 **Web page**
 
 - **Modes card on the home page:** POCSAG is right under the active mode now, so you see at a glance what is running. The

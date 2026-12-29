@@ -66,7 +66,7 @@ The U8g2 library is fetched at build time (PlatformIO `lib_deps`, tdisplay-s3 an
 end up in the firmware, drawn by Arduino_GFX.
 
 - U8g2 — Copyright (c) 2016, olikraus@gmail.com — License: BSD-2-Clause — Source: https://github.com/olikraus/u8g2
-- Helvetica (helvB24, helvB18, helvB14, helvR14, helvR10; X11 bitmap fonts HELVB*.BDF / HELVR*.BDF)
+- Helvetica (helvB24, helvB18, helvB14, helvR14, helvR12, helvR10; X11 bitmap fonts HELVB*.BDF / HELVR*.BDF)
   - Copyright 1984-1989, 1994 Adobe Systems Incorporated. Copyright 1988, 1994 Digital Equipment Corporation.
   - Permission to use, copy, modify, distribute and sell this software and its documentation for any purpose and
     without fee is hereby granted, provided that the above copyright notices appear in all copies and that both
@@ -76,7 +76,7 @@ end up in the firmware, drawn by Arduino_GFX.
     Corporation make no representations about the suitability of this software for any purpose. It is provided
     "as is" without express or implied warranty.
   - Adobe is a trademark of Adobe Systems Incorporated which may be registered in certain jurisdictions.
-- Logisoso (logisoso32, the callsign) — Copyright (C) 2011 Mathieu Gabiot
+- Logisoso (logisoso42, logisoso38 and logisoso32, the callsign) — Copyright (C) 2011 Mathieu Gabiot
   - License: SIL Open Font License (per openfontlibrary.org, http://scripts.sil.org/OFL); the font's own
     COPYING.TXT gives GPL v2 with font exception
   - Source: http://openfontlibrary.org/font/logisoso, via https://github.com/olikraus/u8g2/wiki/fntgrplogisoso

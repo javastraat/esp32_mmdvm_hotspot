@@ -1243,7 +1243,7 @@ struct CallView {
   String   dest;
 };
 
-static void drawPageDots();   // defined with the page-rotation state below; called from drawCallView()
+static void drawPageDots(bool low = false);   // defined with the page-rotation state below; called from drawCallView()
                                 // too, so the dots still show when a live call takes over the screen
                                 // directly (drawVoiceActivityScreen()), bypassing drawPage()
 
@@ -1431,12 +1431,21 @@ static void drawCallViewBig(const CallView &v) {
     const char *iso = nullptr;
     float la, lo;
     const int16_t FW = FLAG_BIG_W;
-    bool flag = findCountry(v.country, la, lo, &iso) && iso && drawFlag(iso, W - 6 - FW, 24, true);
+    bool flag = findCountry(v.country, la, lo, &iso) && iso && drawFlag(iso, W - 6 - FW, 26, true);
     int16_t textW = W - 12 - (flag ? FW + 8 : 0);           // width left of the flag
 
-    // Callsign (Logisoso 32 px), name (Helvetica bold 18) left of the flag
-    u8Print(v.callsign, 6, 60, u8g2_font_logisoso32_tr, main, textW);
-    u8Print(v.name, 6, 88, u8g2_font_helvB18_tf, text, textW);
+    // Callsign (Logisoso, the largest of 42 / 38 / 32 px that fits), name (Helvetica bold 18) left of
+    // the flag
+    static const struct { const uint8_t *font; int16_t base; } CS[] = {
+      {u8g2_font_logisoso42_tr, 67}, {u8g2_font_logisoso38_tr, 65}, {u8g2_font_logisoso32_tr, 62}};
+    g->setTextSize(1);                                       // the width is measured in this size
+    int cs = 0;
+    for (; cs < 2; cs++) {
+      g->setFont(CS[cs].font);
+      if (u8W(v.callsign) <= textW) break;
+    }
+    u8Print(v.callsign, 6, CS[cs].base, CS[cs].font, main, textW);
+    u8Print(v.name, 6, 92, u8g2_font_helvB18_tf, text, textW);
 
     // Place and country over the full width, both in the text colour: "city, state" (once when they
     // are the same), Helvetica 14 when it fits, else 10; the country under it
@@ -1456,28 +1465,41 @@ static void drawCallViewBig(const CallView &v) {
     const int16_t fullW = W - 12;
     if (place.length()) {                                    // place first, the country under it
       g->setFont(u8g2_font_helvR14_tf);
-      if (u8W(place) <= fullW) u8Print(place, 6, 112, u8g2_font_helvR14_tf, text, fullW);
-      else u8Print(place, 6, 110, u8g2_font_helvR10_tf, text, fullW);   // too long: smaller
+      if (u8W(place) <= fullW) u8Print(place, 6, 113, u8g2_font_helvR14_tf, text, fullW);
+      else u8Print(place, 6, 112, u8g2_font_helvR10_tf, text, fullW);   // too long: smaller
       u8Print(v.country, 6, 134, u8g2_font_helvR14_tf, text, fullW);
     } else {
-      u8Print(v.country, 6, 112, u8g2_font_helvR14_tf, text, fullW);
+      u8Print(v.country, 6, 113, u8g2_font_helvR14_tf, text, fullW);
     }
 
-    // Bottom left: talkgroup (and the slot on a duplex hotspot), or the mode and its reflector; up to
-    // the page dots: the slot is left out when both do not fit
+    // Bottom left: talkgroup (and the slot on a duplex hotspot), or the mode and its reflector; the
+    // slot is left out when both do not fit. Up to the page dots, during a call up to the duration (the
+    // dots are at the bottom edge then)
     String r1, r2;
     if (v.talkgroup) r1 = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
     else if (v.mode != MMDVM_MODE_DMR) { r1 = mmdvmModeName(v.mode); r2 = v.dest; }
     extern uint32_t dmrRxFreq, dmrTxFreq;
     if (v.slot && dmrRxFreq != dmrTxFreq) r2 = "TS" + String(v.slot);   // slot on a duplex hotspot only (simplex: always TS2)
-    const int16_t leftW = W / 2 - 30;                        // up to the page dots
+    int16_t leftW = W / 2 - 30;                              // up to the page dots
+    if (v.live) {
+      g->setFont(u8g2_font_helvB14_tf);
+      leftW = W - 12 - 10 - u8W(v.bottomLine);
+    }
     g->setFont(u8g2_font_helvB14_tf);
     String route = r1;
     if (r2.length()) {
       String both = route.length() ? route + "  " + r2 : r2;
       if (u8W(both) <= leftW || !route.length()) route = both;
     }
-    u8Print(route, 6, 157, u8g2_font_helvB14_tf, accent, leftW);
+    u8Print(route, 6, v.live ? 158 : 157, u8g2_font_helvB14_tf, accent, leftW);
+
+    // During a call the name of the talkgroup next to it, when the BrandMeister list on the hotspot
+    // knows it (the cached list only, never a download)
+    if (v.live && v.talkgroup && v.groupCall && v.mode == MMDVM_MODE_DMR && bmApiNet() == BMNET_BM) {
+      tgDirLoadCache();
+      int16_t used = u8W(route) + 8;                         // still in the font of the talkgroup
+      if (leftW - used > 30) u8Print(tgDirName(v.talkgroup), 6 + used, 158, u8g2_font_helvR12_tf, C_MUTED, leftW - used);
+    }
 
     // Bottom right: the duration (live, Helvetica bold 14), or "LAST HEARD hh:mm" / "RF hh:mm BER x%"
     // (Helvetica 10); the page dots stay in the middle
@@ -1485,7 +1507,7 @@ static void drawCallViewBig(const CallView &v) {
       const uint8_t *f = v.live ? u8g2_font_helvB14_tf : u8g2_font_helvR10_tf;
       g->setFont(f);
       String d = u8Cut(v.bottomLine, W / 2 - 30);
-      u8Print(d, W - 6 - u8W(d), v.live ? 157 : 156, f, v.live ? C_GREEN : C_DIM, W / 2 - 30);
+      u8Print(d, W - 6 - u8W(d), v.live ? 158 : 156, f, v.live ? C_GREEN : C_DIM, W / 2 - 30);
     }
   }
 
@@ -1493,12 +1515,14 @@ static void drawCallViewBig(const CallView &v) {
   g->setUTF8Print(false);
   g->setFont((const GFXfont *)nullptr);
 
-  // Footer: as on the map screen
-  g->setTextSize(1);
-  g->setTextColor(C_DIM);
-  g->setCursor(42, g->height() - 11);
-  g->print("ESP32 MMDVM Hotspot - PD2EMC & PD8JO");
-  drawPageDots();
+  // Footer: as on the map screen; left out only while someone is talking
+  if (!v.live) {
+    g->setTextSize(1);
+    g->setTextColor(C_DIM);
+    g->setCursor(42, g->height() - 11);
+    g->print("ESP32 MMDVM Hotspot - PD2EMC & PD8JO");
+  }
+  drawPageDots(v.live);
   flush();
 }
 
@@ -3219,10 +3243,11 @@ static void drawYsfPage() {
 
 // Small dot row at the very bottom of the screen, showing which of the PAGE_COUNT rotation pages
 // (call/last-heard, Recent Calls, Today, Status) is currently shown - a carousel-style indicator.
-static void drawPageDots() {
+static void drawPageDots(bool low) {
   const int16_t r = 2, gap = 9;
   int16_t x = (g->width() - (PAGE_COUNT - 1) * gap) / 2;
-  int16_t y = g->height() - 20;   // its own clear row, above the footer text (height-11) - at
+  int16_t y = low ? g->height() - 4   // big text call screen during a call: no footer text there
+                  : g->height() - 20;   // its own clear row, above the footer text (height-11) - at
                                     // height-4 they sat right inside the footer's text row, same
                                     // horizontal centre as the hint text, effectively camouflaged
   for (int i = 0; i < PAGE_COUNT; i++) {
