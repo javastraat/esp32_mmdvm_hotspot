@@ -20,7 +20,7 @@ a { color: #005f86; text-decoration: none; }
 code { font: 8pt Menlo, monospace; background: #eef3f6; padding: 0 2pt; border-radius: 2pt; }
 table { width: 100%; border-collapse: collapse; margin: 3pt 0; display: table; border: 0 !important; }
 tr { break-inside: avoid; }
-th { text-align: left; background: #e6eff4; } th, td { padding: 1.6pt 4pt; border: 0; border-bottom: .5pt solid #d5e0e6; vertical-align: middle; }
+th { text-align: left; background: #e6eff4; } th, td { padding: 1.3pt 4pt; border: 0; border-bottom: .5pt solid #d5e0e6; vertical-align: middle; }
 td[width] { border: 0; text-align: center; vertical-align: top; padding: 1pt 3pt; width: 25%; line-height: 1.15; }
 td[width] img { width: 100%; border-radius: 3pt; } td img { width: 58mm; vertical-align: middle; border-radius: 2pt; }
 sub { vertical-align: baseline; font-size: 7.3pt; color: #435663; }
