@@ -21,7 +21,8 @@
  *   "assert failed: sys_untimeout ... (Required to lock TCPIP core functionality!)"
  * lwip_getaddrinfo() goes through the tcpip thread and is safe from any task; the lwIP DNS cache keeps
  * its own TTLs. (Connections made by host name, NetworkClient / NetworkClientSecure::connect(host),
- * still use hostByName inside the core: system_ntp.cpp pauses SNTP across IP changes for those.)
+ * still use hostByName inside the core: dns_cache_guard.cpp makes that call take the lock, and system_ntp.cpp
+ * pauses SNTP across IP changes.)
  */
 #pragma once
 #include <Arduino.h>

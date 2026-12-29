@@ -60,6 +60,8 @@ UM_CACHE_DIR="${UM_CACHE_DIR:-$HOME/.cache/esp32_mmdvm_hotspot/UniversalMesh}"
 # UM_NO_USER_CONFIG: UniversalMesh does not auto-include a user config, so it never picks up our include/config.h
 # UM_ESPNOW_RX_QUEUE_DEPTH=8: the library receive queue is 8 deep (2.1 KB internal RAM instead of 6.4 KB)
 UM_BUILD_FLAGS="-DUM_DEBUG_MODE=0 -DUM_NO_USER_CONFIG -DUM_ESPNOW_RX_QUEUE_DEPTH=8"
+# The core calls dns_clear_cache() without the lwIP lock, see src/system/dns_cache_guard.cpp
+LINK_FLAGS="-Wl,--wrap=dns_clear_cache"
 
 # Function to print colored output
 print_info() {
@@ -163,7 +165,8 @@ compile_firmware() {
     fetch_universalmesh
     arduino-cli compile --fqbn "$FQBN" . --export-binaries --verbose \
         --library "$UM_CACHE_DIR/lib/UniversalMesh" \
-        --build-property "compiler.cpp.extra_flags=$UM_BUILD_FLAGS"
+        --build-property "compiler.cpp.extra_flags=$UM_BUILD_FLAGS" \
+        --build-property "compiler.c.elf.extra_flags=$LINK_FLAGS"
     print_success "Compilation completed"
 }
 

@@ -6,8 +6,12 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-29
 
-All of this is from Fernando (fernandofatech, PU2TQF), all credit to him (PR #30):
+All of this is from Fernando (fernandofatech, PU2TQF), all credit to him (PR #30, and the first one from his
+Community Edition):
 
+- **Fixed: the hotspot could restart when the network came up or changed,** sometimes at every start. It happened when a
+  name (DNS) was being looked up at that moment. Reported by M7GLB for the Community Edition; this firmware uses the
+  same Arduino core.
 - **Pager (POCSAG), fixed: long pages were cut off.** A page had to fit in one block, and for some pager numbers (RIC)
   that was only 2 characters. A page now runs on into the next blocks, up to 80 characters.
 - **Pager, fixed: extra zeros at the end of numeric pages.** `U`, `*`, `(` and `)` can be sent in a numeric page too.
