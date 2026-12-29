@@ -27,6 +27,8 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <esp_heap_caps.h>
+#include "freertos/idf_additions.h"     // xTaskCreatePinnedToCoreWithCaps()
 #include "src/system/system_eth.h"
 #include "src/mmdvm/mmdvm_pocsag.h"  // FUNCTIONAL_NUMERIC
 
@@ -38,8 +40,8 @@ extern bool telegramRicForwardEnabled;
 extern String telegramRicList;
 extern uint16_t telegramRicCooldown;
 
-// Task and queue
-QueueHandle_t telegramQueue = NULL;
+// Task and queue. Internal RAM is scarce: the stack (8 KB) and the waiting messages (0.5 KB each) are in PSRAM
+QueueHandle_t telegramQueue = NULL;   // of TelegramQueueItem *
 TaskHandle_t telegramTaskHandle = NULL;
 
 #define TELEGRAM_QUEUE_SIZE 8
@@ -174,23 +176,43 @@ static const char *telegramShortError(const String &err)
   return "see the log";
 }
 
+// ─── Queue ───────────────────────────────────────────────────────────────────
+
+static bool queueTelegram(const char *message, bool test)
+{
+  if (telegramQueue == NULL) return false;
+  TelegramQueueItem *item = (TelegramQueueItem *)heap_caps_malloc(sizeof(TelegramQueueItem), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!item) item = (TelegramQueueItem *)malloc(sizeof(TelegramQueueItem));     // no PSRAM on this board
+  if (!item) return false;
+  strlcpy(item->message, message, sizeof(item->message));
+  item->test = test;
+  if (xQueueSend(telegramQueue, &item, 0) == pdTRUE) return true;
+  free(item);
+  return false;
+}
+
 // ─── Background task ─────────────────────────────────────────────────────────
 
+// Its stack is in PSRAM, which can't be reached while the flash is written or read directly. So nothing in this task may
+// use the flash: no settings (NVS), no LittleFS, no OTA, no ESP.getSketchSize(). Network, TLS and the log are fine
 static void telegramTask(void *parameter)
 {
   addLogMessage("[Telegram] Task started");
-  TelegramQueueItem item;
+  TelegramQueueItem *item;
 
   while (true) {
     if (xQueueReceive(telegramQueue, &item, portMAX_DELAY) == pdTRUE) {
+      String message = item->message;
+      bool test = item->test;
+      free(item);
       if (!telegramEnabled) {
-        if (item.test) telegramTestState = TG_TEST_NONE;
+        if (test) telegramTestState = TG_TEST_NONE;
         continue;
       }
       String err;
-      bool ok = doTelegramPost(String(item.message), err);
+      bool ok = doTelegramPost(message, err);
       telegramLastFailed = !ok;
-      if (item.test) {
+      if (test) {
         strlcpy(telegramTestError, ok ? "" : telegramShortError(err), sizeof(telegramTestError));
         telegramTestState = ok ? TG_TEST_OK : TG_TEST_FAILED;
       }
@@ -209,19 +231,23 @@ void initTelegramTask()
 {
   if (telegramTaskHandle != NULL) return;
   if (telegramQueue == NULL) {
-    telegramQueue = xQueueCreate(TELEGRAM_QUEUE_SIZE, sizeof(TelegramQueueItem));
+    telegramQueue = xQueueCreate(TELEGRAM_QUEUE_SIZE, sizeof(TelegramQueueItem *));
   }
   if (telegramQueue == NULL) {
     addLogMessage("[Telegram] ERROR: Failed to create queue");
     return;
   }
 
-  BaseType_t result = xTaskCreatePinnedToCore(
-      telegramTask, "Telegram Task",
-      TELEGRAM_TASK_STACK, NULL,
-      TELEGRAM_TASK_PRIORITY, &telegramTaskHandle,
-      0 // Core 0 — leaves core 1 for MMDVM/POCSAG tasks
-  );
+  // Core 0 — leaves core 1 for MMDVM/POCSAG tasks
+  BaseType_t result = pdFAIL;
+  if (psramFound()) {
+    result = xTaskCreatePinnedToCoreWithCaps(telegramTask, "Telegram Task", TELEGRAM_TASK_STACK, NULL,
+                                             TELEGRAM_TASK_PRIORITY, &telegramTaskHandle, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  }
+  if (result != pdPASS) {
+    result = xTaskCreatePinnedToCore(telegramTask, "Telegram Task", TELEGRAM_TASK_STACK, NULL,
+                                     TELEGRAM_TASK_PRIORITY, &telegramTaskHandle, 0);
+  }
 
   if (result != pdPASS) {
     addLogMessage("[Telegram] ERROR: Task creation failed");
@@ -232,21 +258,14 @@ void initTelegramTask()
 
 bool sendTelegramMessage(const String &message)
 {
-  if (telegramQueue == NULL || !telegramEnabled) return false;
-  TelegramQueueItem item;
-  strlcpy(item.message, message.c_str(), sizeof(item.message));
-  item.test = false;
-  return xQueueSend(telegramQueue, &item, 0) == pdTRUE;
+  return telegramEnabled && queueTelegram(message.c_str(), false);
 }
 
 bool sendTelegramTest()
 {
   if (telegramQueue == NULL || !telegramEnabled || telegramTestState == TG_TEST_RUNS) return false;
-  TelegramQueueItem item;
-  strlcpy(item.message, "Test message from ESP32 MMDVM Hotspot", sizeof(item.message));
-  item.test = true;
   telegramTestState = TG_TEST_RUNS;
-  if (xQueueSend(telegramQueue, &item, 0) == pdTRUE) return true;
+  if (queueTelegram("Test message from ESP32 MMDVM Hotspot", true)) return true;
   telegramTestState = TG_TEST_NONE;
   return false;
 }

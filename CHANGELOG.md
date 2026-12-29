@@ -31,6 +31,8 @@ for what's actually running, and the Firmware page for an update check.
   button on the MQTT page restarts the hotspot any more.
 - **Fixed: MQTT lost its connection now and then,** mostly just after a start: several parts of the hotspot sent a message at
   the same time and the messages got mixed up. They go out one by one now, and a slow broker can't hold up a call.
+- **Telegram takes much less internal memory** (about 12 KB less): it runs from the large extra memory (PSRAM) now, so there
+  is more room for Wi-Fi and the web page.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
 **Web page**
