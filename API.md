@@ -50,6 +50,24 @@ All endpoints are served from the ESP32 webserver. Most return JSON unless other
 
 Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages and is kept across a reboot.
 
+### GET `/api/mesh/coordinators`
+- **Description:** The coordinators this hotspot hears, and which one it uses. The hotspot also asks who is there, at
+  most every 20 seconds, so a second call has the newest list.
+- **Response:**
+	```json
+	{
+		"on": true, "choice": "20:6E:F1:00:00:01", "name": "Wijk-Demo",
+		"list": [ { "mac": "20:6E:F1:00:00:01", "name": "Wijk-Demo", "rssi": -52, "age": 14, "used": true } ]
+	}
+	```
+	`choice`: the chosen one, `""` = automatic, `name`: its name. `rssi`: 0 when unknown. `age`: seconds since it was
+	heard. `used`: the hotspot uses this one now.
+
+### POST `/api/mesh/coordinator`
+- **Description:** Which coordinator to use. Applies at once and is kept across a reboot.
+- **Request:** Form param: `mac`, the MAC address of a coordinator, or `auto`.
+- **Response:** Plain text; HTTP 400 with `ERROR: not a valid address` for anything else.
+
 ### GET `/api/mesh/inbox?read=1`
 - **Description:** The inbox, newest first. With `read=1` the listed messages count as read (the web page does
   this while it is open).

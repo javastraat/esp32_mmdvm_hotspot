@@ -37,6 +37,7 @@ extern bool   espnowDebug;
 extern bool   espnowDmrEnabled;
 extern bool   espnowPocsagEnabled;
 extern uint8_t espnowDmrHops;   // mesh TTL for DMR frames (0-4), read at every send
+extern String espnowCoordinator;   // "" = automatic, else "<MAC> <name>" (web task only, see espnowChooseCoordinator())
 extern bool   meshCh1Notice;    // Ch 1 messages on the screen (112 always shows); read at every message
 
 #if ESPNOW_SENDER
@@ -84,6 +85,12 @@ void initEspNowDiscovery();
 
 // ── Per-peer status (always compiled — used by web status endpoint) ──────────
 String espnowGetPeerStatusJson();
+
+// ── Which coordinator (always compiled, web task) ────────────────────────────
+// The coordinators heard and the choice, as JSON. The mesh task also asks who is there (at most every 20 s)
+String espnowGetCoordinatorsJson();
+// "auto" or a MAC address: at once, and in espnowCoordinator (the caller saves the settings). false = no valid address
+bool   espnowChooseCoordinator(const String &mac);
 
 // ── Mesh inbox: Channel 1 chat and 112 emergency messages (UniversalMesh v2) ──
 // Always compiled. JSON for the web page (newest first); markRead = what is listed counts as seen.

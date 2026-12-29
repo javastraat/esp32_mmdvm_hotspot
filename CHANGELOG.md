@@ -48,6 +48,13 @@ for what's actually running, and the Firmware page for an update check.
 
 - **Modes card on the home page:** POCSAG is right under the active mode now, so you see at a glance what is running. The
   other modes are below the line, under "Switch to".
+- **UniversalMesh: choose the coordinator.** With more than one coordinator nearby you can pick the one to use, on the
+  UniversalMesh page (Mesh Status > Use coordinator). It applies at once and is kept across a reboot. *Automatic* is the
+  default: the first one that answers.
+- **Fixed: with two coordinators nearby the hotspot could switch between them,** so its own coordinator sometimes did not
+  hear from it for minutes. It stays with one now.
+- **The dot of the coordinator turns orange when it is gone** for about 3 minutes. Before, it stayed green. On *Automatic*
+  the hotspot then takes another one that answers.
 
 **From Fernando**
 

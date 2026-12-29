@@ -48,6 +48,7 @@ void registerEspnowSettingsRoutes()
   server.on("/api/reset-espnow-sender", HTTP_POST, []() {
     espnowSenderEnabled = ESPNOW_SENDER;
     espnowDebug         = ESPNOW_DEBUG;
+    espnowChooseCoordinator("auto");
     saveSettings();
     addLogMessage("[MESH] Sender settings reset to default");
     server.send(200, "text/plain", "UniversalMesh sender settings reset to default. Reboot to apply.");
@@ -88,6 +89,20 @@ void registerEspnowSettingsRoutes()
 
   server.on("/api/espnow-peer-status", HTTP_GET, []() {
     server.send(200, "application/json", espnowGetPeerStatusJson());
+  });
+
+  // ── Which coordinator ─────────────────────────────────────────────────────
+  server.on("/api/mesh/coordinators", HTTP_GET, []() {
+    server.send(200, "application/json; charset=utf-8", espnowGetCoordinatorsJson());
+  });
+  // POST mac=auto|<MAC address>. Applies at once
+  server.on("/api/mesh/coordinator", HTTP_POST, []() {
+    if (!espnowChooseCoordinator(server.arg("mac"))) {
+      server.send(400, "text/plain", "ERROR: not a valid address");
+      return;
+    }
+    saveSettings();
+    server.send(200, "text/plain", espnowCoordinator.length() ? "Only this coordinator is used now" : "Automatic: the first one that answers");
   });
 
   // ── Mesh inbox: Channel 1 chat and 112 emergency messages ─────────────────

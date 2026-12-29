@@ -346,6 +346,7 @@ bool espnowDebug           = ESPNOW_DEBUG;
 bool espnowDmrEnabled      = ESPNOW_DMR;
 bool espnowPocsagEnabled   = ESPNOW_POCSAG;
 uint8_t espnowDmrHops      = ESPNOW_DMR_HOPS;
+String espnowCoordinator   = "";                  // "" = automatic, else "<MAC> <name>" of the chosen coordinator
 bool meshCh1Notice         = MESH_CH1_NOTICE;   // UniversalMesh Ch 1 messages on the screen (112 always)
 
 // Helper: get string from NVS, but treat empty strings as "not set" and return the default
@@ -643,6 +644,7 @@ void loadSettings()
     espnowPocsagEnabled   = preferences.getBool("espnow_pocsag", ESPNOW_POCSAG);
     espnowDmrHops         = preferences.getUChar("espnow_dmrhops", ESPNOW_DMR_HOPS);
     if (espnowDmrHops > 4) espnowDmrHops = 4;
+    espnowCoordinator     = preferences.getString("espnow_coord", "");
     meshCh1Notice         = preferences.getBool("mesh_ch1_ntf",  MESH_CH1_NOTICE);
 
     addLogMessage("[Settings] Loaded from NVS");
@@ -1090,6 +1092,7 @@ void saveSettings()
   nvsCheck(preferences.putBool("espnow_dmr", espnowDmrEnabled), "espnow_dmr");
   nvsCheck(preferences.putBool("espnow_pocsag", espnowPocsagEnabled), "espnow_pocsag");
   nvsCheck(preferences.putUChar("espnow_dmrhops", espnowDmrHops), "espnow_dmrhops");
+  nvsPutString("espnow_coord", espnowCoordinator);
   nvsCheck(preferences.putBool("mesh_ch1_ntf", meshCh1Notice), "mesh_ch1_ntf");
 
   nvsCheck(preferences.putBool("initialized", true), "initialized");

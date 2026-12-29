@@ -53,6 +53,7 @@
 #include "src/services/service_telegram.h"   // sendTelegramMessage(): 112 forwarded to Telegram
 #include "src/services/service_mqtt.h"       // publishMqtt(): 112 on MQTT_MESH_112_TOPIC
 #include "src/system/psram_task.h"
+#include "src/services/mesh_coordinator.h"
 #include <LittleFS.h>                        // the inbox is kept across a reboot
 #include "src/system/time_mark.h"
 #if BOARD_HAS_TFT
@@ -145,10 +146,24 @@ void initEspNowDiscovery() {
 static UniversalMesh* meshObj = nullptr;
 static bool          _meshReady = false;
 
-// Node mode: coordinator tracking
-static uint8_t  _coordinatorMac[6]   = {};
-static bool     _coordinatorFound    = false;
-static uint32_t _coordinatorLastSeen = 0;
+// Node mode: which coordinator we use. _coord belongs to the mesh task; the web page and the menu read the
+// copies below, and hand over a choice, under _coordMux
+typedef MeshCoordinator<UniversalMesh> Coordinator;
+static Coordinator*      _coord = nullptr;             // with _coordSeen in PSRAM, made before _meshReady
+static portMUX_TYPE      _coordMux = portMUX_INITIALIZER_UNLOCKED;
+static uint8_t           _coordinatorMac[6] = {};
+static volatile bool     _coordinatorFound  = false;
+static Coordinator::Seen* _coordSeen = nullptr;         // MAX_SEEN of them
+static const size_t      COORD_SEEN_BYTES = Coordinator::MAX_SEEN * sizeof(Coordinator::Seen);
+static uint8_t           _coordWanted[6]    = {};       // zeros = automatic
+static volatile bool     _coordChosen       = false;    // _coordWanted is new
+static volatile bool     _coordScan         = false;    // the web page wants to know who is there
+
+static String macText(const uint8_t m[6]) {
+  char t[18];
+  snprintf(t, sizeof(t), "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
+  return t;
+}
 
 // Receiver: where the DMR frames come from (the sender hotspot), for the Mesh Status page
 static uint8_t  _dmrFromMac[6]   = {};
@@ -168,34 +183,8 @@ extern bool espnowPocsagEnabled;
 
 // ── Mesh receive callback ──────────────────────────────────────────────────
 static void onMeshReceive(MeshPacket* packet, uint8_t* senderMac) {
-  // Node mode: coordinator found via PONG with appId=0xFF (new library protocol)
-  if (packet->type == MESH_TYPE_PONG &&
-      packet->appId == 0xFF &&
-      !_coordinatorFound) {
-    memcpy(_coordinatorMac, packet->srcMac, 6);
-    _coordinatorFound    = true;
-    _coordinatorLastSeen = millis();
-    char mac[18];
-    snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-             _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
-             _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
-    addLogMessage(String("[MESH] Coordinator found: ") + mac);
-
-    // Match sensor-node behavior: send immediate heartbeat + announce on discovery.
-    uint8_t heartbeat = 0x01;
-    meshObj->send(_coordinatorMac, MESH_TYPE_DATA, MESH_APP_HEARTBEAT, &heartbeat, 1, 4);
-    String nodeName = userCallsign;
-    if (userDmrSsid > 0) nodeName += "-" + String(userDmrSsid);
-    meshObj->send(_coordinatorMac, MESH_TYPE_DATA, MESH_APP_ANNOUNCE,
-              (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
-
-    return;
-  }
-
-  // Node mode: update coordinator last-seen on any packet from coordinator
-  if (_coordinatorFound && memcmp(packet->srcMac, _coordinatorMac, 6) == 0) {
-    _coordinatorLastSeen = millis();
-  }
+  // A PONG with appId 0xFF is a coordinator; which one we use is decided in coordinatorTick()
+  _coord->heard(packet->srcMac, packet->type == MESH_TYPE_PONG && packet->appId == 0xFF, millis());
 
   if (packet->type != MESH_TYPE_DATA) return;
 
@@ -532,6 +521,52 @@ static void meshSendPending() {
   _sendDone = r.req;
 }
 
+// ── Coordinator: choice, found, lost (mesh task, after every update()) ─────
+static void coordinatorTick(const String &nodeName) {
+  uint32_t now = millis();
+  static uint32_t shownMs = 0, scanMs = 0;
+
+  if (_coordChosen) {
+    uint8_t want[6];
+    portENTER_CRITICAL(&_coordMux);
+    memcpy(want, _coordWanted, 6);
+    _coordChosen = false;
+    portEXIT_CRITICAL(&_coordMux);
+    _coord->choose(*meshObj, want, now);
+  }
+  if (_coordScan && now - scanMs >= 20000) {
+    _coordScan = false;
+    scanMs = now;
+    meshObj->scanLocalWijks();
+  }
+
+  Coordinator::Event ev = _coord->tick(*meshObj, now);
+  if (ev != Coordinator::NONE || _coord->found() != _coordinatorFound || now - shownMs >= 500) {
+    shownMs = now;
+    portENTER_CRITICAL(&_coordMux);
+    memcpy(_coordinatorMac, _coord->mac(), 6);
+    memcpy(_coordSeen, _coord->seen(), COORD_SEEN_BYTES);
+    _coordinatorFound = _coord->found();
+    portEXIT_CRITICAL(&_coordMux);
+  }
+  if (ev == Coordinator::FOUND) {
+    addLogMessage("[MESH] Coordinator found: " + macText(_coord->mac()));
+    // As the sensor nodes: heartbeat + our name at once
+    uint8_t heartbeat = 0x01, to[6];
+    memcpy(to, _coord->mac(), 6);
+    meshObj->send(to, MESH_TYPE_DATA, MESH_APP_HEARTBEAT, &heartbeat, 1, 4);
+    meshObj->send(to, MESH_TYPE_DATA, MESH_APP_ANNOUNCE,
+                  (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
+  } else if (ev == Coordinator::LOST) {
+    addLogMessage("[MESH] Coordinator " + macText(_coord->mac()) + " is silent, " +
+                  (_coord->fixed() ? "waiting for it" : "searching for another one"));
+  }
+  if (_coord->pingDue(now)) {
+    uint8_t ALL[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    meshObj->send(ALL, MESH_TYPE_PING, 0x00, nullptr, 0, 4);
+  }
+}
+
 // ── Background mesh task ───────────────────────────────────────────────────
 static void espnowMeshTask(void* param) {
   uint8_t tmpMac[6];
@@ -556,6 +591,16 @@ static void espnowMeshTask(void* param) {
     vTaskDelete(nullptr);
     return;
   }
+  void* cm = heap_caps_calloc(1, sizeof(Coordinator) + COORD_SEEN_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!cm) cm = heap_caps_calloc(1, sizeof(Coordinator) + COORD_SEEN_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!cm) {
+    addLogMessage("[MESH] Not enough memory for UniversalMesh");
+    heap_caps_free(mem);
+    vTaskDelete(nullptr);
+    return;
+  }
+  _coord = new (cm) Coordinator();
+  _coordSeen = (Coordinator::Seen*)((uint8_t*)cm + sizeof(Coordinator));
   meshObj = new (mem) UniversalMesh();
   addLogMessage("[MESH] UniversalMesh " UM_VERSION ", " + String((unsigned)sizeof(UniversalMesh) / 1024.0f, 1) +
                 " KB in " + (inPsram ? "PSRAM" : "internal RAM"));
@@ -587,31 +632,24 @@ static void espnowMeshTask(void* param) {
 
   uint8_t broadcast[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
-  // Include node name in PING so coordinator registers us immediately
-  addLogMessage("[MESH] Ready — node (" + nodeName + "), searching for coordinator...");
-  meshObj->send(broadcast, MESH_TYPE_PING, 0x00,
-            (const uint8_t*)nodeName.c_str(), nodeName.length(), 4);
+  _coordChosen = false;
+  _coord->begin(*meshObj, _coordWanted);
+
+  // The node name in the PING: every coordinator that hears it lists us. With a chosen one: without the name
+  addLogMessage("[MESH] Ready — node (" + nodeName + "), " +
+                (_coord->fixed() ? "waiting for coordinator " + macText(_coordWanted) : String("searching for coordinator")) + "...");
+  meshObj->send(broadcast, MESH_TYPE_PING, 0x00, _coord->fixed() ? nullptr : (const uint8_t*)nodeName.c_str(),
+                _coord->fixed() ? 0 : nodeName.length(), 4);
 
   unsigned long lastHeartbeat = 0;
 
   for (;;) {
     meshObj->update();
+    coordinatorTick(nodeName);                       // before anything is sent
     inboxAnnounceNew();
     meshSendPending();
     if (_inbox) inboxSaveIfDirty();
     unsigned long now = millis();
-
-    // The library can catch the coordinator's PONG itself: take its result over, once
-    if (!_coordinatorFound && meshObj->isCoordinatorFound()) {
-      meshObj->getCoordinatorMac(_coordinatorMac);
-      _coordinatorFound    = true;
-      _coordinatorLastSeen = now;
-      char mac[18];
-      snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-               _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
-               _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
-      addLogMessage(String("[MESH] Coordinator found: ") + mac);
-    }
 
     // All nodes (sender and receiver) announce themselves once coordinator is known
     if (_coordinatorFound && now - lastHeartbeat >= HEARTBEAT_INTERVAL) {
@@ -627,6 +665,7 @@ static void espnowMeshTask(void* param) {
 // ── Public API ─────────────────────────────────────────────────────────────
 
 void initEspNow() {
+  if (!umParseMacString(espnowCoordinator.substring(0, 17).c_str(), _coordWanted)) memset(_coordWanted, 0, 6);
   espnowDmrNetQueue = xQueueCreate(8, sizeof(EspNowDmrNetPacket));
   if (!espnowDmrNetQueue) {
     addLogMessage("[MESH] Failed to create DMR queue");
@@ -715,10 +754,9 @@ String espnowGetPeerStatusJson() {
   if (!_meshReady) {
     json += "{\"mac\":\"UniversalMesh off (sender and relays off)\",\"status\":\"none\"}";
   } else if (_coordinatorFound) {
-    snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-             _coordinatorMac[0], _coordinatorMac[1], _coordinatorMac[2],
-             _coordinatorMac[3], _coordinatorMac[4], _coordinatorMac[5]);
-    json += "{\"mac\":\"coordinator " + String(mac) + "\",\"status\":\"ok\"}";
+    json += "{\"mac\":\"coordinator " + macText(_coordinatorMac) + "\",\"status\":\"ok\"}";
+  } else if (espnowCoordinator.length()) {
+    json += "{\"mac\":\"no answer from coordinator " + meshJsonText(espnowCoordinator.c_str()) + "\",\"status\":\"idle\"}";
   } else {
     json += "{\"mac\":\"searching for the coordinator\",\"status\":\"idle\"}";
   }
@@ -755,6 +793,66 @@ String espnowGetPeerStatusJson() {
   return json;
   #else
   return "[]";
+  #endif
+}
+
+// ── Which coordinator: list and choice (web task) ────────────────────────────
+// {"on":bool,"choice":"" or MAC,"name":its name,"list":[{mac,name,rssi,age,used}]}
+String espnowGetCoordinatorsJson() {
+  #if ESPNOW_SENDER
+  String json = "{\"on\":" + String(_meshReady ? "true" : "false") +
+                ",\"choice\":\"" + meshJsonText(espnowCoordinator.substring(0, 17).c_str()) +
+                "\",\"name\":\"" + meshJsonText(espnowCoordinator.substring(18).c_str()) + "\",\"list\":[";
+  if (_meshReady) {
+    Coordinator::Seen seen[Coordinator::MAX_SEEN];
+    uint8_t mac[6];
+    portENTER_CRITICAL(&_coordMux);
+    memcpy(seen, _coordSeen, COORD_SEEN_BYTES);
+    memcpy(mac, _coordinatorMac, 6);
+    bool found = _coordinatorFound;
+    portEXIT_CRITICAL(&_coordMux);
+    _coordScan = true;
+    uint32_t now = millis();
+    bool first = true;
+    for (const auto &s : seen) {
+      if (!s.used || now - s.ms > 600000) continue;   // not heard for 10 minutes: left out
+      json += String(first ? "" : ",") + "{\"mac\":\"" + macText(s.mac) + "\",\"name\":\"" + meshJsonText(s.name) +
+              "\",\"rssi\":" + String(s.rssi) + ",\"age\":" + String((now - s.ms) / 1000) +
+              ",\"used\":" + (found && Coordinator::same(s.mac, mac) ? "true" : "false") + "}";
+      first = false;
+    }
+  }
+  return json + "]}";
+  #else
+  return "{\"on\":false,\"choice\":\"\",\"name\":\"\",\"list\":[]}";
+  #endif
+}
+
+bool espnowChooseCoordinator(const String &mac) {
+  #if ESPNOW_SENDER
+  uint8_t want[6] = {};
+  String keep;
+  if (mac != "auto") {
+    if (mac.length() != 17 || !umParseMacString(mac.c_str(), want) || Coordinator::zero(want) || (want[0] & 1)) return false;
+    keep = macText(want);
+    String name = espnowCoordinator.startsWith(keep) ? espnowCoordinator.substring(18) : String();
+    portENTER_CRITICAL(&_coordMux);
+    char heard[20] = {};
+    for (int i = 0; _coordSeen && i < Coordinator::MAX_SEEN; i++)
+      if (_coordSeen[i].used && Coordinator::same(_coordSeen[i].mac, want)) memcpy(heard, _coordSeen[i].name, sizeof(heard));
+    portEXIT_CRITICAL(&_coordMux);
+    if (heard[0]) name = meshJsonText(heard);
+    if (name.length()) keep += " " + name;             // shown while it does not answer
+  }
+  espnowCoordinator = keep;
+  portENTER_CRITICAL(&_coordMux);
+  memcpy(_coordWanted, want, 6);
+  _coordChosen = true;
+  portEXIT_CRITICAL(&_coordMux);
+  addLogMessage("[MESH] Coordinator: " + (keep.length() ? keep : String("automatic")));
+  return true;
+  #else
+  return false;
   #endif
 }
 

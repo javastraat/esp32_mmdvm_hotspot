@@ -15,11 +15,12 @@
  *   1. UniversalMesh       — on / off (this hotspot joins the mesh as a node; the coordinator is a separate device),
  *                            debug log. Shown on and locked while DMR or POCSAG takes its traffic from the mesh.
  *                            (The setting is still called "sender": espnowSenderEnabled, NVS espnow_sender.)
- *   2. Mesh Status         — live coordinator dot, plus where the DMR comes from on a receiver (polls /api/espnow-peer-status)
+ *   2. Mesh Status         — live coordinator dot, plus where the DMR comes from on a receiver (polls /api/espnow-peer-status),
+ *                            and which coordinator: automatic or one of those heard (/api/mesh/coordinators)
  *   3. Forward to the mesh — what this hotspot forwards: DMR or POCSAG (one at a time); the other voice modes are
  *                            listed greyed out until the mesh carries them. DMR hops.
  *
- * No MAC address inputs — UniversalMesh auto-discovers peers via PING/PONG.
+ * No MAC address inputs — UniversalMesh auto-discovers peers via PING/PONG; a chosen coordinator comes from the list.
  * Receiver mode is automatic: selecting ESP-NOW as the DMR server source
  * (in DMR settings) makes this device act as a node — no separate flag needed.
  */
@@ -58,7 +59,7 @@ String getServiceEspnowPageHTML()
   html += "<h1>UniversalMesh</h1>";
   html += "<p>Share DMR and POCSAG with other hotspots in your Wijk through the UniversalMesh network, over ESP-NOW "
           "(2.4 GHz). They stay inside the Wijk: the LoRa link between Wijks is far too slow for DMR. The hotspot is a "
-          "mesh node and finds the coordinator (a separate device) by itself - no MAC addresses to configure.</p>";
+          "mesh node and finds the coordinator (a separate device) by itself. More than one in range? Choose one under Mesh Status.</p>";
   html += "<div class='admin-grid'>";
 
   // ── Card 1: UniversalMesh on / off ────────────────────────────────────────
@@ -93,7 +94,7 @@ String getServiceEspnowPageHTML()
   // ── Card 2: Mesh Status ───────────────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Mesh Status</h3>";
-  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>The mesh coordinator (a separate device): green = found, orange = searching, grey = UniversalMesh off. "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>The mesh coordinator (a separate device): green = found, orange = searching or no answer, grey = UniversalMesh off. "
           "Then the Wijk this hotspot is registered in, under its callsign (the coordinator keeps the list of nodes)."
           + String(dmrServerEspNow ? " Then where this hotspot's DMR comes from (green = now)." : "") + "</p>";
   for (int i = 0; i < 4; i++) {
@@ -103,6 +104,12 @@ String getServiceEspnowPageHTML()
     html += "</div>";
   }
   html += "<p style='font-size:0.8em;color:var(--text-muted);margin-top:8px;'>Refreshes every 5 s.</p>";
+  html += "<div style='margin-top:14px;'><label class='metric-label' for='coord-sel'>Use coordinator:</label>";
+  html += "<select id='coord-sel' onchange='chooseCoord(this)' style='width:100%;margin-top:6px;' disabled><option>Loading...</option></select></div>";
+  html += "<p id='coord-status' style='font-size:0.85em;margin:6px 0 0;'></p>";
+  html += "<p style='font-size:0.82em;color:var(--text-muted);margin-top:4px;'><em>Automatic</em>: the first one that answers, and another one "
+          "when it is silent for about 3 minutes. Choose one and the hotspot uses only that one, and waits when it does not answer. "
+          "The list shows the coordinators on the Wi-Fi channel of this hotspot. Applies at once, no reboot.</p>";
   html += "</div>";
 
   // ── Card 3: Forward to the mesh ───────────────────────────────────────────
@@ -285,6 +292,21 @@ String getServiceEspnowPageHTML()
   html += "}";
   html += "updateDots();setInterval(updateDots,5000);";
   html += R"MI(
+var coordShown='';
+function loadCoords(){fetch('/api/mesh/coordinators').then(function(r){return r.json();}).then(function(d){
+var s=document.getElementById('coord-sel');if(document.activeElement===s)return;
+var o=[['auto','Automatic']],there=false;
+d.list.sort(function(a,b){return a.mac<b.mac?-1:1;}).forEach(function(c){if(c.mac===d.choice)there=true;
+o.push([c.mac,(c.name?c.name+' - ':'')+c.mac+(c.rssi?' ('+c.rssi+' dBm)':'')+(c.age>200?', silent for '+Math.round(c.age/60)+' min':'')]);});
+if(d.choice&&!there)o.push([d.choice,(d.name?d.name+' - ':'')+d.choice+(d.on?', not heard':'')]);
+var key=JSON.stringify(o)+d.choice;if(key===coordShown)return;coordShown=key;
+s.textContent='';o.forEach(function(x){var e=document.createElement('option');e.value=x[0];e.textContent=x[1];s.appendChild(e);});
+s.value=d.choice||'auto';s.disabled=false;}).catch(function(){});}
+function chooseCoord(s){var st=document.getElementById('coord-status');st.textContent='Saving...';st.style.color='';s.blur();
+fetch('/api/mesh/coordinator',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mac='+encodeURIComponent(s.value)})
+.then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'#2e7d32':'#c62828';
+coordShown='';loadCoords();setTimeout(updateDots,700);});}).catch(function(){st.textContent='Network error';st.style.color='#c62828';coordShown='';loadCoords();});}
+loadCoords();setInterval(loadCoords,5000);
 function inboxEsc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function inboxWhen(m){if(m.t){var d=new Date(m.t*1000);return d.toLocaleDateString()+' '+d.toLocaleTimeString();}
 if(m.old)return 'before the last reboot';var a=m.ago;return a<60?a+' s ago':a<3600?Math.floor(a/60)+' min ago':Math.floor(a/3600)+' h ago';}

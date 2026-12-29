@@ -1450,6 +1450,15 @@ You set up home automation; connect device to MQTT broker and monitor events.
 - **Telegram page, UniversalMesh 112 > Telegram card:** **Forward 112** (on by default). A received 112 is sent to your Telegram chat with the text, the sender, its Wijk, the time and the hotspot that received it. Needs Telegram to be on.
 - Both switches apply at once, no reboot.
 
+#### UniversalMesh Page: Coordinator
+In the **Mesh Status** card. The first dot is the coordinator: green = found, orange = searching or no answer, grey = UniversalMesh off.
+
+**Use coordinator:** which coordinator the hotspot uses. The list shows the ones it hears, with name, address and signal.
+- **Automatic** (the default): the first one that answers. When it is silent for about 3 minutes, the hotspot takes another one that answers.
+- **One you choose:** the hotspot uses only that one. When it does not answer, the dot turns orange with **no answer from coordinator**, and the hotspot waits until it is back.
+
+A choice applies at once, without a reboot, and is kept across a reboot. **Only coordinators on the Wi-Fi channel of your hotspot are in the list:** one on another channel cannot be heard.
+
 #### UniversalMesh Page: Mesh Messages Card
 **Header:** `<h3>Mesh Messages</h3>` (below the three settings cards of the UniversalMesh page)
 **Purpose:** The Channel 1 chat and 112 emergency messages of the mesh: read them, send them, delete them.

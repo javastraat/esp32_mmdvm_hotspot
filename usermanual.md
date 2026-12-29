@@ -232,6 +232,7 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 - **SD Card Database:** DMR user database in CSV/SQLite formats (ETH-Elite only; boards without an SD card look callsigns up online).
 - **OLED Display:** Live call info, Talker Alias, async database lookup results.
 - **NVS Viewer/Repair:** Inspect and repair NVS keys.
+- **UniversalMesh coordinator:** with more than one nearby, choose the one to use on the UniversalMesh page (Mesh Status > Use coordinator). *Automatic* takes the first one that answers. Only coordinators on the Wi-Fi channel of your hotspot are listed.
 - **UniversalMesh messages:** Channel 1 chat and 112 emergency messages in an inbox (the last 20, kept across a reboot), on the UniversalMesh page (Mesh Messages: read, send Ch 1 or 112, delete one with ×, Clear messages) and in the knob menu on TFT boards. Received 112s can be forwarded to Telegram (Telegram page, Forward 112) and are published on MQTT topic `mmdvm/mesh/112` (MQTT page, Publish 112); both on by default.
 - **Boot Screen Maker:** System Extras page: make your own boot logo from your callsign (with an optional second line) or a picture. TFT: in colour, shown right away; OLED: black and white, shown at the next boot. Each logo is kept under a name, so it can be chosen again later (TFT: knob menu > Settings > Boot logo). Default goes back to the normal boot screen. TFT version from Fernando's Community Edition.
 - **Monitoring:** Chip temperature, heap usage, PSRAM, per-task stack.
