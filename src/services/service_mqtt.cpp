@@ -321,6 +321,8 @@ void mqttTask(void *parameter)
   // Timing for periodic hardware info publishing
   unsigned long lastHardwareInfoSent = 0;
 
+  bool wasOff = false;
+
   // Main MQTT loop
   while (true)
   {
@@ -328,8 +330,14 @@ void mqttTask(void *parameter)
     {
       closeMqtt();
       dropQueued();
+      wasOff = true;
       vTaskDelay(200 / portTICK_PERIOD_MS);
       continue;
+    }
+    if (wasOff)                                     // on again: mqttApply() comes after the settings are saved, wait for it
+    {
+      wasOff = false;
+      mqttChangedMs = timeMark(millis());           // also replaces the mark from switching off
     }
     unsigned long changed = mqttChangedMs;
     if (changed)                                    // switched on, or other settings: connect (again) with them

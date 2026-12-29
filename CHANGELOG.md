@@ -33,6 +33,11 @@ for what's actually running, and the Firmware page for an update check.
   the same time and the messages got mixed up. They go out one by one now, and a slow broker can't hold up a call.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
+**Web page**
+
+- **Modes card on the home page:** POCSAG is right under the active mode now, so you see at a glance what is running. The
+  other modes are below the line, under "Switch to".
+
 **From Fernando**
 
 All of this is from Fernando (fernandofatech, PU2TQF), all credit to him (PR #30, and the first one from his

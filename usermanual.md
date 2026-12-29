@@ -85,7 +85,7 @@ All pages with their addresses are in the [README](README.md#web-interface-pages
 #### Home Page Cards
 - **On Air Status:** Shows current transmission state, active mode, and last heard station (callsign, name, city, state, country).
 - **Last 15 Calls:** List of recent calls: time, duration, BER, loss, callsign, name, city and state, country, and talkgroup (last column).
-- **Modes:** the Active mode list (grouped by radio), the active mode with its state (CONNECTED etc.), and the other modes grouped by the radio they are for: DMR radio, Yaesu C4FM, NXDN radio, P25 radio, D-Star / M17. Click one to make it active (you confirm first). POCSAG is listed apart: it runs next to any voice mode.
+- **Modes:** the Active mode list (grouped by radio), what is running now: the active mode with its state (CONNECTED etc.) and right under it POCSAG (ENABLED or DISABLED), which runs next to any voice mode. Under **Switch to** are the other modes, grouped by the radio they are for: DMR radio, Yaesu C4FM, NXDN radio, P25 radio, D-Star / M17. Click one to make it active (you confirm first).
 - **DAPNET Messages:** Recent paging messages received via DAPNET.
 - **POCSAG Queue:** Current queue of POCSAG messages waiting for transmission.
 

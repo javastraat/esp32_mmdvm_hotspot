@@ -332,15 +332,16 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   // The active mode with its state, then the other modes grouped by the radio they are for
   // (as the Cross Modes menu): one click switches. Only one voice mode runs at a time, so a
   // DISABLED badge on every other row would only be noise.
-  html += "<div id='mode-status-active' style='display:flex;flex-direction:column;gap:8px;margin-bottom:12px;'>";
+  html += "<div id='mode-status-active' style='display:flex;flex-direction:column;gap:8px;margin-bottom:8px;'>";
   html += "<span style='color:var(--text-secondary);font-size:0.85em;'>Loading...</span>";
   html += "</div>";
+  // POCSAG right under it: it runs next to the voice mode (it borrows the modem briefly to send a page), so both
+  // are "running now". Off = DISABLED in the same place, the card doesn't jump
+  html += "<div id='mode-status-pocsag' style='display:flex;flex-direction:column;gap:8px;margin-bottom:12px;'></div>";
+  // Below the line: the modes to switch to
+  html += "<div style='border-top:1px solid var(--border-color);padding-top:12px;'>";
+  html += "<div style='font-weight:bold;font-size:0.9em;margin-bottom:8px;'>Switch to</div>";
   html += "<div id='mode-status-list' style='display:flex;flex-direction:column;gap:10px;'></div>";
-  // POCSAG isn't one of the exclusive voice modes above (it borrows the serial port briefly to
-  // send a page, independent of whatever voice mode is active) - kept separate so it doesn't read
-  // as "another disabled mode"
-  html += "<div style='border-top:1px solid var(--border-color);margin-top:10px;padding-top:10px;'>";
-  html += "<div id='mode-status-pocsag' style='display:flex;flex-direction:column;gap:8px;'></div>";
   html += "</div>";
   html += "</div>";
 

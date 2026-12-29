@@ -269,17 +269,18 @@ Use this card to verify display configuration and troubleshoot rendering issues.
 **Purpose:**
 - Shows and switches the one active voice mode (switched without a reboot).
 - Shows the state of the active mode: CONNECTED, NOT CONNECTED, NO MODEM, WRONG PASSWORD.
-- Lists the other modes grouped by the radio they are for, as the Cross Modes menu:
+- Shows right under it if POCSAG is on: it is not one of the voice modes and runs next to any of them.
+- Lists the other modes under **Switch to**, grouped by the radio they are for, as the Cross Modes menu:
 	- **DMR radio:** DMR, DMR > YSF, DMR > NXDN
 	- **Yaesu C4FM:** YSF, C4FM > DMR, C4FM > NXDN, C4FM > P25
 	- **NXDN radio:** NXDN, NXDN > DMR, NXDN > YSF
 	- **P25 radio:** P25, P25 > YSF
 	- **D-Star / M17:** D-Star, M17
-- POCSAG is listed apart: it is not one of the voice modes and runs next to any of them.
 
 **Fields:**
 - **Active mode**: drop-down list with the same radio groups, plus Off.
 - **Active mode row**: the active mode with its state badge ("No voice mode active (Off)" when none).
+- **POCSAG row**: ENABLED or DISABLED. Switch it on the POCSAG page, or with the knob under Mode.
 - **Mode groups**: one small button per other mode; click it and confirm to make it the active mode. A mode this firmware does not have is greyed out.
 
 **Example Scenario:**

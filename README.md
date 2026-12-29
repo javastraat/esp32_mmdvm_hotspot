@@ -113,7 +113,7 @@ UniversalMesh: their pages say so in mesh mode.
 
 ### Web Interface
 
-- Dashboard with live "On Air" status, last 15 calls, modes and services at a glance. The Modes card shows the active mode with its state and the other modes grouped by the radio they are for (DMR, Yaesu C4FM, NXDN, P25, D-Star / M17): one click switches. The Active mode list has the same groups
+- Dashboard with live "On Air" status, last 15 calls, modes and services at a glance. The Modes card shows what is running (the active mode with its state, and POCSAG) and below that the other modes, grouped by the radio they are for (DMR, Yaesu C4FM, NXDN, P25, D-Star / M17): one click switches. The Active mode list has the same groups
 - Live view of the display on the home page: the OLED (ETH-Elite) and the TFT screen (TFT boards), with power and brightness controls and full-screen. TFT boards also have screen timeout and rotation
 - **Live View** page (every board): world map with your location and the caller's country lit up, arc with a travelling dot, distance, recent callers, full-screen for a TV or tablet; map and script cached by the browser
 - Battery calibration on TFT boards (System Info, or the knob menu): learns a full battery by itself after a long charge, or "Battery is full", or a multimeter value
