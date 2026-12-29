@@ -13,6 +13,8 @@
  *
  * Pages the user sends (web page, API, TFT menu) go before the pages from DAPNET or the mesh, and always
  * find a place: when the queue is full, the last network page makes room.
+ * A newer time message of the network takes the place of the one that still waits: DAPNET sends the time for four RICs
+ * every 4 minutes each, on a busy talkgroup they filled the queue and old times went out.
  * Only the order, no locking and no hardware: tested on a computer (test/test_pocsag_queue.cpp).
  */
 
@@ -20,6 +22,7 @@
 #define POCSAG_QUEUE_H
 
 #include <stdint.h>
+#include <string.h>
 
 #define POCSAG_QUEUE_SIZE 10
 #define POCSAG_MSG_MAX_LEN 80
@@ -60,6 +63,18 @@ struct PocsagPageQueue {
     return true;
   }
 
+  // The network sends the time to this RIC again while the old time still waits: put the new one in its place
+  bool renewTime(const PocsagQueueItem &item) {
+    if (item.own || !isTime(item.message)) return false;
+    for (int i = sending ? 1 : 0; i < count; i++) {
+      PocsagQueueItem &q = items[i];
+      if (q.own || q.ric != item.ric || q.functional != item.functional || !isTime(q.message)) continue;
+      q = item;
+      return true;
+    }
+    return false;
+  }
+
   bool start(PocsagQueueItem &out) {               // the first page goes out now
     if (!count) return false;
     sending = true;
@@ -72,6 +87,10 @@ struct PocsagPageQueue {
   }
 
 private:
+  // How DAPNET sends the time to pagers: XTIME=1754291226XTIME=1754291226 and YYYYMMDDHHMMSS261229175400
+  static bool isTime(const char *m) {
+    return strncmp(m, "XTIME=", 6) == 0 || strncmp(m, "YYYYMMDDHHMMSS", 14) == 0;
+  }
   void removeAt(int at) {
     for (int i = at; i < count - 1; i++) items[i] = items[i + 1];
     count--;

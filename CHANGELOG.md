@@ -18,6 +18,8 @@ for what's actually running, and the Firmware page for an update check.
 - **Pages you send yourself go first** (Pager menu, web page or API): before the pages from DAPNET or UniversalMesh. When
   the queue (10 pages) is full, the last of those makes room for yours. Before, on a busy talkgroup your page waited
   behind all of them, or was refused.
+- **A new time message from DAPNET takes the place of the old one that still waits.** On a busy talkgroup the time messages
+  filled the queue, so other pages were dropped, and pagers could get a time that was more than 10 minutes old.
 - The queue on the web page now also shows the page that waits for a call to end.
 
 **Services with the knob (TFT boards)**

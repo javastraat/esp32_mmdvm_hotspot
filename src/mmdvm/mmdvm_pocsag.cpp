@@ -376,7 +376,8 @@ uint32_t queuePocsagMessage(uint32_t ric, const String& message, uint8_t functio
   if (++lastId == 0) lastId = 1;
   item.id = lastId;
   item.own = own;
-  bool ok = pocsagPages.add(item, dropped);
+  bool renewed = pocsagPages.renewTime(item);
+  bool ok = renewed || pocsagPages.add(item, dropped);
   int waiting = pocsagPages.count;
   taskEXIT_CRITICAL(&pocsagQueueMux);
 
@@ -385,7 +386,8 @@ uint32_t queuePocsagMessage(uint32_t ric, const String& message, uint8_t functio
     return 0;
   }
   if (dropped) addLogMessage("[POCSAG] Queue full - network page to RIC " + String(dropped) + " dropped, your own page goes first");
-  addLogMessage(String("[POCSAG] Message queued (") + String(waiting) + "/" + String(POCSAG_QUEUE_SIZE) + " in queue" + (own ? ", own page)" : ")"));
+  if (renewed) addLogMessage("[POCSAG] Newer time for RIC " + String(ric) + ", the old one that waited is replaced");
+  else addLogMessage(String("[POCSAG] Message queued (") + String(waiting) + "/" + String(POCSAG_QUEUE_SIZE) + " in queue" + (own ? ", own page)" : ")"));
 
 #if ESPNOW_SENDER
   if (espnowSenderEnabled && espnowPocsagEnabled)

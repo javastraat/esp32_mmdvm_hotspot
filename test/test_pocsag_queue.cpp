@@ -2,6 +2,7 @@
 //   clang++ -std=c++17 -I. test/test_pocsag_queue.cpp -o /tmp/test_pocsag_queue && /tmp/test_pocsag_queue
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 #include "src/mmdvm/pocsag_queue.h"
@@ -58,6 +59,43 @@ int main() {
     put(q, 1, false); q.start(it);
     for (int i = 100; i < 109; i++) put(q, i, true);
     CHECK(q.count == 10 && !put(q, 200, true) && q.items[0].ric == 1);
+  }
+  { // a newer time takes the place of the one that waits, only for the same RIC
+    PocsagPageQueue q;
+    auto page = [&](uint32_t ric, const char *text, bool own = false, uint8_t func = 3) {
+      PocsagQueueItem i = {};
+      i.ric = ric; i.own = own; i.functional = func; i.id = nextId++;
+      strncpy(i.message, text, POCSAG_MSG_MAX_LEN);
+      if (q.renewTime(i)) return 2;                // as queuePocsagMessage() does
+      return q.add(i, dropped) ? 1 : 0;
+    };
+    auto text = [&](int i) { return std::string(q.items[i].message); };
+    CHECK(page(208, "XTIME=1742291226XTIME=1742291226") == 1);
+    CHECK(page(224, "YYYYMMDDHHMMSS261229174200") == 1);
+    CHECK(page(1234, "hello") == 1);
+    CHECK(page(200, "XTIME=1644291226XTIME=1644291226") == 1);
+    CHECK(page(208, "XTIME=1746291226XTIME=1746291226") == 2 && page(224, "YYYYMMDDHHMMSS261229174600") == 2);
+    CHECK(rics(q) == "208,224,1234,200");          // same places
+    CHECK(text(0) == "XTIME=1746291226XTIME=1746291226" && text(1) == "YYYYMMDDHHMMSS261229174600");
+    CHECK(q.items[0].id == nextId - 2);            // and the number of the new page
+    CHECK(page(1234, "hello") == 1 && q.count == 5);                     // other pages: also the same text twice
+    CHECK(page(200, "Test") == 1 && page(1234, "XTIME=1") == 1);         // a text to a time RIC, a time to another RIC
+    CHECK(page(208, "XTIME=1750291226XTIME=1750291226", false, 0) == 1); // another function
+    CHECK(page(208, "XTIME=own", true) == 1 && page(208, "XTIME=own 2", true) == 1);   // of the user: never
+    CHECK(q.count == 10 && page(9, "full") == 0);
+    CHECK(page(216, "YYYYMMDDHHMMSS261229165600") == 0);                 // full, and no old time of this RIC
+    CHECK(page(224, "YYYYMMDDHHMMSS261229175000") == 2 && q.count == 10);   // full: still renewed
+  }
+  { // the time that goes out now is not touched
+    PocsagPageQueue q;
+    PocsagQueueItem a = {}; a.ric = 208; a.id = 1; strcpy(a.message, "XTIME=1");
+    PocsagQueueItem b = a; b.id = 2; strcpy(b.message, "XTIME=2");
+    q.add(a, dropped); q.start(it);
+    CHECK(!q.renewTime(b) && q.add(b, dropped) && q.count == 2 && q.items[0].id == 1);
+    b.id = 3;
+    CHECK(q.renewTime(b) && q.count == 2 && q.items[0].id == 1 && q.items[1].id == 3);
+    q.finish();
+    CHECK(q.count == 1 && q.items[0].id == 3);
   }
   { // random use against a simple model: two lists
     srand(1);
