@@ -18,37 +18,19 @@
 
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
 #include "include/config.h"
+#include "src/mmdvm/pocsag_queue.h"
 
 // Task handle
 extern TaskHandle_t pocsagTaskHandle;
 
-// Message queue handle (max 10 pending messages)
-#define POCSAG_QUEUE_SIZE 10
-#define POCSAG_MSG_MAX_LEN 80
-
-// Queued POCSAG message structure
-struct PocsagQueueItem {
-  uint32_t ric;
-  char message[POCSAG_MSG_MAX_LEN + 1];
-  uint8_t functional;
-};
-
-extern QueueHandle_t pocsagQueue;
-
-// Shadow display array — mirrors the live queue for web UI inspection
-extern PocsagQueueItem pocsagQueueDisplay[POCSAG_QUEUE_SIZE];
-extern volatile uint8_t pocsagQueueDisplayCount;
-
-// Pages that did not go out yet, newest first: the queue and the one that waits for a quiet radio (TFT menu)
+// Pages that did not go out yet, i = 0 goes out first
 int  pocsagWaitingCount();
 bool pocsagWaitingGet(int i, PocsagQueueItem &out);
+enum PocsagPageState : uint8_t { POCSAG_PAGE_WAITS, POCSAG_PAGE_SENDING, POCSAG_PAGE_GONE };   // gone = sent, or POCSAG was switched off
+PocsagPageState pocsagPageState(uint32_t id);
 enum : uint8_t { POCSAG_WAIT_NONE, POCSAG_WAIT_CALL, POCSAG_WAIT_RF };
 extern volatile uint8_t pocsagWaitReason;   // what the first page waits for: a call, or the user's own radio
-
-// Create the message queue (call unconditionally at startup)
-void initPocsagQueue();
 
 // Function to create and start POCSAG task
 void initPocsagTask();
@@ -62,8 +44,9 @@ void pocsagTask(void *parameter);
 #define FUNCTIONAL_ALERT2        2U
 #define FUNCTIONAL_ALPHANUMERIC  3U
 
-// Queue a POCSAG message for transmission (non-blocking, returns true if queued)
-bool queuePocsagMessage(uint32_t ric, const String& message, uint8_t functional = FUNCTIONAL_ALPHANUMERIC);
+// Queue a page (non-blocking). own = sent by the user: goes before the pages from DAPNET and the mesh, and
+// takes the place of one when the queue is full. Returns its id, 0 = refused
+uint32_t queuePocsagMessage(uint32_t ric, const String& message, uint8_t functional = FUNCTIONAL_ALPHANUMERIC, bool own = true);
 
 // Send a POCSAG message to the modem (blocking ~3s, used internally by task)
 void sendPocsagMessageToModem(uint32_t ric, const String& message, uint8_t functional = FUNCTIONAL_ALPHANUMERIC);

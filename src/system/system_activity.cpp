@@ -493,6 +493,7 @@ struct PocsagTxEntry {
   String ric;
   String message;
   String time; // "HH:MM:SS"
+  uint32_t id; // of queuePocsagMessage()
 };
 // In PSRAM, made on the first transmitted message (it was a static array: 720 bytes of internal RAM
 // on every hotspot, also without POCSAG). Only this file uses it, under ActivityLock.
@@ -512,7 +513,7 @@ static int pocsagTxHistoryCount = 0;
 static int pocsagTxHistoryHead  = 0; // next write slot
 static uint32_t pocsagTxCounter = 0; // all pages sent since the start
 
-void setPocsagTxInfo(const String& ric, const String& message) {
+void setPocsagTxInfo(const String& ric, const String& message, uint32_t id) {
   ActivityLock lock;
   // Record in TX history
   char timeBuf[9];
@@ -520,7 +521,7 @@ void setPocsagTxInfo(const String& ric, const String& message) {
   struct tm* t = localtime(&now);
   snprintf(timeBuf, sizeof(timeBuf), "%02d:%02d:%02d", t->tm_hour, t->tm_min, t->tm_sec);
   if (pocsagTxHistoryAlloc()) {
-    pocsagTxHistory[pocsagTxHistoryHead] = {ric, message, String(timeBuf)};
+    pocsagTxHistory[pocsagTxHistoryHead] = {ric, message, String(timeBuf), id};
     pocsagTxHistoryHead = (pocsagTxHistoryHead + 1) % POCSAG_TX_HISTORY_SIZE;
     if (pocsagTxHistoryCount < POCSAG_TX_HISTORY_SIZE) pocsagTxHistoryCount++;
   }
@@ -550,6 +551,12 @@ PocsagTxInfo getPocsagTxInfo() {
 uint32_t pocsagTxTotal() {
   ActivityLock lock;
   return pocsagTxCounter;
+}
+
+uint32_t pocsagTxId(int i) {
+  ActivityLock lock;
+  if (!pocsagTxHistory || i < 0 || i >= pocsagTxHistoryCount) return 0;
+  return pocsagTxHistory[(pocsagTxHistoryHead - 1 - i + POCSAG_TX_HISTORY_SIZE) % POCSAG_TX_HISTORY_SIZE].id;
 }
 
 bool pocsagTxGet(int i, String &ric, String &message, String &time) {

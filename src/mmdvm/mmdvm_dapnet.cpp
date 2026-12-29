@@ -232,7 +232,7 @@ static int handlePageLine(const String& line)
                 ",\"func\":" + String(functional) +
                 ",\"msg\":\"" + escapedMsg + "\"}");
 
-    queuePocsagMessage(ric, message, functional);
+    queuePocsagMessage(ric, message, functional, false);   // after the user's own pages
     addToMessageHistory(ric, functional, message);
     return counter;
 }
@@ -261,7 +261,7 @@ void dapnetTask(void* parameter)
                         String msg = String(pkt.message);
                         addLogMessage("[DAPNET Task] Mesh page RIC=" + String(pkt.ric) +
                                       " func=" + String(pkt.functional) + " msg=" + msg);
-                        queuePocsagMessage(pkt.ric, msg, pkt.functional);
+                        queuePocsagMessage(pkt.ric, msg, pkt.functional, false);
                         addToMessageHistory(pkt.ric, pkt.functional, msg);
                     }
                 }

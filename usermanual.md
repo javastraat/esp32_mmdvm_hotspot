@@ -133,7 +133,7 @@ All pages with their addresses are in the [README](README.md#web-interface-pages
 - Thanks to Junqiang Shi VA3BPF for the AMBE+2 decoder for DMR, YSF DN and NXDN (dmr-vocoder, from OpenDMR, used with his permission for amateur radio: https://github.com/va3bpf/OpenDMR/issues/572), to Codec 2 (David Rowe and contributors), RadioFoundry's IMBE and D-Star decoders (The RadioFoundry Authors, with parts from mbelib), fernandofatech's C4FM/DMR conversion and NXDN code and the M17 Project's M17Web idea. Licences: the License page and `THIRD_PARTY_NOTICES.md`.
 
 #### POCSAG/DAPNET Page Cards
-- **POCSAG Queue:** Messages queued for RF transmission, with RIC and type.
+- **POCSAG Queue:** Messages queued for RF transmission, with RIC and type. Pages you send yourself go before the ones from DAPNET.
 - **DAPNET History:** Last 15 messages received from DAPNET network.
 
 #### WiFi Page Cards

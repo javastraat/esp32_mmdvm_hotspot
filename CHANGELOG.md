@@ -15,6 +15,10 @@ for what's actually running, and the Firmware page for an update check.
     when it is sent.
   - **Received:** the last 15 pages from DAPNET, the ones to your own number in green.
   - **Sent:** the last 15 pages that went out, and the ones that still wait.
+- **Pages you send yourself go first** (Pager menu, web page or API): before the pages from DAPNET or UniversalMesh. When
+  the queue (10 pages) is full, the last of those makes room for yours. Before, on a busy talkgroup your page waited
+  behind all of them, or was refused.
+- The queue on the web page now also shows the page that waits for a call to end.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
 **From Fernando**

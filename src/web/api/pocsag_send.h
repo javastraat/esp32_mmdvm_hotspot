@@ -68,8 +68,7 @@ void handleApiPocsagSend(WebServer &server) {
     ric, (functional == FUNCTIONAL_NUMERIC) ? "numeric" : "alpha", message.c_str());
 
   if (queuePocsagMessage(ric, message, functional)) {
-    UBaseType_t pending = uxQueueMessagesWaiting(pocsagQueue);
-    String resp = "{\"success\":true,\"queued\":" + String(pending) + "}";
+    String resp = "{\"success\":true,\"queued\":" + String(pocsagWaitingCount()) + "}";
     server.send(200, "application/json", resp);
   } else {
     server.send(503, "application/json", "{\"success\":false,\"error\":\"Queue full or not ready\"}");

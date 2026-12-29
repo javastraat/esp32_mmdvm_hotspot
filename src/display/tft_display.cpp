@@ -4332,7 +4332,7 @@ enum PagerState : uint8_t { PGS_ASK, PGS_WAITING, PGS_SENDING, PGS_SENT, PGS_REF
 static uint8_t pagerView = PGV_TOP;
 static int pagerSel = 0, pagerTop = 0;           // chosen row and first row shown, of the page on the screen
 static bool pagerSentList = false;               // the list and the open page are "Sent" (else "Received")
-static uint32_t pagerSeen = 0;                   // pagerTotal() of the last look: how far the rows moved
+static uint32_t pagerSeen = 0;                   // Received: dapnetRxTotal() of the last look; Sent: id of the chosen page
 static unsigned long pagerInputMs = 0;
 static uint32_t pagerRic = 0;                    // where the page goes
 static char pagerDigits[8] = "";                 // number being typed
@@ -4343,7 +4343,7 @@ static int  pagerTextLen = 0;
 static char pagerTyped[POCSAG_MSG_MAX_LEN + 1] = "";   // own text, kept until it is sent
 static int  pagerTypedLen = 0;
 static uint8_t  pagerState = PGS_ASK;
-static uint32_t pagerJob = 0;                    // our page is out when pocsagTxTotal() is higher than this
+static uint32_t pagerJob = 0;                    // our page, id of queuePocsagMessage()
 static const char *pagerWhy = "";                // PGS_REFUSED: the reason
 
 // The last numbers used, newest first (NVS "pager")
@@ -4389,11 +4389,10 @@ static void pagerShow(uint8_t view, int sel = 0) {
 static void pagerOpen() { pagerLoadRecent(); pagerShow(PGV_TOP); pagerInputMs = millis(); }
 
 struct PagerRow { uint32_t ric; String text, time; bool waiting; };
-static uint32_t pagerTotal() { return pagerSentList ? pocsagTxTotal() + pocsagWaitingCount() : dapnetRxTotal(); }
 static int pagerRows(bool sent) {
   return sent ? min<int>(pocsagTxTotal(), 15) + pocsagWaitingCount() : min<int>(dapnetRxTotal(), 15);
 }
-static bool pagerGet(int i, PagerRow &r) {       // i = 0 is the newest; Sent starts with what still waits
+static bool pagerGet(int i, PagerRow &r) {       // i = 0 is the newest; Sent starts with what still waits, the next one first
   r.waiting = false;
   if (!pagerSentList) return dapnetRxGet(i, r.ric, r.text, r.time);
   PocsagQueueItem q;
@@ -4405,17 +4404,26 @@ static bool pagerGet(int i, PagerRow &r) {       // i = 0 is the newest; Sent st
   return true;
 }
 // New pages push the rows down: the chosen one stays chosen (on the first row of the list: the newest)
+static uint32_t pagerSentId(int i) {             // Sent: the id of row i
+  PocsagQueueItem q;
+  int w = pocsagWaitingCount();
+  return i < w ? (pocsagWaitingGet(i, q) ? q.id : 0) : pocsagTxId(i - w);
+}
+static void pagerNote() { pagerSeen = pagerSentList ? pagerSentId(pagerSel) : dapnetRxTotal(); }   // after a turn
 static void pagerFollow() {
-  uint32_t now = pagerTotal();
-  if (pagerSel > 0 || pagerView == PGV_MSG) pagerSel = max(0, pagerSel + (int)(now - pagerSeen));
-  pagerSeen = now;
-  int last = pagerRows(pagerSentList) - (pagerView == PGV_MSG ? 1 : 0);   // a list has Back after the pages
-  pagerSel = max(0, min(pagerSel, last));
+  int n = pagerRows(pagerSentList);
+  if (pagerSel > 0 || pagerView == PGV_MSG) {
+    if (!pagerSentList) pagerSel += (int)(dapnetRxTotal() - pagerSeen);
+    else if (!pagerSeen) pagerSel = n;             // was on Back
+    else for (int i = 0; i < n; i++) if (pagerSentId(i) == pagerSeen) { pagerSel = i; break; }
+  }
+  pagerSel = max(0, min(pagerSel, pagerView == PGV_MSG ? n - 1 : n));   // a list has Back after the pages
+  pagerNote();
 }
 static void pagerOpenList(bool sent) {
   pagerSentList = sent;
-  pagerSeen = pagerTotal();
   pagerShow(sent ? PGV_SENT : PGV_RECV);
+  pagerNote();
 }
 
 static void drawPagerTop() {
@@ -4531,8 +4539,8 @@ static void drawPagerMessage() {
 // Where our page is: pages go out in the order they were queued, so it is out when the counter passes it
 static void pagerFollowJob() {
   if (pagerState != PGS_WAITING && pagerState != PGS_SENDING) return;
-  uint32_t out = pocsagTxTotal();
-  if (out > pagerJob) pagerState = out == pagerJob + 1 && pocsagTxInProgress ? PGS_SENDING : PGS_SENT;
+  PocsagPageState st = pocsagPageState(pagerJob);
+  pagerState = st == POCSAG_PAGE_WAITS ? PGS_WAITING : st == POCSAG_PAGE_SENDING ? PGS_SENDING : PGS_SENT;
 }
 
 static void drawPagerConfirm() {
@@ -5082,16 +5090,15 @@ static bool meshInput(uint8_t ev) {
 
 // Pager screens (above, after drawMeshPage). true = back to the menu
 static void pagerSend() {
-  uint32_t out = pocsagTxTotal();
-  pagerJob = out + pocsagWaitingCount();                 // the pages before ours go out first
-  if (queuePocsagMessage(pagerRic, pagerText)) {
+  pagerJob = queuePocsagMessage(pagerRic, pagerText);    // before the pages from DAPNET
+  if (pagerJob) {
     pagerState = PGS_WAITING;
     pagerRemember(pagerRic);
     addLogMessage("[TFT Task] Page to " + String(pagerRic) + " from the menu");
     return;
   }
   pagerState = PGS_REFUSED;
-  pagerWhy = !pocsagQueue ? "POCSAG is still starting" : uxQueueMessagesWaiting(pocsagQueue) >= POCSAG_QUEUE_SIZE ? "Too many pages wait"
+  pagerWhy = pocsagWaitingCount() >= POCSAG_QUEUE_SIZE ? "Too many pages wait"
            : "Black or white list on the web page";
 }
 
@@ -5160,7 +5167,7 @@ static bool pagerInput(uint8_t ev) {
     case PGV_RECV: case PGV_SENT: {
       pagerFollow();
       int n = pagerRows(pagerSentList);
-      if (dir && n) turn(n + 1);
+      if (dir && n) { turn(n + 1); pagerNote(); }
       else if (!dir && (ev == EV_PUSH_LONG || pagerSel >= n)) pagerShow(PGV_TOP, pagerSentList ? PT_SENT : PT_RECV);
       else if (!dir) pagerView = PGV_MSG;
       return false;
@@ -5168,7 +5175,7 @@ static bool pagerInput(uint8_t ev) {
     case PGV_MSG: {
       pagerFollow();
       int n = pagerRows(pagerSentList);
-      if (dir && n) turn(n);
+      if (dir && n) { turn(n); pagerNote(); }
       else if (!dir) pagerView = pagerSentList ? PGV_SENT : PGV_RECV;
       return false;
     }

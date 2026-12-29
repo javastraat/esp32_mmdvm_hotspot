@@ -108,11 +108,12 @@ void        setDmrLastCallBer(const String& id, float berPercent);
 void        setDmrLastCallLoss(const String& id, float lossPercent);   // network calls: packet loss
 
 // --- POCSAG ---
-void         setPocsagTxInfo(const String& ric, const String& message);
+void         setPocsagTxInfo(const String& ric, const String& message, uint32_t id = 0);   // id: of queuePocsagMessage()
 void         clearPocsagTxDisplay();    // end of the on-screen display (history is kept)
 PocsagTxInfo getPocsagTxInfo();
 String       getPocsagTxHistoryJson();  // last 15 transmitted messages (web interface)
 uint32_t     pocsagTxTotal();            // pages sent since the start (the last 15 are kept)
+uint32_t     pocsagTxId(int i);          // 0 = none. i as below
 bool         pocsagTxGet(int i, String &ric, String &message, String &time);   // i = 0 is the newest
 
 #endif // SYSTEM_ACTIVITY_H

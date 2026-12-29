@@ -199,7 +199,9 @@ Use RIC filtering to track messages for specific pagers.
 
 **Fields:**
 - **POCSAG Queue Table**: List of all pending messages.
-- **Queue Status**: Shows how many messages are in the queue.
+- **Queue Status**: Shows how many messages are in the queue (10 at most).
+
+The page that goes out next is on top. Pages you send yourself (this page, the Pager menu on a TFT board, the API) go before the pages from DAPNET or UniversalMesh. When the queue is full, the last of those makes room for yours.
 
 **Example Scenario:**
 Send a batch of pages and monitor this card to ensure all messages are transmitted.
@@ -2161,10 +2163,10 @@ The logo pack is the same one as on the web page (**System Extras > Bootlogos**)
 Send a page with the knob, and read what came in and what went out. Menu > **Pager**; it is in the menu while POCSAG is on (Menu > **Mode** > **POCSAG: on / off**, or the POCSAG web page). POCSAG runs next to the voice mode, so DMR or another mode stays on.
 
 - **Send page:** first the number: your own (the DAPNET RIC, or else your DMR ID when a pager can have that number), the last 5 you used, or **Type a number...** (1 to 2097151). Then a ready-made text with your callsign (Test, QRV, Call me, 73) or **Type a message...** with the on-screen keyboard, up to 80 characters. A screen shows the page: push sends it.
-- **After the push** the screen says what happens: **Queued: call on the air**, **Queued: your radio**, **Queued: other pages first**, **Sending...** and **Sent**. It goes out after 3 seconds of silence on the network, or 10 seconds after your own radio; on a busy talkgroup that can take a while. A page never goes out in the middle of a call. You can leave the screen, it goes out by itself.
+- **After the push** the screen says what happens: **Queued: call on the air**, **Queued: your radio**, **Queued: other pages first**, **Sending...** and **Sent**. It goes out after 3 seconds of silence on the network, or 10 seconds after your own radio; on a busy talkgroup that can take a while. A page never goes out in the middle of a call. You can leave the screen, it goes out by itself. Your own pages go before the ones from DAPNET, also when the queue is full.
 - **Not sent:** the line below says why, for example the black or white list on the POCSAG web page.
 - **Received:** the last 15 pages from DAPNET (or from UniversalMesh, when that is the source), newest first. Pages to your own number are green. The hotspot can only send POCSAG over the air, it does not hear other transmitters.
-- **Sent:** the last 15 pages that went out, with the ones that still wait on top (orange).
+- **Sent:** the last 15 pages that went out, with the ones that still wait on top (orange), the next one first.
 - In both lists: push to read a page, turn to go to an older or newer one.
 
 Switching POCSAG off also drops the pages that still wait. Both lists are empty after a restart.
