@@ -113,7 +113,7 @@ static void espnowDiscoveryTask(void* param) {
 
 void initEspNowDiscovery() {
   // Stack in PSRAM: this task may not use the flash (psram_task.h)
-  startPsramTask(espnowDiscoveryTask, "espnow_disc", 3072, nullptr, 1, nullptr, 0);
+  startPsramTask(espnowDiscoveryTask, "espnow_disc", 4096, nullptr, 1, nullptr, 0);
 }
 
 // ============================================================================
