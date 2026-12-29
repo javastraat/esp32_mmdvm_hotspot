@@ -18,6 +18,8 @@
 #include "include/config.h"
 #include <WiFi.h>
 #include <WiFiClient.h>
+#include <esp_heap_caps.h>
+#include <atomic>
 #include "src/system/build_info.h"
 #include "src/system/time_mark.h"
 
@@ -46,7 +48,13 @@ TaskHandle_t mqttTaskHandle = NULL;
 
 // MQTT client objects
 WiFiClient wifiClient;
-PubSubClient mqttClient(wifiClient);
+PubSubClient mqttClient(wifiClient);             // MQTT task only: it has one buffer and no lock
+
+// Messages from all tasks wait here, only the MQTT task sends them. Two tasks that sent at the same time mixed up their
+// messages, and the broker closed the connection. Nobody waits for a slow broker: when the queue is full, a message is skipped
+static const int MQTT_QUEUE_LEN = 32;
+static QueueHandle_t mqttQueue = NULL;           // char *: topic, 0, payload, 0 in one block
+static std::atomic<uint32_t> mqttSkipped{0};
 
 // Forward declarations
 void mqttTask(void *parameter);
@@ -65,6 +73,8 @@ void initMqttTask()
 
   // Increase buffer size for hardware info JSON (default 256 is too small)
   mqttClient.setBufferSize(1024);
+
+  if (mqttQueue == NULL) mqttQueue = xQueueCreate(MQTT_QUEUE_LEN, sizeof(char *));
 
   // Create MQTT task on core 0
   BaseType_t result = xTaskCreatePinnedToCore(
@@ -254,13 +264,43 @@ void mqttApply()
   if (mqttEnabled) initMqttTask();
 }
 
+// MQTT task only: send what waits in the queue. waitMs = how long to wait for the first message
+static void sendQueued(uint32_t waitMs)
+{
+  if (mqttQueue == NULL) { vTaskDelay(pdMS_TO_TICKS(waitMs)); return; }
+  TickType_t wait = pdMS_TO_TICKS(waitMs);
+  char *msg;
+  for (int i = 0; i < MQTT_QUEUE_LEN && mqttClient.connected(); i++)
+  {
+    if (xQueueReceive(mqttQueue, &msg, wait) != pdTRUE) break;
+    wait = 0;
+    const char *payload = msg + strlen(msg) + 1;
+    bool sent = mqttClient.publish(msg, payload);
+    if (mqttHardwareInfoLog)
+    {
+      if (sent) addLogMessage("[MQTT Task] Published to " + String(msg) + ": " + String(payload));
+      else addLogMessage("[MQTT Task] Failed to publish to " + String(msg));
+    }
+    free(msg);
+  }
+  uint32_t skipped = mqttSkipped.exchange(0);
+  if (skipped) addLogMessage("[MQTT Task] Broker too slow, " + String(skipped) + " messages skipped");
+}
+
+// MQTT task only: switched off, nothing may go out later
+static void dropQueued()
+{
+  char *msg;
+  while (mqttQueue != NULL && xQueueReceive(mqttQueue, &msg, 0) == pdTRUE) free(msg);
+}
+
 // MQTT task only
 static void closeMqtt()
 {
-  if (!mqttClient.connected()) { mqttConnected = false; return; }
+  mqttConnected = false;                            // publishMqtt() takes nothing new
+  if (!mqttClient.connected()) return;
+  sendQueued(0);
   mqttClient.publish(mqttStatusTopic.c_str(), "{\"status\":\"disconnected\"}");
-  mqttConnected = false;                            // publishMqtt() in the other tasks stops here
-  vTaskDelay(100 / portTICK_PERIOD_MS);             // one that runs right now can finish
   mqttClient.disconnect();
   addLogMessage("[MQTT Task] Disconnected");
 }
@@ -287,6 +327,7 @@ void mqttTask(void *parameter)
     if (!mqttEnabled)                               // switched off: stay idle
     {
       closeMqtt();
+      dropQueued();
       vTaskDelay(200 / portTICK_PERIOD_MS);
       continue;
     }
@@ -325,36 +366,30 @@ void mqttTask(void *parameter)
       }
     }
 
-    // Check every 100ms
-    vTaskDelay(100 / portTICK_PERIOD_MS);
+    // Again after 100 ms, or at once when a message comes in
+    if (mqttConnected) sendQueued(100);
+    else vTaskDelay(100 / portTICK_PERIOD_MS);
   }
 }
 
 /*
- * Publish message to MQTT topic
+ * Publish message to MQTT topic: from any task, puts it in the queue. true = it will be sent
  */
 bool publishMqtt(const char *topic, const char *payload)
 {
-  if (!mqttConnected || !mqttClient.connected())
-  {
-    return false;
-  }
+  if (!mqttConnected || mqttQueue == NULL) return false;
 
-  bool result = mqttClient.publish(topic, payload);
+  size_t topicLen = strlen(topic) + 1, payloadLen = strlen(payload) + 1;
+  char *msg = (char *)heap_caps_malloc(topicLen + payloadLen, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!msg) msg = (char *)malloc(topicLen + payloadLen);
+  if (!msg) return false;
+  memcpy(msg, topic, topicLen);
+  memcpy(msg + topicLen, payload, payloadLen);
 
-  if (mqttHardwareInfoLog)
-  {
-    if (result)
-    {
-      addLogMessage("[MQTT Task] Published to " + String(topic) + ": " + String(payload));
-    }
-    else
-    {
-      addLogMessage("[MQTT Task] Failed to publish to " + String(topic));
-    }
-  }
-
-  return result;
+  if (xQueueSend(mqttQueue, &msg, 0) == pdTRUE) return true;
+  free(msg);
+  mqttSkipped++;
+  return false;
 }
 
 /*
@@ -370,7 +405,7 @@ bool publishMqtt(const char *topic, String payload)
  */
 bool isMqttConnected()
 {
-  return mqttConnected && mqttClient.connected();
+  return mqttConnected;
 }
 
 /*

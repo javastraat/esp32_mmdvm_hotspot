@@ -29,6 +29,8 @@ for what's actually running, and the Firmware page for an update check.
   112 to Telegram, publish 112 on MQTT, share DMR and pages over UniversalMesh. Servers, passwords and keys stay on the web page.
 - **MQTT without a reboot,** also on the web page: switched on or off, or another broker, login or topic works at once. No
   button on the MQTT page restarts the hotspot any more.
+- **Fixed: MQTT lost its connection now and then,** mostly just after a start: several parts of the hotspot sent a message at
+  the same time and the messages got mixed up. They go out one by one now, and a slow broker can't hold up a call.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
 **From Fernando**
