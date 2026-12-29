@@ -39,6 +39,7 @@
 #include <new>              // placement new (message history in PSRAM)
 #include <esp_heap_caps.h>
 #include "src/system/psram_task.h"
+#include "src/system/time_mark.h"
 
 String jsonEscape(const String &s);          // sdcard_handlers.cpp
 
@@ -60,9 +61,34 @@ volatile bool dapnetLoggedIn = false;
 // server / callsign / key, or go idle when DAPNET (or POCSAG) was switched off. No reboot.
 static volatile bool reconnectWanted = false;
 
-void dapnetRequestReconnect() { reconnectWanted = true; }
+// The server takes a new connection only about 40 s after the last one (seen in the logs), so each needless login costs
+// pages: wait until the last save is a moment ago, then log in once, and only when the login itself changed.
+static const uint32_t SETTLE_MS = 1500;
+static volatile uint32_t changedMs = 0;          // timeMark of the last save, 0 = none
+
+void dapnetRequestReconnect() { changedMs = timeMark(millis()); reconnectWanted = true; }
 
 static bool dapnetWanted() { return modePocsagEnabled && dapnetEnabled; }
+
+static String dapnetCallsign() {
+    String cs = (dapnetNodeCs.length() > 0) ? dapnetNodeCs : userCallsign;
+    cs.toUpperCase();
+    return cs;
+}
+
+// All that the login uses; the same = no need to log in again
+static String loginSettings() {
+    return dapnetServer + "\n" + String(dapnetPort) + "\n" + dapnetCallsign() + "\n" + dapnetAuthKey;
+}
+static String usedLogin;                         // of the present connection (DAPNET task only)
+
+// Something was saved, and this connection can't be kept: switched off, or another server / callsign / key
+static bool mustReconnect() { return reconnectWanted && (!dapnetWanted() || loginSettings() != usedLogin); }
+
+// Wait until nothing was saved for SETTLE_MS (not when DAPNET is switched off: log out at once)
+static void waitForLastSave() {
+    while (changedMs && dapnetWanted() && timeMarkWithin(changedMs, millis(), SETTLE_MS)) vTaskDelay(pdMS_TO_TICKS(50));
+}
 
 // Wait, but wake up early when the settings change
 static void waitOrWake(uint32_t ms) {
@@ -163,10 +189,11 @@ String getDapnetMessageHistoryJson() {
 // Read one line (up to '\n') from TCP with a timeout.
 // Returns "" on timeout or disconnect.
 // ---------------------------------------------------------------------------
-static String tcpReadLine(WiFiClient& client, unsigned long timeoutMs)
+// Ends early after a save: any save (the receive loop looks at it), or during the login only one that changes the login
+static String tcpReadLine(WiFiClient& client, unsigned long timeoutMs, bool loggingIn = false)
 {
     unsigned long start = millis();
-    while (client.connected() && !reconnectWanted && (millis() - start) < timeoutMs) {
+    while (client.connected() && !(loggingIn ? mustReconnect() : reconnectWanted) && (millis() - start) < timeoutMs) {
         if (client.available()) {
             String line = client.readStringUntil('\n');
             line.trim();
@@ -274,6 +301,7 @@ void dapnetTask(void* parameter)
 
     bool idleLogged = false;
     for (;;) {
+        waitForLastSave();
         reconnectWanted = false;                 // from here on the current settings are used
 
         if (!dapnetWanted()) {                   // switched off on the web page: stay idle
@@ -292,8 +320,8 @@ void dapnetTask(void* parameter)
         }
         if (reconnectWanted) continue;
 
-        String cs = (dapnetNodeCs.length() > 0) ? dapnetNodeCs : userCallsign;
-        cs.toUpperCase();
+        String cs = dapnetCallsign();
+        usedLogin = loginSettings();
 
         addLogMessage("[DAPNET Task] Connecting to " + dapnetServer +
                       ":" + String(dapnetPort) + " as " + cs);
@@ -355,9 +383,9 @@ void dapnetTask(void* parameter)
         // ── Handshake ───────────────────────────────────────────────────────
         bool loginOk = false;
         for (int step = 0; step < 20 && tcp.connected(); step++) {
-            String line = tcpReadLine(tcp, 5000);
+            String line = tcpReadLine(tcp, 5000, true);
             if (line.length() == 0) {
-                if (reconnectWanted) break;      // settings changed during login
+                if (mustReconnect()) break;      // settings changed during login
                 addLogMessage("[DAPNET Task] Handshake timeout at step " + String(step));
                 publishMqtt(mqttDapnetTaskTopic.c_str(),
                             "{\"event\":\"handshake_timeout\",\"step\":" + String(step) + "}");
@@ -394,7 +422,7 @@ void dapnetTask(void* parameter)
 
         if (!loginOk) {
             tcp.stop();
-            if (reconnectWanted) continue;       // new settings: log in again right away
+            if (mustReconnect()) continue;       // new settings: log in again right away
             addLogMessage("[DAPNET Task] Login failed, retry in 60s");
             publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"login_failed\"}");
             waitOrWake(60000);
@@ -406,7 +434,13 @@ void dapnetTask(void* parameter)
         publishMqtt(mqttDapnetTaskTopic.c_str(), "{\"event\":\"logged_in\"}");
 
         // ── Page receive loop ───────────────────────────────────────────────
-        while (tcp.connected() && !reconnectWanted) {
+        while (tcp.connected()) {
+            if (reconnectWanted) {               // something was saved
+                waitForLastSave();
+                reconnectWanted = false;         // before the check: a save from now on is seen next time
+                if (!dapnetWanted() || loginSettings() != usedLogin) { reconnectWanted = true; break; }
+                addLogMessage("[DAPNET Task] Same login settings: stays logged in");
+            }
             String line = tcpReadLine(tcp, 30000);
             if (line.length() == 0) continue;
 

@@ -33,6 +33,9 @@ for what's actually running, and the Firmware page for an update check.
   the same time and the messages got mixed up. They go out one by one now, and a slow broker can't hold up a call.
 - **More internal memory free:** Telegram (about 12 KB), DAPNET (6 KB), the clock (4 KB) and the mesh discovery (3 KB) run from
   the large extra memory (PSRAM) now. That leaves more room for Wi-Fi and the web page.
+- **DAPNET stays logged in when you save something that has nothing to do with its login.** With another server, callsign or
+  key it logs in once, also after several saves in a row. Before, each save logged out and in again, and the DAPNET server
+  could leave the hotspot waiting for up to 47 seconds.
 - **Fixed: a page that waited for a call to end still went out after POCSAG was switched off.** It is dropped now.
 
 **Web page**
