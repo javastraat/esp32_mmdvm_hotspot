@@ -4,7 +4,21 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
-## Next release (new since 20261229)
+## 2026-12-29
+
+**Pager with the knob (TFT boards)**
+
+- **Mode > POCSAG: on / off:** paging runs next to the voice mode. A push switches it at once, no restart.
+- **New menu item Pager,** while POCSAG is on, with its own icon:
+  - **Send page:** to your own number, one of the last 5 you used, or one you type. With a ready-made text (Test, QRV,
+    Call me, 73) or your own text of up to 80 characters. The screen shows when the page waits for a call to end and
+    when it is sent.
+  - **Received:** the last 15 pages from DAPNET, the ones to your own number in green.
+  - **Sent:** the last 15 pages that went out, and the ones that still wait.
+- **Pages you send yourself go first** (Pager menu, web page or API): before the pages from DAPNET or UniversalMesh. When
+  the queue (10 pages) is full, the last of those makes room for yours. Before, on a busy talkgroup your page waited
+  behind all of them, or was refused.
+- The queue on the web page now also shows the page that waits for a call to end.
 
 **Services with the knob (TFT boards)**
 
@@ -34,22 +48,6 @@ for what's actually running, and the Firmware page for an update check.
 
 - **Modes card on the home page:** POCSAG is right under the active mode now, so you see at a glance what is running. The
   other modes are below the line, under "Switch to".
-
-## 2026-12-29
-
-**Pager with the knob (TFT boards)**
-
-- **Mode > POCSAG: on / off:** paging runs next to the voice mode. A push switches it at once, no restart.
-- **New menu item Pager,** while POCSAG is on, with its own icon:
-  - **Send page:** to your own number, one of the last 5 you used, or one you type. With a ready-made text (Test, QRV,
-    Call me, 73) or your own text of up to 80 characters. The screen shows when the page waits for a call to end and
-    when it is sent.
-  - **Received:** the last 15 pages from DAPNET, the ones to your own number in green.
-  - **Sent:** the last 15 pages that went out, and the ones that still wait.
-- **Pages you send yourself go first** (Pager menu, web page or API): before the pages from DAPNET or UniversalMesh. When
-  the queue (10 pages) is full, the last of those makes room for yours. Before, on a busy talkgroup your page waited
-  behind all of them, or was refused.
-- The queue on the web page now also shows the page that waits for a call to end.
 
 **From Fernando**
 
