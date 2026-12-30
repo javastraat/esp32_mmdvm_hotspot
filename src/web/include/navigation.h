@@ -17,6 +17,7 @@
 
 #include <Arduino.h>
 #include "include/config.h"
+#include "src/system/system_quiet.h"   // clock in the bar
 #include "src/web/include/utils.h"   // htmlEscape (callsign in the phone menu bar)
 
 extern String userCallsign;
@@ -156,6 +157,21 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   
   // Round buttons: right side of the bar, on phones a row at the bottom of the menu panel
   nav += "<div class='nav-icons'>";
+  // Quiet hours (Hotspot Config): a clock while they are switched on, grey, or yellow when it is quiet now
+  {
+    QuietHours q = quietHoursGet();
+    char from[8], to[8];
+    quietText(q.from, from, sizeof(from));
+    quietText(q.to, to, sizeof(to));
+    nav += "<button class='theme-toggle' id='quietIcon' style='display:none' onclick=\"location.href='/system-hotspot#quiet'\">&#128338;</button>";
+    nav += "<script>function quietIcon(d){var b=document.getElementById('quietIcon');b.style.display=d.on?'':'none';"
+           "b.style.background=d.now?'#ffc107':'';b.style.filter=d.now?'':'grayscale(1)';b.style.opacity=d.now?'':'0.6';"
+           "b.title='Quiet hours '+d.from+' - '+d.to+(d.now?': it is quiet now':'');}";
+    nav += "quietIcon({on:" + String(q.on ? "true" : "false") + ",now:" + String(quietHoursNow() ? "true" : "false") + ",from:'" + String(from) + "',to:'" + String(to) + "'});";
+    if (q.on)                                  // the page can stay open for hours
+      nav += "setInterval(function(){fetch('/api/quiet-hours').then(function(r){return r.json();}).then(quietIcon).catch(function(){});},60000);";
+    nav += "</script>";
+  }
   // Web player (/player): on a computer in its own small window (the same window is reused from every page);
   // on a phone in the same tab, so the back button / gesture brings you back (a phone has no small windows)
   nav += "<button class='theme-toggle' onclick='openPlayer()' "

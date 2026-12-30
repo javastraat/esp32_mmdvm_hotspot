@@ -171,7 +171,8 @@ bool configKeyIsDevice(const String& key)
                                          "dns_fb_", "ntp_", "oled_", "tft_", "i2c_", "spi_", "sd_", "sdcard_", "enc_"};
     static const char *const EXACT[] = {"button_pin", "led_pin", "mmdvm_rst", "mmdvm_boot", "mmdvm_rx", "mmdvm_tx",
                                         "mmdvm_wakeup", "mmdvm_baud", "initialized", "hs_height", "pwr_mode",
-                                        "fw_banner", "fw_chk_h", "dmr_favs", "watchlist"};
+                                        "fw_banner", "fw_chk_h", "dmr_favs", "watchlist",
+                                        "quiet_hours"};
     for (const char *p : PREFIX) if (key.startsWith(p)) return true;
     for (const char *e : EXACT) if (key == e) return true;
     return false;

@@ -126,6 +126,16 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Request:** Form param: `on` (`1` or `0`).
 - **Response:** Plain text with the new state.
 
+### GET `/api/quiet-hours`
+- **Description:** The quiet hours.
+- **Response:** JSON: `on`, `from` and `to` (`hh:mm`, local time), `now` (is it quiet at this moment) and `clock` (is the
+  clock set; without it, it is never quiet).
+
+### POST `/api/quiet-hours`
+- **Description:** Change the quiet hours. Applies at once.
+- **Request:** Form params: `on` (`1` or `0`), `from` and `to` (`hh:mm`, not the same).
+- **Response:** Plain text; 400 with the reason when a time is wrong.
+
 ### GET `/api/watchlist`
 - **Description:** The watch list: callsigns, talkgroups and reflectors to get a message about.
 - **Response:** JSON: `max` (20), `telegram` (is Telegram on), `pager` (`0` ready, `1` POCSAG is off, `2` no pager number) and `items`: `t` (the entry), `w` (where the message goes, bits:

@@ -131,6 +131,8 @@
 #include "src/system/system_bmapi.h"
 #include "src/web/handlers/web_handlers_watchlist.h"
 #include "src/system/system_watchlist.h"
+#include "src/web/handlers/web_handlers_quiet.h"
+#include "src/system/system_quiet.h"
 
 extern "C"
 {
@@ -685,6 +687,7 @@ void webServerTask(void *parameter) {
   registerMqttSettingsRoutes();
   registerTelegramSettingsRoutes();
   registerWatchListRoutes();
+  registerQuietRoutes();
   registerEspnowSettingsRoutes();
   registerWgSettingsRoutes();
   registerNetworkSettingsRoutes();
@@ -738,6 +741,7 @@ void webServerTask(void *parameter) {
     processCoordinatorChoice();
     // Watch list: a message when somebody on it is heard
     processWatchList();
+    processQuietHours();
     // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)
     dirGateTick();
     // YSF reflector list / caller names (YSF mode), same reason

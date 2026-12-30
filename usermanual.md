@@ -75,7 +75,7 @@ The web UI is accessible from any browser on the local network. It provides conf
 | **Cross Modes** | a radio in one mode on the network of another, for example C4FM > DMR |
 | **Network** | WiFi Config, Network Config (name, time zone, web login), WireGuard VPN, UniversalMesh |
 | **Messaging** | DAPNET, HamPager, Telegram, Watch List, MQTT |
-| **Settings** | Setup Wizard, Hotspot Config (callsign, DMR ID, location), Modem Settings (frequency, colour code, power), Hardware Settings |
+| **Settings** | Setup Wizard, Hotspot Config (callsign, DMR ID, location, quiet hours), Modem Settings (frequency, colour code, power), Hardware Settings |
 | **System** | files, server lists, Firmware, Backup/Restore, Extras (boot logos), Administration |
 
 All pages with their addresses are in the [README](README.md#web-interface-pages).

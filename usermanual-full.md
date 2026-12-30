@@ -1451,6 +1451,18 @@ You set up home automation; connect device to MQTT broker and monitor events.
 - **Telegram page, UniversalMesh 112 > Telegram card:** **Forward 112** (on by default). A received 112 is sent to your Telegram chat with the text, the sender, its Wijk, the time and the hotspot that received it. Needs Telegram to be on.
 - Both switches apply at once, no reboot.
 
+#### Quiet Hours
+Settings > **Hotspot Config**, card **Quiet Hours**. Every day between the two times, for example from 23:00 to 07:00:
+- **The screen is off** and calls do not wake it. Turn or push the knob (OLED boards: press the button) to switch it on; a minute after your last input it goes off again. When the quiet hours are over it comes back on.
+- **A clock** in the top bar shows that quiet hours are switched on: grey, or yellow while it is quiet. On TFT boards and on the web page (on a phone in the menu); a click on the web page opens this card. With a long title or badge the TFT leaves the clock out.
+- **No pop-ups:** UniversalMesh Channel 1 and Home messages do not show on the screen. They are in the inbox in the morning.
+- **No Telegram messages,** also no forwarded pages. They are not sent later. The test message does work.
+- **The watch list tells nothing:** no Telegram, no page, no notice. Its page does show who was heard.
+
+**What goes on as always:** a 112 emergency message (screen and Telegram), the radio and every call, pages from DAPNET, and everything on the web page.
+
+It applies at once, without a reboot. The hotspot needs the right time for it (Network Config: time server and time zone): without a clock it is never quiet. The hours are in your backup and snapshots.
+
 #### Watch List Page
 Messaging > **Watch List**. You get a Telegram message when somebody you want to hear comes on the air, for example "N0CALL is on TG 91". It works in every mode.
 
@@ -1466,7 +1478,7 @@ Messaging > **Watch List**. You get a Telegram message when somebody you want to
 
 **Good to know:**
 - At most 20 entries, and at most one message per entry in 30 minutes. The star on the TFT shows during every call.
-- Your own calls never give a message.
+- Your own calls never give a message, and in the [quiet hours](#quiet-hours) nothing does.
 - The hotspot only sees calls that it receives: whoever is on the main page.
 - For Telegram messages, Telegram must be on and set up (Messaging > **Telegram Config**).
 - The list is in your backup and snapshots.

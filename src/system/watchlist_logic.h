@@ -177,7 +177,8 @@ inline std::string watchFormat(const WatchEntry *e, int count) {
 
 // A call of the list, looked at again and again while it is recent: keeps "last heard" and returns the ways
 // to tell about it now (0 = nothing to do). One message per call, also when two entries match it.
-inline uint8_t watchCheck(WatchEntry *e, int count, const WatchCall &c, uint32_t now, const char *own) {
+// quiet: only "last heard", the entry can be told right after the quiet hours
+inline uint8_t watchCheck(WatchEntry *e, int count, const WatchCall &c, uint32_t now, const char *own, bool quiet = false) {
   if (!c.fromNetwork || !c.callsign[0]) return 0;
   if (own && *own && watchIsCallsign(own, c.callsign)) return 0;
   bool recent = c.start <= now + 2 && now <= c.start + WATCH_RECENT;
@@ -192,7 +193,7 @@ inline uint8_t watchCheck(WatchEntry *e, int count, const WatchCall &c, uint32_t
       if (c.talkgroup) snprintf(w.where, sizeof(w.where), c.groupCall ? "TG %lu" : "private call", (unsigned long)c.talkgroup);
       else snprintf(w.where, sizeof(w.where), "%s", c.dest);
     }
-    if (!recent || wait) continue;
+    if (!recent || wait || quiet) continue;
     if (w.toldAt > now + 60) w.toldAt = 0;         // the clock was put back
     if (w.addedAt > now + 60) w.addedAt = 0;
     if (c.start <= w.addedAt || (w.toldAt && c.start < w.toldAt + WATCH_PAUSE)) continue;

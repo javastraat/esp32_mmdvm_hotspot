@@ -55,6 +55,7 @@
 #include "src/system/psram_task.h"
 #include "src/services/mesh_coordinator.h"
 #include <LittleFS.h>                        // the inbox is kept across a reboot
+#include "src/system/system_quiet.h"
 #include "src/system/time_mark.h"
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"        // tftNotify(): 112 alerts on the screen
@@ -373,7 +374,7 @@ static void forward112(const MeshInboxMsg& m, const String& from) {
     String msg = String("\xF0\x9F\x9A\xA8 112 EMERGENCY (UniversalMesh)\n") + m.text +
                  "\n\nFrom: " + from + (when[0] ? String("\nTime: ") + when : String("")) +
                  "\nReceived by: " + by;
-    if (!sendTelegramMessage(msg)) addLogMessage("[MESH] 112 not forwarded to Telegram (queue full)");
+    if (!sendTelegramMessage(msg, true)) addLogMessage("[MESH] 112 not forwarded to Telegram (queue full)");
   }
 }
 
@@ -400,6 +401,7 @@ static void inboxAnnounceNew() {
     if (m.is112) forward112(m, from);
     // On the screen: 112 = red alarm screen until a button push; Ch 1 / Home = short notice when no call is on
     if (!m.is112 && !(home ? meshHomeNotice : meshCh1Notice)) continue;   // switched off (still logged / in the inbox)
+    if (!m.is112 && quietHoursNow()) continue;                            // the same in the quiet hours
 #if BOARD_HAS_TFT
     tftMeshMessage(m.is112, ch.c_str(), from.c_str(), m.text);
 #else

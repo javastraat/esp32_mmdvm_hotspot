@@ -62,6 +62,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_mqtt.h"  // publishMqtt (battery), mqttApply (Services screen)
 #include "src/services/service_telegram.h"
 #include "src/system/system_watchlist.h"   // stars on the call screen
+#include "src/system/system_quiet.h"       // quiet hours: the screen stays dark
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
@@ -376,6 +377,12 @@ static void iconMail(int16_t x, int16_t y, uint16_t c) {   // envelope (15 x 11)
 }
 
 // Draws the icons right-aligned ending at rightX; returns their left x
+static void iconClock(int16_t x, int16_t y, uint16_t c) {  // clock (13 x 13): quiet hours
+  g->drawCircle(x + 6, y + 6, 6, c);
+  g->drawFastVLine(x + 6, y + 2, 5, c);
+  g->drawFastHLine(x + 6, y + 6, 4, c);
+}
+
 static int16_t drawStatusIcons(int16_t rightX, int16_t y) {
   bool upActive = dataFlowing(dmrLastNetTxMs);
   bool downActive = dataFlowing(dmrLastNetRxMs);
@@ -652,13 +659,25 @@ static void drawHeader(String title) {
   int16_t iconsLeft = drawStatusIcons(batteryLeft - 6, 3);
   // Unread UniversalMesh messages: envelope, red with an unread 112, blue with an unread Home message, else orange. Next to the icons when
   // the state badge leaves room (it is centred), otherwise left of the badge (the title gets shorter).
-  int16_t titleRight = badgeX;
+  int16_t titleRight = badgeX, freeRight = iconsLeft;
   if (espnowMeshReady() && espnowInboxUnread() > 0) {
     uint16_t c = espnowInboxUnread112() ? RGB565(230, 40, 40) : espnowInboxUnreadHome() ? RGB565(60, 150, 255) : C_ORANGE;
     int16_t badgeRight = g->width() - badgeX;
     int16_t ex = iconsLeft - 20;
     if (ex < badgeRight + 3) { ex = badgeX - 19; titleRight = ex; }
+    else freeRight = ex;
     iconMail(ex, 3, c);
+  }
+  // Quiet hours: a clock, grey when they are switched on, yellow while it is quiet. In the same place as the
+  // envelope, or left of it; left of the badge only when the title keeps its large letters, else not at all
+  if (quietHoursGet().on) {
+    int16_t qx = freeRight - 16;
+    if (qx < g->width() - badgeX + 2) {
+      qx = titleRight - 16;
+      if ((int)title.length() * 12 - 2 <= qx - 12) titleRight = qx;
+      else qx = -1;
+    }
+    if (qx >= 0) iconClock(qx, 3, quietHoursNow() ? RGB565(255, 200, 0) : RGB565(120, 135, 145));
   }
   int16_t room = titleRight - 12;
   g->setTextColor(RGB565_WHITE);
@@ -5376,9 +5395,14 @@ static bool wakeScreen() {               // returns true when it was asleep
   return true;
 }
 
+// Quiet hours: off a minute after the last input, whatever the timeout is; on again when they are over
 static void screenTimeoutCheck() {
-  if (screenAsleep || tftScreenTimeoutMin == 0 || BRIGHTNESS_STEPS[brightnessStep] == 0) return;
-  if (millis() - lastUserActivity < (unsigned long)tftScreenTimeoutMin * 60000UL) return;
+  static bool wasQuiet = false;
+  bool quiet = quietHoursNow();
+  if (wasQuiet && !quiet) wakeScreen();
+  wasQuiet = quiet;
+  if (screenAsleep || BRIGHTNESS_STEPS[brightnessStep] == 0 || (!quiet && tftScreenTimeoutMin == 0)) return;
+  if (millis() - lastUserActivity < (quiet ? QUIET_SCREEN_MS : (unsigned long)tftScreenTimeoutMin * 60000UL)) return;
   screenAsleep = true;
   setBacklight(0);
 }
@@ -7548,7 +7572,9 @@ static void tftTask(void *) {
       }
       if (!shown && activityShown) lastDraw = 0;     // activity ended: back to the page at once
       activityShown = shown;
-      if (shown) wakeScreen();                       // calls / pages / system messages wake the screen
+      // Calls / pages / system messages wake the screen; in the quiet hours only a 112 and an update do
+      if (shown && (!quietHoursNow() || alarmShowing() || arduinoOtaUpdateActive || modemFirmwareUpdateActive || espFirmwareUpdateActive))
+        wakeScreen();
     }
     batteryReport();
     if (backlightUsb != (int8_t)onUsb && !screenAsleep && !screenOffByMenu && brightnessStep == 0)

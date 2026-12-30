@@ -37,7 +37,8 @@ extern uint16_t telegramRicCooldown;
 void initTelegramTask();
 
 // Queue a message for async delivery (non-blocking, safe from any RTOS task)
-bool sendTelegramMessage(const String &message);
+// Not in the quiet hours (system_quiet.h), unless urgent (112). false = not sent
+bool sendTelegramMessage(const String &message, bool urgent = false);
 
 // Test message from the TFT menu, sent by the task: the menu goes on. telegramTestError: why it failed, a few words
 enum TelegramTestState : uint8_t { TG_TEST_NONE, TG_TEST_RUNS, TG_TEST_OK, TG_TEST_FAILED };

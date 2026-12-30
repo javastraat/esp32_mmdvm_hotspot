@@ -18,6 +18,15 @@ for what's actually running, and the Firmware page for an update check.
 - Choose Screen, Telegram and Pager for each entry. Pager is off until you tick it.
 - At most one message per entry in 30 minutes, and none for your own calls. For Telegram messages, Telegram must be on.
 
+**Quiet hours**
+
+- **New on the Hotspot Config page: Quiet Hours,** for example from 23:00 to 07:00, every day. The screen is off and calls do
+  not wake it; there are no pop-ups, Telegram messages or watch list messages. A 112 always comes through.
+- Turn or push the knob (OLED: press the button) to switch the screen on for a minute. The radio and DAPNET pages go on as
+  always. Off until you switch it on; no reboot needed.
+- **A clock in the top bar** of the screen (TFT boards) and the web page shows that quiet hours are switched on: grey, or
+  yellow while it is quiet.
+
 **UniversalMesh with the knob (TFT boards)**
 
 - **New in the UniversalMesh menu: Coordinator.** Choose *Automatic* or one of the coordinators nearby, as on the web page. The

@@ -102,6 +102,11 @@ int main() {
   CHECK(watchCheck(e, n, dmr("PU2TQF", 91, T + 50), T + 50, OWN) == WATCH_TELEGRAM);
   CHECK(watchCheck(e, n, dmr("PU2TQF", 91, T - 90000), T - 90000, OWN) == WATCH_TELEGRAM);
 
+  // Quiet hours: heard, not told; the next call after them is
+  n = watchParse("PU2TQF|2", e);
+  CHECK(watchCheck(e, n, dmr("PU2TQF", 91, T + 5), T + 5, OWN, true) == 0 && e[0].heardAt == T + 5 && e[0].toldAt == 0);
+  CHECK(watchCheck(e, n, dmr("PU2TQF", 91, T + 300), T + 300, OWN, false) == WATCH_TELEGRAM);
+
   // The stars on the call screen
   n = watchParse("PU2TQF|3;TG 91|1;TG 204|2;REF001|7", e);
   CHECK(watchStars(e, n, dmr("PU2TQF-1", 5, T), OWN) == WATCH_STAR_CALL && watchStars(e, n, dmr("PD8JO", 91, T), OWN) == WATCH_STAR_DEST);

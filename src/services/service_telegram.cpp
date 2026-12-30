@@ -22,6 +22,7 @@
 
 #include "src/services/service_telegram.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_quiet.h"
 #include "include/config.h"
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -248,9 +249,9 @@ void initTelegramTask()
   }
 }
 
-bool sendTelegramMessage(const String &message)
+bool sendTelegramMessage(const String &message, bool urgent)
 {
-  return telegramEnabled && queueTelegram(message.c_str(), false);
+  return telegramEnabled && (urgent || !quietHoursNow()) && queueTelegram(message.c_str(), false);
 }
 
 bool sendTelegramTest()
@@ -271,6 +272,10 @@ void checkTelegramRicForward(uint32_t ric, uint8_t functional, const char *messa
 {
   if (!telegramEnabled || !telegramRicForwardEnabled) return;
   if (!ricInForwardList(ric)) return;
+  if (quietHoursNow()) {
+    addLogMessage("[Telegram] Quiet hours - RIC " + String(ric) + " not forwarded");
+    return;
+  }
   if (!checkRicCooldown(ric)) {
     addLogMessage("[Telegram] RIC " + String(ric) + " in cooldown - skipped");
     return;

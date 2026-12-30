@@ -96,6 +96,39 @@ String getSystemHotspotPageHTML()
   html += "<div id='hotspot-status' style='margin-top:10px;padding:10px;display:none;'></div>";
   html += "</div>";
 
+  // Card 3: Quiet Hours (system_quiet.h), filled by /api/quiet-hours; applies at once
+  html += R"QUIET(<style>[data-theme='dark'] input[type=time]{color-scheme:dark}</style><div class='card' id='quiet' style='scroll-margin-top:80px'>
+<h3>Quiet Hours</h3>
+<p style='font-size:0.85em;opacity:0.8;margin-bottom:10px;'>Every day between these times the screen is off, and there are no pop-ups, Telegram messages or watch list messages.
+A 112 always comes through. The radio and DAPNET pages go on as always.</p>
+<div class='metric'><span class='metric-label'>Quiet hours:</span><label class='switch'><input type='checkbox' id='q-on'><span class='slider'></span></label></div>
+<div class='metric'><span class='metric-label'>From:</span><input type='time' id='q-from' style='width:120px'></div>
+<div class='metric'><span class='metric-label'>To:</span><input type='time' id='q-to' style='width:120px'></div>
+<div class='action-buttons-vertical'><button class='btn btn-success' type='button' onclick='quietSave()'>Save</button></div>
+<p id='q-msg' style='font-size:0.9em;min-height:1.3em;margin-top:8px'>No reboot needed.</p>
+</div>
+<script>
+function quietEl(i) { return document.getElementById('q-' + i); }
+function quietMsg(t, bad) { quietEl('msg').textContent = t; quietEl('msg').style.color = bad ? '#ff8a65' : ''; }
+function quietLoad(said) {
+  fetch('/api/quiet-hours').then(function(r) { if (!r.ok) throw 0; return r.json(); }).then(function(d) {
+    if (window.quietIcon) quietIcon(d);              // the clock in the menu bar
+    quietEl('on').checked = d.on; quietEl('from').value = d.from; quietEl('to').value = d.to;
+    if (d.on && !d.clock) quietMsg('The clock is not set yet, so it is not quiet now.', true);
+    else quietMsg((said ? said + '. ' : '') + (d.now ? 'It is quiet now.' : said ? '' : 'No reboot needed.'));
+  }).catch(function() {});
+}
+function quietBody() { return 'on=' + (quietEl('on').checked ? 1 : 0) + '&from=' + encodeURIComponent(quietEl('from').value) + '&to=' + encodeURIComponent(quietEl('to').value); }
+function quietSave() {
+  fetch('/api/quiet-hours', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: quietBody()})
+    .then(function(r) { return r.text().then(function(t) { if (r.ok) quietLoad(t); else quietMsg(t, true); }); })
+    .catch(function() { quietMsg('No answer from the hotspot.', true); });
+}
+quietLoad();
+</script>
+)QUIET";
+
   html += "</div>"; // close admin-grid
 
   // Save All & Reboot button
@@ -219,6 +252,7 @@ String getSystemHotspotPageHTML()
   html += "    var hs_url = document.querySelector('[name=hs_url]').value;\n";
   html += "    post('/api/save-station', 'callsign=' + encodeURIComponent(callsign) + '&dmrid=' + dmrid + '&ssid=' + ssid)\n";
   html += "    .then(function() { return post('/api/save-hotspot', 'hs_callsign=' + encodeURIComponent(hs_callsign) + '&hs_suffix=' + encodeURIComponent(hs_suffix) + '&hs_latitude=' + hs_latitude + '&hs_longitude=' + hs_longitude + '&hs_height=' + hs_height + '&hs_location=' + encodeURIComponent(hs_location) + '&hs_desc=' + encodeURIComponent(hs_desc) + '&hs_url=' + encodeURIComponent(hs_url)); })\n";
+  html += "    .then(function() { return post('/api/quiet-hours', quietBody()); })\n";
   html += "    .then(function() {\n";
   html += "      showAlert('All hotspot settings saved.<br><br>The device will now reboot.');\n";
   html += "      fetch('/api/reboot', {method: 'POST'});\n";

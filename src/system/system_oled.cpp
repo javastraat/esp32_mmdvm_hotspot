@@ -33,6 +33,7 @@ volatile bool firmwareReadyMessageActive = false;
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_SH110X.h>
 #include <qrcode.h>                     // set up with phone: Wi-Fi QR code, bundled with the arduino-esp32 framework
+#include "src/system/system_quiet.h"
 #include "src/system/time_mark.h"
 
 // External runtime settings from .ino
@@ -81,6 +82,7 @@ static bool oledBeginDisplay() {
 static void oledClear() { if (oledSh1106Display) oledSh1106Display->clearDisplay(); else if (oledSsd1306Display) oledSsd1306Display->clearDisplay(); }
 static void oledShow()  { if (oledSh1106Display) oledSh1106Display->display();      else if (oledSsd1306Display) oledSsd1306Display->display(); }
 static bool oledNotifyShowing(bool alarm);   // oledNotify() notice, see below
+static void oledQuietCheck(bool input);      // quiet hours, see below
 static bool oledAlarmDismiss();
 static void displayNotify();
 static unsigned long oledButtonHeldMs();     // set up with phone (button hold), see below
@@ -863,6 +865,8 @@ void oledTask(void *parameter)
       }
     }
 
+    oledQuietCheck(buttonPressed);
+
     // Short press → cycle brightness (or close a 112 alarm on screen: that press does nothing else)
     if (buttonPressed && oledAlarmDismiss())
     {
@@ -1089,6 +1093,37 @@ static void oledWake() {                       // the display may be off (button
   oledSendCommand(SSD1306_DISPLAYON);
   oledSendCommand(SSD1306_SETCONTRAST);
   oledSendCommand(255);
+}
+
+// Quiet hours (system_quiet.h): the display off. The button, the web page or a 112 switch it on, for a minute;
+// it stays on during an update and the phone setup. On again when they are over, if they switched it off.
+static void oledQuietCheck(bool input) {
+  static bool dark = false;                    // switched off by the quiet hours
+  static uint8_t contrast = 255;               // from before
+  static unsigned long wokeMs = 0;             // last input in the quiet hours, 0 = none
+  bool quiet = quietHoursNow();
+  if (!quiet) {
+    if (dark && !oledDisplayOn) {
+      oledDisplayOn = true;
+      oledContrast = contrast;
+      oledSendCommand(SSD1306_DISPLAYON);
+      oledSendCommand(SSD1306_SETCONTRAST);
+      oledSendCommand(contrast);
+    }
+    dark = false;
+    wokeMs = 0;
+    return;
+  }
+  if (input || (dark && oledDisplayOn)) {      // somebody switched it on
+    dark = false;
+    wokeMs = timeMark(millis());
+  }
+  if (!oledDisplayOn || oledNotifyShowing(true) || wifiSetupApOn() || arduinoOtaUpdateActive || modemFirmwareUpdateActive ||
+      espFirmwareUpdateActive || timeMarkWithin(wokeMs, millis(), QUIET_SCREEN_MS)) return;
+  contrast = oledContrast;
+  dark = true;
+  oledDisplayOn = false;
+  oledSendCommand(SSD1306_DISPLAYOFF);
 }
 
 static void oledPhoneSetupStart() {

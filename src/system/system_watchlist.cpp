@@ -21,6 +21,7 @@
 #include "src/services/service_telegram.h"
 #include "src/system/system_activity.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_quiet.h"
 #include "src/system/system_oled.h"         // oledNotify()
 
 extern String userCallsign;
@@ -174,6 +175,7 @@ void processWatchList() {
 #endif
   if (!watchCount) return;
   uint32_t now = (uint32_t)time(nullptr);
+  bool quiet = quietHoursNow();
   String msg, page;                                // one message at a time, sent without the lock
   uint8_t ways = 0;
   bool told = false;
@@ -183,7 +185,7 @@ void processWatchList() {
     int n = getWatchCalls(mem->calls, WATCH_CALLS);
     for (int i = n - 1; i >= 0 && !told; i--) {     // oldest first; the others in the next round
       const WatchCall &c = mem->calls[i];
-      ways = watchCheck(mem->list, watchCount, c, now, userCallsign.c_str());
+      ways = watchCheck(mem->list, watchCount, c, now, userCallsign.c_str(), quiet);
       if (!ways) continue;
       const char *modeName = c.mode == MMDVM_MODE_DMR ? "" : mmdvmModeName(c.mode);
       msg = watchMessage(c, modeName).c_str();
