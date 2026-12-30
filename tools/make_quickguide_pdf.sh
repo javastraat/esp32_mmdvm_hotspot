@@ -7,7 +7,7 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 TMP=$(mktemp -d)
 cat > "$TMP/style.html" <<'CSS'
 <style>
-@page { size: A4; margin: 9mm 11mm; }
+@page { size: A4; margin: 8mm 11mm; }
 html { font-size: 8.3pt; }
 body { font: 8.3pt/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #14212b; margin: 0; max-width: none; padding: 0; }
 header#title-block-header { display: none; }

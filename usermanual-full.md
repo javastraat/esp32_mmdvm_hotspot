@@ -1603,7 +1603,7 @@ During the boot screen, **press 3 times** for recovery: a confirmation screen fo
 
 ### Pages
 Turning the knob cycles through these pages:
-1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard. When the caller is close to you (within about 4,400 km, so most of Europe from the Netherlands), the map **zooms in** to show you and the caller's whole country with borders, the same way as the web Live View; a caller from your own country zooms to that country. Farther callers show the whole world. Needs your location (Hotspot Config latitude / longitude).
+1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard. When the caller is close to you (within about 4,400 km, so most of Europe from the Netherlands), the map **zooms in** to show you and the caller's whole country with borders, the same way as the web Live View; a caller from your own country zooms to that country. Farther callers show the whole world. Needs your location (Hotspot Config latitude / longitude). Long names and places show in smaller letters; the region is left out when it is the same as the city or the country.
    With **Call screen: big text** (menu) this page shows the caller without the map, in large, smooth type that reads from a distance: the callsign, the flag (large and sharp) top right, the name, then "city, state" and the country, the talkgroup bottom left (during a call with its name next to it on BrandMeister, once the hotspot has the talkgroup list: open the DMR page once) and the call's duration bottom right ("LAST HEARD" and the time when it is quiet). The slot (TS1 / TS2) only shows on a duplex hotspot; a simplex hotspot is always TS2. A "city, state" too long for the large text shows in smaller text; words like "Region" or "Province" at the end of a region name are left out, and so is a state with the same name as the city or the country, or one that says nothing ("All Regions"). Names and places with accented letters (Kraków, São Paulo) show their accents.
 2. **Recent Calls:** the last 5 calls in big rows: callsign, flag, first name, talkgroup and how long ago.
 3. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
@@ -1921,7 +1921,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | Item | What it does |
 |---|---|
 | **Pager** | Only while POCSAG is on. Send a page, and read the pages received and sent (below). |
-| **UniversalMesh** | Only while UniversalMesh is on. The chat / 112 inbox, send a Ch 1 or 112 message, mesh info (below). With unread messages it says **UniversalMesh (N new)** and is the **first item of the menu**. |
+| **UniversalMesh** | Only while UniversalMesh is on. The chat / 112 inbox, send a Ch 1 or 112 message, mesh info, choose the coordinator (below). With unread messages it says **UniversalMesh (N new)** and is the **first item of the menu**. |
 | **Back** | One page back; on the first page it closes the menu (the same as holding). It is the last choice of every menu page. The long lists (talkgroups, reflectors, countries) and the keyboard have no Back: hold to go back there. |
 
 ### Picking a reflector or talkgroup
@@ -2334,6 +2334,7 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/mesh-home.png" width="250" alt="Home on screen"><br><sub>Home on screen</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mesh-coordinator.png" width="250" alt="Coordinator: push to use another one"><br><sub>Coordinator: push to use another one</sub></td>
 </tr>
 </table>
 

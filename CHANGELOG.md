@@ -16,6 +16,11 @@ for what's actually running, and the Firmware page for an update check.
 - **Easier to read:** the smooth letters of the big text call screen. The callsign is larger, names and places fit better and
   accented letters show as they should (Kraków, São Paulo).
 
+**Building it yourself**
+
+- **Fixed: a clean PlatformIO build of the TFT boards failed.** GFX Library for Arduino 1.6.7 is no longer in the PlatformIO
+  registry, so it comes from GitHub now (the same version). Reported by Fernando (PU2TQF).
+
 ## 2026-12-29
 
 **Pager with the knob (TFT boards)**
