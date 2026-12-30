@@ -79,6 +79,14 @@ THIRD_PARTY_NOTICES.md, which remain under their own licenses.
    For commercial licensing, contact the authors through
    https://github.com/javastraat/esp32_mmdvm_hotspot
 
+   Not covered by the authors' consent: the web player's DMR voice
+   decoder (dmr-vocoder by Junqiang Shi, VA3BPF, inside
+   tools/voice-wasm/dist/voice.js) is used with his written permission
+   for amateur radio only. Any commercial use of it, including hardware
+   sold with the Software on it, needs a separate written permission from
+   VA3BPF (see THIRD_PARTY_NOTICES.md). Radio amateurs who install the
+   Software themselves are covered by his permission.
+
 
 4. RADIO OPERATION
 
@@ -141,32 +149,42 @@ String getSystemLicensePageHTML()
   html += "<h3>Third-party components</h3>";
   html += "<p>These parts are not covered by the license above and keep their own licenses:</p>";
   html += "<ul>";
-  html += "<li><strong>MMDVM / MMDVM_HS modem firmware</strong> (G4KLX, CA6JAU and contributors) &mdash; GPL-2.0-or-later. Source: ";
-  html += "<a href='https://github.com/juribeparada/MMDVM_HS' target='_blank'>github.com/juribeparada/MMDVM_HS</a>, ";
-  html += "<a href='https://github.com/g4klx/MMDVM' target='_blank'>github.com/g4klx/MMDVM</a></li>";
-  html += "<li><strong>WireGuard for ESP32</strong> (Daniel Hope, Kenta Ida) &mdash; BSD-3-Clause</li>";
-  html += "<li><strong>X25519</strong> (Cryptography Research, Inc.) &mdash; MIT; <strong>Poly1305-donna</strong> (Andrew Moon) &mdash; MIT / public domain</li>";
-  html += "<li><strong>UniversalMesh</strong> (johestephan) &mdash; Apache-2.0. Source: ";
-  html += "<a href='https://github.com/johestephan/UniversalMesh' target='_blank'>github.com/johestephan/UniversalMesh</a></li>";
-  html += "<li><strong>Arduino core for ESP32 / ESP-IDF</strong> &mdash; LGPL-2.1 / Apache-2.0; <strong>FreeRTOS</strong> &mdash; MIT; ";
-  html += "<strong>Adafruit GFX / SSD1306</strong> &mdash; BSD; <strong>ArduinoJson</strong>, <strong>PubSubClient</strong>, <strong>miniz</strong> &mdash; MIT; ";
-  html += "<strong>Sqlite3Esp32</strong> &mdash; Apache-2.0; <strong>SQLite</strong> &mdash; public domain; <strong>mbedTLS</strong> &mdash; Apache-2.0</li>";
-  html += "<li><strong>Codec 2</strong> (David Rowe and contributors, Perens LLC) &mdash; LGPL-2.1, with <strong>Kiss FFT</strong> "
-          "(Mark Borgerding) &mdash; BSD-3-Clause: the M17 voice decoder of the web player. Source: ";
-  html += "<a href='https://github.com/drowe67/codec2' target='_blank'>github.com/drowe67/codec2</a></li>";
-  html += "<li><strong>RadioFoundry</strong> IMBE and 2400 bit/s MBE decoders (The RadioFoundry Authors, maintainers N4NQV and KM4BA) &mdash; MIT, "
-          "with parts from <strong>mbelib</strong> (mbelib Author) &mdash; ISC: the P25, YSF wide mode and D-Star voice decoders of the web player. Source: ";
-  html += "<a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a></li>";
-  html += "<li><strong>dmr-vocoder</strong> AMBE+2 decoder (Junqiang Shi, VA3BPF / BG8AM, made for "
-          "<a href='https://github.com/va3bpf/OpenDMR' target='_blank'>OpenDMR</a>) &mdash; BSD with a non-commercial clause, decoder "
-          "ported from mbelib (ISC): the DMR, YSF DN and NXDN voice decoder of the web player. Used with his written permission for amateur radio "
-          "(<a href='https://github.com/va3bpf/OpenDMR/issues/572' target='_blank'>OpenDMR issue #572</a>) &mdash; thank you, Junqiang! "
-          "Commercial use of this part, also hardware sold with this firmware on it, needs his separate written permission; "
-          "no patent rights are granted (AMBE+2 is DVSI technology). Source: "
-          "<a href='https://github.com/va3bpf/dmr-vocoder' target='_blank'>github.com/va3bpf/dmr-vocoder</a>. "
-          "All decoders run in the browser, built with <strong>Emscripten</strong> (MIT/NCSA; musl libc &mdash; MIT, "
-          "dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0).</li>";
+  html += "<li><strong>Adafruit BusIO, GFX, SH110X, SSD1306</strong> (Adafruit) &mdash; BSD, BusIO MIT: OLED display</li>";
+  html += "<li><strong>Arduino core for ESP32 / ESP-IDF</strong> (Espressif) &mdash; LGPL-2.1 / Apache-2.0: the base of the firmware</li>";
+  html += "<li><strong>ArduinoJson</strong> (Beno&icirc;t Blanchon) &mdash; MIT: JSON</li>";
+  html += "<li><strong>Codec 2</strong> (David Rowe and contributors, Perens LLC) &mdash; LGPL-2.1: M17 voice in the web player. Source: <a href='https://github.com/drowe67/codec2' target='_blank'>github.com/drowe67/codec2</a></li>";
+  html += "<li><strong>dmr-vocoder</strong> (Junqiang Shi, VA3BPF / BG8AM, made for <a href='https://github.com/va3bpf/OpenDMR' target='_blank'>OpenDMR</a>) &mdash; BSD with a non-commercial clause, decoder ported from mbelib (ISC): DMR, YSF DN and NXDN voice in the web player. Used with his written permission for amateur radio (<a href='https://github.com/va3bpf/OpenDMR/issues/572' target='_blank'>OpenDMR issue #572</a>) &mdash; thank you, Junqiang! Commercial use of this part, also hardware sold with this firmware on it, needs his separate written permission; no patent rights are granted (AMBE+2 is DVSI technology). Source: <a href='https://github.com/va3bpf/dmr-vocoder' target='_blank'>github.com/va3bpf/dmr-vocoder</a></li>";
+  html += "<li><strong>Emscripten</strong> &mdash; MIT / NCSA (musl libc &mdash; MIT, dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0): builds the voice decoders, which run in the browser</li>";
+#if BOARD_HAS_TFT
+  html += "<li><strong>flag-icons</strong> (Panayiotis Lipiridis) &mdash; MIT: flags on the screen</li>";
+#endif
+  html += "<li><strong>FreeRTOS</strong> &mdash; MIT: the tasks of the firmware</li>";
+#if BOARD_HAS_TFT
+  html += "<li><strong>GFX Library for Arduino</strong> (moononournation) &mdash; BSD: TFT display</li>";
+  html += "<li><strong>Helvetica</strong> (Copyright 1984-1989, 1994 Adobe Systems Incorporated; 1988, 1994 Digital Equipment Corporation), <strong>Logisoso</strong> (Mathieu Gabiot) &mdash; OFL and <strong>Open Iconic</strong> (Waybury) &mdash; MIT: letters and icons on the screen, from <strong>U8g2</strong> (olikraus) &mdash; BSD-2-Clause</li>";
+#endif
+  html += "<li><strong>Kiss FFT</strong> (Mark Borgerding) &mdash; BSD-3-Clause: part of Codec 2</li>";
+#if BOARD_HAS_TFT
+  html += "<li><strong>LilyGO T-Display-S3 examples</strong> (LilyGO) &mdash; MIT: pins and start-up of the display</li>";
+#endif
+  html += "<li><strong>mbedTLS</strong> &mdash; Apache-2.0: encryption</li>";
+  html += "<li><strong>mbelib</strong> (mbelib Author) &mdash; ISC: parts of the voice decoders</li>";
+  html += "<li><strong>miniz</strong> &mdash; MIT: ZIP files</li>";
+  html += "<li><strong>MMDVM_HS modem firmware</strong> (Jonathan Naylor, G4KLX, Andy Uribe, CA6JAU, and contributors) &mdash; GPL-2.0-or-later: for the modem chip. Source: <a href='https://github.com/juribeparada/MMDVM_HS' target='_blank'>github.com/juribeparada/MMDVM_HS</a>, <a href='https://github.com/g4klx/MMDVM' target='_blank'>github.com/g4klx/MMDVM</a>. Our changes and how to build it: <a href='" ORIGIN_URL "/tree/main/firmware/mmdvm/source' target='_blank'>firmware/mmdvm/source</a></li>";
+#if BOARD_HAS_TFT
+  html += "<li><strong>Natural Earth</strong> &mdash; public domain: world map on the screen</li>";
+#endif
+  html += "<li><strong>Poly1305-donna</strong> (Andrew Moon) &mdash; MIT / public domain: encryption for WireGuard</li>";
+  html += "<li><strong>PubSubClient</strong> (Nick O'Leary) &mdash; MIT: MQTT</li>";
+  html += "<li><strong>RadioFoundry</strong> (The RadioFoundry Authors, maintainers N4NQV and KM4BA) &mdash; MIT: P25, YSF wide mode and D-Star voice in the web player. Source: <a href='https://github.com/radiofoundry/radiofoundry' target='_blank'>github.com/radiofoundry/radiofoundry</a></li>";
+  html += "<li><strong>SQLite</strong> &mdash; public domain, and <strong>Sqlite3Esp32</strong> (siara-cc) &mdash; Apache-2.0: DMR user database</li>";
+  html += "<li><strong>UniversalMesh</strong> (Joerg Stephan, PD8JO) &mdash; Apache-2.0: ESP-NOW mesh. Source: <a href='https://github.com/johestephan/UniversalMesh' target='_blank'>github.com/johestephan/UniversalMesh</a></li>";
+  html += "<li><strong>WireGuard for ESP32</strong> (Kenta Ida, Daniel Hope) &mdash; BSD-3-Clause: VPN. Source: <a href='https://github.com/ciniml/WireGuard-ESP32-Arduino' target='_blank'>github.com/ciniml/WireGuard-ESP32-Arduino</a></li>";
+  html += "<li><strong>X25519</strong> (Cryptography Research, Inc.) &mdash; MIT: encryption for WireGuard</li>";
   html += "</ul>";
+  html += "<p>Until 4 December 2026 this firmware also had code from <a href='https://github.com/g4klx/MMDVMHost' target='_blank'>MMDVMHost</a> "
+          "(Jonathan Naylor, G4KLX, and Ian Wraith; GPL-2.0-or-later). It is no longer in this version. The voice modes follow how his programs work: "
+          "thank you, Jonathan!</p>";
   html += "<p>Web pages also use: the idea of the M17 Project's <strong>M17Web</strong> listener (raw voice decoded in the browser) &mdash; no code from them.</p>";
   html += "<p>Data of the Band Conditions: <a href='https://www.hamqsl.com/solar.html' target='_blank'>HAMQSL.com</a> by Paul Herrman, N0NBH, and the "
           "<a href='https://www.swpc.noaa.gov/' target='_blank'>NOAA Space Weather Prediction Center</a> (public domain).</p>";

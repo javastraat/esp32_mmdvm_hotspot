@@ -92,6 +92,10 @@ for what's actually running, and the Firmware page for an update check.
 - **Modem firmware:** our changes to MMDVM_HS and how to build it are in
   [firmware/mmdvm/source](firmware/mmdvm/source/README.md).
 - **WireGuard:** the license file of the original library is added.
+- **Third-party parts sorted by name,** in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), with a table of all parts at the top, and
+  on the License page of the hotspot.
+- **One license file:** `license.md` and `license.txt` were older copies of [LICENSE](LICENSE) and are gone. The License page now
+  shows the full text too, with the part about commercial use of VA3BPF's voice decoder.
 
 **Building it yourself**
 
