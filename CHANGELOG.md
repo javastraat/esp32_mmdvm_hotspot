@@ -11,6 +11,11 @@ for what's actually running, and the Firmware page for an update check.
 - **New in the UniversalMesh menu: Coordinator.** Choose *Automatic* or one of the coordinators nearby, as on the web page. The
   list shows the name, the signal and which one is in use (green). A push applies it at once and it is kept after a restart.
 
+**Call screen with the map (TFT boards)**
+
+- **Easier to read:** the smooth letters of the big text call screen. The callsign is larger, names and places fit better and
+  accented letters show as they should (Kraków, São Paulo).
+
 ## 2026-12-29
 
 **Pager with the knob (TFT boards)**

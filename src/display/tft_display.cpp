@@ -1249,6 +1249,38 @@ static void drawPageDots(bool low = false);   // defined with the page-rotation 
 
 static void drawCallViewBig(const CallView &v);
 
+// Text of the call screens (u8g2 fonts, see "Big text call screen" below). base = baseline
+static void u8Print(const String &s, int16_t x, int16_t base, const uint8_t *font, uint16_t colour, int16_t maxW);
+
+// In the first font in which it fits maxW pixels, else cut in the last one. Returns the width
+static int16_t u8Fit(const String &s, int16_t x, int16_t base, std::initializer_list<const uint8_t *> fonts, uint16_t colour, int16_t maxW) {
+  const uint8_t *font = nullptr;
+  int16_t w = 0;
+  g->setTextSize(1);                             // the width is measured in this size
+  for (const uint8_t *f : fonts) {
+    font = f;
+    g->setFont(f);
+    w = u8W(s);
+    if (w <= maxW) break;
+  }
+  u8Print(s, x, base, font, colour, maxW);
+  return min(w, maxW);
+}
+
+// RadioID region names often end in a word that adds nothing next to the country ("Central Anatolia
+// Region", "Osaka Prefecture"): left out, so more places fit the larger font
+static String shortState(const String &state) {
+  static const char *const FILLER[] = {" Region", " Province", " Prefecture", " Oblast", " Governorate",
+                                       " District", " Voivodeship", " Krai", " Department"};
+  String st = state;
+  for (const char *f : FILLER) {
+    size_t n = strlen(f);
+    if (st.length() > n && st.substring(st.length() - n).equalsIgnoreCase(f)) { st.remove(st.length() - n); break; }
+  }
+  st.trim();
+  return st;
+}
+
 static void drawCallView(const CallView &v, int pulse) {
   if (tftBigCall) { drawCallViewBig(v); return; }   // menu "Call screen: big text"
   g->fillScreen(C_BG);
@@ -1293,6 +1325,8 @@ static void drawCallView(const CallView &v, int pulse) {
   }
 
   // Under the map: network + mode, talkgroup + slot (or connection state when empty)
+  g->setUTF8Print(true);
+  const int16_t LEFT_W = MAP_X + WORLDMAP_W - 6;   // from x = 6 to the right edge of the map
   String net = dmrServer;
   net.toLowerCase();
   net = (net.indexOf("brandmeister") >= 0) ? String("BRANDMEISTER - DMR")
@@ -1301,43 +1335,58 @@ static void drawCallView(const CallView &v, int pulse) {
   uint8_t viewMode = v.empty ? (uint8_t)mmdvmActiveMode : v.mode;
   if (viewMode == MMDVM_MODE_YSF)
     net = String("YSF - ") + (ysfSettings.reflName[0] ? String(ysfSettings.reflName) : String("no reflector"));
-  printFit(net, 6, 110, 1, C_MUTED, 31);
+  u8Fit(net, 6, 119, {u8g2_font_helvR10_tf, u8g2_font_helvR08_tf}, C_MUTED, LEFT_W);
   if (v.empty && viewMode == MMDVM_MODE_YSF) {
-    printFit(ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState()), 6, 126, 2, ysfLinked() ? C_GREEN : C_ORANGE, 15);
+    u8Fit(ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState()), 6, 141, {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf},
+          ysfLinked() ? C_GREEN : C_ORANGE, LEFT_W);
   } else if (v.empty) {
     bool connected = modeDmrEnabled && dmrLoggedIn;
     bool badPass = modeDmrEnabled && dmrAuthRefused();   // from fernandofatech's CE fork
-    printFit(!modeDmrEnabled ? "DMR off" : connected ? "CONNECTED" : badPass ? "WRONG PASSWORD" : "connecting...",
-             6, 126, 2, connected ? C_GREEN : badPass ? RGB565(255, 90, 80) : C_ORANGE, 15);
+    u8Fit(!modeDmrEnabled ? "DMR off" : connected ? "CONNECTED" : badPass ? "WRONG PASSWORD" : "connecting...", 6, 141,
+          {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, connected ? C_GREEN : badPass ? RGB565(255, 90, 80) : C_ORANGE, LEFT_W);
   } else {
     String route;
     if (v.mode != MMDVM_MODE_DMR) route = String(mmdvmModeName(v.mode)) + " " + v.dest;   // YSF: the reflector
     if (v.talkgroup) route = String(v.groupCall ? "TG " : "PRIV ") + String(v.talkgroup);
     if (v.slot) route += (route.length() ? "  TS" : "TS") + String(v.slot);
-    printFit(route, 6, 126, 2, accent, 15);
-    // Country flag at a fixed spot near the right of the map, with some room before the panel
-    // (skipped if the TG text is too long)
-    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W - 6;
-    int16_t routeEnd = 6 + (int16_t)min((int)route.length(), 15) * 12;
-    if (callerIso && routeEnd + 8 <= flagX) drawFlag(callerIso, flagX, 125);
+    // Country flag at a fixed spot near the right of the map, with some room before the panel. The text gets
+    // the smaller letters to make room for it (no flag when it is still too long, e.g. a reflector name)
+    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W - 6, besideFlag = flagX - 8 - 6;
+    g->setTextSize(1);
+    g->setFont(u8g2_font_helvR12_tf);
+    bool flag = callerIso && u8W(route) <= besideFlag;
+    u8Fit(route, 6, 141, {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, accent, flag ? besideFlag : LEFT_W);
+    if (flag) drawFlag(callerIso, flagX, 125);
   }
 
   // Right: caller panel
   g->fillRoundRect(196, 26, 120, 124, 6, C_BAR);
+  const int16_t PX = 201, PW = 112;
   if (v.empty) {
-    printFit("LISTENING", 202, 34, 2, C_MUTED, 9);
-    printFit("Waiting for", 202, 66, 1, C_DIM, 18);
-    printFit("the first call", 202, 78, 1, C_DIM, 18);
+    u8Fit("LISTENING", PX, 52, {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, C_MUTED, PW);
+    u8Fit("Waiting for", PX, 76, {u8g2_font_helvR10_tf}, C_DIM, PW);
+    u8Fit("the first call", PX, 90, {u8g2_font_helvR10_tf}, C_DIM, PW);
   } else {
     uint16_t main = v.live ? C_GREEN : RGB565(150, 200, 165);
     uint16_t text = v.live ? RGB565_WHITE : C_MUTED;
-    printFit(v.callsign, 202, 34, v.callsign.length() <= 6 ? 3 : 2, main, v.callsign.length() <= 6 ? 6 : 9);
-    printFit(v.name, 202, 66, 2, text, 9);
-    printFit(v.city, 202, 92, 1, C_MUTED, 18);
-    printFit(v.state, 202, 104, 1, C_MUTED, 18);
-    printFit(v.country, 202, 116, 1, C_MUTED, 18);
-    printFit(v.bottomLine, 202, 136, 1, v.live ? C_GREEN : C_DIM, 18);
+    // Callsign: Logisoso, narrow and as wide for every letter: 28 px up to 6 letters, 24 px for 7 (also a DMR ID),
+    // longer (PD2EMC-99) in Helvetica
+    u8Fit(v.callsign, PX, 58, {u8g2_font_logisoso28_tr, u8g2_font_logisoso24_tr, u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, main, PW);
+    u8Fit(v.name, PX, 79, {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, text, PW);
+    // City, state, country: a line each, without the ones that say the same
+    String st = shortState(v.state);
+    if (st.equalsIgnoreCase(v.city) || st.equalsIgnoreCase(v.country)) st = "";
+    int16_t y = 95;
+    for (const String *t : {&v.city, (const String *)&st, &v.country}) {
+      if (!t->length()) continue;
+      u8Fit(*t, PX, y, {u8g2_font_helvR10_tf, u8g2_font_helvR08_tf}, C_MUTED, PW);
+      y += 14;
+    }
+    if (v.live) u8Fit(v.bottomLine, PX, 144, {u8g2_font_helvB14_tf}, C_GREEN, PW);
+    else        u8Fit(v.bottomLine, PX, 144, {u8g2_font_helvR10_tf, u8g2_font_helvR08_tf}, C_DIM, PW);
   }
+  g->setUTF8Print(false);                        // the built-in font for the rest of the screen and every other one
+  g->setFont((const GFXfont *)nullptr);
 
   // Footer
   g->setTextSize(1);
@@ -1449,16 +1498,7 @@ static void drawCallViewBig(const CallView &v) {
 
     // Place and country over the full width, both in the text colour: "city, state" (once when they
     // are the same), Helvetica 14 when it fits, else 10; the country under it
-    // RadioID region names often end in a word that adds nothing next to the country ("Central Anatolia
-    // Region", "Osaka Prefecture"): left out, so more places fit the larger font
-    String st = v.state;
-    static const char *const FILLER[] = {" Region", " Province", " Prefecture", " Oblast", " Governorate",
-                                         " District", " Voivodeship", " Krai", " Department"};
-    for (const char *f : FILLER) {
-      size_t n = strlen(f);
-      if (st.length() > n && st.substring(st.length() - n).equalsIgnoreCase(f)) { st.remove(st.length() - n); break; }
-    }
-    st.trim();
+    String st = shortState(v.state);
     String place = v.city;
     if (st.length() && !st.equalsIgnoreCase(v.city) && !st.equalsIgnoreCase(v.country))
       place = place.length() ? place + ", " + st : st;
