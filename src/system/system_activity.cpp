@@ -257,6 +257,8 @@ static void todayRollover() {                 // caller holds the lock
 static void todayAddCall(uint32_t tg, bool groupCall, bool fromNetwork, uint32_t dur, const String &callsign) {
   todayRollover();
   if (today.calls < 65535) today.calls++;
+  struct tm t;
+  if (getLocalTime(&t, 0) && today.hourCalls[t.tm_hour % 24] < 65535) today.hourCalls[t.tm_hour % 24]++;
   today.airSec += dur;
   if (!fromNetwork) { if (today.rfCalls < 65535) today.rfCalls++; today.rfAirSec += dur; }
   if (dur > today.longestSec) { today.longestSec = dur; today.longestCallsign = callsign; }

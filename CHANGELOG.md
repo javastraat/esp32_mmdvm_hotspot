@@ -60,9 +60,19 @@ for what's actually running, and the Firmware page for an update check.
 - **Easier to read:** the smooth letters of the big text call screen. The callsign is larger, names and places fit better and
   accented letters show as they should (Kraków, São Paulo).
 
+**Main screens of the TFT boards** (after release 20261230)
+
+- **Today** has the calls, the time on air and the longest call in blocks, and new: the calls per hour. The busiest talkgroups are
+  next to it.
+- **The network screen** shows the network and the Wi-Fi side by side, the talkgroup you linked, the IP address, only the services
+  that are on (green = works, orange = no connection) and how long the hotspot has been on.
+
 **Web page**
 
 - **Fixed: the license link at the bottom** of every page was dark blue on the dark background.
+- **The same for the other links,** such as Check now on the Firmware page and the links on the License page (after release 20261230).
+- **Firmware page:** the small hints under Partition Management and ArduinoOTA are easier to read on the dark background
+  (after release 20261230).
 
 **Names and places**
 

@@ -100,6 +100,7 @@ struct DmrTodayStats {
   uint16_t tgCalls[6];
   uint32_t longestSec;         // longest call
   String   longestCallsign;
+  uint16_t hourCalls[24];      // calls that ended in each hour, local time
 };
 DmrTodayStats getDmrToday();
 String        getDmrTodayJson();     // /api/today

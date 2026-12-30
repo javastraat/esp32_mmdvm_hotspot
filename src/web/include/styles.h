@@ -63,6 +63,7 @@ String getSharedStyles() {
   // ===== 2. Base / Reset =====
   css += "body { font-family: Arial, sans-serif; margin: 0; padding-top: 50px; background: var(--bg-color); color: var(--text-color); transition: background-color 0.3s, color 0.3s; }";
   css += "p, div, span, strong, label { color: var(--text-color); }";
+  css += "a { color: var(--link-color); }";                         // else the dark blue of the browser; menu, buttons and .btn have their own
   css += "code { background: var(--bg-secondary); padding: 2px 5px; border-radius: 3px; font-family: monospace; }";
   css += "pre { background: var(--card-bg); color: var(--text-color); padding: 10px; border-radius: 4px; overflow-x: auto; margin: 0; font-size: 12px; max-height: 300px; overflow-y: auto; border: 1px solid var(--border-color); font-family: monospace; white-space: pre-wrap; }";
 

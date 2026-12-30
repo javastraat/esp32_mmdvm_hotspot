@@ -404,7 +404,7 @@ String getSystemFirmwarePageHTML()
     html += "<a href='javascript:void(0)' onclick='switchPartition(\"app1\")' class='" + app1Class + "'>" + app1BtnText + "</a>";
   }
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Switch partitions to rollback to a previous firmware version.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Switch partitions to rollback to a previous firmware version.</p>";
   html += "</div>";
 
   // Card 4: ArduinoOTA Settings
@@ -468,7 +468,7 @@ String getSystemFirmwarePageHTML()
   html += "<input type='text' id='ota-port' value='" + String(arduinoOtaPort) + "' style='width: 120px; padding-right: 24px;'>";
   html += "</div>";
 
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>ArduinoOTA allows firmware uploads from Arduino IDE over WiFi/Ethernet.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>ArduinoOTA allows firmware uploads from Arduino IDE over WiFi/Ethernet.</p>";
 
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' id='ota-save-btn' onclick='saveOtaSettings()'>Save</button>";

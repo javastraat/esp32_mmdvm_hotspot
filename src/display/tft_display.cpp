@@ -706,88 +706,6 @@ static void drawHeader(String title) {
   g->setTextSize(2);                           // as after a large title
 }
 
-static void drawModeChip(int16_t &x, int16_t y, const char *name, bool on) {
-  int16_t w = (int16_t)strlen(name) * 6 + 10;
-  g->fillRoundRect(x, y, w, 14, 3, on ? RGB565(20, 70, 45) : C_BAR);
-  g->setTextSize(1);
-  g->setTextColor(on ? C_GREEN : C_DIM);
-  g->setCursor(x + 5, y + 4);
-  g->print(name);
-  x += w + 4;
-}
-
-// Page 2: status
-static void drawStatusPage() {
-  g->fillScreen(C_BG);
-  String title = userCallsign.length() ? userCallsign : String("NOCALL");
-  drawHeader(title);
-
-  // DMR network
-  g->setTextSize(1);
-  g->setTextColor(C_MUTED);
-  g->setCursor(6, 28);
-  bool ysfActive = mmdvmActiveMode == MMDVM_MODE_YSF;
-  g->print(ysfActive ? "YSF REFLECTOR" : "DMR NETWORK");
-  g->setTextSize(2);
-  g->setCursor(6, 40);
-  if (ysfActive) {
-    g->setTextColor(ysfLinked() ? C_GREEN : C_ORANGE);
-    g->print(ysfLinked() ? "LINKED" : ysfLinkStateName(ysfLinkState()));
-  } else if (!modeDmrEnabled) {
-    g->setTextColor(C_DIM);
-    g->print("DMR off");
-  } else if (dmrLoggedIn) {
-    g->setTextColor(C_GREEN);
-    g->print("CONNECTED");
-  } else if (dmrAuthRefused()) {                    // from fernandofatech's CE fork
-    g->setTextColor(RGB565(255, 90, 80));
-    g->print("WRONG PASSWORD");
-  } else {
-    g->setTextColor(C_ORANGE);
-    g->print("connecting...");
-  }
-  g->setTextSize(1);
-  g->setTextColor(C_MUTED);
-  g->setCursor(6, 60);
-  if (ysfActive) g->print(String(ysfSettings.reflName) + (ysfSettings.reflHost[0] ? String("  ") + ysfSettings.reflHost : String("")));
-  else g->print(dmrServer.substring(0, 50));
-
-  // Modes
-  int16_t x = 6;
-  drawModeChip(x, 76, "DMR", modeDmrEnabled);
-  drawModeChip(x, 76, "POCSAG", modePocsagEnabled);
-  drawModeChip(x, 76, "DAPNET", dapnetEnabled);
-  drawModeChip(x, 76, "YSF", modeYsfEnabled);
-  drawModeChip(x, 76, "D-STAR", modeDstarEnabled);
-  drawModeChip(x, 76, "MQTT", mqttEnabled);
-
-  // WiFi
-  g->setTextSize(1);
-  g->setTextColor(C_MUTED);
-  g->setCursor(6, 100);
-  if (WiFi.status() == WL_CONNECTED) {
-    g->print("WiFi " + WiFi.SSID() + "  " + String(WiFi.RSSI()) + " dBm");
-    g->setTextSize(2);
-    g->setTextColor(RGB565_WHITE);
-    g->setCursor(6, 114);
-    g->print(WiFi.localIP().toString());
-  } else {
-    g->print("WiFi not connected");
-    g->setTextSize(2);
-    g->setTextColor(C_ORANGE);
-    g->setCursor(6, 114);
-    g->print("AP: " + WiFi.softAPIP().toString());
-  }
-  if (hotspotLocation.length()) {
-    g->setTextSize(1);
-    g->setTextColor(C_DIM);
-    g->setCursor(6, 138);
-    g->print(hotspotLocation.substring(0, 50));
-  }
-  centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
-  flush();
-}
-
 // Page 3: system
 static void drawSystemPage() {
   g->fillScreen(C_BG);
@@ -2379,41 +2297,6 @@ static void drawAboutPage() {
   centerText("esp32_mmdvm_hotspot", y, 1, C_DIM);             y += 18;
   centerText("73!", y, 1, C_GREEN);
   centerText("Push=menu  Hold=main screen", g->height() - 24, 1, C_DIM);
-  flush();
-}
-
-// ---- Today: calls, airtime, busiest talkgroups (reset at midnight) -----------------------------
-// fernandofatech's Community Edition fork, taken over with credit (no translations / privacy mode).
-// Here a page in the rotation after Recent Calls (his fork has it in the menu).
-static String fmtDur(uint32_t s) {
-  if (s >= 3600) return String(s / 3600) + "h" + (s % 3600 / 60 < 10 ? "0" : "") + String(s % 3600 / 60);
-  if (s >= 60) return String(s / 60) + " min " + String(s % 60) + " s";
-  return String(s) + " s";
-}
-
-static void drawTodayPage() {
-  DmrTodayStats d = getDmrToday();
-  g->fillScreen(C_BG);
-  drawHeader("TODAY");
-  g->setTextSize(1);
-  auto row = [&](int y, const char *k, const String &v, uint16_t c) {
-    g->setTextColor(C_DIM); g->setCursor(8, y); g->print(k);
-    printFit(v, 96, y, 1, c, 36);
-  };
-  row(30, "Calls", String(d.calls) + "  (your radio " + String(d.rfCalls) + ")", RGB565_WHITE);
-  row(46, "On air", fmtDur(d.airSec) + "  (you " + fmtDur(d.rfAirSec) + ")", RGB565_WHITE);
-  row(62, "Longest", d.longestSec ? fmtDur(d.longestSec) + "  " + d.longestCallsign : String("-"), C_MUTED);
-  g->setTextColor(C_DIM); g->setCursor(8, 82); g->print("Busiest talkgroups");
-  if (!d.tgCount) printFit("none yet", 8, 98, 1, C_MUTED, 40);
-  uint16_t maxC = d.tgCount ? d.tgCalls[0] : 1;
-  for (int i = 0; i < d.tgCount && i < 3; i++) {
-    int y = 96 + i * 14;
-    printFit("TG " + String(d.tg[i]), 8, y, 1, C_ORANGE, 10);
-    int w = 150 * d.tgCalls[i] / max<uint16_t>(maxC, 1);
-    g->fillRoundRect(80, y, max(w, 3), 8, 2, C_GREEN);
-    printFit(String(d.tgCalls[i]), 236, y, 1, C_MUTED, 6);
-  }
-  centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
   flush();
 }
 
@@ -5176,6 +5059,8 @@ static void drawServicesPage() {
   }
   flush();
 }
+
+#include "src/display/tft_main_pages.h"       // the main screens Today and Network
 
 static void drawPage() {
   // display off: no need to draw, unless the web interface asks for a frame (live view keeps working)
