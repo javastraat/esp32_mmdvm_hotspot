@@ -13,16 +13,19 @@ the modem from the web interface. These are independent programs, not part of
 the ESP32 firmware.
 
 - Authors: Jonathan Naylor (G4KLX), Andy Uribe (CA6JAU) and contributors
-- License: GNU General Public License v2.0 or later
+- License: GNU General Public License v2.0 or later (full text in `firmware/mmdvm/source/LICENCE`)
 - Source code:
   - https://github.com/juribeparada/MMDVM_HS
   - https://github.com/g4klx/MMDVM
+- Our changes to it (a small patch), the exact commit and how to build the files:
+  [`firmware/mmdvm/source/`](firmware/mmdvm/source/README.md)
 
 ### WireGuard for ESP32 — `src/wireguard/`
 
+- Copyright (c) 2021 Kenta Ida (fuga@fugafuga.org), the ESP32 Arduino port
 - Copyright (c) 2021 Daniel Hope (www.floorsense.nz)
-- ESP32 Arduino port by Kenta Ida
-- License: BSD 3-Clause (full text in the source file headers)
+- License: BSD 3-Clause (full text in `src/wireguard/LICENSE`)
+- Source: https://github.com/ciniml/WireGuard-ESP32-Arduino
 
 ### X25519 — `src/wireguard/crypto/refc/x25519.*`
 
@@ -125,6 +128,39 @@ the firmware.
 
 The older Codec 2-only file `tools/codec2-wasm/dist/codec2.js` (same Codec 2, Kiss FFT and Emscripten parts and
 licences, notices in `tools/codec2-wasm/dist/`) stays for firmware from before P25 came to the player.
+
+## MMDVMHost code in earlier versions of this firmware
+
+Until 4 December 2026 this firmware contained code taken from **MMDVMHost** (https://github.com/g4klx/MMDVMHost):
+
+- Copyright (C) 2015-2025 Jonathan Naylor, G4KLX
+- Copyright (C) 2012 Ian Wraith (parts of the DMR code)
+- License: GNU General Public License v2.0 or later (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
+
+| What | From MMDVMHost | In this repository |
+|---|---|---|
+| DMR BPTC, Reed-Solomon, Hamming and link control (`include/dmr/`) | `BPTC19696`, `RS129`, `Hamming`, `DMRLC`, `DMRFullLC` and others | 12 January to 1 March 2026 |
+| DMR Talker Alias (`mmdvm_dmr.cpp`) | `QR1676`, `Hamming`, `DMREmbeddedData`, `DMRTA` | 1 March to 4 December 2026 |
+| POCSAG encoding (`mmdvm_pocsag.cpp`) | `POCSAGControl`, `POCSAGDefines` | 28 February to 4 December 2026 |
+
+**We made a mistake with this.** The Talker Alias and POCSAG code said that it came from MMDVMHost, but not whose copyright it
+was or that it is under the GPL, and on 3 and 4 December 2026 those files had only our own copyright at the top. That was wrong.
+On 4 December 2026 (commit `f7763a9`) both parts were written again from the ETSI and ITU standards. The old code is still in the
+git history and in older releases: those parts belong to the authors above and stay under the GPL, not under our license.
+
+Our apologies, and thank you Jonathan, Ian and everybody who works on MMDVM: without it there would be no hotspots like this one.
+
+## Programs we learned from
+
+The mode code follows how these programs work, and MMDVMHost was used to make test data, so that both sides agree bit for bit.
+A comparison on 30 December 2026 found no code copied from them in the current source, only fixed tables and formulas of the
+radio standards.
+
+- **MMDVMHost**, **YSFClients**, **P25Clients**, **NXDNClients**, **DMRGateway** and **ircDDBGateway** by Jonathan Naylor, G4KLX
+  (https://github.com/g4klx), GPL-2.0-or-later
+- **MMDVM_CM** (YSF2DMR, YSF2NXDN, YSF2P25 and others) by Jonathan Naylor, G4KLX, and Andy Uribe, CA6JAU
+  (https://github.com/juribeparada/MMDVM_CM), GPL-2.0-or-later (a few files GPL-3.0-or-later)
+- **xlxd** by Jean-Luc Deltombe, LX3JL, and Luc Engelmann, LX1IQ (https://github.com/LX3JL/xlxd), GPL-3.0-or-later
 
 ## Online services and ideas (no code from them)
 

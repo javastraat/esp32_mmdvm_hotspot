@@ -85,6 +85,14 @@ for what's actually running, and the Firmware page for an update check.
 - **Letters the screen does not have** now show as the plain letter (Eskisehir, Lodz) instead of being left out or showing as
   odd characters: on the call screen, Recent Calls and the OLED.
 
+**Credits and licenses**
+
+- **Earlier versions had code from MMDVMHost** (Jonathan Naylor, G4KLX, and Ian Wraith) without their full copyright and the GPL.
+  That code has been gone since 4 December; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) now says what it was and whose it is.
+- **Modem firmware:** our changes to MMDVM_HS and how to build it are in
+  [firmware/mmdvm/source](firmware/mmdvm/source/README.md).
+- **WireGuard:** the license file of the original library is added.
+
 **Building it yourself**
 
 - **Fixed: a clean PlatformIO build of the TFT boards failed.** GFX Library for Arduino 1.6.7 is no longer in the PlatformIO
