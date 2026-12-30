@@ -44,6 +44,10 @@ for what's actually running, and the Firmware page for an update check.
 - **Easier to read:** the smooth letters of the big text call screen. The callsign is larger, names and places fit better and
   accented letters show as they should (Kraków, São Paulo).
 
+**Web page**
+
+- **Fixed: the license link at the bottom** of every page was dark blue on the dark background.
+
 **Names and places**
 
 - **Fixed: codes in a name or city,** such as `Eski\u015fehir` instead of Eskişehir, when the caller was looked up online.

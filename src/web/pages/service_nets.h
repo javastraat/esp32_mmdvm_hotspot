@@ -48,8 +48,8 @@ String getServiceNetsPageHTML()
 <form id='n-form' onsubmit='nSave();return false;'>
 <div class='metric'><label class='metric-label' for='n-day'>Day:</label><select id='n-day'></select></div>
 <div class='metric'><label class='metric-label' for='n-time'>Time:</label><input id='n-time' type='time' value='20:00'></div>
-<div class='metric'><label class='metric-label' for='n-where'>Talkgroup or reflector:</label><input id='n-where' type='text' maxlength='23' autocomplete='off' autocapitalize='characters' placeholder='204'></div>
-<div class='metric'><label class='metric-label' for='n-name'>Name:</label><input id='n-name' type='text' maxlength='39' autocomplete='off' placeholder='Sunday net'></div>
+<div class='metric'><label class='metric-label' for='n-where'>Talkgroup or reflector:</label><input id='n-where' type='text' maxlength='23' autocomplete='off' autocapitalize='characters' placeholder='e.g. 91'></div>
+<div class='metric'><label class='metric-label' for='n-name'>Name:</label><input id='n-name' type='text' maxlength='39' autocomplete='off' placeholder='e.g. Club net (optional)'></div>
 <div class='metric'><label class='metric-label' for='n-before'>Reminder:</label><select id='n-before'></select></div>
 <div style='margin-top:12px'><button class='btn btn-success' type='submit' id='n-ok'>Add</button>
 <button class='btn btn-primary' type='button' id='n-cancel' style='display:none' onclick='nEdit(null)'>Cancel</button></div>

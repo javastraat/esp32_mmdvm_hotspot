@@ -223,8 +223,8 @@ String getSharedStyles() {
   // ===== 11. Footer =====
   css += ".footer { text-align: center; padding: 20px 20px 5px 20px; margin-top: 30px; border-top: 1px solid var(--border-color); color: var(--text-color); font-size: 14px; }";
   css += ".footer-links { text-align: center; padding: 0px 20px 10px 20px; color: var(--text-color); font-size: 12px; }";
-  css += ".footer-links a { color: var(--link-color); text-decoration: none; }";
-  css += ".footer-links a:hover { color: var(--link-hover-color); text-decoration: underline; }";
+  css += ".footer-links a, .copyright a { color: var(--link-color); text-decoration: none; }";
+  css += ".footer-links a:hover, .copyright a:hover { color: var(--link-hover-color); text-decoration: underline; }";
   css += ".copyright { text-align: center; padding: 0px 20px 20px 20px; color: var(--text-muted); font-size: 11px; }";
 
   // ===== 12. Media Queries (responsive) =====
