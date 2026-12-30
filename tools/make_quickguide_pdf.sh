@@ -27,6 +27,8 @@ p, ol { margin: 2pt 0 3pt; } ol { padding-left: 14pt; } li { margin: 1pt 0; } li
 a { color: #005f86; text-decoration: none; }
 code { font: 8pt Menlo, monospace; background: #eef3f6; padding: 0 2pt; border-radius: 2pt; }
 table { width: 100%; border-collapse: collapse; margin: 3pt 0; display: table; border: 0 !important; }
+th:first-child:nth-last-child(3) { width: 32%; } th:nth-child(2):nth-last-child(2) { width: 36%; }
+th:first-child:nth-last-child(2) { width: 28%; }
 tr { break-inside: avoid; }
 th { text-align: left; background: #e6eff4; } th, td { padding: 1.3pt 4pt; border: 0; border-bottom: .5pt solid #d5e0e6; vertical-align: middle; }
 td[width] { border: 0; text-align: center; vertical-align: top; padding: 1pt 3pt; width: 25%; line-height: 1.15; }

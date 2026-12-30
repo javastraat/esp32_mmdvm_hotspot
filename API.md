@@ -180,6 +180,18 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Request:** Form param: `id`, as above.
 - **Response:** Plain text; 400 when it is not on the list.
 
+### GET `/api/bands`
+- **Description:** The band conditions (HF) and the solar data. Data: HAMQSL.com by N0NBH, warnings from NOAA.
+- **Response:** JSON: `on`, `have` (is there data) and `why` (why there is no new data, empty = nothing to tell). With data also: `when` (time of the
+  data, local time), `old` (more than 12 hours old), `noaa` (HAMQSL.com is down: only the numbers, from NOAA), `warn` (storm or radio blackout, empty =
+  none), `day` (at the hotspot: `1` day, `0` night, `-1` unknown), `flux`, `a`, `k`, `spots` (`-1` = unknown), `xray`, `field`, `noise` and `bands`:
+  for each band its name, by day and by night (`Good`, `Fair`, `Poor` or `-`), for example `["80m-40m","Poor","Good"]`.
+
+### POST `/api/bands`
+- **Description:** Switch the band conditions on or off. Applies at once.
+- **Request:** Form param: `on` (`1` or `0`).
+- **Response:** Plain text with the new state; 500 when it could not be saved.
+
 ### POST `/api/save-mqtt-112`
 - **Description:** Publish received and sent 112 messages on MQTT topic `mmdvm/mesh/112`. Applies at once.
 - **Request:** Form param: `on` (`1` or `0`).

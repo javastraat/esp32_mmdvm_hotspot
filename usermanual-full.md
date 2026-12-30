@@ -1692,7 +1692,10 @@ Turning the knob cycles through these pages:
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/page-recent.png" width="250" alt="Recent Calls"><br><sub>Recent Calls</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/page-conditions.png" width="250" alt="Conditions, when switched on"><br><sub>Conditions, when switched on</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/page-today.png" width="250" alt="Today"><br><sub>Today</sub></td>
+</tr>
+<tr>
 <td align="center" valign="top" width="260"><img src="images/manual/page-status.png" width="250" alt="Status"><br><sub>Status</sub></td>
 </tr>
 </table>
@@ -1800,6 +1803,19 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/tg-disconnect.png" width="250" alt="Disconnect"><br><sub>Disconnect</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: the Watch list</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/watch-callers.png" width="250" alt="The last callers: push to watch one"><br><sub>The last callers: push to watch one</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/watch-list.png" width="250" alt="My list"><br><sub>My list</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/watch-entry.png" width="250" alt="Where the message goes"><br><sub>Where the message goes</sub></td>
 </tr>
 </table>
 
@@ -1951,6 +1967,10 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <td align="center" valign="top" width="260"><img src="images/manual/set-power.png" width="250" alt="Power"><br><sub>Power</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-battery.png" width="250" alt="Battery"><br><sub>Battery</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-battery-saver.png" width="250" alt="Battery saver"><br><sub>Battery saver</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/quiet-hours.png" width="250" alt="Quiet hours opened"><br><sub>Quiet hours opened</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/quiet-hours-time.png" width="250" alt="Quiet hours: turn to change the time"><br><sub>Quiet hours: turn to change the time</sub></td>
 </tr>
 </table>
 

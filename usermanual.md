@@ -217,7 +217,7 @@ For the 1.9" TFT pocket hotspot and the LilyGO T-Display-S3 (details: usermanual
 
 *Pictures of every screen are in usermanual-full.md, section 13. The callsigns and networks in them are made up.*
 
-- **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Conditions (the HF bands, when switched on under Information > Band Conditions or Settings > Conditions), Today (calls, airtime, busiest talkgroups), Status.
+- **Turn** (or button 2): next page: Main (live call / last heard), Recent Calls, Conditions (the HF bands, when switched on under Information > Band Conditions or Settings > Conditions), Today (calls, calls per hour, airtime, busiest talkgroups), Status (network, Wi-Fi, IP address, services).
 - **Push:** brightness on the pages; open or change an item in the menu.
 - **Hold:** open the menu / one page back.
 - **Menu groups:** Talkgroups (or the reflectors of the mode), Mode, Radio, Network, Settings, System, Pager while POCSAG is on, and UniversalMesh while it is on. **Settings > Menu style** switches between **wheel** (the default: large icons that turn with the knob, with a line that says what each one does) and **simple** (a list).

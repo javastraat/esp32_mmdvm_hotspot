@@ -60,6 +60,8 @@ Later updates need no cable: see "Update the firmware" below. They keep your set
 </tr>
 </table>
 
+With **Settings > Conditions** on there is one more page: how good the HF bands are.
+
 ## The top bar
 
 | Top bar | Meaning |
@@ -77,15 +79,15 @@ The icons on the right: modem, data to and from the network (green up, red down)
 
 <table>
 <tr>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-talkgroups.png" width="200" alt="Talkgroups, or the reflectors of the mode"><br><sub>Talkgroups, or the reflectors of the mode</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-mode.png" width="200" alt="Mode: DMR, YSF, D-Star, M17, P25, NXDN, cross modes"><br><sub>Mode: DMR, YSF, D-Star, M17, P25, NXDN, cross modes</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-radio.png" width="200" alt="Radio: frequency, power, Calibrate, TX level"><br><sub>Radio: frequency, power, Calibrate, TX level</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-network.png" width="200" alt="Network: Wi-Fi, phone setup, web page"><br><sub>Network: Wi-Fi, phone setup, web page</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-talkgroups.png" width="200" alt="Talkgroups, or reflectors"><br><sub>Talkgroups, or reflectors</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-mode.png" width="200" alt="Mode: voice modes, POCSAG"><br><sub>Mode: voice modes, POCSAG</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-radio.png" width="200" alt="Radio: frequency, TX level"><br><sub>Radio: frequency, TX level</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-network.png" width="200" alt="Network: Wi-Fi, services"><br><sub>Network: Wi-Fi, services</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-settings.png" width="200" alt="Settings: brightness, screen, boot logo, power, battery"><br><sub>Settings: brightness, screen, boot logo, power, battery</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-system.png" width="200" alt="System: info, firmware update, snapshots, restart"><br><sub>System: info, firmware update, snapshots, restart</sub></td>
-<td align="center" valign="top" width="25%"><img src="images/manual/menu-universalmesh.png" width="200" alt="UniversalMesh, when it is on: messages"><br><sub>UniversalMesh, when it is on: messages</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-settings.png" width="200" alt="Settings: screen, quiet hours"><br><sub>Settings: screen, quiet hours</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-system.png" width="200" alt="System: update, snapshots"><br><sub>System: update, snapshots</sub></td>
+<td align="center" valign="top" width="25%"><img src="images/manual/menu-universalmesh.png" width="200" alt="UniversalMesh, when it is on"><br><sub>UniversalMesh, when it is on</sub></td>
 <td align="center" valign="top" width="25%"><img src="images/manual/menu-simple.png" width="200" alt="Rather a list? Settings > Menu style"><br><sub>Rather a list? Settings > Menu style</sub></td>
 </tr>
 </table>
@@ -98,19 +100,21 @@ The menu only shows what works in the active mode. The last choice is always **B
 |---|---|---|
 | **Link a DMR talkgroup** | Talkgroups > DMR talkgroups | Menu > Modes > DMR Mode |
 | **Link the talkgroup I just heard** | Talkgroups > Link TG | |
-| **Choose a reflector** (YSF, D-Star, M17, P25, NXDN) | the first item of the menu | Menu > Modes > the page of the mode |
+| **Choose a reflector** (YSF, D-Star, M17...) | the first item of the menu | Menu > Modes > the page of the mode |
 | **Change the mode** | Mode | Home, Modes card |
 | **Add a Wi-Fi network** | Network > Wi-Fi networks > Search for networks | Menu > Network > WiFi Config |
 | **Use it on the road** with my phone's hotspot | Network > Set up with phone | |
 | **Update the firmware** | System > Firmware update | Menu > System > Firmware |
 | **Change the frequency** | Radio > Frequency: push, turn, Apply twice | Menu > Settings > Modem Settings |
 | **Save this setup, or load one** | System > Snapshots | Menu > System > Backup/Restore |
-| **Switch DAPNET, Telegram, MQTT** on or off | Network > Services | Menu > Messaging |
+| **DAPNET, Telegram, MQTT** on or off | Network > Services | Menu > Messaging |
 | **Send a page** (POCSAG) | Mode > POCSAG: on, then Pager > Send page | Menu > Modes > POCSAG Mode |
 | **Send a mesh message** | UniversalMesh > Send Ch 1 or Send Home | Menu > Network > UniversalMesh |
 | **Choose the mesh coordinator** | UniversalMesh > Coordinator | Menu > Network > UniversalMesh |
 | **Switch it off** (battery) | System > Switch off, push twice; a push starts it | |
-| **Hear when somebody is on the air** | Watch list: push a caller | the star next to a call, or Menu > Messaging > Watch List |
+| **Hear when somebody is on the air** | Watch list: push a caller | the star at a call, or Menu > Messaging |
+| **Get a reminder before a net starts** | | Menu > Messaging > Net Reminder |
+| **See how good the HF bands are** | Settings > Conditions: on, then turn the knob | Menu > Information > Band Conditions |
 | **Have it dark and quiet at night** | Settings > Quiet hours | Menu > Settings > Hotspot Config |
 | **Read the caller from a distance** | Settings > Call screen: big text | |
 
@@ -131,8 +135,8 @@ The menu only shows what works in the active mode. The last choice is always **B
 | **WRONG PASSWORD** | Menu > Modes > DMR Mode: type the hotspot password from BrandMeister SelfCare again. |
 | **NO MODEM** | Restart it. Still there: check the Board preset under Menu > Settings > Modem Settings. |
 | **My radio decodes the hotspot badly** | Radio > TX level: 128 is normal. Change it one step at a time and listen. |
-| **The hotspot does not hear my radio** | Compare frequency, colour code and time slot with Radio > Radio setup. Then use Radio > Calibrate (DMR). |
-| **My Wi-Fi does not work** | Wait a few minutes: MMDVM-Setup comes back, so you can correct the password. Or use Set up with phone. |
+| **The hotspot does not hear my radio** | Compare frequency, colour code and time slot with Radio > Radio setup, then Radio > Calibrate. |
+| **My Wi-Fi does not work** | Wait a few minutes: MMDVM-Setup comes back, so you can correct the password. |
 | **Black screen after flashing** | The firmware for another board is on it. Do a Fresh flash and choose the right device. |
 | **No serial port in the web flasher** | Try another USB cable (a data cable), and hold BOOT while you plug it in. |
 | **I forgot the web password** | Clear all settings (3 presses at start-up) and set it up again. |
