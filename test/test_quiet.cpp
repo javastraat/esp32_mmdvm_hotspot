@@ -43,6 +43,13 @@ int main() {
   for (const char *bad : {"", "1", "1;", "1;23:00", "1;23:00;", "1;25:00;07:00", "2;23:00;07:00", "1;08:00;08:00", "1;23:00;07:00;x", "1;999999999999;07:00"}) CHECK(again(bad) == "0;23:00;07:00");
   CHECK(!quietParse(nullptr).on);
 
+  // The knob
+  CHECK(quietTurn(832, 1, 5) == 835 && quietTurn(832, -1, 5) == 830 && quietTurn(835, 1, 5) == 840 && quietTurn(835, -1, 5) == 830);
+  CHECK(quietTurn(1435, 1, 5) == 0 && quietTurn(1439, 1, 30) == 0 && quietTurn(0, -1, 5) == 1435 && quietTurn(0, -1, 30) == 1410 && quietTurn(3, -1, 5) == 0);
+  for (int step : {5, 30})
+    for (int dir : {1, -1})
+      for (int m = 0; m < 1440; m++) { int t = quietTurn(m, dir, step); CHECK(t >= 0 && t < 1440 && t % step == 0 && t != m); }
+
   printf("%d checks, %d failures\n", checks, failures);
   return failures != 0;
 }

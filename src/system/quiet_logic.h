@@ -36,6 +36,12 @@ inline void quietText(uint16_t minutes, char *out, size_t size) {
   snprintf(out, size, "%02u:%02u", (unsigned)(minutes / 60 % 24), (unsigned)(minutes % 60));
 }
 
+// One click of the knob: the next or previous whole step (13:52 -> 13:55 or 13:50), over midnight too
+inline uint16_t quietTurn(uint16_t minutes, int dir, int step) {
+  int m = dir > 0 ? (minutes / step + 1) * step : ((minutes + step - 1) / step - 1) * step;
+  return (uint16_t)((m + 1440) % 1440);
+}
+
 // Quiet at this minute of the day? Also over midnight; the same from and to = never
 inline bool quietAt(const QuietHours &q, int minute) {
   if (!q.on || minute < 0 || q.from == q.to) return false;

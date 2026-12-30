@@ -1454,7 +1454,7 @@ You set up home automation; connect device to MQTT broker and monitor events.
 #### Quiet Hours
 Settings > **Hotspot Config**, card **Quiet Hours**. Every day between the two times, for example from 23:00 to 07:00:
 - **The screen is off** and calls do not wake it. Turn or push the knob (OLED boards: press the button) to switch it on; a minute after your last input it goes off again. When the quiet hours are over it comes back on.
-- **On or off with the knob** (TFT boards): Settings > **Quiet hours**.
+- **With the knob** (TFT boards): Settings > **Quiet hours**, on / off and the times.
 - **A clock** in the top bar shows that quiet hours are switched on: grey, or yellow while it is quiet. On TFT boards and on the web page (on a phone in the menu); a click on the web page opens this card. With a long title or badge the TFT leaves the clock out.
 - **No pop-ups:** UniversalMesh Channel 1 and Home messages do not show on the screen. They are in the inbox in the morning.
 - **No Telegram messages,** also no forwarded pages. They are not sent later. The test message does work.
@@ -1904,7 +1904,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Screen timeout: …** | Push to change: never, 1, 5, 10 or 30 minutes. The screen goes dark after that time without a call or input. Same setting as on the web page. |
-| **Quiet hours: …** | Push to switch the [quiet hours](#quiet-hours) on or off. The line below it shows the times; you set them on the web page. |
+| **Quiet hours: …** | The [quiet hours](#quiet-hours): **on / off**, **From** and **To**. Push a time, turn to change it (5 minutes a click, spin fast for 30), push to save; hold = leave it as it was. It applies at once. |
 | **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
 | **Menu style: …** | Push to switch between **simple** (list) and **wheel** (icons). Saved. |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |

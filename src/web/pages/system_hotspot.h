@@ -99,7 +99,7 @@ String getSystemHotspotPageHTML()
   // Card 3: Quiet Hours (system_quiet.h), filled by /api/quiet-hours; applies at once
   html += R"QUIET(<style>[data-theme='dark'] input[type=time]{color-scheme:dark}</style><div class='card' id='quiet' style='scroll-margin-top:80px'>
 <h3>Quiet Hours</h3>
-<p style='font-size:0.85em;opacity:0.8;margin-bottom:10px;'>Every day between these times the screen is off, and there are no pop-ups, Telegram messages or watch list messages.
+<p style='font-size:0.85em;opacity:0.8;margin-bottom:10px;'>Every day between these times the screen is off, and there are no pop-ups, Telegram messages, watch list messages or net reminders.
 A 112 always comes through. The radio and DAPNET pages go on as always.</p>
 <div class='metric'><span class='metric-label'>Quiet hours:</span><label class='switch'><input type='checkbox' id='q-on'><span class='slider'></span></label></div>
 <div class='metric'><span class='metric-label'>From:</span><input type='time' id='q-from' style='width:120px'></div>

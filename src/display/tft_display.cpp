@@ -1986,7 +1986,7 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services, Watch };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services, Watch, Quiet };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
@@ -2020,6 +2020,7 @@ static bool x2dActive();
 static bool staticActive();
 static void drawStaticPage();
 static void drawWatchPage();
+static void drawQuietPage();
 static void pkOpen(uint8_t kind);
 static void drawPickPage();
 static bool pickInput(uint8_t ev);
@@ -5150,6 +5151,7 @@ static void drawPage() {
     case ScreenMode::Pager:       drawPagerPage();  return;
     case ScreenMode::Services:    drawServicesPage(); return;
     case ScreenMode::Watch:       drawWatchPage();  return;
+    case ScreenMode::Quiet:       drawQuietPage();  return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -5671,6 +5673,7 @@ static void pagerSend() {
            : "Black or white list on the web page";
 }
 
+#include "src/display/tft_quiet_menu.h"      // Quiet hours: on / off, from, to
 #include "src/display/tft_watch_menu.h"      // Watch list: the last callers, your list, type one
 
 static bool pagerInput(uint8_t ev) {
@@ -7257,12 +7260,7 @@ static void tftTask(void *) {
                 addLogMessage("[TFT Task] Screen timeout " + (next ? String(next) + " min" : String("off")) + " (menu)");
                 break;
               }
-              case MI_QUIET: {                           // on / off, the times are set on the web page
-                QuietHours q = quietHoursGet();
-                q.on = !q.on;
-                if (!quietHoursSet(q)) tftNotify("QUIET HOURS", "Could not be saved", "", 2500);
-                break;
-              }
+              case MI_QUIET: mode = ScreenMode::Quiet; qhOpen(); break;
               case MI_TZONE: mode = ScreenMode::TimeZone; tzOpen(); break;
               case MI_CALLSCR: {                         // map / big text; cycles in place
                 extern void saveSettings();
@@ -7365,6 +7363,12 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Mesh) {                  // UniversalMesh: inbox / message / mesh info
         if (meshInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Quiet) {                 // Quiet hours
+        if (quietInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -7557,6 +7561,8 @@ static void tftTask(void *) {
       if (millis() - pagerInputMs < (slow ? 180000UL : 60000UL)) lastButtonMs = millis();
       if (millis() - pagerRefresh > 500) { pagerRefresh = millis(); lastDraw = 0; }
     }
+    // Quiet hours: choosing a time takes a while
+    if (mode == ScreenMode::Quiet && millis() - qhInputMs < 60000UL) lastButtonMs = millis();
     // Watch list: new callers, and the blinking cursor while typing
     if (mode == ScreenMode::Watch) {
       static unsigned long watchRefresh = 0;

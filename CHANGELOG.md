@@ -33,10 +33,11 @@ for what's actually running, and the Firmware page for an update check.
 **Quiet hours**
 
 - **New on the Hotspot Config page: Quiet Hours,** for example from 23:00 to 07:00, every day. The screen is off and calls do
-  not wake it; there are no pop-ups, Telegram messages or watch list messages. A 112 always comes through.
+  not wake it; there are no pop-ups, Telegram messages, watch list messages or net reminders. A 112 always
+  comes through.
 - Turn or push the knob (OLED: press the button) to switch the screen on for a minute. The radio and DAPNET pages go on as
   always. Off until you switch it on; no reboot needed.
-- **With the knob (TFT boards):** Settings > Quiet hours switches them on or off. The times are set on the web page.
+- **With the knob (TFT boards):** Settings > Quiet hours, with on / off and both times.
 - **A clock in the top bar** of the screen (TFT boards) and the web page shows that quiet hours are switched on: grey, or
   yellow while it is quiet.
 
