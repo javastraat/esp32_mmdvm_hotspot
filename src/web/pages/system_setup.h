@@ -88,7 +88,7 @@ String getSetupPageHTML()
   html += "<style>"
           ".setup-step{counter-increment:step}"
           ".setup-step h3:before{content:counter(step) '. ';color:var(--link-color)}"
-          ".setup-hint{font-size:0.85em;color:#888;margin:6px 0 0}"
+          ".setup-hint{font-size:0.85em;color:var(--text-muted);margin:6px 0 0}"
           ".setup-ok{color:#4caf50}.setup-err{color:#e57373}"
           ".setup-boards label{display:block;padding:8px 0;cursor:pointer}"
           "#setup-ids button{margin:4px 6px 0 0}"

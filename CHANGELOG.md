@@ -71,7 +71,7 @@ for what's actually running, and the Firmware page for an update check.
 
 - **Fixed: the license link at the bottom** of every page was dark blue on the dark background.
 - **The same for the other links,** such as Check now on the Firmware page and the links on the License page (after release 20261230).
-- **Firmware page:** the small hints under Partition Management and ArduinoOTA are easier to read on the dark background
+- **The small grey hints on the pages** (such as Telegram, MQTT, Modem and Network) are easier to read on the dark background
   (after release 20261230).
 
 **Names and places**

@@ -79,7 +79,7 @@ String getServiceMqttPageHTML()
   html += "<span class='metric-label'>Port:</span>";
   html += "<input type='text' id='mqtt-port' value='" + String(mqttPort) + "' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Default: 1883 (MQTT), 8883 (MQTT over TLS)</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Default: 1883 (MQTT), 8883 (MQTT over TLS)</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveMqttBroker()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetMqttBroker()'>Reset to Default</button>";
@@ -141,7 +141,7 @@ String getServiceMqttPageHTML()
   html += "<span class='metric-label'>Log MQTT Info to Serial:</span>";
   html += "<label class='switch'><input type='checkbox' id='mqtt-hw-log'" + String(mqttHardwareInfoLog ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>When disabled, reduces serial log spam</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>When disabled, reduces serial log spam</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveMqttAdvanced()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetMqttAdvanced()'>Reset to Default</button>";
@@ -151,7 +151,7 @@ String getServiceMqttPageHTML()
   // Card 6: Command Token
   html += "<div class='card'>";
   html += "<h3>Command Token</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Token required in MQTT commands. Leave empty to disable token check.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Token required in MQTT commands. Leave empty to disable token check.</p>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Token:</span>";
   html += "<input type='text' id='mqtt-cmd-token' value='' placeholder='(none)' style='width:160px;padding-right:8px;font-family:monospace;' readonly>";
@@ -165,13 +165,13 @@ String getServiceMqttPageHTML()
   // Card 7: UniversalMesh 112 (applies at once)
   html += "<div class='card'>";
   html += "<h3>UniversalMesh 112</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>112 emergency messages received over UniversalMesh, and the ones this hotspot sends, are published as JSON on <code>" MQTT_MESH_112_TOPIC "</code> "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>112 emergency messages received over UniversalMesh, and the ones this hotspot sends, are published as JSON on <code>" MQTT_MESH_112_TOPIC "</code> "
           "(dir in/out, from, wijk, text, time, by) - handy for a Home Assistant automation.</p>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Publish 112:</span>";
   html += "<label class='switch'><input type='checkbox' id='mqtt-112'" + String(mqtt112Forward ? " checked" : "") + " onchange='saveMqtt112(this)'><span class='slider'></span></label>";
   html += "</div>";
-  html += "<p id='mqtt-112-status' style='font-size:0.82em;color:#888;margin-top:4px;'>Applies at once, no reboot.</p>";
+  html += "<p id='mqtt-112-status' style='font-size:0.82em;color:var(--text-muted);margin-top:4px;'>Applies at once, no reboot.</p>";
   html += "</div>";
 
   html += "</div>"; // Close admin-grid

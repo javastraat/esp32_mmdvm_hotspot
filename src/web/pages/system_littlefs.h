@@ -65,7 +65,7 @@ String getSystemLittlefsPageHTML()
   // Card 3: LittleFS File Browser
   html += "<div class='card'>";
   html += "<h3>LittleFS Browser</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Browse, download and delete files on the internal flash (LittleFS).</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Browse, download and delete files on the internal flash (LittleFS).</p>";
   // Path bar (row 1: label + path)
   html += "<div style='display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.15);border-radius:4px;padding:6px 10px 2px 10px;'>";
   html += "  <span style='color:#aaa;font-size:0.85em;flex-shrink:0;'>Path:</span>";

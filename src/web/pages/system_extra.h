@@ -60,11 +60,11 @@ String getSystemExtraPageHTML()
   html += "<div class='card'>";
 #if BOARD_HAS_TFT
   html += "<h3>Colour Bootlogos Package</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:12px;'>Download the official colour bootlogos package from GitHub and extract it to <code>/bootlogos_tft</code> on the target filesystem. Existing files are overwritten. "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:12px;'>Download the official colour bootlogos package from GitHub and extract it to <code>/bootlogos_tft</code> on the target filesystem. Existing files are overwritten. "
           "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos_tft' target='_blank' style='color:#1976d2;'>Preview available logos &rarr;</a></p>";
 #else
   html += "<h3>Bootlogos Package</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:12px;'>Download the official bootlogos package from GitHub and extract it to <code>/bootlogos</code> on the target filesystem. Existing files are overwritten. "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:12px;'>Download the official bootlogos package from GitHub and extract it to <code>/bootlogos</code> on the target filesystem. Existing files are overwritten. "
           "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos' target='_blank' style='color:#1976d2;'>Preview available logos &rarr;</a></p>";
 #endif
 
@@ -89,9 +89,9 @@ String getSystemExtraPageHTML()
   html += "<div class='card' style='grid-column:1/-1;'>";
   html += "<h3>Boot Screen Maker</h3>";
 #if BOARD_HAS_TFT
-  html += "<p style='font-size:0.85em;color:#666;margin-top:0;'>Make your own boot screen: your callsign or a picture. The strip at the bottom (credits and version) always stays.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:0;'>Make your own boot screen: your callsign or a picture. The strip at the bottom (credits and version) always stays.</p>";
 #else
-  html += "<p style='font-size:0.85em;color:#666;margin-top:0;'>Make your own OLED boot logo (128x64, black and white): your callsign or a picture.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:0;'>Make your own OLED boot logo (128x64, black and white): your callsign or a picture.</p>";
 #endif
   html += R"BL(<div style='display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;'>
 <div style='flex:1;min-width:260px;'>
@@ -119,7 +119,7 @@ String getSystemExtraPageHTML()
 <p id='bmStatus' style='font-size:0.85em;margin-top:8px;'></p>
 </div>
 <div style='flex:0 1 640px;'>
-<div style='font-size:0.85em;color:#666;margin-bottom:4px;'>Preview (what the screen shows)</div>
+<div style='font-size:0.85em;color:var(--text-muted);margin-bottom:4px;'>Preview (what the screen shows)</div>
 <canvas id='bmPrev' style='width:100%;max-width:640px;image-rendering:pixelated;border:1px solid var(--border-color);border-radius:4px;background:#000;'></canvas>
 </div></div>)BL";
   html += "</div>";
@@ -233,7 +233,7 @@ bmDraw();
   html += "function blInstall(target) {";
   html += "  var dest = target === 'sdcard' ? 'SD Card' : 'Flash (LittleFS)';";
   html += "  showModal(function(box, close) {";
-  html += "    box.innerHTML = '<h4>Install Bootlogos Package?</h4><p style=\"margin:8px 0 16px;font-size:0.9em;color:#666;\">This will download the bootlogos package from GitHub and extract it to <b>' + dest + '</b>. Existing files will be overwritten.</p>';";
+  html += "    box.innerHTML = '<h4>Install Bootlogos Package?</h4><p style=\"margin:8px 0 16px;font-size:0.9em;color:var(--text-muted);\">This will download the bootlogos package from GitHub and extract it to <b>' + dest + '</b>. Existing files will be overwritten.</p>';";
   html += "    var btns = document.createElement('div'); btns.className = 'modal-buttons';";
   html += "    var ok = document.createElement('button'); ok.textContent = 'Install'; ok.className = 'btn btn-primary';";
   html += "    var cancel = document.createElement('button'); cancel.textContent = 'Cancel'; cancel.className = 'btn btn-secondary'; cancel.style.marginLeft = '8px';";

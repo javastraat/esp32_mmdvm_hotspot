@@ -108,7 +108,7 @@ String getSystemHardwarePageHTML()
   pinRow("ESP32 RX / TX:", pin(mmdvmRxPin) + " / " + pin(mmdvmTxPin));
   pinRow("BOOT0 / RESET:", pin(mmdvmBootPin) + " / " + pin(mmdvmResetPin));
   pinRow("Wakeup:", mmdvmWakeupPin >= 0 ? pin(mmdvmWakeupPin) : String("none (GPIO 15 = display power)"));
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Change in <a href='/system-modem' "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Change in <a href='/system-modem' "
           "style='color:var(--link-color);'>Modem Settings</a>.</p>";
   html += "</div>";
 
@@ -130,7 +130,7 @@ String getSystemHardwarePageHTML()
   html += "<span class='metric-label'>Button Pin:</span>";
   html += "<input type='text' id='button-pin' value='" + String(buttonPin) + "' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>";
   html += "GPIO pin for built-in LED and OLED toggle button.";
   html += "</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
@@ -163,7 +163,7 @@ String getSystemHardwarePageHTML()
   html += "<option disabled>Type 5 - Seeed 96x96 SSD1327 (not supported)</option>";
   html += "</select>";
   html += "</div>";
-  html += "<p style='font-size:0.8em;color:#666;margin-top:4px;'>The type numbers are the same as in Pi-Star "
+  html += "<p style='font-size:0.8em;color:var(--text-muted);margin-top:4px;'>The type numbers are the same as in Pi-Star "
           "(MMDVMHost [OLED] Type). 0.96&quot; screens are almost always type 3, 1.3&quot; screens almost always "
           "type 6 (SH1106): same I2C address, different chip. If the screen stays blank or shows a shifted image "
           "while the web preview works, choose the other type and Save - this setting + a reboot, no other firmware.</p>";
@@ -196,7 +196,7 @@ String getSystemHardwarePageHTML()
   html += "</div>";
   html += "</div>";
   html += "</details>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>";
   html += "Configure OLED display I2C pins, address, and resolution.";
   html += "</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
@@ -236,7 +236,7 @@ String getSystemHardwarePageHTML()
   html += "</div>";
   html += "</div>";
   html += "</details>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>";
   html += "Configure SD card SPI interface pins.";
   html += "</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";

@@ -69,7 +69,7 @@ String getModePocsagPageHTML()
   html += "<button class='btn btn-success' onclick='savePocsagSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetPocsagDefaults()'>Reset to Defaults</button>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Enable to transmit POCSAG messages and to use DAPNET/HamPager.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Enable to transmit POCSAG messages and to use DAPNET/HamPager.</p>";
   html += "</div>";
 
   // Card 2: POCSAG Modem Configuration
@@ -85,7 +85,7 @@ String getModePocsagPageHTML()
   html += "<span class='metric-label'>RIC:</span>";
   html += "<input type='text' id='dapnet_ric' value='" + ricVal + "' maxlength='7' style='width:120px;padding-right:8px;' oninput=\"this.value=this.value.replace(/[^0-9]/g,'');if(this.value.length>7)this.value=this.value.slice(0,7);\" onblur=\"if(parseInt(this.value)<1||this.value==='')this.value='1';if(parseInt(this.value)>2097151)this.value='2097151';\">";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:2px;margin-bottom:6px;'>Number set in the pager (RIC), 1 to 2097151</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:2px;margin-bottom:6px;'>Number set in the pager (RIC), 1 to 2097151</p>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Whitelist:</span>";
@@ -105,7 +105,7 @@ String getModePocsagPageHTML()
   html += "<span class='slider'></span>";
   html += "</label>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:2px;margin-bottom:6px;'>YD/T 1053 (GB2312 with SI/SO shifts) for Chinese pagers. Leave off for other pagers.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:2px;margin-bottom:6px;'>YD/T 1053 (GB2312 with SI/SO shifts) for Chinese pagers. Leave off for other pagers.</p>";
 
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='savePocsagModemSettings()'>Save</button>";
@@ -138,7 +138,7 @@ String getModePocsagPageHTML()
   html += "</div>";
   html += "<div id='pocsagTestResult' style='margin-top:10px;font-size:0.95em;'></div>";
   html += "</form>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Frequency: <b>" + String(pocsagFrequency / 1000000.0, 6) + " MHz</b></p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Frequency: <b>" + String(pocsagFrequency / 1000000.0, 6) + " MHz</b></p>";
   html += "</div>";
 
   // Card 4: POCSAG Queue Monitor
@@ -155,7 +155,7 @@ String getModePocsagPageHTML()
   html += "<div class='card'>";
   html += "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;'>";
   html += "<h3 style='margin:0;'>Last 15 Transmitted</h3>";
-  html += "<span id='pocsag-tx-count' style='font-size:0.8em;color:#888;'></span>";
+  html += "<span id='pocsag-tx-count' style='font-size:0.8em;color:var(--text-muted);'></span>";
   html += "</div>";
   html += "<div style='overflow-x:auto;'>";
   html += "<table style='width:100%;border-collapse:collapse;font-size:0.85em;'>";
@@ -164,7 +164,7 @@ String getModePocsagPageHTML()
   html += "<th style='text-align:left;padding:4px 6px;'>RIC</th>";
   html += "<th style='text-align:left;padding:4px 6px;'>Message</th>";
   html += "</tr></thead>";
-  html += "<tbody id='pocsag-tx-body'><tr><td colspan='3' style='padding:8px 6px;color:#888;'>No messages yet</td></tr></tbody>";
+  html += "<tbody id='pocsag-tx-body'><tr><td colspan='3' style='padding:8px 6px;color:var(--text-muted);'>No messages yet</td></tr></tbody>";
   html += "</table></div>";
   html += "</div>";
 
@@ -276,11 +276,11 @@ String getModePocsagPageHTML()
   html += "  fetch('/api/pocsag-tx-history').then(function(r){return r.json();}).then(function(d){\n";
   html += "    var cnt=document.getElementById('pocsag-tx-count');if(cnt)cnt.textContent=d.count+' / 15';\n";
   html += "    var tbody=document.getElementById('pocsag-tx-body');if(!tbody)return;\n";
-  html += "    if(!d.items||d.items.length===0){tbody.innerHTML='<tr><td colspan=\"3\" style=\"padding:8px 6px;color:#888;\">No messages yet</td></tr>';return;}\n";
+  html += "    if(!d.items||d.items.length===0){tbody.innerHTML='<tr><td colspan=\"3\" style=\"padding:8px 6px;color:var(--text-muted);\">No messages yet</td></tr>';return;}\n";
   html += "    var rows='';\n";
   html += "    for(var i=0;i<d.items.length;i++){\n";
   html += "      var p=d.items[i];var bg=(i%2===0)?'':'background:rgba(128,128,128,0.05);';\n";
-  html += "      rows+='<tr style=\"'+bg+'\"><td style=\"padding:4px 6px;color:#888;white-space:nowrap;\">'+(p.time||'')+'</td>';\n";
+  html += "      rows+='<tr style=\"'+bg+'\"><td style=\"padding:4px 6px;color:var(--text-muted);white-space:nowrap;\">'+(p.time||'')+'</td>';\n";
   html += "      rows+='<td style=\"padding:4px 6px;font-weight:bold;white-space:nowrap;\">'+(p.ric||'')+'</td>';\n";
   html += "      rows+='<td style=\"padding:4px 6px;word-break:break-word;\">'+(p.msg||'')+'</td></tr>';\n";
   html += "    }\n";
@@ -295,7 +295,7 @@ String getModePocsagPageHTML()
   html += "  fetch('/api/pocsag-queue').then(r=>r.json()).then(function(d){\n";
   html += "    document.getElementById('queueCount').textContent=d.count+' / '+d.capacity;\n";
   html += "    var tbl=document.getElementById('queueTable');\n";
-  html += "    if(d.count===0){tbl.innerHTML='<p style=\\'color:#888;font-size:0.9em;\\'>Queue is empty</p>';return;}\n";
+  html += "    if(d.count===0){tbl.innerHTML='<p style=\\'color:var(--text-muted);font-size:0.9em;\\'>Queue is empty</p>';return;}\n";
   html += "    var html='<table style=\\'width:100%;font-size:0.85em;border-collapse:collapse;\\'>';\n";
   html += "    html+='<tr><th style=\\'text-align:left;padding:3px;border-bottom:1px solid #ccc;\\'>RIC</th>';\n";
   html += "    html+='<th style=\\'text-align:left;padding:3px;border-bottom:1px solid #ccc;\\'>Type</th>';\n";

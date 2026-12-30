@@ -138,7 +138,7 @@ String getServiceDapnetPageHTML()
   // Card 2: Received Message History
   html += "<div class='card'>";
   html += "<h3>Received Messages</h3>";
-  html += "<div id='historyTable' style='margin-top:6px;'><p style='color:#888;font-size:0.9em;'>Loading...</p></div>";
+  html += "<div id='historyTable' style='margin-top:6px;'><p style='color:var(--text-muted);font-size:0.9em;'>Loading...</p></div>";
   html += "<div class='action-buttons-vertical' style='margin-top:10px;'>";
   html += "<button class='btn btn-primary' onclick='refreshHistory()'>Refresh</button>";
   html += "</div>";
@@ -191,7 +191,7 @@ String getServiceDapnetPageHTML()
   html += "function refreshHistory(){\n";
   html += "  fetch('/api/dapnet-history').then(r=>r.json()).then(function(d){\n";
   html += "    var tbl=document.getElementById('historyTable');\n";
-  html += "    if(d.count===0){tbl.innerHTML='<p style=\\'color:#888;font-size:0.9em;\\'>No messages received yet</p>';return;}\n";
+  html += "    if(d.count===0){tbl.innerHTML='<p style=\\'color:var(--text-muted);font-size:0.9em;\\'>No messages received yet</p>';return;}\n";
   html += "    var types=['Numeric','Alert1','Alert2','Alpha'];\n";
   html += "    var h='<table style=\\'width:100%;font-size:0.85em;border-collapse:collapse;\\'>';\n";
   html += "    h+='<tr><th style=\\'text-align:left;padding:3px;border-bottom:1px solid #ccc;\\'>Time</th>';\n";

@@ -47,7 +47,7 @@ String getServiceHampagerPageHTML()
   // Card 1: HamPager Credentials
   html += "<div class='card'>";
   html += "<h3>Credentials</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Your HamPager account credentials.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Your HamPager account credentials.</p>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>Username:</span>";
@@ -63,7 +63,7 @@ String getServiceHampagerPageHTML()
   html += "<span class='metric-label'>TX Group:</span>";
   html += "<input type='text' id='hp_txg' value='" + htmlEscape(hampagerTxGroup) + "' maxlength='32' style='width:130px;padding-right:8px;' placeholder='all'>";
   html += "</div>";
-  html += "<p style='font-size:0.80em;color:#888;margin-top:2px;margin-bottom:8px;'>E.g. <code>all</code>, <code>pa-nh</code>, <code>dl-all</code></p>";
+  html += "<p style='font-size:0.80em;color:var(--text-muted);margin-top:2px;margin-bottom:8px;'>E.g. <code>all</code>, <code>pa-nh</code>, <code>dl-all</code></p>";
 
   html += "<div class='action-buttons-vertical' style='margin-top:12px;'>";
   html += "<button class='btn btn-success' onclick='saveHampagerSettings()'>Save Credentials</button>";
@@ -75,7 +75,7 @@ String getServiceHampagerPageHTML()
   // Card 2: Send Message
   html += "<div class='card'>";
   html += "<h3>Send Message</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Send a paging message to any callsign via HamPager.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Send a paging message to any callsign via HamPager.</p>";
 
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>To Callsign:</span>";

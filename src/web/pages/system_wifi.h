@@ -170,7 +170,7 @@ inline String getSystemWifiPageHTML()
   html += "<span class='metric-label'>Max Retries:</span>";
   html += "<input type='text' id='wifi-max-retries' value='" + String(wifiMaxRetries) + "' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>WiFi AP is used as fallback when connection fails. Password must be at least 8 characters.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>WiFi AP is used as fallback when connection fails. Password must be at least 8 characters.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' type='button' onclick='saveWifiApSettings()'>Save &amp; Reboot</button>";
   html += "<button class='btn btn-danger' type='button' onclick='resetWifiApSettings()'>Reset to Default</button>";

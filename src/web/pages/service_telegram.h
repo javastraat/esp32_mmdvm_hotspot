@@ -55,7 +55,7 @@ String getServiceTelegramPageHTML()
   html += "<label class='switch'><input type='checkbox' id='tg-enabled'" + String(telegramEnabled ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
   html += "<div class='metric'><span class='metric-label'>Current Status:</span><span class='metric-value'>" + String(telegramEnabled ? "Enabled" : "Disabled") + "</span></div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Enable to allow sending messages via Telegram Bot API. Bot credentials must be configured in the next card.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Enable to allow sending messages via Telegram Bot API. Bot credentials must be configured in the next card.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveTgService()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetTgService()'>Reset to Default</button>";
@@ -65,7 +65,7 @@ String getServiceTelegramPageHTML()
   // ── Card 2: Bot Credentials ───────────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Bot Settings</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Get your bot token from @BotFather on Telegram. Find your chat ID by messaging the bot and visiting the getUpdates API endpoint.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Get your bot token from @BotFather on Telegram. Find your chat ID by messaging the bot and visiting the getUpdates API endpoint.</p>";
   html += "<form onsubmit=\"return false;\">";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Bot Token:</span>";
@@ -85,7 +85,7 @@ String getServiceTelegramPageHTML()
   // ── Card 3: Test Send ─────────────────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>Test Message</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>Send a test message to verify your bot token and chat ID are correct. Telegram must be enabled and credentials saved first.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Send a test message to verify your bot token and chat ID are correct. Telegram must be enabled and credentials saved first.</p>";
   html += "<div id='tg-test-result' style='margin-bottom:10px;min-height:20px;font-size:0.9em;'></div>";
   html += "<div class='action-buttons-vertical'>";
   html += "<button class='btn btn-primary' onclick='sendTgTest()'>Send Test Message</button>";
@@ -95,8 +95,8 @@ String getServiceTelegramPageHTML()
   // ── Card 4: RIC Forward Monitor ───────────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>POCSAG &rarr; Telegram Forward</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>When enabled, incoming POCSAG messages for the listed RICs are automatically forwarded to your Telegram chat. Useful when you are not carrying your pager.</p>";
-  html += "<p style='font-size:0.82em;color:#888;margin-bottom:10px;'><em>Note: This list is independent of the POCSAG whitelist/blacklist.</em></p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>When enabled, incoming POCSAG messages for the listed RICs are automatically forwarded to your Telegram chat. Useful when you are not carrying your pager.</p>";
+  html += "<p style='font-size:0.82em;color:var(--text-muted);margin-bottom:10px;'><em>Note: This list is independent of the POCSAG whitelist/blacklist.</em></p>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Enable Forwarding:</span>";
   html += "<label class='switch'><input type='checkbox' id='tg-ric-en'" + String(telegramRicForwardEnabled ? " checked" : "") + "><span class='slider'></span></label>";
@@ -105,12 +105,12 @@ String getServiceTelegramPageHTML()
   html += "<span class='metric-label'>RIC List:</span>";
   html += "<input type='text' id='tg-ric-list' value='" + htmlEscape(telegramRicList) + "' placeholder='1234567,1123456' style='width:160px;padding-right:8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.82em;color:#888;margin-top:4px;margin-bottom:8px;'>Comma-separated list of RICs to monitor</p>";
+  html += "<p style='font-size:0.82em;color:var(--text-muted);margin-top:4px;margin-bottom:8px;'>Comma-separated list of RICs to monitor</p>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Cooldown (s):</span>";
   html += "<input type='number' id='tg-cooldown' value='" + String(telegramRicCooldown) + "' min='10' max='3600' style='width:80px;padding-right:8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.82em;color:#888;margin-top:4px;'>Minimum seconds between forwards per RIC (10&ndash;3600)</p>";
+  html += "<p style='font-size:0.82em;color:var(--text-muted);margin-top:4px;'>Minimum seconds between forwards per RIC (10&ndash;3600)</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveTgRic()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetTgRic()'>Reset to Default</button>";
@@ -120,12 +120,12 @@ String getServiceTelegramPageHTML()
   // ── Card 5: UniversalMesh 112 forward ────────────────────────────────────
   html += "<div class='card'>";
   html += "<h3>UniversalMesh 112 &rarr; Telegram</h3>";
-  html += "<p style='font-size:0.85em;color:#666;margin-bottom:10px;'>A 112 emergency message that reaches this hotspot over UniversalMesh is sent to your Telegram chat: the text, the sender, its Wijk and the time. Needs Telegram on and UniversalMesh on.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>A 112 emergency message that reaches this hotspot over UniversalMesh is sent to your Telegram chat: the text, the sender, its Wijk and the time. Needs Telegram on and UniversalMesh on.</p>";
   html += "<div class='metric'>";
   html += "<span class='metric-label'>Forward 112:</span>";
   html += "<label class='switch'><input type='checkbox' id='tg-112'" + String(telegram112Forward ? " checked" : "") + " onchange='saveTg112(this)'><span class='slider'></span></label>";
   html += "</div>";
-  html += "<p id='tg-112-status' style='font-size:0.82em;color:#888;margin-top:4px;'>Applies at once.</p>";
+  html += "<p id='tg-112-status' style='font-size:0.82em;color:var(--text-muted);margin-top:4px;'>Applies at once.</p>";
   html += "</div>";
 
   html += "</div>"; // close admin-grid
@@ -202,7 +202,7 @@ String getServiceTelegramPageHTML()
   // Test send
   html += "function sendTgTest(){";
   html += "var el=document.getElementById('tg-test-result');";
-  html += "el.style.color='#666';el.textContent='Sending...';";
+  html += "el.style.color='var(--text-muted)';el.textContent='Sending...';";
   html += "fetch('/api/telegram-test',{method:'POST'}).then(r=>r.text()).then(msg=>{";
   html += "el.style.color=msg.startsWith('OK')?'#2e7d32':'#c62828';";
   html += "el.textContent=msg;});";

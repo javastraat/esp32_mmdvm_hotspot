@@ -103,7 +103,7 @@ String getSystemNetworkPageHTML()
   html += "<span class='metric-label'>Fallback DNS IP:</span>";
   html += "<input type='text' id='dns-fallback-ip' value='" + htmlEscape(dnsFallbackIp) + "' placeholder='8.8.8.8' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>mDNS enables network discovery. DNS fallback is used if primary fails.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>mDNS enables network discovery. DNS fallback is used if primary fails.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveNetworkSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetNetworkSettings()'>Reset to Default</button>";
@@ -146,7 +146,7 @@ String getSystemNetworkPageHTML()
   html += "<span class='metric-label'>Sync Interval (ms):</span>";
   html += "<input type='text' id='ntp-sync' value='" + String(ntpSyncIntervalMs) + "' style='width: 120px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Pick your time zone: summer time switches by itself. "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Pick your time zone: summer time switches by itself. "
           "pool.ntp.org finds a time server near you. Custom: GMT offset in seconds, e.g. -10800 = UTC-3.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveTimeSettings()'>Save</button>";
@@ -180,7 +180,7 @@ String getSystemNetworkPageHTML()
   html += "<span id='web-password-eye' style=\"position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer;\" onclick=\"togglePasswordVisibility('web-password', this)\"><svg width=18 height=18 viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z'/><circle cx='12' cy='12' r='3'/></svg></span>";
   html += "</div>";
   html += "</form>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Web server port and credentials for web interface access.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Web server port and credentials for web interface access.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveSecuritySettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetSecuritySettings()'>Reset to Default</button>";
@@ -246,7 +246,7 @@ String getSystemNetworkPageHTML()
   html += "</div>";
   html += "</div>";
   html += "</details>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Configure Ethernet (W5500) SPI interface pins and settings.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Configure Ethernet (W5500) SPI interface pins and settings.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveEthSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetEthSettings()'>Reset to Default</button>";

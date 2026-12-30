@@ -103,13 +103,13 @@ String getSystemModemPageHTML()
   html += "<span class='metric-label'>TX time limit (s):</span>";
   html += "<input type='text' id='rf-tot' value='" + String(rfTotSeconds) + "' inputmode='numeric' style='width:120px;padding-right:8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Frequency in Hz (e.g. 434000000 for 434 MHz). Color Code typically 1. ";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Frequency in Hz (e.g. 434000000 for 434 MHz). Color Code typically 1. ";
   html += "RX/TX correction: small offset in Hz (e.g. -150) added to what is sent to the modem, for a modem that is slightly off frequency. Normally 0. On TFT boards, <b>Radio &gt; Calibrate</b> in the knob menu (DMR) finds it by the bit error rate of your own calls.</p>";
-  html += "<p style='font-size:0.85em;color:#666;'>TX level: how strongly the modem modulates (deviation), not the power. " + String(MMDVM_TX_LEVEL) + " is normal. "
+  html += "<p style='font-size:0.85em;color:var(--text-muted);'>TX level: how strongly the modem modulates (deviation), not the power. " + String(MMDVM_TX_LEVEL) + " is normal. "
           "If your radio decodes the hotspot badly, change it in steps of about 5 and listen again; much higher or lower makes it worse. "
           "<b>Apply now</b> saves only this field and uses it at once, or after the current transmission. "
           "A mode with its own TX level on its page keeps that one.</p>";
-  html += "<p style='font-size:0.85em;color:#666;'>TX time limit: a transmission from your radio longer than this stops going to the network until you release PTT, in every mode, so a stuck PTT does not block the talkgroup. 0 turns it off, default 180.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);'>TX time limit: a transmission from your radio longer than this stops going to the network until you release PTT, in every mode, so a stuck PTT does not block the talkgroup. 0 turns it off, default 180.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveRfSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetRfSettings()'>Reset to Default</button>";
@@ -146,7 +146,7 @@ String getSystemModemPageHTML()
     }
     html += "</select>";
     html += "</div>";
-    html += "<p style='font-size:0.8em;color:#666;margin:4px 0 0;'>Pick your board and press Save. "
+    html += "<p style='font-size:0.8em;color:var(--text-muted);margin:4px 0 0;'>Pick your board and press Save. "
             "The commercial 1.9\" board uses GPIO 15 as modem wakeup (on a LilyGO T-Display-S3 that pin powers the display).</p>";
   }
   html += "<details style='margin-top:10px;'>";
@@ -174,7 +174,7 @@ String getSystemModemPageHTML()
   html += "</div>";
   html += "</div>";
   html += "</details>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Configure MMDVM modem serial pins and baudrate.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Configure MMDVM modem serial pins and baudrate.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveModemSettings()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetModemSettings()'>Reset to Default</button>";
@@ -196,7 +196,7 @@ String getSystemModemPageHTML()
   html += "<span class='metric-label'>CW ID at startup:</span>";
   html += "<label class='switch'><input type='checkbox' id='cwid-boot'" + String(cwidAtBoot ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>";
   html += "Transmits your callsign (<b>" + userCallsign + "</b>) in Morse code at the set interval for regulatory compliance. ";
   html += "Uses the DMR TX frequency, or the POCSAG frequency when POCSAG-only mode is active. ";
   html += "<i>CW ID at startup</i> sends your callsign once when the hotspot starts (only with a callsign set).";

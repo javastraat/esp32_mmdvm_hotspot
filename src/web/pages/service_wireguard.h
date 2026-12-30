@@ -104,7 +104,7 @@ String getServiceWireguardPageHTML()
   html += "<span class='metric-label'>Allowed IPs:</span>";
   html += "<input type='text' id='wg-allowed-ips' value='" + htmlEscape(wgAllowedIps) + "' placeholder='0.0.0.0/0' style='width: 140px; padding-right: 8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>WireGuard requires NTP time sync to be enabled for the handshake</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>WireGuard requires NTP time sync to be enabled for the handshake</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' type='button' onclick='saveWgConfig()'>Save</button>";
   html += "<button class='btn btn-danger' type='button' onclick='resetWgConfig()'>Reset to Default</button>";

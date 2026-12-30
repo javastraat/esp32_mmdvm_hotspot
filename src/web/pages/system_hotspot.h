@@ -68,7 +68,7 @@ String getSystemHotspotPageHTML()
   html += "<span class='metric-label'>SSID (0-99):</span>";
   html += "<input type='text' id='ssid' value='" + String(userDmrSsid) + "' maxlength='2' inputmode='numeric' style='width:120px;padding-right:8px;'>";
   html += "</div>";
-  html += "<p style='font-size:0.85em;color:#666;margin-top:10px;'>Your amateur radio callsign, DMR ID, and SSID.</p>";
+  html += "<p style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>Your amateur radio callsign, DMR ID, and SSID.</p>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveStationInfo()'>Save</button>";
   html += "<button class='btn btn-danger' onclick='resetStationInfo()'>Reset to Default</button>";
