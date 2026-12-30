@@ -76,7 +76,7 @@ String getSystemSdcardPageHTML()
   html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:10px;'>Browse, download and delete files on the SD card.</p>";
   // Path bar (row 1: label + path)
   html += "<div style='display:flex;align-items:center;gap:8px;background:rgba(0,0,0,0.15);border-radius:4px;padding:6px 10px 2px 10px;'>";
-  html += "  <span style='color:#aaa;font-size:0.85em;flex-shrink:0;'>Path:</span>";
+  html += "  <span style='color:var(--text-muted);font-size:0.85em;flex-shrink:0;'>Path:</span>";
   html += "  <span id='sd-browser-path' style='font-family:monospace;font-size:0.9em;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'>/</span>";
   html += "</div>";
   // Path bar (row 2: buttons)
@@ -101,13 +101,13 @@ String getSystemSdcardPageHTML()
   html += "<div id='sd-upload-status' style='display:none;font-size:12px;margin-bottom:6px;padding:0 2px;'></div>";
   html += "<div style='overflow-x:auto;'>";
   html += "<table style='width:100%;border-collapse:collapse;font-size:13px;'>";
-  html += "<thead><tr style='border-bottom:2px solid #444;color:#aaa;'>";
+  html += "<thead><tr style='border-bottom:2px solid #444;color:var(--text-muted);'>";
   html += "  <th style='text-align:left;padding:6px;'>Name</th>";
   html += "  <th style='text-align:left;padding:6px;'>Size</th>";
   html += "  <th style='text-align:right;padding:6px;'>Actions</th>";
   html += "</tr></thead>";
   html += "<tbody id='sd-browser-body'>";
-  html += "  <tr><td colspan='3' style='color:#aaa;padding:8px;text-align:center;'>Loading...</td></tr>";
+  html += "  <tr><td colspan='3' style='color:var(--text-muted);padding:8px;text-align:center;'>Loading...</td></tr>";
   html += "</tbody>";
   html += "</table>";
   html += "</div>";
@@ -259,7 +259,7 @@ String getSystemSdcardPageHTML()
   html += "  document.getElementById('sd-browser-path').textContent = path;";
   html += "  document.getElementById('sd-browser-up-btn').disabled = (path === '/');";
   html += "  var tbody = document.getElementById('sd-browser-body');";
-  html += "  tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#aaa;padding:8px;text-align:center\">Loading...</td></tr>';";
+  html += "  tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:var(--text-muted);padding:8px;text-align:center\">Loading...</td></tr>';";
   html += "  fetch('/api/sdcard/ls?path=' + encodeURIComponent(path))";
   html += "    .then(function(r) { return r.json(); })";
   html += "    .then(function(data) {";
@@ -274,11 +274,11 @@ String getSystemSdcardPageHTML()
   html += "        rows += '<tr style=\"border-bottom:1px solid #333\">';";
   html += "        if (e.isDir) {";
   html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:#5b9bd5\" data-path=\"' + e.path + '\" onclick=\"sdBrsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
-  html += "          rows += '<td style=\"padding:4px 6px;color:#aaa;font-size:11px\">dir</td>';";
+  html += "          rows += '<td style=\"padding:4px 6px;color:var(--text-muted);font-size:11px\">dir</td>';";
   html += "          rows += '<td style=\"padding:4px 2px;text-align:right\"><button class=\"btn btn-danger\" data-path=\"' + e.path + '\" style=\"padding:2px 8px;font-size:12px\" onclick=\"sdBrsDelThis(this)\">Del</button></td>';";
   html += "        } else {";
   html += "          rows += '<td style=\"padding:4px 6px\">&#128196; ' + e.name + '</td>';";
-  html += "          rows += '<td style=\"padding:4px 6px;color:#aaa;font-size:11px\">' + sdBrsFormatSize(e.size) + '</td>';";
+  html += "          rows += '<td style=\"padding:4px 6px;color:var(--text-muted);font-size:11px\">' + sdBrsFormatSize(e.size) + '</td>';";
   html += "          var isBootLogoSd = /^bootlogo.*\\.bin$/i.test(e.name);";
   html += "          rows += '<td style=\"padding:4px 2px;text-align:right;white-space:nowrap\">';";
   html += "          if (isBootLogoSd) rows += '<button class=\"btn btn-success\" data-path=\"' + e.path + '\" style=\"padding:2px 8px;font-size:12px;margin-right:4px\" onclick=\"sdBrsSetBoot(this)\">&#x1F5A5; Boot</button>';";
@@ -288,7 +288,7 @@ String getSystemSdcardPageHTML()
   html += "        }";
   html += "        rows += '</tr>';";
   html += "      });";
-  html += "      if (!rows) rows = '<tr><td colspan=\"3\" style=\"color:#aaa;padding:8px;text-align:center\">Empty directory</td></tr>';";
+  html += "      if (!rows) rows = '<tr><td colspan=\"3\" style=\"color:var(--text-muted);padding:8px;text-align:center\">Empty directory</td></tr>';";
   html += "      tbody.innerHTML = rows;";
   html += "    })";
   html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#dc3545;padding:8px\">Error loading directory</td></tr>'; });";
@@ -345,7 +345,7 @@ String getSystemSdcardPageHTML()
   html += "  var file = fi.files[0];";
   html += "  var fd = new FormData(); fd.append('file', file, file.name);";
   html += "  var st = document.getElementById('sd-upload-status');";
-  html += "  st.style.display = 'block'; st.style.color = '#aaa'; st.textContent = 'Uploading...';";
+  html += "  st.style.display = 'block'; st.style.color = 'var(--text-muted)'; st.textContent = 'Uploading...';";
   html += "  var xhr = new XMLHttpRequest();";
   html += "  xhr.upload.onprogress = function(e) { if (e.lengthComputable) st.textContent = 'Uploading ' + Math.round(e.loaded*100/e.total) + '%'; };";
   html += "  xhr.onload = function() {";

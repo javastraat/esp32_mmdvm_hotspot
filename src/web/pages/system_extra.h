@@ -79,7 +79,7 @@ String getSystemExtraPageHTML()
   html += "    <div id='bl-progress-text' class='progress-text'>0%</div>";
   html += "  </div>";
   html += "</div>";
-  html += "<div id='bl-status' style='margin-top:10px;font-size:0.9em;color:#aaa;'></div>";
+  html += "<div id='bl-status' style='margin-top:10px;font-size:0.9em;color:var(--text-muted);'></div>";
   html += "</div>";
 
   // Card: Boot Screen Maker. The browser draws the logo (callsign or picture) on a canvas and uploads
@@ -245,7 +245,7 @@ bmDraw();
   html += "function blDoInstall(target) {";
   html += "  blSetBusy(true);";
   html += "  document.getElementById('bl-status').textContent = 'Starting...';";
-  html += "  document.getElementById('bl-status').style.color = '#aaa';";
+  html += "  document.getElementById('bl-status').style.color = 'var(--text-muted)';";
   html += "  document.getElementById('bl-progress-fill').style.width = '0%';";
   html += "  document.getElementById('bl-progress-text').textContent = '0%';";
   html += "  fetch('/api/bootlogos/install?target=' + target, {method:'POST'})";

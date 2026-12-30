@@ -66,8 +66,8 @@ String getSystemBackupPageHTML()
   html += "<h3>SD Card Configurations</h3>";
   html += "<span id='sd-badge' style='display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#6c757d;color:#fff;margin-bottom:6px'>checking...</span>";
   html += "<p>Save and restore named configuration snapshots to the SD card</p>";
-  html += "<div id='sd-storage-info' style='font-size:11px;color:#aaa;margin-bottom:8px'></div>";
-  html += "<div id='sd-snapshot-list' style='margin-bottom:10px'><small style='color:#aaa'>Loading...</small></div>";
+  html += "<div id='sd-storage-info' style='font-size:11px;color:var(--text-muted);margin-bottom:8px'></div>";
+  html += "<div id='sd-snapshot-list' style='margin-bottom:10px'><small style='color:var(--text-muted)'>Loading...</small></div>";
   html += "<div style='display:flex;gap:6px;align-items:center'>";
   html += "<input type='text' id='sd-save-name' placeholder='my-config' maxlength='48' class='form-control' style='flex:1'>";
   html += "<button class='btn btn-success' onclick='saveSnapshot(\"sd\")'>Save to SD</button>";
@@ -84,8 +84,8 @@ String getSystemBackupPageHTML()
   html += "<h3>Flash Configurations</h3>";
   html += "<span style='display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#28a745;color:#fff;margin-bottom:6px'>always available</span>";
   html += "<p>Save and restore named configuration snapshots to internal flash</p>";
-  html += "<div id='flash-storage-info' style='font-size:11px;color:#aaa;margin-bottom:8px'></div>";
-  html += "<div id='flash-snapshot-list' style='margin-bottom:10px'><small style='color:#aaa'>Loading...</small></div>";
+  html += "<div id='flash-storage-info' style='font-size:11px;color:var(--text-muted);margin-bottom:8px'></div>";
+  html += "<div id='flash-snapshot-list' style='margin-bottom:10px'><small style='color:var(--text-muted)'>Loading...</small></div>";
   html += "<div style='display:flex;gap:6px;align-items:center'>";
   html += "<input type='text' id='flash-save-name' placeholder='my-config' maxlength='48' class='form-control' style='flex:1'>";
   html += "<button class='btn btn-success' onclick='saveSnapshot(\"flash\")'>Save to Flash</button>";
@@ -243,13 +243,13 @@ String getSystemBackupPageHTML()
   html += "      infoEl.textContent = formatKB(data.freeKB) + ' free of ' + formatKB(data.totalKB);";
   html += "    }";
   html += "    var el = document.getElementById(listId);";
-  html += "    if (!data.files || data.files.length === 0) { el.innerHTML = '<small style=\"color:#aaa\">No snapshots saved yet</small>'; return; }";
+  html += "    if (!data.files || data.files.length === 0) { el.innerHTML = '<small style=\"color:var(--text-muted)\">No snapshots saved yet</small>'; return; }";
   html += "    data.files.sort(function(a, b) { return a.name.localeCompare(b.name); });";
   html += "    var html = '<table style=\"width:100%;font-size:13px;border-collapse:collapse\">';";
   html += "    data.files.forEach(function(f) {";
   html += "      html += '<tr style=\"border-bottom:1px solid #444\">';";
   html += "      html += '<td style=\"padding:4px 6px\">' + f.name + '</td>';";
-  html += "      html += '<td style=\"padding:4px 6px;color:#aaa;font-size:11px\">' + (f.size/1024).toFixed(1) + ' KB</td>';";
+  html += "      html += '<td style=\"padding:4px 6px;color:var(--text-muted);font-size:11px\">' + (f.size/1024).toFixed(1) + ' KB</td>';";
   html += "      html += '<td style=\"padding:4px 2px;text-align:right\">';";
   html += "      html += '<button class=\"btn btn-primary\" style=\"padding:2px 8px;font-size:12px;margin-right:4px\" onclick=\"loadSnapshot(\\'' + storage + '\\',\\'' + f.name + '\\')\">Load</button>';";
   html += "      html += '<button class=\"btn btn-secondary\" style=\"padding:2px 8px;font-size:12px;margin-right:4px\" onclick=\"downloadSnapshot(\\'' + storage + '\\',\\'' + f.name + '\\')\">DL</button>';";
