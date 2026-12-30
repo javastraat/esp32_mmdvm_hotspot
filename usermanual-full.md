@@ -1459,13 +1459,15 @@ Messaging > **Watch List**. You get a Telegram message when somebody you want to
 - **A talkgroup:** the number, for example `91`. You get a message when anybody starts talking on it.
 - **A reflector:** the name as the main page shows it. `REF001` is every module, `REF001 C` only that one.
 
-**In the list:** when each one was last heard, by whom and where (since the hotspot started), a **Telegram** tick, and a button to remove it. Without the tick there is no message, but the page still shows when it was heard.
+**In the list:** when each one was last heard, by whom and where (since the hotspot started), two ticks, and a button to remove it. Without ticks there is no message, but the page still shows when it was heard.
+- **Screen:** TFT boards show a yellow star on the call screen, in the caller's corner for a callsign, in front of the talkgroup or reflector for one of those. OLED boards show a notice for 10 seconds when the call has ended. A screen that you switched off stays off.
+- **Telegram:** a message at once.
 
 **Good to know:**
-- At most 20 entries, and at most one message per entry in 30 minutes.
+- At most 20 entries, and at most one message per entry in 30 minutes. The star on the TFT shows during every call.
 - Your own calls never give a message.
 - The hotspot only sees calls that it receives: whoever is on the main page.
-- Telegram must be on and set up (Messaging > **Telegram Config**).
+- For Telegram messages, Telegram must be on and set up (Messaging > **Telegram Config**).
 - The list is in your backup and snapshots.
 
 #### UniversalMesh Page: Coordinator

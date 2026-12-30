@@ -102,6 +102,13 @@ int main() {
   CHECK(watchCheck(e, n, dmr("PU2TQF", 91, T + 50), T + 50, OWN) == WATCH_TELEGRAM);
   CHECK(watchCheck(e, n, dmr("PU2TQF", 91, T - 90000), T - 90000, OWN) == WATCH_TELEGRAM);
 
+  // The stars on the call screen
+  n = watchParse("PU2TQF|3;TG 91|1;TG 204|2;REF001|7", e);
+  CHECK(watchStars(e, n, dmr("PU2TQF-1", 5, T), OWN) == WATCH_STAR_CALL && watchStars(e, n, dmr("PD8JO", 91, T), OWN) == WATCH_STAR_DEST);
+  CHECK(watchStars(e, n, dmr("PU2TQF", 91, T), OWN) == (WATCH_STAR_CALL | WATCH_STAR_DEST) && watchStars(e, n, other("PD8JO", "REF001 C", T), OWN) == WATCH_STAR_DEST);
+  CHECK(watchStars(e, n, dmr("PD8JO", 204, T), OWN) == 0);                   // Telegram only
+  CHECK(watchStars(e, n, dmr("PD2EMC", 91, T), OWN) == 0 && watchStars(e, n, dmr("PU2TQF", 91, T, true, false), OWN) == 0 && watchStars(e, 0, dmr("PU2TQF", 91, T), OWN) == 0);
+
   // The message
   CHECK(watchMessage(dmr("PU2TQF", 91, T), "") == "PU2TQF is on TG 91");
   CHECK(watchMessage(dmr("2041234", 91, T), "") == "DMR ID 2041234 is on TG 91");

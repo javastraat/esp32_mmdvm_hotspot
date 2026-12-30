@@ -105,7 +105,7 @@ UniversalMesh: their pages say so in mesh mode.
 
 - WiFi with 6 stored networks and a setup access point, Ethernet (W5500, ETH-Elite board), mDNS
 - WireGuard VPN, MQTT, Telegram notifications (and POCSAG pages forwarded to Telegram)
-- **Watch list:** a Telegram message when a callsign, talkgroup or reflector you choose is heard, in every mode
+- **Watch list:** a Telegram message and a star or notice on the screen when a callsign, talkgroup or reflector you choose is heard, in every mode
 - **UniversalMesh** ([johestephan/UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO, v2): share DMR and POCSAG with other hotspots in your neighbourhood (Wijk) over ESP-NOW, without internet on the receiving side. One hotspot forwards its BrandMeister traffic into the mesh, the others choose UniversalMesh as their DMR / DAPNET source and send RF calls back the same way. The hotspot is a mesh node: it finds the Wijk's coordinator or LoRa WTW gateway by itself and registers there under its callsign, with its location. With more than one coordinator nearby you can choose the one to use. The **Home channel** is an encrypted channel of your own: the same name, salt and key as on your coordinator. Its web page shows the coordinator, the Wijk, where the DMR comes from and the packet counters. Calls and pages also reach small satellite displays (for example a T-Watch). **Chat and 112 emergency messages**: Channel 1 chat and 112 messages are received into an inbox (the last 20, kept across a reboot) and can be sent from the web page and the knob menu; a 112 takes over the screen in red until a push, and can be forwarded to Telegram and MQTT. Messages can be deleted one by one or all at once, on the web page and on the device
 
 ### Time & Synchronisation
@@ -295,7 +295,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | DAPNET | `/service-dapnet` | DAPNET server and login, source (DAPNET or UniversalMesh), received messages |
 | HamPager | `/service-hampager` | Account and sending paging messages |
 | Telegram | `/service-telegram` | Bot settings, test message, POCSAG pages forwarded to Telegram, UniversalMesh 112 forwarded to Telegram |
-| Watch List | `/service-watchlist` | Callsigns, talkgroups and reflectors to get a Telegram message about, and when they were last heard |
+| Watch List | `/service-watchlist` | Callsigns, talkgroups and reflectors to show on the screen or get a Telegram message about, and when they were last heard |
 | MQTT | `/service-mqtt` | Broker, authentication, topics, hardware interval, command token, UniversalMesh 112 on `mmdvm/mesh/112` |
 | Hotspot Config | `/system-hotspot` | Callsign, DMR ID, SSID, hotspot location |
 | Modem Settings | `/system-modem` | RX/TX frequency, colour code, RF power, frequency correction, TX level (applied without a reboot), TX time limit, board preset, modem pins and baud rate, CW ID |

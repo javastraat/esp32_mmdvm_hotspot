@@ -202,6 +202,19 @@ inline uint8_t watchCheck(WatchEntry *e, int count, const WatchCall &c, uint32_t
   return ways;
 }
 
+// The stars on the call screen, for the entries with the screen way: at the callsign and / or at the
+// talkgroup or reflector. During every call of them, also within the 30 minutes
+enum WatchStar : uint8_t { WATCH_STAR_CALL = 1, WATCH_STAR_DEST = 2 };
+inline uint8_t watchStars(const WatchEntry *e, int count, const WatchCall &c, const char *own) {
+  if (!c.fromNetwork || !c.callsign[0] || (own && *own && watchIsCallsign(own, c.callsign))) return 0;
+  uint8_t stars = 0;
+  for (int i = 0; i < count; i++) {
+    if (!(e[i].ways & WATCH_SCREEN) || !watchMatches(e[i].text, c)) continue;
+    stars |= !watchTg(e[i].text) && watchIsCallsign(e[i].text, c.callsign) ? WATCH_STAR_CALL : WATCH_STAR_DEST;
+  }
+  return stars;
+}
+
 // "N0CALL is on TG 91", "N0CALL is on REF001 C (D-Star)"; modeName "" = DMR
 inline std::string watchMessage(const WatchCall &c, const char *modeName) {
   std::string s = watchDigits(c.callsign) ? "DMR ID " : "", mode = *modeName ? std::string(" (") + modeName + ")" : "";

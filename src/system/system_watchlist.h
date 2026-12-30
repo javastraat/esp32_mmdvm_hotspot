@@ -14,6 +14,7 @@
  * Reads the call list of the main page (system_activity.h), so it works in every mode: whoever is shown
  * there is seen here. The rules are in watchlist_logic.h. NVS "mmdvm/watchlist" (one string), so the
  * configuration export and the snapshots carry the list. "Last heard" is kept in RAM only.
+ * Screen: a star on the call screen of the TFT, a notice after the call on an OLED. Telegram: at once.
  */
 #pragma once
 #include <Arduino.h>
@@ -24,4 +25,5 @@ int         watchListGet(WatchEntry *out);         // out[WATCH_MAX]
 WatchResult watchListAdd(const String &text, uint8_t ways);   // also: other ways for an existing entry
 bool        watchListRemove(const String &text);
 const char *watchListResultText(WatchResult r);
+uint8_t     watchListStars(const WatchCall &c);    // WatchStar bits for the call screen, any task
 void        processWatchList();                    // web server loop: looks at the calls, once a second

@@ -61,6 +61,7 @@
 static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_mqtt.h"  // publishMqtt (battery), mqttApply (Services screen)
 #include "src/services/service_telegram.h"
+#include "src/system/system_watchlist.h"   // stars on the call screen
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
@@ -1281,6 +1282,27 @@ static String shortState(const String &state) {
   return st;
 }
 
+// Watch list: which stars this call gets (WatchStar bits), and the star itself
+static uint8_t viewStars(const CallView &v) {
+  if (v.empty || v.fromRf) return 0;
+  WatchCall c = {};
+  strlcpy(c.callsign, v.callsign.c_str(), sizeof(c.callsign));
+  strlcpy(c.dest, v.dest.c_str(), sizeof(c.dest));
+  c.talkgroup = v.talkgroup; c.groupCall = v.groupCall; c.fromNetwork = true; c.mode = v.mode;
+  return watchListStars(c);
+}
+
+static void drawStar(int16_t cx, int16_t cy, int16_t r, bool live) {
+  const uint16_t colour = live ? RGB565(255, 200, 0) : RGB565(170, 135, 20);
+  int16_t x[10], y[10];
+  for (int i = 0; i < 10; i++) {                  // point, notch, point, ...
+    float a = i * PI / 5, d = i % 2 ? r * 0.42f : r;
+    x[i] = cx + lroundf(d * sinf(a));
+    y[i] = cy - lroundf(d * cosf(a));
+  }
+  for (int i = 0; i < 10; i++) g->fillTriangle(cx, cy, x[i], y[i], x[(i + 1) % 10], y[(i + 1) % 10], colour);
+}
+
 static void drawCallView(const CallView &v, int pulse) {
   if (tftBigCall) { drawCallViewBig(v); return; }   // menu "Call screen: big text"
   g->fillScreen(C_BG);
@@ -1324,6 +1346,8 @@ static void drawCallView(const CallView &v, int pulse) {
     }
   }
 
+  const uint8_t stars = viewStars(v);               // watch list
+
   // Under the map: network + mode, talkgroup + slot (or connection state when empty)
   g->setUTF8Print(true);
   const int16_t LEFT_W = MAP_X + WORLDMAP_W - 6;   // from x = 6 to the right edge of the map
@@ -1351,11 +1375,13 @@ static void drawCallView(const CallView &v, int pulse) {
     if (v.slot) route += (route.length() ? "  TS" : "TS") + String(v.slot);
     // Country flag at a fixed spot near the right of the map, with some room before the panel. The text gets
     // the smaller letters to make room for it (no flag when it is still too long, e.g. a reflector name)
-    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W - 6, besideFlag = flagX - 8 - 6;
+    const int16_t rx = stars & WATCH_STAR_DEST ? 24 : 6;   // room for a star in front of it
+    int16_t flagX = MAP_X + WORLDMAP_W - FLAG_W - 6, besideFlag = flagX - 8 - rx;
     g->setTextSize(1);
     g->setFont(u8g2_font_helvR12_tf);
     bool flag = callerIso && u8W(route) <= besideFlag;
-    u8Fit(route, 6, 141, {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, accent, flag ? besideFlag : LEFT_W);
+    u8Fit(route, rx, 141, {u8g2_font_helvB14_tf, u8g2_font_helvR12_tf}, accent, flag ? besideFlag : LEFT_W + 6 - rx);
+    if (rx > 6) drawStar(13, 135, 8, v.live);
     if (flag) drawFlag(callerIso, flagX, 125);
   }
 
@@ -1382,8 +1408,14 @@ static void drawCallView(const CallView &v, int pulse) {
       u8Fit(*t, PX, y, {u8g2_font_helvR10_tf, u8g2_font_helvR08_tf}, C_MUTED, PW);
       y += 14;
     }
-    if (v.live) u8Fit(v.bottomLine, PX, 144, {u8g2_font_helvB14_tf}, C_GREEN, PW);
-    else        u8Fit(v.bottomLine, PX, 144, {u8g2_font_helvR10_tf, u8g2_font_helvR08_tf}, C_DIM, PW);
+    // On the watch list: a star in the corner (next to the callsign it would cost large letters)
+    const bool star = stars & WATCH_STAR_CALL;
+    const int16_t bw = star ? PW - 18 : PW;
+    String bottom = v.bottomLine;
+    if (star) bottom.replace("LAST HEARD", "HEARD");         // the full text does not fit next to the star
+    if (v.live) u8Fit(bottom, PX, 144, {u8g2_font_helvB14_tf}, C_GREEN, bw);
+    else        u8Fit(bottom, PX, 144, {u8g2_font_helvR10_tf, u8g2_font_helvR08_tf}, C_DIM, bw);
+    if (star) drawStar(PX + PW - 7, 138, 8, v.live);
   }
   g->setUTF8Print(false);                        // the built-in font for the rest of the screen and every other one
   g->setFont((const GFXfont *)nullptr);
@@ -1482,6 +1514,8 @@ static void drawCallViewBig(const CallView &v) {
     const int16_t FW = FLAG_BIG_W;
     bool flag = findCountry(v.country, la, lo, &iso) && iso && drawFlag(iso, W - 6 - FW, 26, true);
     int16_t textW = W - 12 - (flag ? FW + 8 : 0);           // width left of the flag
+    const uint8_t stars = viewStars(v);                      // watch list: a star behind the callsign / before the talkgroup
+    const int16_t csW = stars & WATCH_STAR_CALL ? textW - 30 : textW;
 
     // Callsign (Logisoso, the largest of 42 / 38 / 32 px that fits), name (Helvetica bold 18) left of
     // the flag
@@ -1491,9 +1525,10 @@ static void drawCallViewBig(const CallView &v) {
     int cs = 0;
     for (; cs < 2; cs++) {
       g->setFont(CS[cs].font);
-      if (u8W(v.callsign) <= textW) break;
+      if (u8W(v.callsign) <= csW) break;
     }
-    u8Print(v.callsign, 6, CS[cs].base, CS[cs].font, main, textW);
+    u8Print(v.callsign, 6, CS[cs].base, CS[cs].font, main, csW);
+    if (stars & WATCH_STAR_CALL) drawStar(6 + min(u8W(v.callsign), csW) + 18, 46, 12, v.live);
     u8Print(v.name, 6, 92, u8g2_font_helvB18_tf, text, textW);
 
     // Place and country over the full width, both in the text colour: "city, state" (once when they
@@ -1525,20 +1560,23 @@ static void drawCallViewBig(const CallView &v) {
       g->setFont(u8g2_font_helvB14_tf);
       leftW = W - 12 - 10 - u8W(v.bottomLine);
     }
+    const int16_t rx = stars & WATCH_STAR_DEST ? 24 : 6;
+    leftW -= rx - 6;
+    if (rx > 6) drawStar(13, v.live ? 152 : 151, 8, v.live);
     g->setFont(u8g2_font_helvB14_tf);
     String route = r1;
     if (r2.length()) {
       String both = route.length() ? route + "  " + r2 : r2;
       if (u8W(both) <= leftW || !route.length()) route = both;
     }
-    u8Print(route, 6, v.live ? 158 : 157, u8g2_font_helvB14_tf, accent, leftW);
+    u8Print(route, rx, v.live ? 158 : 157, u8g2_font_helvB14_tf, accent, leftW);
 
     // During a call the name of the talkgroup next to it, when the BrandMeister list on the hotspot
     // knows it (the cached list only, never a download)
     if (v.live && v.talkgroup && v.groupCall && v.mode == MMDVM_MODE_DMR && bmApiNet() == BMNET_BM) {
       tgDirLoadCache();
       int16_t used = u8W(route) + 8;                         // still in the font of the talkgroup
-      if (leftW - used > 30) u8Print(tgDirName(v.talkgroup), 6 + used, 158, u8g2_font_helvR12_tf, C_MUTED, leftW - used);
+      if (leftW - used > 30) u8Print(tgDirName(v.talkgroup), rx + used, 158, u8g2_font_helvR12_tf, C_MUTED, leftW - used);
     }
 
     // Bottom right: the duration (live, Helvetica bold 14), or "LAST HEARD hh:mm" / "RF hh:mm BER x%"

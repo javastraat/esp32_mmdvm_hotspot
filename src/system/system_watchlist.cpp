@@ -19,6 +19,7 @@
 #include "src/services/service_telegram.h"
 #include "src/system/system_activity.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_oled.h"         // oledNotify()
 
 extern String userCallsign;
 
@@ -114,15 +115,42 @@ const char *watchListResultText(WatchResult r) {
   }
 }
 
+uint8_t watchListStars(const WatchCall &c) {
+  if (!watchCount) return 0;
+  WatchLock lock;
+  return mem ? watchStars(mem->list, watchCount, c, userCallsign.c_str()) : 0;
+}
+
+#if !BOARD_HAS_TFT
+static char oledText[80], oledTime[8];             // waits for the end of the call; "" = nothing
+#endif
+
 static void tellWatch(const String &msg, uint8_t ways) {
+#if !BOARD_HAS_TFT
+  if (ways & WATCH_SCREEN) {
+    strlcpy(oledText, msg.c_str(), sizeof(oledText));
+    oledTime[0] = 0;
+    time_t now = time(nullptr);
+    struct tm t;
+    localtime_r(&now, &t);
+    if ((uint32_t)now >= WATCH_CLOCK_SET) snprintf(oledTime, sizeof(oledTime), "%02d:%02d", t.tm_hour, t.tm_min);
+  }
+#endif
   bool sent = (ways & WATCH_TELEGRAM) && sendTelegramMessage(msg);
   addLogMessage("[Watch] " + msg + (sent ? " (to Telegram)" : ""));
 }
 
 void processWatchList() {
   static uint32_t lastMs = 0;
-  if (!watchCount || millis() - lastMs < 1000) return;
+  if (millis() - lastMs < 1000) return;
   lastMs = millis();
+#if !BOARD_HAS_TFT
+  if (oledText[0] && !dmrCallOnAir()) {            // during the call the OLED shows the call itself
+    oledNotify("WATCH LIST", oledText, oledTime, 10000);
+    oledText[0] = 0;
+  }
+#endif
+  if (!watchCount) return;
   uint32_t now = (uint32_t)time(nullptr);
   String msg;                                      // one message at a time, sent without the lock
   uint8_t ways = 0;

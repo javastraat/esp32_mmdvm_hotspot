@@ -12,7 +12,9 @@ for what's actually running, and the Firmware page for an update check.
   callsigns, talkgroups and reflectors (at most 20), and it works in every mode.
 - **Click the star next to a call** on the main page to add that callsign, or type one on the new page Messaging > Watch List.
   The page also shows when each one was last heard.
-- At most one message per entry in 30 minutes, and none for your own calls. Telegram must be on.
+- **On the screen too:** a yellow star on the call screen (TFT boards), at the caller or at the talkgroup, or a notice after the
+  call (OLED boards). Choose Screen, Telegram or both for each entry.
+- At most one message per entry in 30 minutes, and none for your own calls. For Telegram messages, Telegram must be on.
 
 **UniversalMesh with the knob (TFT boards)**
 
