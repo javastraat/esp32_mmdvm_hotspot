@@ -168,6 +168,8 @@ String getSystemLicensePageHTML()
           "dlmalloc &mdash; public domain, LLVM compiler-rt &mdash; Apache-2.0).</li>";
   html += "</ul>";
   html += "<p>Web pages also use: the idea of the M17 Project's <strong>M17Web</strong> listener (raw voice decoded in the browser) &mdash; no code from them.</p>";
+  html += "<p>Data of the Band Conditions: <a href='https://www.hamqsl.com/solar.html' target='_blank'>HAMQSL.com</a> by Paul Herrman, N0NBH, and the "
+          "<a href='https://www.swpc.noaa.gov/' target='_blank'>NOAA Space Weather Prediction Center</a> (public domain).</p>";
   html += "<p>Details: THIRD_PARTY_NOTICES.md in the <a href='" ORIGIN_URL "' target='_blank'>project repository</a>.</p>";
   html += "</div>";
 

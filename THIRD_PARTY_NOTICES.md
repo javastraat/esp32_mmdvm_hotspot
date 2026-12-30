@@ -126,11 +126,17 @@ the firmware.
 The older Codec 2-only file `tools/codec2-wasm/dist/codec2.js` (same Codec 2, Kiss FFT and Emscripten parts and
 licences, notices in `tools/codec2-wasm/dist/`) stays for firmware from before P25 came to the player.
 
-## Online services and ideas used by the web pages (no code from them)
+## Online services and ideas (no code from them)
 
 - **M17Web** (M17 Project, https://m17project.org/2025/03/08/m17web-listen-to-m17-reflector-traffic-in-your-browser/):
   the web player uses the same idea — the hotspot hands the raw Codec 2 voice to the browser, which
   decodes it with WebAssembly. Built independently, no code copied.
+- **HAMQSL.com** (Paul Herrman, N0NBH, https://www.hamqsl.com/solar.html): the band conditions and solar data of the
+  Band Conditions page and the Conditions screen, from the free XML feed (`src/system/system_bands.cpp`). Off by default;
+  a hotspot asks every 3 hours, the source allows once an hour and asks for credit. Copyright of the data: Paul Herrman.
+- **NOAA Space Weather Prediction Center** (https://www.swpc.noaa.gov/): the storm and radio blackout warnings on the same
+  page and screen, and the solar numbers when HAMQSL.com does not answer. Public domain (US government). NOAA does not
+  endorse this project.
 
 ## Loaded by the web flasher page (not stored in this repository)
 

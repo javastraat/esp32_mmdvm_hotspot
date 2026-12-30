@@ -89,6 +89,7 @@
 #include "src/system/system_watchlist.h"
 #include "src/system/system_nets.h"
 #include "src/system/system_quiet.h"
+#include "src/system/system_bands.h"
 #include "src/system/system_dmrfavs.h"   // DMR favourite talkgroups
 #include <esp_heap_caps.h>
 #if BOARD_HAS_TFT
@@ -450,6 +451,7 @@ void loadSettings()
     watchListLoad(preferences.getString("watchlist", ""));  // saved by system_watchlist.cpp itself
     netsLoad(preferences.getString("nets", ""));            // saved by system_nets.cpp itself
     quietHoursLoad(preferences.getString("quiet_hours", ""));   // saved by system_quiet.cpp itself
+    bandsLoad(preferences.getBool("bands", false));             // saved by system_bands.cpp itself
     dmrXlxNum = getStringNonEmpty("dmr_xlx_num", "");
     dmrXlxHost = getStringNonEmpty("dmr_xlx_host", "");
     dmrXlxModuleWanted = preferences.getUChar("dmr_xlx_mod", 'A');

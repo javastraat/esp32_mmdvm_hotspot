@@ -33,6 +33,7 @@
 #include "src/system/system_p25nxdndir.h"
 #include "src/system/system_dstardir.h"
 #include "src/system/player_decoder.h"
+#include "src/system/system_bands.h"
 
 struct ListState { int count; uint32_t epoch; const char *state; int http; };
 
@@ -108,6 +109,13 @@ static ListState listState(DirList l) {
       s.http = playerDecoderHttpCode();
       break;
     }
+    case DIRL_BANDS: {                           // band conditions: only while they are switched on
+      BandData d;
+      s.epoch = bandsFetched();
+      s.state = bandsGet(d) ? "ready" : "loading";
+      s.http = bandsHttpCode();
+      break;
+    }
     default:
       break;
   }
@@ -126,6 +134,7 @@ static void refresh(DirList l) {
     case DIRL_NXDN:    refDirRefresh(RFD_NXDN); break;
     case DIRL_DSTAR:   dstarDirRefresh(); break;
     case DIRL_PLAYER:  playerDecoderRefresh(); break;
+    case DIRL_BANDS:   bandsRefresh(); break;
     default: break;
   }
 }
@@ -135,6 +144,7 @@ static void sendStatus() {
              ",\"paused\":" + (dirGateDmrPaused() ? "true" : "false") + ",\"items\":[";
   for (int i = 0; i < DIRL_COUNT; i++) {
     DirList l = (DirList)i;
+    if (l == DIRL_BANDS && !bandsOn()) continue;   // the last one
     ListState s = listState(l);
     DirGateInfo g = dirGateInfo(l);
     if (i) j += ',';
@@ -159,6 +169,11 @@ static void handleRefresh() {
   }
   int n = id.toInt();
   if (id.isEmpty() || n < 0 || n >= DIRL_COUNT) { server.send(400, "text/plain", "ERROR: unknown list"); return; }
+  if (n == DIRL_BANDS) {
+    bool ok = bandsRefresh();
+    server.send(ok ? 200 : 400, "text/plain", ok ? "Band conditions will be downloaded while the radio is quiet" : "Band conditions: at most once an hour, as the source asks");
+    return;
+  }
   refresh((DirList)n);
   addLogMessage(String("[Lists] Refresh of ") + dirListName((DirList)n) + " asked from the web page");
   server.send(200, "text/plain", String(dirListName((DirList)n)) + " will be downloaded while the radio is quiet");

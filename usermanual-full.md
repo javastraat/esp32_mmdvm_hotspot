@@ -1485,6 +1485,19 @@ Messaging > **Watch List**. You get a Telegram message when somebody you want to
 - For Telegram messages, Telegram must be on and set up (Messaging > **Telegram Config**).
 - The list is in your backup and snapshots.
 
+#### Band Conditions
+Information > **Band Conditions**. How good the HF bands are, by day and by night: **Good**, **Fair** or **Poor** for 80-40, 30-20, 17-15 and 12-10 metres. Off until you switch it on, here or with the knob (Settings > **Conditions**).
+- **Now:** the column Day or Night is highlighted, whichever it is at the location in Hotspot Config. The hotspot works that out itself; your location is not sent to anyone.
+- **Warning:** a line in orange when there is a magnetic storm (G1 to G5) or a radio blackout (R1 to R5) now, or a storm expected today or tomorrow.
+- **Solar flux (SFI):** higher is better for the high bands, 17 to 10 metres.
+- **A and K index:** how disturbed the magnetic field of the earth is. Low is good; from K 5 there is a storm.
+- Also the sunspots, the X-rays, the magnetic field in words and the expected noise.
+- **On TFT boards** there is a main screen with the same table: turn the knob. It is not there while Band Conditions are off.
+
+The hotspot gets the data every 3 hours, when the radio is quiet, and keeps it after a restart. It needs the internet and the right time. When a download fails, the page shows the last data with its time; when that is old too, only the numbers of NOAA. The conditions are a calculation for the whole world, not a measurement at your place.
+
+The data comes from [HAMQSL.com](https://www.hamqsl.com/solar.html), by Paul Herrman, N0NBH. The warnings come from the [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/).
+
 #### Net Reminder Page
 Messaging > **Net Reminder**. You get a reminder a few minutes before a net starts, on the screen, in Telegram or on your pager, for example "Sunday net at 20:00 on TG 204, in 10 minutes".
 
@@ -1662,8 +1675,9 @@ Turning the knob cycles through these pages:
 1. **Main:** the live call (callsign, name, flag, world map, talkgroup and slot) or, when it is quiet, the last station heard. When the caller is close to you (within about 4,400 km, so most of Europe from the Netherlands), the map **zooms in** to show you and the caller's whole country with borders, the same way as the web Live View; a caller from your own country zooms to that country. Farther callers show the whole world. Needs your location (Hotspot Config latitude / longitude). Long names and places show in smaller letters; the region is left out when it is the same as the city or the country.
    With **Call screen: big text** (menu) this page shows the caller without the map, in large, smooth type that reads from a distance: the callsign, the flag (large and sharp) top right, the name, then "city, state" and the country, the talkgroup bottom left (during a call with its name next to it on BrandMeister, once the hotspot has the talkgroup list: open the DMR page once) and the call's duration bottom right ("LAST HEARD" and the time when it is quiet). The slot (TS1 / TS2) only shows on a duplex hotspot; a simplex hotspot is always TS2. A "city, state" too long for the large text shows in smaller text; words like "Region" or "Province" at the end of a region name are left out, and so is a state with the same name as the city or the country, or one that says nothing ("All Regions"). Names and places with accented letters (Kraków, São Paulo) show their accents.
 2. **Recent Calls:** the last 5 calls in big rows: callsign, flag, first name, talkgroup and how long ago.
-3. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
-4. **Status:** your callsign, the DMR network (connected or not, and the server), which modes are on, Wi-Fi network with signal and IP address, and your location.
+3. **Conditions** (only while [Band Conditions](#band-conditions) are switched on): Good, Fair or Poor for the HF bands, by day and by night, the solar flux (SFI), the A and K index and the sunspots, and the time of the data. In orange, "old", when it is more than 12 hours old.
+4. **Today:** calls today (and how many from your own radio), time on air, the longest call and the busiest talkgroups as bars. Resets at local midnight and after a reboot.
+5. **Status:** your callsign, the DMR network (connected or not, and the server), which modes are on, Wi-Fi network with signal and IP address, and your location.
 
 <table>
 <tr>
@@ -1905,6 +1919,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Screen timeout: …** | Push to change: never, 1, 5, 10 or 30 minutes. The screen goes dark after that time without a call or input. Same setting as on the web page. |
 | **Quiet hours: …** | The [quiet hours](#quiet-hours): **on / off**, **From** and **To**. Push a time, turn to change it (5 minutes a click, spin fast for 30), push to save; hold = leave it as it was. It applies at once. |
+| **Conditions: …** | Push to switch the screen with the [band conditions](#band-conditions) on or off. Same setting as on the web page. |
 | **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
 | **Menu style: …** | Push to switch between **simple** (list) and **wheel** (icons). Saved. |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |

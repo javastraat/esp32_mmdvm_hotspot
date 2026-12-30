@@ -62,6 +62,7 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<a href='/system-serialmonitor'>Serial Monitor</a>";
   nav += "<a href='/system-status'>System Status</a>";
   nav += "<a href='/system-info'>System Info</a>";
+  nav += "<a href='/system-bands'>Band Conditions</a>";
   nav += "<a href='/license'>License</a>";
   nav += "</div>";
   nav += "</div>";

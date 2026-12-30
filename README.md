@@ -107,6 +107,7 @@ UniversalMesh: their pages say so in mesh mode.
 - WireGuard VPN, MQTT, Telegram notifications (and POCSAG pages forwarded to Telegram)
 - **Watch list:** a Telegram message, a page and a star or notice on the screen when a callsign, talkgroup or reflector you choose is heard, in every mode
 - **Net reminder:** a notice on the screen, a Telegram message or a page a few minutes before a net starts, on the day and time you choose
+- **Band conditions:** how good the HF bands are by day and by night, with solar data from [HAMQSL.com](https://www.hamqsl.com/solar.html) by N0NBH and storm warnings from NOAA, on a web page and on a TFT screen
 - **Quiet hours:** at night no screen, pop-ups, Telegram or watch list messages; a 112 always comes through
 - **UniversalMesh** ([johestephan/UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO, v2): share DMR and POCSAG with other hotspots in your neighbourhood (Wijk) over ESP-NOW, without internet on the receiving side. One hotspot forwards its BrandMeister traffic into the mesh, the others choose UniversalMesh as their DMR / DAPNET source and send RF calls back the same way. The hotspot is a mesh node: it finds the Wijk's coordinator or LoRa WTW gateway by itself and registers there under its callsign, with its location. With more than one coordinator nearby you can choose the one to use. The **Home channel** is an encrypted channel of your own: the same name, salt and key as on your coordinator. Its web page shows the coordinator, the Wijk, where the DMR comes from and the packet counters. Calls and pages also reach small satellite displays (for example a T-Watch). **Chat and 112 emergency messages**: Channel 1 chat and 112 messages are received into an inbox (the last 20, kept across a reboot) and can be sent from the web page and the knob menu; a 112 takes over the screen in red until a push, and can be forwarded to Telegram and MQTT. Messages can be deleted one by one or all at once, on the web page and on the device
 
@@ -146,7 +147,7 @@ UniversalMesh: their pages say so in mesh mode.
 ### Display & Indicators
 
 - 128×64 OLED (ETH-Elite and devkit; SSD1306 / SSD1308 or SH1106, chosen on the Hardware page with the Pi-Star / MMDVMHost OLED type numbers 3, 4 and 6) or 1.9" colour TFT (call screen with world map and flags, zooming in on callers near you with the Live View's country outlines, status, system, paging)
-- TFT pages: main (live call / last heard), Recent Calls, Today (calls, airtime, busiest talkgroups), Status. A state badge in the top bar: IDLE, TX / RX, OFFLINE, STARTING (the modem is starting) or NO MODEM
+- TFT pages: main (live call / last heard), Recent Calls, Conditions (HF bands, when switched on), Today (calls, airtime, busiest talkgroups), Status. A state badge in the top bar: IDLE, TX / RX, OFFLINE, STARTING (the modem is starting) or NO MODEM
 - Knob menu in groups (Talkgroups, Mode, Radio, Network, Settings, System), as a **wheel** of large icons with a line that says what each one does, or as a simple list (Settings > Menu style). It only offers what applies to the active mode (design from fernandofatech's Community Edition fork): **Link TG** (the talkgroup just heard, DMR), reflector and talkgroup pickers for every mode (all with **Search**; **YSF**, **D-Star** and **M17** reflectors with a module picker, **P25 / NXDN** talkgroups, **DMR** favourites and talkgroups from the BrandMeister list by country, also for C4FM / NXDN > DMR), mode, disconnect talkgroups, system, battery (status and calibration: learns its own 100 % after a long charge, or "Battery is full"), power profile, brightness (remembered), battery saver (on battery "full" shows as "mid", on by default), screen off, **screen timeout**, **time zone**, rotate, **Call screen** (the world map, or **big text**: callsign, flag, name, place and country in large type, readable from a distance), **Boot logo** (full-screen preview, push twice to set, Default; downloads the logo pack first when there is none), radio setup, **Pager** (while POCSAG is on: send a page, pages received and sent), **Services** (DAPNET, Telegram, MQTT, WireGuard, UniversalMesh on / off), **UniversalMesh** (while it is on: the chat / 112 inbox, send Ch 1, Home or 112, delete messages, mesh info; the first item of the menu while there are unread messages, and an envelope in the top bar: orange, blue for an unread Home message, red for an unread 112), **Static talkgroups** (BrandMeister / TGIF with an API key: add from the talkgroup list, make the linked talkgroup static, remove statics, from fernandofatech's Community Edition fork), **Calibrate** (DMR: find the modem's RX offset by the bit error rate of your own key-ups, like Pi-Star's MMDVMCal, from fernandofatech's Community Edition fork), **Frequency**, **Color code** and **RF power** (no reboot), **Snapshots** (save this setup under a name, delete one, or load one for another place or network: only its radio / network / mode settings, Wi-Fi and login stay, then a restart), Wi-Fi (search and type a new password with the knob), **Set up with phone** (the setup Wi-Fi at once, with a QR code to join it, for a first setup or on the road), web page QR code, firmware update, CW ID, restart, **switch off** (with a battery), about. See usermanual-full.md section 13
 - Status LED, buttons (long press = CW ID; on OLED boards a 5 s hold = **Set up with phone**: the setup Wi-Fi at once, with a QR code on the OLED), rotary encoder and battery gauge on supported boards
 
@@ -298,6 +299,7 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | HamPager | `/service-hampager` | Account and sending paging messages |
 | Telegram | `/service-telegram` | Bot settings, test message, POCSAG pages forwarded to Telegram, UniversalMesh 112 forwarded to Telegram |
 | Watch List | `/service-watchlist` | Callsigns, talkgroups and reflectors to show on the screen or get a Telegram message or page about, and when they were last heard |
+| Band Conditions | `/system-bands` | HF band conditions by day and by night, solar flux, A and K index, on / off |
 | Net Reminder | `/service-nets` | Nets with day, time and talkgroup or reflector, and a reminder on the screen, Telegram or pager a few minutes before |
 | MQTT | `/service-mqtt` | Broker, authentication, topics, hardware interval, command token, UniversalMesh 112 on `mmdvm/mesh/112` |
 | Hotspot Config | `/system-hotspot` | Callsign, DMR ID, SSID, hotspot location, quiet hours |
@@ -451,6 +453,10 @@ For commercial licensing, contact the authors.
 - **DMR Database (ours):** https://dmr-database.github.io/
 - **RadioID.net Database:** https://radioid.net/
 - **BrandMeister Dashboard:** https://brandmeister.network/
+
+### Band Conditions
+- **HAMQSL.com** (Paul Herrman, N0NBH): https://www.hamqsl.com/solar.html
+- **NOAA Space Weather Prediction Center:** https://www.swpc.noaa.gov/
 
 ### Community Edition
 

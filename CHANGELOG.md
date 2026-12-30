@@ -30,6 +30,15 @@ for what's actually running, and the Firmware page for an update check.
   your own number, off until you tick it.
 - One reminder for each time the net is on, and none in the quiet hours. The hotspot needs the right time for it.
 
+**Band conditions**
+
+- **New page Information > Band Conditions:** how good the HF bands are by day and by night, with the solar flux, the A and K index
+  and more. Off until you switch it on. Day or night is highlighted, whichever it is at your location.
+- **A new main screen on TFT boards,** after the recent calls, while it is switched on: turn the knob. Settings > Conditions in the menu
+  switches it on or off too.
+- **A warning** for a magnetic storm or a radio blackout, now or expected, from NOAA.
+- The hotspot gets the data every 3 hours, when the radio is quiet. Data: HAMQSL.com, by Paul Herrman, N0NBH.
+
 **Quiet hours**
 
 - **New on the Hotspot Config page: Quiet Hours,** for example from 23:00 to 07:00, every day. The screen is off and calls do

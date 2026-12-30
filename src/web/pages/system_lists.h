@@ -37,7 +37,7 @@ String getSystemListsPageHTML()
   html += "<div class='container'>";
   html += "<h1>Server Lists</h1>"
           "<p>The lists the hotspot downloads: DMR masters, BrandMeister talkgroup names and the reflectors of "
-          "the other modes. Each is kept in LittleFS and refreshed after 7 days. A download only runs while "
+          "the other modes. Each is kept in LittleFS and refreshed after 7 days (band conditions, when they are on: every 3 hours). A download only runs while "
           "the radio is quiet and enough memory is free, one list at a time; after a failed download the "
           "next try waits 10 min, 30 min, 1 h, 3 h, then 6 h.</p>";
   html += "<div id='l-msg' class='info' style='display:none;margin-bottom:15px;'></div>";

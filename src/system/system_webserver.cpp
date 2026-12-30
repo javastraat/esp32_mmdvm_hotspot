@@ -123,6 +123,7 @@
 #include "src/web/pages/service_telegram.h"
 #include "src/web/pages/service_watchlist.h"
 #include "src/web/pages/service_nets.h"
+#include "src/web/pages/system_bands_page.h"
 #include "src/system/time_mark.h"
 #include "src/web/handlers/web_handlers_espnow_settings.h"
 #include "src/web/pages/service_espnow.h"
@@ -133,9 +134,11 @@
 #include "src/web/handlers/web_handlers_watchlist.h"
 #include "src/system/system_watchlist.h"
 #include "src/web/handlers/web_handlers_nets.h"
+#include "src/web/handlers/web_handlers_bands.h"
 #include "src/system/system_nets.h"
 #include "src/web/handlers/web_handlers_quiet.h"
 #include "src/system/system_quiet.h"
+#include "src/system/system_bands.h"
 
 extern "C"
 {
@@ -336,6 +339,7 @@ void handleServiceWireguard();
 void handleServiceTelegram();
 void handleServiceWatchList();
 void handleServiceNets();
+void handleSystemBands();
 void handleSystemDatabase();
 void handleSystemLittlefs();
 void handleSystemExtra();
@@ -630,6 +634,7 @@ void webServerTask(void *parameter) {
   server.on("/service-telegram", handleServiceTelegram);
   server.on("/service-watchlist", handleServiceWatchList);
   server.on("/service-nets", handleServiceNets);
+  server.on("/system-bands", handleSystemBands);
   server.on("/service-espnow", handleServiceEspnow);
   server.on("/service-wireguard", handleServiceWireguard);
   server.on("/system-sdcard", handleSystemSdcard);
@@ -693,6 +698,7 @@ void webServerTask(void *parameter) {
   registerTelegramSettingsRoutes();
   registerWatchListRoutes();
   registerNetsRoutes();
+  registerBandsRoutes();
   registerQuietRoutes();
   registerEspnowSettingsRoutes();
   registerWgSettingsRoutes();
@@ -752,6 +758,7 @@ void webServerTask(void *parameter) {
     processQuietHours();
     // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)
     dirGateTick();
+    processBands();                // band conditions, every 3 hours when they are on
     // YSF reflector list / caller names (YSF mode), same reason
     processYsfDirectory();
     // FCS room names (YSF mode, FCS rooms), same reason
@@ -1001,6 +1008,12 @@ void handleServiceNets()
 {
   requestCount++;
   sendPage(getServiceNetsPageHTML);
+}
+
+void handleSystemBands()
+{
+  requestCount++;
+  sendPage(getSystemBandsPageHTML);
 }
 
 void handleServiceEspnow()

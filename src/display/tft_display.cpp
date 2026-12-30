@@ -65,6 +65,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/system/text_logic.h"         // screenText(): letters the fonts do not have
 #include "src/system/nets_logic.h"         // netLeft(): net reminder
 #include "src/system/system_quiet.h"       // quiet hours: the screen stays dark
+#include "src/system/system_bands.h"       // band conditions
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
 #include <qrcode.h>                     // Web page (QR code) screen, bundled with the arduino-esp32 framework
@@ -1983,8 +1984,12 @@ static bool drawVoiceActivityScreen(int pulse) {
 // Pages (button 2 / encoder cycles): main (live call / last heard), recent calls, today, status.
 // Everything in MenuItem is menu-only (long-press button 1 opens the menu, same long-press
 // closes it again from anywhere inside it) — see ScreenMode below.
-static const int PAGE_COUNT = 4;
-static int page = 0;
+enum : int { PG_CALL, PG_RECENT, PG_BANDS, PG_TODAY, PG_STATUS, PAGE_COUNT };
+static int page = PG_CALL;
+static bool pageShown(int p) { return p != PG_BANDS || bandsOn(); }   // the conditions only while they are switched on
+static void pageTurn(int dir) {
+  do page = (page + dir + PAGE_COUNT) % PAGE_COUNT; while (!pageShown(page));
+}
 
 enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services, Watch, Quiet };
 static ScreenMode mode = ScreenMode::Normal;
@@ -2000,11 +2005,11 @@ static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when nee
 }
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_WATCH, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_QUIET, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_WATCH, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_QUIET, MI_BANDS, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_PHONE, MI_QR, MI_SERVICES, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "Watch list", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Quiet hours", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "Watch list", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Quiet hours", "Conditions", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
                                      "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)", "Services",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "Switch off", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
@@ -2089,7 +2094,7 @@ static void menuBuild() {
       menuAdd(MI_WIFI); menuAdd(MI_PHONE); menuAdd(MI_QR); menuAdd(MI_SERVICES);
       break;
     case MG_SETTINGS:
-      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_TIMEOUT); menuAdd(MI_QUIET); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
+      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_TIMEOUT); menuAdd(MI_QUIET); menuAdd(MI_CALLSCR); menuAdd(MI_BANDS); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
       menuAdd(MI_LOGO); menuAdd(MI_TZONE); menuAdd(MI_POWER);
       if (BOARD.hasBattery) { menuAdd(MI_BATTERY); menuAdd(MI_BATSAVER); }
       break;
@@ -2171,6 +2176,7 @@ static String menuLabel(int i) {
   if (i == MI_RESTART && armed) return "Push again to restart";
   if (i == MI_OFF && armed) return "Push again: off";
   if (i == MI_TIMEOUT) return "Screen timeout: " + (tftScreenTimeoutMin ? String(tftScreenTimeoutMin) + " min" : String("never"));
+  if (i == MI_BANDS) return String("Conditions: ") + (bandsOn() ? "on" : "off");
   if (i == MI_QUIET) return String("Quiet hours: ") + (quietHoursGet().on ? "on" : "off");
   if (i == MI_PHONE && wifiSetupApOn()) return "Set up with phone: on";
   if (i == MI_MESH) {
@@ -2222,6 +2228,7 @@ static WheelIcon menuIcon(int i) {
     case MI_SCREEN_OFF: return {223, WC_SET, 0, nullptr};      // moon
     case MI_TIMEOUT:    return {123, WC_SET, 0, nullptr};      // clock
     case MI_QUIET:      return {93, WC_SET, 0, nullptr};       // bell
+    case MI_BANDS:      return {88, WC_SET, 0, nullptr};       // bar chart
     case MI_TZONE:      return {175, WC_SET, 0, nullptr};      // globe
     case MI_CALLSCR:    return {208, WC_SET, 0, nullptr};      // map
     case MI_STYLE:      return {200, WC_SET, 0, nullptr};      // list with blocks
@@ -2280,6 +2287,7 @@ static String menuWhat(int i) {
       quietText(q.to, b, sizeof(b));
       return String(a) + " - " + b + ": no screen, no messages";
     }
+    case MI_BANDS:      return "HF bands: a screen after the last callers";
     case MI_TZONE:      return "The right clock in another country";
     case MI_CALLSCR:    return "Push to change: map or big text";
     case MI_STYLE:      return "Push to change: wheel or simple list";
@@ -2404,6 +2412,49 @@ static void drawTodayPage() {
     int w = 150 * d.tgCalls[i] / max<uint16_t>(maxC, 1);
     g->fillRoundRect(80, y, max(w, 3), 8, 2, C_GREEN);
     printFit(String(d.tgCalls[i]), 236, y, 1, C_MUTED, 6);
+  }
+  centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
+  flush();
+}
+
+// ---- Band conditions (HF) and solar data, from HamQSL.com by N0NBH and NOAA (system_bands.h) ----
+static void drawBandsPage() {
+  static const uint16_t RED = RGB565(255, 95, 85);
+  g->fillScreen(C_BG);
+  drawHeader("CONDITIONS");
+  BandData d;
+  if (!bandsGet(d)) {
+    String why = bandsWhy();
+    centerText("Band conditions", 56, 2, C_MUTED);
+    printFit(why, max(4, (int)(g->width() - (int)why.length() * 6) / 2), 86, 1, C_ORANGE, 52);
+  } else {
+    auto small = [](int x, int y, const char *t, uint16_t c) { g->setTextSize(1); g->setTextColor(c); g->setCursor(x, y); g->print(t); };
+    int now = bandsDayNow();                       // day or night here: that column stands out
+    if (now >= 0) g->fillRoundRect(now ? 98 : 158, 23, 60, 100, 3, C_BAR);
+    small(104, 26, "Day", now == 1 ? RGB565_WHITE : C_MUTED);
+    small(164, 26, "Night", now == 0 ? RGB565_WHITE : C_MUTED);
+    for (int i = 0; i < BANDS; i++) {
+      int y = 38 + i * 22;
+      printFit(BAND_NAMES[i], 8, y, 2, RGB565_WHITE, 7);
+      for (int night = 0; night < 2; night++) {
+        uint8_t c = d.cond[i][night];
+        printFit(bandCondText(c), night ? 164 : 104, y, 2, c == BC_GOOD ? C_GREEN : c == BC_FAIR ? C_ORANGE : c == BC_POOR ? RED : C_DIM, 4);
+      }
+    }
+    static const char *const NAMES[4] = {"SFI", "A", "K", "Spots"};
+    const int values[4] = {d.flux, d.a, d.k, d.spots};
+    for (int i = 0; i < 4; i++) {
+      int y = 38 + i * 22;
+      small(232, y + 4, NAMES[i], C_MUTED);
+      uint16_t c = i == 2 && d.k >= 5 ? RED : i == 2 && d.k == 4 ? C_ORANGE : RGB565_WHITE;   // K 5 and more: a storm
+      printFit(values[i] < 0 ? String("-") : String(values[i]), 268, y, 2, c, 4);
+    }
+    String warn = bandsWarning(d);
+    if (warn.length()) printFit(warn, max(4, (int)(g->width() - (int)warn.length() * 6) / 2), 126, 1, C_ORANGE, 52);
+    small(8, 138, d.noaa ? "NOAA, only the numbers" : warn.length() ? "HAMQSL.com, N0NBH + NOAA" : "HAMQSL.com, N0NBH", C_DIM);
+    bool old = bandsOld(d, (uint32_t)time(nullptr));
+    String when = (old ? "old: " : "updated ") + bandsWhen(d);
+    printFit(when, g->width() - 8 - (int)when.length() * 6, 138, 1, old ? C_ORANGE : C_DIM, 26);
   }
   centerText("Turn=pages  Hold=menu", g->height() - 11, 1, C_DIM);
   flush();
@@ -3396,15 +3447,18 @@ static void drawYsfPage() {
 }
 
 // Small dot row at the very bottom of the screen, showing which of the PAGE_COUNT rotation pages
-// (call/last-heard, Recent Calls, Today, Status) is currently shown - a carousel-style indicator.
+// (call/last-heard, Recent Calls, Conditions, Today, Status) is currently shown - a carousel-style indicator.
 static void drawPageDots(bool low) {
   const int16_t r = 2, gap = 9;
-  int16_t x = (g->width() - (PAGE_COUNT - 1) * gap) / 2;
+  int count = 0;
+  for (int i = 0; i < PAGE_COUNT; i++) count += pageShown(i);
+  int16_t x = (g->width() - (count - 1) * gap) / 2;
   int16_t y = low ? g->height() - 4   // big text call screen during a call: no footer text there
                   : g->height() - 20;   // its own clear row, above the footer text (height-11) - at
                                     // height-4 they sat right inside the footer's text row, same
                                     // horizontal centre as the hint text, effectively camouflaged
   for (int i = 0; i < PAGE_COUNT; i++) {
+    if (!pageShown(i)) continue;
     if (i == page) g->fillCircle(x, y, r, RGB565_WHITE);
     else g->drawCircle(x, y, r - 1, C_DIM);
     x += gap;
@@ -5154,8 +5208,9 @@ static void drawPage() {
     case ScreenMode::Quiet:       drawQuietPage();  return;
     default: break;   // Normal: the page rotation below
   }
+  if (!pageShown(page)) page = PG_TODAY;                  // just switched off on the web page
   switch (page) {
-    case 0: {                                             // main: live call, or last heard
+    case PG_CALL: {                                             // main: live call, or last heard
       // drawCallScreen()/drawLastHeardPage() already draw the dots themselves (see drawCallView()),
       // since this same page is also reached directly from drawVoiceActivityScreen()
       DmrCallInfo call = getDmrCallInfo();
@@ -5163,9 +5218,10 @@ static void drawPage() {
       else drawLastHeardPage();
       return;
     }
-    case 1:  drawRecentCallsPage(); break;
-    case 2:  drawTodayPage(); break;
-    default: drawStatusPage(); break;
+    case PG_RECENT: drawRecentCallsPage(); break;
+    case PG_BANDS:  drawBandsPage(); break;
+    case PG_TODAY:  drawTodayPage(); break;
+    default:        drawStatusPage(); break;
   }
   drawPageDots();
   flush();   // each page above already flushed; harmless to flush again with the dots included
@@ -7261,6 +7317,9 @@ static void tftTask(void *) {
                 break;
               }
               case MI_QUIET: mode = ScreenMode::Quiet; qhOpen(); break;
+              case MI_BANDS:                             // on / off, as on the web page
+                if (!bandsSet(!bandsOn())) tftNotify("CONDITIONS", "Could not be saved", "", 2500);
+                break;
               case MI_TZONE: mode = ScreenMode::TimeZone; tzOpen(); break;
               case MI_CALLSCR: {                         // map / big text; cycles in place
                 extern void saveSettings();
@@ -7508,10 +7567,10 @@ static void tftTask(void *) {
           addLogMessage("[TFT Task] Menu opened");
           break;
         case EV_RIGHT:                                 // next screen (manual mode for 15 s)
-          page = (page + 1) % PAGE_COUNT;
+          pageTurn(1);
           break;
         case EV_LEFT:                                  // previous screen
-          page = (page + PAGE_COUNT - 1) % PAGE_COUNT;
+          pageTurn(-1);
           break;
       }
       lastButtonMs = millis();
