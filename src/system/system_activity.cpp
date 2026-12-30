@@ -385,6 +385,25 @@ int getDmrCallHistoryList(DmrLastHeard *out, int maxCount) {
   return count;
 }
 
+int getWatchCalls(WatchCall *out, int maxCount) {
+  ActivityLock lock;
+  // As getDmrActivityJson(): without a screen, or with it on another page or asleep, nobody else ends the
+  // call, and the next call of the same station would not be a new one
+  if (dmrTxUserActive && dmrTxUserDisplayUntil > 0 && millis() > dmrTxUserDisplayUntil) clearDmrTxUserInfoLocked();
+  int count = min(maxCount, dmrCallHistoryCount);
+  for (int i = 0; i < count; i++) {          // newest first
+    const DmrCallEntry &e = dmrCallHistory[(dmrCallHistoryHead - 1 - i + DMR_CALL_HISTORY_SIZE) % DMR_CALL_HISTORY_SIZE];
+    strlcpy(out[i].callsign, e.callsign.c_str(), sizeof(out[i].callsign));
+    strlcpy(out[i].dest, e.dest.c_str(), sizeof(out[i].dest));
+    out[i].start = (uint32_t)e.epochSec;
+    out[i].talkgroup = e.talkgroup;
+    out[i].groupCall = e.groupCall;
+    out[i].fromNetwork = e.fromNetwork;
+    out[i].mode = e.mode;
+  }
+  return count;
+}
+
 void setDmrLastCallBer(const String& id, float berPercent) {
   ActivityLock lock;
   for (int i = 0; i < dmrCallHistoryCount; i++) {          // newest first

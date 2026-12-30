@@ -126,6 +126,27 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Request:** Form param: `on` (`1` or `0`).
 - **Response:** Plain text with the new state.
 
+### GET `/api/watchlist`
+- **Description:** The watch list: callsigns, talkgroups and reflectors to get a message about.
+- **Response:** JSON: `max` (20), `telegram` (is Telegram on) and `items`: `t` (the entry), `w` (where the message goes, bits:
+  `1` screen, `2` Telegram, `4` pager; only Telegram is used now), `ago` (seconds since it was last heard, `-1` = not since
+  the start), `who` and `where` (that call).
+
+### POST `/api/watchlist-add`
+- **Description:** Add an entry. One that is there already does not change.
+- **Request:** Form param: `text`: a callsign (`N0CALL`), a talkgroup (`91` or `TG 91`) or a reflector (`REF001 C`).
+- **Response:** Plain text; 400 with the reason when it cannot be added.
+
+### POST `/api/watchlist-set`
+- **Description:** Change where the message of an entry goes.
+- **Request:** Form params: `text` (the entry as `/api/watchlist` gave it), `ways` (the bits of `w`).
+- **Response:** Plain text; 400 when it is not on the list.
+
+### POST `/api/watchlist-del`
+- **Description:** Remove an entry.
+- **Request:** Form param: `text`, as above.
+- **Response:** Plain text; 400 when it is not on the list.
+
 ### POST `/api/save-mqtt-112`
 - **Description:** Publish received and sent 112 messages on MQTT topic `mmdvm/mesh/112`. Applies at once.
 - **Request:** Form param: `on` (`1` or `0`).

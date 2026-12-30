@@ -535,6 +535,28 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "  return '<a href=\"https://www.qrz.com/db/' + b + '\" target=\"_blank\" rel=\"noopener\" title=\"' + b + ' on QRZ.com\" style=\"color:inherit;text-decoration:none;\" onmouseover=\"this.style.textDecoration=\\'underline\\'\" onmouseout=\"this.style.textDecoration=\\'none\\'\">' + cs + '</a>';";
   html += "}";
 
+  // Star: this callsign on the watch list (system_watchlist.h). Not for your own calls or a bare DMR ID.
+  // The list is read once and after each change; no stars until then.
+  html += "var watched = null, ownCall = '" + String(userCallsign) + "'.toUpperCase().split('-')[0];";
+  html += R"WSTAR(
+function watchLoad() { fetch('/api/watchlist').then(function(r) { if (!r.ok) throw 0; return r.json(); }).then(function(d) {
+  watched = d.items.map(function(e) { return e.t; }); renderHistory(); }).catch(function() {}); }
+function watchParts(cs) { return (cs || '').toUpperCase().trim().split(/[-\/ .]+/); }
+function watchStar(h) {
+  if (!watched || h.rf) return '';
+  var p = watchParts(h.callsign), base = p.filter(function(x) { return /^[A-Z0-9]{3,8}$/.test(x) && /[A-Z]/.test(x) && /[0-9]/.test(x); })[0];
+  if (!base || p.indexOf(ownCall) >= 0) return '';
+  var full = h.callsign.toUpperCase().trim(), on = watched.filter(function(t) { return t === full || p.indexOf(t) >= 0; })[0];
+  return ' <span role="button" onclick="watchToggle(\'' + (on ? encodeURIComponent(on).replace(/'/g, '%27') : base) + '\',' + !on + ')" title="' + (on ? 'On the watch list: click to remove' : 'Tell me when ' + base + ' is heard (watch list)') +
+    '" style="cursor:pointer;padding:0 4px;font-weight:normal;' + (on ? 'color:#ffc107' : 'opacity:0.45') + '">' + (on ? '\u2605' : '\u2606') + '</span>';
+}
+function watchToggle(t, add) {
+  fetch(add ? '/api/watchlist-add' : '/api/watchlist-del', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'text=' + (add ? encodeURIComponent(t) : t)})
+    .then(function(r) { return r.text().then(function(m) { if (!r.ok) alert(m); watchLoad(); }); }).catch(function() { alert('No answer from the hotspot.'); });
+}
+watchLoad();
+)WSTAR";
+
   // Render history table
   html += "function renderHistory() {";
   html += "  var minDur = parseInt(document.getElementById('dur-filter').value, 10);";
@@ -576,7 +598,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + lossHtml + '</td>';";
   html += "    var flag = countryFlag(h.country||'');";
   html += "    var flagHtml = flag ? '<span title=\"'+(h.country||'')+'\" style=\"cursor:default;\">'+flag+'</span> ' : '';";
-  html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + qrzLink(h.callsign) + '</td>';";
+  html += "    rows += '<td style=\"padding:4px 6px;font-weight:bold;\">' + flagHtml + qrzLink(h.callsign) + watchStar(h) + '</td>';";
   // TG column: destination + direction (RF = from the user's radio, NET = from BrandMeister)
   html += "    var dir = h.rf ? '<span style=\"background:#28a745;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">RF</span>' : '<span style=\"background:#6c757d;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-left:4px;\">NET</span>';";
   html += "    var tg = (h.mode && h.mode !== 'dmr') ? '<span style=\"background:#6f42c1;color:#fff;border-radius:3px;padding:0 4px;font-size:0.75em;margin-right:4px;\">' + h.mode.toUpperCase() + '</span>' + (h.dest||'') : h.tg ? ((h.group ? 'TG ' : '') + h.tg) : '';";

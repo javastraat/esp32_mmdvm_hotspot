@@ -121,6 +121,7 @@
 #include "src/web/handlers/web_handlers_snapshots.h"
 #include "src/web/handlers/web_handlers_telegram_settings.h"
 #include "src/web/pages/service_telegram.h"
+#include "src/web/pages/service_watchlist.h"
 #include "src/system/time_mark.h"
 #include "src/web/handlers/web_handlers_espnow_settings.h"
 #include "src/web/pages/service_espnow.h"
@@ -128,6 +129,8 @@
 #include "src/web/handlers/web_handlers_bootlogo_maker.h"
 #include "src/web/handlers/web_handlers_bmapi.h"   // BrandMeister / TGIF Manager (from fernandofatech's CE fork)
 #include "src/system/system_bmapi.h"
+#include "src/web/handlers/web_handlers_watchlist.h"
+#include "src/system/system_watchlist.h"
 
 extern "C"
 {
@@ -326,6 +329,7 @@ void initWebServerTask()
 // Forward declarations for page handlers
 void handleServiceWireguard();
 void handleServiceTelegram();
+void handleServiceWatchList();
 void handleSystemDatabase();
 void handleSystemLittlefs();
 void handleSystemExtra();
@@ -618,6 +622,7 @@ void webServerTask(void *parameter) {
   server.on("/system-wifi", handleSystemWifi);
   server.on("/service-mqtt", handleServiceMqtt);
   server.on("/service-telegram", handleServiceTelegram);
+  server.on("/service-watchlist", handleServiceWatchList);
   server.on("/service-espnow", handleServiceEspnow);
   server.on("/service-wireguard", handleServiceWireguard);
   server.on("/system-sdcard", handleSystemSdcard);
@@ -679,6 +684,7 @@ void webServerTask(void *parameter) {
   registerSetupRoutes();
   registerMqttSettingsRoutes();
   registerTelegramSettingsRoutes();
+  registerWatchListRoutes();
   registerEspnowSettingsRoutes();
   registerWgSettingsRoutes();
   registerNetworkSettingsRoutes();
@@ -730,6 +736,8 @@ void webServerTask(void *parameter) {
     processDeviceFirmwareUpdate();
     // Mesh coordinator chosen in the device menu: this task keeps and saves the choice
     processCoordinatorChoice();
+    // Watch list: a message when somebody on it is heard
+    processWatchList();
     // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)
     dirGateTick();
     // YSF reflector list / caller names (YSF mode), same reason
@@ -969,6 +977,12 @@ void handleServiceTelegram()
 {
   requestCount++;
   sendPage(getServiceTelegramPageHTML);
+}
+
+void handleServiceWatchList()
+{
+  requestCount++;
+  sendPage(getServiceWatchListPageHTML);
 }
 
 void handleServiceEspnow()

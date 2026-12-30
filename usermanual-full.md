@@ -158,6 +158,7 @@ Use this card to monitor live activity and troubleshoot transmission issues.
 	- **Country**: Country (from DMR database).
 	- **TG**: Talkgroup (with its BrandMeister name) or reflector, and RF (your own radio) or NET (from the network).
 - Includes a **duration filter** dropdown to focus on longer transmissions.
+- The **star** next to a callsign puts it on your [watch list](#watch-list-page), or takes it off (yellow = on the list).
 
 **Fields:**
 - **Call History Table**: Displays all columns above.
@@ -1449,6 +1450,23 @@ You set up home automation; connect device to MQTT broker and monitor events.
 - **MQTT page, UniversalMesh 112 card:** **Publish 112** (on by default). Received and sent 112 emergency messages are published on topic `mmdvm/mesh/112` as JSON: `dir` (`in` / `out`), `from`, `wijk`, `text`, `time`, `by` (the hotspot).
 - **Telegram page, UniversalMesh 112 > Telegram card:** **Forward 112** (on by default). A received 112 is sent to your Telegram chat with the text, the sender, its Wijk, the time and the hotspot that received it. Needs Telegram to be on.
 - Both switches apply at once, no reboot.
+
+#### Watch List Page
+Messaging > **Watch List**. You get a Telegram message when somebody you want to hear comes on the air, for example "N0CALL is on TG 91". It works in every mode.
+
+**Adding:** click the star next to a call on the main page, or type here:
+- **A callsign:** `N0CALL` is also N0CALL-7 and N0CALL/P. Type `N0CALL-7` to watch only that one.
+- **A talkgroup:** the number, for example `91`. You get a message when anybody starts talking on it.
+- **A reflector:** the name as the main page shows it. `REF001` is every module, `REF001 C` only that one.
+
+**In the list:** when each one was last heard, by whom and where (since the hotspot started), a **Telegram** tick, and a button to remove it. Without the tick there is no message, but the page still shows when it was heard.
+
+**Good to know:**
+- At most 20 entries, and at most one message per entry in 30 minutes.
+- Your own calls never give a message.
+- The hotspot only sees calls that it receives: whoever is on the main page.
+- Telegram must be on and set up (Messaging > **Telegram Config**).
+- The list is in your backup and snapshots.
 
 #### UniversalMesh Page: Coordinator
 In the **Mesh Status** card. The first dot is the coordinator: green = found, orange = searching or no answer, grey = UniversalMesh off.

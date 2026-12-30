@@ -6,6 +6,14 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-30
 
+**Watch list**
+
+- **New: a Telegram message when somebody you want to hear comes on the air,** for example "N0CALL is on TG 91". You choose
+  callsigns, talkgroups and reflectors (at most 20), and it works in every mode.
+- **Click the star next to a call** on the main page to add that callsign, or type one on the new page Messaging > Watch List.
+  The page also shows when each one was last heard.
+- At most one message per entry in 30 minutes, and none for your own calls. Telegram must be on.
+
 **UniversalMesh with the knob (TFT boards)**
 
 - **New in the UniversalMesh menu: Coordinator.** Choose *Automatic* or one of the coordinators nearby, as on the web page. The

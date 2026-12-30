@@ -21,6 +21,7 @@
 #define SYSTEM_ACTIVITY_H
 
 #include <Arduino.h>
+#include "src/system/watchlist_logic.h"   // WatchCall
 
 // How long a call / page stays on the display after the last update
 const unsigned long DMR_TX_USER_DISPLAY_TIMEOUT = 2000;  // ms after TX end
@@ -103,6 +104,8 @@ struct DmrTodayStats {
 DmrTodayStats getDmrToday();
 String        getDmrTodayJson();     // /api/today
 int          getDmrCallHistoryList(DmrLastHeard *out, int maxCount);  // up to maxCount, newest first, secondsAgo filled in (TFT Recent Calls page)
+// The same list for the watch list (system_watchlist.cpp): newest first, without Strings. Ends a finished call.
+int          getWatchCalls(WatchCall *out, int maxCount);
 // RF call quality: store the measured bit error rate in the newest history entry of this DMR ID
 void        setDmrLastCallBer(const String& id, float berPercent);
 void        setDmrLastCallLoss(const String& id, float lossPercent);   // network calls: packet loss

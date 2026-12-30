@@ -74,7 +74,7 @@ The web UI is accessible from any browser on the local network. It provides conf
 | **Modes** | DMR, D-Star, YSF / C4FM, M17, NXDN, P25, POCSAG |
 | **Cross Modes** | a radio in one mode on the network of another, for example C4FM > DMR |
 | **Network** | WiFi Config, Network Config (name, time zone, web login), WireGuard VPN, UniversalMesh |
-| **Messaging** | DAPNET, HamPager, Telegram, MQTT |
+| **Messaging** | DAPNET, HamPager, Telegram, Watch List, MQTT |
 | **Settings** | Setup Wizard, Hotspot Config (callsign, DMR ID, location), Modem Settings (frequency, colour code, power), Hardware Settings |
 | **System** | files, server lists, Firmware, Backup/Restore, Extras (boot logos), Administration |
 
@@ -84,7 +84,7 @@ All pages with their addresses are in the [README](README.md#web-interface-pages
 
 #### Home Page Cards
 - **On Air Status:** Shows current transmission state, active mode, and last heard station (callsign, name, city, state, country).
-- **Last 15 Calls:** List of recent calls: time, duration, BER, loss, callsign, name, city and state, country, and talkgroup (last column).
+- **Last 15 Calls:** List of recent calls: time, duration, BER, loss, callsign, name, city and state, country, and talkgroup (last column). The star next to a callsign puts it on your watch list: you get a Telegram message when it is heard (Messaging > **Watch List**).
 - **Modes:** the Active mode list (grouped by radio), what is running now: the active mode with its state (CONNECTED etc.) and right under it POCSAG (ENABLED or DISABLED), which runs next to any voice mode. Under **Switch to** are the other modes, grouped by the radio they are for: DMR radio, Yaesu C4FM, NXDN radio, P25 radio, D-Star / M17. Click one to make it active (you confirm first).
 - **DAPNET Messages:** Recent paging messages received via DAPNET.
 - **POCSAG Queue:** Current queue of POCSAG messages waiting for transmission.

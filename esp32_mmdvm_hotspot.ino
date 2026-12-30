@@ -13,54 +13,49 @@
  * ESP32 RTOS MMDVM - Multi-Mode Digital Voice Modem
  * ============================================================================
  *
- * FreeRTOS-based implementation supporting multiple digital voice protocols:
- * DMR, D-STAR, System Fusion (YSF), P25, NXDN, and POCSAG
+ * FreeRTOS-based hotspot for digital voice and paging:
+ *   Modes:        DMR, D-Star, YSF / C4FM, M17, P25, NXDN (one at a time)
+ *   Paging:       POCSAG, next to the voice mode
+ *   Cross modes:  C4FM > DMR / NXDN / P25, NXDN > DMR / YSF, P25 > YSF, DMR > YSF / NXDN
  *
  * ARCHITECTURE:
- *   • Modular task-based design with independent timing and priorities
- *   • Each protocol and system component runs as a separate RTOS task
+ *   • Tasks with their own timing and priority; DMR and POCSAG have their own, the mode core
+ *     runs the other modes and the cross modes, and switches between them without a reboot
+ *     (src/mmdvm/MODES.md)
  *   • Web-based configuration and monitoring interface
  *   • Dual network support: WiFi and Ethernet
- *   • Integrated logging, OLED display, and SD card support
+ *   • OLED or TFT display (TFT with a knob menu), logging and SD card support
  *
- * RTOS BENEFITS:
- *   • True multitasking - protocols and systems run concurrently
- *   • No blocking operations - everything remains responsive
- *   • Priority-based scheduling for time-critical operations
- *   • Efficient CPU usage with automatic sleep during idle
- *
- * PROJECT STRUCTURE:
- *   system/     System components (WiFi, Ethernet, logging, display)
- *   mmdvm/      Digital voice protocol implementations
- *   web/        Web interface pages and assets
- *   include/    Configuration headers
+ * PROJECT STRUCTURE (src/):
+ *   system/     System components (WiFi, Ethernet, web server, logging, OLED, SD card, lists)
+ *   mmdvm/      Digital voice and paging modes
+ *   services/   MQTT, Telegram, WireGuard, UniversalMesh
+ *   display/    TFT display and knob menu
+ *   web/        Web interface pages and handlers
+ *   boards/     Pins and features of each board
+ *   include/    Configuration headers (in the project root)
  *
  * ============================================================================
-
-System/Hardware Tasks:
-
-Logger task (initLogger)
-OLED display task (initOledTask)
-LED status task (initLedTask)
-WiFi task (initWiFiTask)
-Ethernet task (initEthTask)
-Arduino OTA update task (initArduinoOtaTask)
-NTP time sync task (initNtpTask)
-MQTT client task (initMqttTask)
-Web server task (initWebServerTask)
-SD card task (initSdCardTask)
-(Optional) Sensor monitoring task (initSensorTask, currently commented out)
-WireGuard VPN task (initWireguardTask)
-MMDVM/Protocol Tasks:
-
-Modem task (initModemTask)
-DMR protocol task (initDmrTask)
-D-STAR protocol task (initDstarTask)
-YSF mode (runs in the multi-mode core, initModeCore)
-P25 protocol task (initP25Task)
-NXDN protocol task (initNxdnTask)
-POCSAG protocol task (initPocsagTask)
-*/
+ *
+ * TASKS (started in setup(), most of them only when switched on or present on the board):
+ *
+ * System:
+ *   Logger (initLogger), serial commands and Improv (initImprovTask), LED (initLedTask)
+ *   OLED (initOledTask) or TFT (initTftTask)
+ *   WiFi (initWiFiTask), Ethernet (initEthTask), NTP (initNtpTask), Arduino OTA (initArduinoOtaTask)
+ *   Web server (initWebServerTask), SD card (initSdCardTask)
+ *   Sensor (initSensorTask, not used now)
+ *
+ * Services:
+ *   MQTT (initMqttTask), Telegram (initTelegramTask), WireGuard (initWireguardTask)
+ *   UniversalMesh (initEspNow)
+ *
+ * Radio:
+ *   Modem (initModemTask)
+ *   DMR (initDmrTask) and the DMR name lookup (initDmrLookupTask)
+ *   Mode core (initModeCore): YSF, D-Star, M17, P25, NXDN and the cross modes
+ *   POCSAG (initPocsagTask) and DAPNET (initDapnetTask)
+ */
 
 // Configuration
 #include "include/config.h"
@@ -91,6 +86,7 @@ POCSAG protocol task (initPocsagTask)
 #include "src/system/system_origin.h"
 #include "src/system/system_improv.h"
 #include "src/system/system_heapdebug.h"
+#include "src/system/system_watchlist.h"
 #include "src/system/system_dmrfavs.h"   // DMR favourite talkgroups
 #include <esp_heap_caps.h>
 #if BOARD_HAS_TFT
@@ -449,6 +445,7 @@ void loadSettings()
     dmrTalkerAlias = preferences.getBool("dmr_ta_on", false);
     dmrSelfOnly = preferences.getBool("dmr_self", false);   // MMDVMHost SelfOnly=0
     dmrFavsLoad(preferences.getString("dmr_favs", ""));     // saved by system_dmrfavs.cpp itself
+    watchListLoad(preferences.getString("watchlist", ""));  // saved by system_watchlist.cpp itself
     dmrXlxNum = getStringNonEmpty("dmr_xlx_num", "");
     dmrXlxHost = getStringNonEmpty("dmr_xlx_host", "");
     dmrXlxModuleWanted = preferences.getUChar("dmr_xlx_mod", 'A');

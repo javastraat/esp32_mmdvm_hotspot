@@ -113,6 +113,7 @@ String getNavigation(String currentPage = "home", String currentTime = "") {
   nav += "<a href='/service-dapnet'>DAPNET Config</a>";
   nav += "<a href='/service-hampager'>HamPager Config</a>";
   nav += "<a href='/service-telegram'>Telegram Config</a>";
+  nav += "<a href='/service-watchlist'>Watch List</a>";
   nav += "<a href='/service-mqtt'>MQTT Config</a>";
   nav += "</div>";
   nav += "</div>";
