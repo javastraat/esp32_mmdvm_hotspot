@@ -84,7 +84,7 @@ All pages with their addresses are in the [README](README.md#web-interface-pages
 
 #### Home Page Cards
 - **On Air Status:** Shows current transmission state, active mode, and last heard station (callsign, name, city, state, country).
-- **Last 15 Calls:** List of recent calls: time, duration, BER, loss, callsign, name, city and state, country, and talkgroup (last column). The star next to a callsign puts it on your watch list: you get a Telegram message when it is heard, and a star on the call screen (TFT) or a notice after the call (OLED). See Messaging > **Watch List**.
+- **Last 15 Calls:** List of recent calls: time, duration, BER, loss, callsign, name, city and state, country, and talkgroup (last column). The star next to a callsign puts it on your watch list: you get a Telegram message when it is heard, a star on the call screen (TFT) or a notice after the call (OLED), and a page if you want. See Messaging > **Watch List**.
 - **Modes:** the Active mode list (grouped by radio), what is running now: the active mode with its state (CONNECTED etc.) and right under it POCSAG (ENABLED or DISABLED), which runs next to any voice mode. Under **Switch to** are the other modes, grouped by the radio they are for: DMR radio, Yaesu C4FM, NXDN radio, P25 radio, D-Star / M17. Click one to make it active (you confirm first).
 - **DAPNET Messages:** Recent paging messages received via DAPNET.
 - **POCSAG Queue:** Current queue of POCSAG messages waiting for transmission.

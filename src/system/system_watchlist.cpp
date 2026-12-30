@@ -16,12 +16,16 @@
 #include <esp_heap_caps.h>
 #include <time.h>
 #include "src/mmdvm/mmdvm_mode_logic.h"
+#include "src/mmdvm/mmdvm_pocsag.h"          // queuePocsagMessage()
+#include "src/mmdvm/pocsag_codec.h"          // POCSAG_RIC_MAX
 #include "src/services/service_telegram.h"
 #include "src/system/system_activity.h"
 #include "src/system/system_logger.h"
 #include "src/system/system_oled.h"         // oledNotify()
 
 extern String userCallsign;
+extern bool modePocsagEnabled;
+extern uint32_t dapnetRic, userDmrId;
 
 static const int WATCH_CALLS = 15;                 // the whole call list
 struct WatchMem {                                  // PSRAM (~5 KB)
@@ -121,23 +125,41 @@ uint8_t watchListStars(const WatchCall &c) {
   return mem ? watchStars(mem->list, watchCount, c, userCallsign.c_str()) : 0;
 }
 
+// Your own pager number, as on the POCSAG page and in the Pager menu
+static uint32_t ownRic() { return dapnetRic ? dapnetRic : userDmrId; }
+
+WatchPager watchListPager() {
+  if (!modePocsagEnabled) return WATCH_PAGER_OFF;
+  uint32_t ric = ownRic();
+  return ric >= 1 && ric <= POCSAG_RIC_MAX ? WATCH_PAGER_READY : WATCH_PAGER_NO_NUMBER;
+}
+
+static void clockText(char *out, size_t size) {    // "14:32", "" while the clock is not set
+  time_t now = time(nullptr);
+  struct tm t;
+  localtime_r(&now, &t);
+  out[0] = 0;
+  if ((uint32_t)now >= WATCH_CLOCK_SET) snprintf(out, size, "%02d:%02d", t.tm_hour, t.tm_min);
+}
+
 #if !BOARD_HAS_TFT
 static char oledText[80], oledTime[8];             // waits for the end of the call; "" = nothing
 #endif
 
-static void tellWatch(const String &msg, uint8_t ways) {
+static void tellWatch(const String &msg, const String &page, uint8_t ways) {
+  char hhmm[8];
+  clockText(hhmm, sizeof(hhmm));
 #if !BOARD_HAS_TFT
   if (ways & WATCH_SCREEN) {
     strlcpy(oledText, msg.c_str(), sizeof(oledText));
-    oledTime[0] = 0;
-    time_t now = time(nullptr);
-    struct tm t;
-    localtime_r(&now, &t);
-    if ((uint32_t)now >= WATCH_CLOCK_SET) snprintf(oledTime, sizeof(oledTime), "%02d:%02d", t.tm_hour, t.tm_min);
+    strlcpy(oledTime, hhmm, sizeof(oledTime));
   }
 #endif
   bool sent = (ways & WATCH_TELEGRAM) && sendTelegramMessage(msg);
-  addLogMessage("[Watch] " + msg + (sent ? " (to Telegram)" : ""));
+  bool paged = false;
+  if ((ways & WATCH_PAGER) && watchListPager() == WATCH_PAGER_READY)
+    paged = queuePocsagMessage(ownRic(), hhmm[0] ? page + " " + hhmm : page) != 0;
+  addLogMessage("[Watch] " + msg + (sent && paged ? " (to Telegram and pager)" : sent ? " (to Telegram)" : paged ? " (to pager)" : ""));
 }
 
 void processWatchList() {
@@ -152,7 +174,7 @@ void processWatchList() {
 #endif
   if (!watchCount) return;
   uint32_t now = (uint32_t)time(nullptr);
-  String msg;                                      // one message at a time, sent without the lock
+  String msg, page;                                // one message at a time, sent without the lock
   uint8_t ways = 0;
   bool told = false;
   {
@@ -163,9 +185,11 @@ void processWatchList() {
       const WatchCall &c = mem->calls[i];
       ways = watchCheck(mem->list, watchCount, c, now, userCallsign.c_str());
       if (!ways) continue;
-      msg = watchMessage(c, c.mode == MMDVM_MODE_DMR ? "" : mmdvmModeName(c.mode)).c_str();
+      const char *modeName = c.mode == MMDVM_MODE_DMR ? "" : mmdvmModeName(c.mode);
+      msg = watchMessage(c, modeName).c_str();
+      page = watchPage(c, modeName).c_str();
       told = true;
     }
   }
-  if (told) tellWatch(msg, ways);
+  if (told) tellWatch(msg, page, ways);
 }

@@ -15,6 +15,7 @@
  * there is seen here. The rules are in watchlist_logic.h. NVS "mmdvm/watchlist" (one string), so the
  * configuration export and the snapshots carry the list. "Last heard" is kept in RAM only.
  * Screen: a star on the call screen of the TFT, a notice after the call on an OLED. Telegram: at once.
+ * Pager: a page to your own number; it waits in the POCSAG queue until the call is over.
  */
 #pragma once
 #include <Arduino.h>
@@ -26,4 +27,6 @@ WatchResult watchListAdd(const String &text, uint8_t ways);   // also: other way
 bool        watchListRemove(const String &text);
 const char *watchListResultText(WatchResult r);
 uint8_t     watchListStars(const WatchCall &c);    // WatchStar bits for the call screen, any task
+enum WatchPager : uint8_t { WATCH_PAGER_READY, WATCH_PAGER_OFF, WATCH_PAGER_NO_NUMBER };
+WatchPager  watchListPager();                      // can a page go out now?
 void        processWatchList();                    // web server loop: looks at the calls, once a second

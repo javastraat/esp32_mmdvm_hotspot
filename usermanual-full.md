@@ -1459,9 +1459,10 @@ Messaging > **Watch List**. You get a Telegram message when somebody you want to
 - **A talkgroup:** the number, for example `91`. You get a message when anybody starts talking on it.
 - **A reflector:** the name as the main page shows it. `REF001` is every module, `REF001 C` only that one.
 
-**In the list:** when each one was last heard, by whom and where (since the hotspot started), two ticks, and a button to remove it. Without ticks there is no message, but the page still shows when it was heard.
+**In the list:** when each one was last heard, by whom and where (since the hotspot started), three ticks, and a button to remove it. Without ticks there is no message, but the page still shows when it was heard.
 - **Screen:** TFT boards show a yellow star on the call screen, in the caller's corner for a callsign, in front of the talkgroup or reflector for one of those. OLED boards show a notice for 10 seconds when the call has ended. A screen that you switched off stays off.
 - **Telegram:** a message at once.
+- **Pager** (off until you tick it): a page to your own number, for example "N0CALL TG 91 14:32". It goes out when the call is over and the radio is quiet. POCSAG must be on. It is sent as your other pages are, so it also goes into the mesh when you forward POCSAG there, and to Telegram when you forward pages to your own number.
 
 **Good to know:**
 - At most 20 entries, and at most one message per entry in 30 minutes. The star on the TFT shows during every call.

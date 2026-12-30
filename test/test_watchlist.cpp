@@ -117,6 +117,10 @@ int main() {
   CHECK(watchMessage(other("PD8JO", "TG 10200", T), "P25") == "PD8JO is on TG 10200 (P25)");
   CHECK(watchMessage(other("PD8JO", "not linked", T), "D-Star") == "PD8JO is on the air (D-Star)");
 
+  CHECK(watchPage(dmr("PU2TQF", 91, T), "") == "PU2TQF TG 91" && watchPage(dmr("2041234", 91, T), "") == "ID 2041234 TG 91" && watchPage(dmr("PU2TQF", 2043044, T, false), "") == "PU2TQF private call");
+  CHECK(watchPage(other("PD8JO  ", "REF001 C", T), "D-STAR") == "PD8JO REF001 C" && watchPage(other("PD8JO", "P25 TG 10200", T), "P25") == "PD8JO P25 TG 10200");
+  CHECK(watchPage(other("PD8JO", "not linked", T), "D-STAR") == "PD8JO D-STAR" && watchPage(other("PD8JO", "", T), "") == "PD8JO");
+
   printf("%d checks, %d failures\n", checks, failures);
   return failures != 0;
 }

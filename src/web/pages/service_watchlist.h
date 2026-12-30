@@ -34,6 +34,7 @@ String getServiceWatchListPageHTML()
 <h1>Watch List</h1>
 <p>Get a message when somebody you want to hear comes on the air, in every mode.</p>
 <div id='w-tg' class='info' style='display:none;margin-bottom:15px;'></div>
+<div id='w-pg' class='info' style='display:none;margin-bottom:15px;'></div>
 <div class='card'>
 <h3>Watching <span id='w-count' style='font-weight:normal;opacity:0.7;font-size:0.8em'></span></h3>
 <div id='w-list'><p>Loading...</p></div>
@@ -47,11 +48,11 @@ String getServiceWatchListPageHTML()
 <b>Reflector:</b> its name as on the main page; REF001 is every module, REF001 C only that one.<br>
 )WLST";
 #if BOARD_HAS_TFT
-  html += "<b>Screen:</b> a star on the call screen of the hotspot, at the callsign or at the talkgroup or reflector. <b>Telegram:</b> a message at once.<br>";
+  html += "<b>Screen:</b> a star on the call screen of the hotspot, at the callsign or at the talkgroup or reflector. <b>Telegram:</b> a message at once. ";
 #else
-  html += "<b>Screen:</b> a notice on the screen of the hotspot when the call has ended. <b>Telegram:</b> a message at once.<br>";
+  html += "<b>Screen:</b> a notice on the screen of the hotspot when the call has ended. <b>Telegram:</b> a message at once. ";
 #endif
-  html += R"WLST(
+  html += R"WLST(<b>Pager:</b> a page to your own number after the call; POCSAG must be on.<br>
 At most one message per entry in 30 minutes, and never for your own calls. The hotspot can only see calls that it receives:
 whoever is on the main page. The star next to a call on the main page puts that callsign on this list.
 </div>
@@ -75,6 +76,10 @@ function wShow(d) {
   var tg = document.getElementById('w-tg');
   tg.style.display = d.telegram ? 'none' : '';
   tg.innerHTML = 'Telegram is off, so no Telegram messages are sent. Turn it on in <a href="/service-telegram" style="color:var(--link-color)">Telegram Config</a>.';
+  var pg = document.getElementById('w-pg');          // only when somebody uses the pager
+  pg.style.display = d.pager && d.items.some(function(e) { return e.w & 4; }) ? '' : 'none';
+  pg.innerHTML = (d.pager == 1 ? 'POCSAG is off, so no pages are sent. Turn it on in ' : 'There is no pager number yet, so no pages are sent. Fill it in on ') +
+    '<a href="/mode-pocsag" style="color:var(--link-color)">POCSAG Mode</a>.';
   document.getElementById('w-count').textContent = d.items.length + ' of ' + d.max;
   var box = document.getElementById('w-list'); box.innerHTML = '';
   if (!d.items.length) { var p = document.createElement('p'); p.textContent = 'Nothing yet.'; box.appendChild(p); }
@@ -85,8 +90,8 @@ function wShow(d) {
     var h = document.createElement('div'); h.style.cssText = 'font-size:0.85em;opacity:0.75';
     h.textContent = e.ago < 0 ? 'Not heard since the start' : 'Heard ' + wAgo(e.ago) + ': ' + e.who + (e.where && e.where != e.t ? ', ' + e.where : '');
     l.appendChild(h); r.appendChild(l);
-    var ways = document.createElement('div'); ways.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;margin-right:10px';
-    [[1, 'Screen'], [2, 'Telegram']].forEach(function(k) {
+    var ways = document.createElement('div'); ways.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;margin-right:10px;max-width:calc(100% - 65px)';
+    [[1, 'Screen'], [2, 'Telegram'], [4, 'Pager']].forEach(function(k) {
       var c = document.createElement('label'); c.style.cssText = 'white-space:nowrap;cursor:pointer';
       var i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!(e.w & k[0]); i.style.cssText = 'width:auto;margin-right:5px';
       i.onchange = function() { wPost('/api/watchlist-set', 'text=' + encodeURIComponent(e.t) + '&ways=' + (i.checked ? e.w | k[0] : e.w & ~k[0])); };

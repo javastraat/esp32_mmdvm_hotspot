@@ -225,3 +225,13 @@ inline std::string watchMessage(const WatchCall &c, const char *modeName) {
   if (!c.dest[0] || !strcmp(c.dest, "-") || !strcmp(c.dest, "not linked")) return s + " is on the air" + mode;
   return s + " is on " + c.dest + mode;
 }
+
+// The same for a pager, short: "N0CALL TG 91", "N0CALL REF001 C"; the time is added by the caller
+inline std::string watchPage(const WatchCall &c, const char *modeName) {
+  std::string s = watchDigits(c.callsign) ? "ID " : "";
+  s += c.callsign;
+  while (s.size() && s.back() == ' ') s.pop_back();
+  if (c.talkgroup) return s + (c.groupCall ? " TG " + std::to_string(c.talkgroup) : " private call");
+  if (!c.dest[0] || !strcmp(c.dest, "-") || !strcmp(c.dest, "not linked")) return *modeName ? s + " " + modeName : s;
+  return s + " " + c.dest;
+}

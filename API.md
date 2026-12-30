@@ -128,8 +128,8 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 
 ### GET `/api/watchlist`
 - **Description:** The watch list: callsigns, talkgroups and reflectors to get a message about.
-- **Response:** JSON: `max` (20), `telegram` (is Telegram on) and `items`: `t` (the entry), `w` (where the message goes, bits:
-  `1` screen, `2` Telegram, `4` pager; the pager is not used yet), `ago` (seconds since it was last heard, `-1` = not since
+- **Response:** JSON: `max` (20), `telegram` (is Telegram on), `pager` (`0` ready, `1` POCSAG is off, `2` no pager number) and `items`: `t` (the entry), `w` (where the message goes, bits:
+  `1` screen, `2` Telegram, `4` pager), `ago` (seconds since it was last heard, `-1` = not since
   the start), `who` and `where` (that call).
 
 ### POST `/api/watchlist-add`

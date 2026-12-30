@@ -35,7 +35,8 @@ void registerWatchListRoutes() {
     uint32_t now = (uint32_t)time(nullptr);
     String j;
     j.reserve(80 + n * 130);
-    j = "{\"max\":" + String(WATCH_MAX) + ",\"telegram\":" + (telegramEnabled ? "true" : "false") + ",\"items\":[";
+    j = "{\"max\":" + String(WATCH_MAX) + ",\"telegram\":" + (telegramEnabled ? "true" : "false") + ",\"pager\":" +
+        String((int)watchListPager()) + ",\"items\":[";
     for (int i = 0; i < n; i++) {
       if (i) j += ',';
       long ago = !e[i].heardAt ? -1 : now > e[i].heardAt ? (long)(now - e[i].heardAt) : 0;

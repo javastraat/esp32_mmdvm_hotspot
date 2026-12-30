@@ -13,7 +13,9 @@ for what's actually running, and the Firmware page for an update check.
 - **Click the star next to a call** on the main page to add that callsign, or type one on the new page Messaging > Watch List.
   The page also shows when each one was last heard.
 - **On the screen too:** a yellow star on the call screen (TFT boards), at the caller or at the talkgroup, or a notice after the
-  call (OLED boards). Choose Screen, Telegram or both for each entry.
+  call (OLED boards).
+- **And on your pager:** a page to your own number after the call, for example "N0CALL TG 91 14:32", while POCSAG is on.
+- Choose Screen, Telegram and Pager for each entry. Pager is off until you tick it.
 - At most one message per entry in 30 minutes, and none for your own calls. For Telegram messages, Telegram must be on.
 
 **UniversalMesh with the knob (TFT boards)**
