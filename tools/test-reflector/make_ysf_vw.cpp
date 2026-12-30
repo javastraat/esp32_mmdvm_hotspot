@@ -1,6 +1,14 @@
-// ESP32 MMDVM Hotspot - builds YSF wide mode (VW, voice FR) test calls from IMBE frames
-// Copyright (c) 2025-2026 PD2EMC and PD8JO
-// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+// Builds YSF wide mode (VW, voice FR) test calls from IMBE frames
 //
 // The YSF overs in test-audio/ysf are the P25 overs (test-audio/p25/*.imbe, 11 bytes = 88 IMBE bits per 20 ms)
 // put into YSF frames with the hotspot's own code (src/mmdvm/ysf_codec.cpp, p25_codec.cpp), built the way a

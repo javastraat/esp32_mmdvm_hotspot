@@ -1,6 +1,14 @@
-// ESP32 MMDVM Hotspot - builds DMR voice test calls from AMBE+2 frames
-// Copyright (c) 2025-2026 PD2EMC and PD8JO
-// Amateur Radio Non-Commercial License, see LICENSE in the project root.
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+// Builds DMR voice test calls from AMBE+2 frames
 //
 // The DMR overs in test-audio/dmr are the podcast overs coded as AMBE+2 (9 bytes = the 72 channel bits per 20 ms,
 // as a DMR voice burst carries three of them), put into DMR bursts with the hotspot's own code

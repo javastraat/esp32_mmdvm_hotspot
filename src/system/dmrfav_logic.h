@@ -1,8 +1,15 @@
 /*
- * dmrfav_logic.h - DMR favourite talkgroups: the list and its text form (no Arduino), tested on the host (test/)
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
  *
- * ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC & PD8JO
- * Amateur Radio Non-Commercial License - see LICENSE
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * dmrfav_logic.h - DMR favourite talkgroups: the list and its text form (no Arduino), tested on the host (test/)
  *
  * One list for all networks: TG 91 on BrandMeister is not TG 91 on TGIF, so every favourite carries the
  * network it belongs to. Text form (one NVS string): "BrandMeister|91|World-wide;TGIF|31665|TGIF".

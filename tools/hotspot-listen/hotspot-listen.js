@@ -1,4 +1,14 @@
 #!/usr/bin/env node
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
 // hotspot-listen: the hotspot's web player as a sound stream for VLC (or any player that plays WAV over http).
 // Polls /api/voice like the player page, decodes with the same voice.js (tools/voice-wasm/dist), and serves
 // 8 kHz 16-bit mono WAV: http://localhost:8000/ . Between calls it sends silence, so the stream keeps running.

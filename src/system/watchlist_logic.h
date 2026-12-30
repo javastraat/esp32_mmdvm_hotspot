@@ -1,8 +1,15 @@
 /*
- * watchlist_logic.h - Watch list: the list, its text form and the rules (no Arduino), tested on the host (test/)
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
  *
- * ESP32 MMDVM Hotspot - Copyright (c) 2025-2026 PD2EMC & PD8JO
- * Amateur Radio Non-Commercial License - see LICENSE
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+/*
+ * watchlist_logic.h - Watch list: the list, its text form and the rules (no Arduino), tested on the host (test/)
  *
  * An entry is a callsign ("N0CALL"), a talkgroup ("TG 91") or a reflector ("REF001 C"), in every mode, with
  * the ways to tell about it. Text form (one NVS string): "N0CALL|3;TG 91|2".
