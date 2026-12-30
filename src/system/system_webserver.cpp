@@ -122,6 +122,7 @@
 #include "src/web/handlers/web_handlers_telegram_settings.h"
 #include "src/web/pages/service_telegram.h"
 #include "src/web/pages/service_watchlist.h"
+#include "src/web/pages/service_nets.h"
 #include "src/system/time_mark.h"
 #include "src/web/handlers/web_handlers_espnow_settings.h"
 #include "src/web/pages/service_espnow.h"
@@ -131,6 +132,8 @@
 #include "src/system/system_bmapi.h"
 #include "src/web/handlers/web_handlers_watchlist.h"
 #include "src/system/system_watchlist.h"
+#include "src/web/handlers/web_handlers_nets.h"
+#include "src/system/system_nets.h"
 #include "src/web/handlers/web_handlers_quiet.h"
 #include "src/system/system_quiet.h"
 
@@ -332,6 +335,7 @@ void initWebServerTask()
 void handleServiceWireguard();
 void handleServiceTelegram();
 void handleServiceWatchList();
+void handleServiceNets();
 void handleSystemDatabase();
 void handleSystemLittlefs();
 void handleSystemExtra();
@@ -625,6 +629,7 @@ void webServerTask(void *parameter) {
   server.on("/service-mqtt", handleServiceMqtt);
   server.on("/service-telegram", handleServiceTelegram);
   server.on("/service-watchlist", handleServiceWatchList);
+  server.on("/service-nets", handleServiceNets);
   server.on("/service-espnow", handleServiceEspnow);
   server.on("/service-wireguard", handleServiceWireguard);
   server.on("/system-sdcard", handleSystemSdcard);
@@ -687,6 +692,7 @@ void webServerTask(void *parameter) {
   registerMqttSettingsRoutes();
   registerTelegramSettingsRoutes();
   registerWatchListRoutes();
+  registerNetsRoutes();
   registerQuietRoutes();
   registerEspnowSettingsRoutes();
   registerWgSettingsRoutes();
@@ -741,6 +747,8 @@ void webServerTask(void *parameter) {
     processCoordinatorChoice();
     // Watch list: a message when somebody on it is heard
     processWatchList();
+    // Net reminder: a message a few minutes before a net starts
+    processNets();
     processQuietHours();
     // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)
     dirGateTick();
@@ -987,6 +995,12 @@ void handleServiceWatchList()
 {
   requestCount++;
   sendPage(getServiceWatchListPageHTML);
+}
+
+void handleServiceNets()
+{
+  requestCount++;
+  sendPage(getServiceNetsPageHTML);
 }
 
 void handleServiceEspnow()

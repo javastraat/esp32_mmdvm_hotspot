@@ -74,7 +74,7 @@ The web UI is accessible from any browser on the local network. It provides conf
 | **Modes** | DMR, D-Star, YSF / C4FM, M17, NXDN, P25, POCSAG |
 | **Cross Modes** | a radio in one mode on the network of another, for example C4FM > DMR |
 | **Network** | WiFi Config, Network Config (name, time zone, web login), WireGuard VPN, UniversalMesh |
-| **Messaging** | DAPNET, HamPager, Telegram, Watch List, MQTT |
+| **Messaging** | DAPNET, HamPager, Telegram, Watch List, Net Reminder, MQTT |
 | **Settings** | Setup Wizard, Hotspot Config (callsign, DMR ID, location, quiet hours), Modem Settings (frequency, colour code, power), Hardware Settings |
 | **System** | files, server lists, Firmware, Backup/Restore, Extras (boot logos), Administration |
 

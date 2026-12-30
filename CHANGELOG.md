@@ -18,6 +18,13 @@ for what's actually running, and the Firmware page for an update check.
 - Choose Screen, Telegram and Pager for each entry. Pager is off until you tick it.
 - At most one message per entry in 30 minutes, and none for your own calls. For Telegram messages, Telegram must be on.
 
+**Net reminder**
+
+- **New page Messaging > Net Reminder:** a Telegram message a few minutes before a net starts, for example "Sunday net at 20:00
+  on TG 204, in 10 minutes". Choose a day or every day, the time, a talkgroup or reflector and / or a name, and how many
+  minutes before. At most 10 nets.
+- One message for each time the net is on, and none in the quiet hours. The hotspot needs the right time for it.
+
 **Quiet hours**
 
 - **New on the Hotspot Config page: Quiet Hours,** for example from 23:00 to 07:00, every day. The screen is off and calls do

@@ -157,6 +157,29 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Request:** Form param: `text`, as above.
 - **Response:** Plain text; 400 when it is not on the list.
 
+### GET `/api/nets`
+- **Description:** The net reminder: nets to get a message about before they start.
+- **Response:** JSON: `max` (10), `telegram` (is Telegram on), `clock` (is the clock set; without it there are no reminders),
+  `day` and `time` (now, local time) and `items`: `id`, `day` (`0` every day, `1`-`7` Monday-Sunday), `time` (`hh:mm`),
+  `before` (minutes), `w` (where the message goes, bits as in `/api/watchlist`; only `2`, Telegram, is used now), `in` (minutes until
+  it starts, `-1` = no clock), `where` and `name`.
+
+### POST `/api/nets-save`
+- **Description:** Add a net, or change one.
+- **Request:** Form params: `id` (`0` = a new one), `day`, `time`, `before` (0 to 60), `where` (`204`, `TG 204` or `REF001 C`) and `name`
+  (`where` or `name` may be empty, not both).
+- **Response:** Plain text; 400 with the reason when it cannot be saved.
+
+### POST `/api/nets-set`
+- **Description:** Change where the message of a net goes.
+- **Request:** Form params: `id` (from `/api/nets`; new after a restart), `ways` (the bits of `w`).
+- **Response:** Plain text; 400 when it is not on the list.
+
+### POST `/api/nets-del`
+- **Description:** Remove a net.
+- **Request:** Form param: `id`, as above.
+- **Response:** Plain text; 400 when it is not on the list.
+
 ### POST `/api/save-mqtt-112`
 - **Description:** Publish received and sent 112 messages on MQTT topic `mmdvm/mesh/112`. Applies at once.
 - **Request:** Form param: `on` (`1` or `0`).

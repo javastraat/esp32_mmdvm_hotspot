@@ -1458,6 +1458,7 @@ Settings > **Hotspot Config**, card **Quiet Hours**. Every day between the two t
 - **No pop-ups:** UniversalMesh Channel 1 and Home messages do not show on the screen. They are in the inbox in the morning.
 - **No Telegram messages,** also no forwarded pages. They are not sent later. The test message does work.
 - **The watch list tells nothing:** no Telegram, no page, no notice. Its page does show who was heard.
+- **No net reminders.** When the quiet hours end before the net starts, the reminder comes then.
 
 **What goes on as always:** a 112 emergency message (screen and Telegram), the radio and every call, pages from DAPNET, and everything on the web page.
 
@@ -1481,6 +1482,24 @@ Messaging > **Watch List**. You get a Telegram message when somebody you want to
 - Your own calls never give a message, and in the [quiet hours](#quiet-hours) nothing does.
 - The hotspot only sees calls that it receives: whoever is on the main page.
 - For Telegram messages, Telegram must be on and set up (Messaging > **Telegram Config**).
+- The list is in your backup and snapshots.
+
+#### Net Reminder Page
+Messaging > **Net Reminder**. You get a Telegram message a few minutes before a net starts, for example "Sunday net at 20:00 on TG 204, in 10 minutes".
+
+**Adding:**
+- **Day and time:** one day of the week or every day, in the local time of the hotspot. The page shows what time it is there.
+- **Talkgroup or reflector:** a number such as `204`, or a name such as `REF001 C`. With a name for the net you can leave it empty.
+- **Name:** what you want to call it. With a talkgroup or reflector you can leave it empty.
+- **Reminder:** at the start, or 5 to 60 minutes before.
+
+**In the list:** the net that comes first is at the top, with how long it takes until it starts. Untick **Telegram** to keep a net without a message, for example in the holidays.
+
+**Good to know:**
+- At most 10 nets, and one message for each time a net is on. After a restart in the last minutes before a net it can come a second time.
+- Nothing is sent in the [quiet hours](#quiet-hours).
+- The hotspot needs the right time (Network Config: time server and time zone), and Telegram must be on (Messaging > **Telegram Config**).
+- The hotspot does not link the talkgroup or reflector for you.
 - The list is in your backup and snapshots.
 
 #### UniversalMesh Page: Coordinator
