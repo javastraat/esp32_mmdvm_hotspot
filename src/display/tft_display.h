@@ -35,6 +35,10 @@ void tftNotify(const char *title, const char *line1, const char *line2, uint32_t
 // UniversalMesh message for the screen, from any task. is112: red alarm screen until a push (max 2 min),
 // over calls. Otherwise (Ch 1 chat): a short notice once no call is on.
 void tftMeshMessage(bool is112, const char *ch, const char *from, const char *text);
+// Net reminder (system_nets.cpp): shown at once for 10 s, also over a call; after the menu when somebody is in it. ASCII texts;
+// startsAt = clock (s), the minutes left count down. Busy = the last one is still waiting or on the screen.
+void tftNetReminder(const char *name, const char *when, uint32_t startsAt);
+bool tftNetReminderBusy();
 // Boot logo (/bootlogo_tft.bin or /bootlogo.bin) changed or removed: the TFT task reads it again;
 // preview = show the boot screen for 3 s right away. Any task. From fernandofatech's CE fork.
 void tftReloadBootLogo(bool preview);

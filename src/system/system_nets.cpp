@@ -15,9 +15,16 @@
 #include <Preferences.h>
 #include <esp_heap_caps.h>
 #include <time.h>
+#include "src/display/tft_display.h"         // tftNetReminder()
+#include "src/mmdvm/mmdvm_pocsag.h"          // queuePocsagMessage()
 #include "src/services/service_telegram.h"
 #include "src/system/system_logger.h"
+#include "src/system/system_oled.h"          // oledNotify()
 #include "src/system/system_quiet.h"
+#include "src/system/system_watchlist.h"     // your own pager number
+#include "src/system/text_logic.h"           // letters that a screen or pager does not have
+
+extern bool pocsagChinesePager;                    // such a pager has more letters: the page keeps them
 
 struct NetsMem {                                   // PSRAM (~1.6 KB)
   NetEntry list[NETS_MAX];
@@ -133,13 +140,38 @@ bool netsClock(int &wday, int &minute) {
   return true;
 }
 
+// One notice at a time, also over a call. The TFT counts the minutes down
+static void showNet() {
+#if BOARD_HAS_TFT
+  if (tftNetReminderBusy()) return;
+#else
+  static uint32_t shownMs = 0;
+  if (shownMs && millis() - shownMs < 12000) return;
+#endif
+  uint32_t now = (uint32_t)time(nullptr);
+  NetEntry e;
+  {
+    NetsLock lock;
+    int i = netToShow(mem->list, netCount, now);
+    if (i < 0) return;
+    e = mem->list[i];
+    mem->list[i].showFor = 0;
+  }
+#if BOARD_HAS_TFT
+  tftNetReminder(screenText(e.name[0] ? e.name : "Net", true).c_str(), netWhen(e).c_str(), e.showFor);
+#else
+  shownMs = millis() | 1;
+  oledNotify("NET REMINDER", screenText(netMessage(e, netLeft(e.showFor, now)).c_str(), true).c_str(), "", 10000, false, true);
+#endif
+}
+
 void processNets() {
   static uint32_t lastMs = 0;
   if (!netCount || millis() - lastMs < 2000) return;
   lastMs = millis();
   int wday, minute, to = 0;
   if (quietHoursNow() || !netsClock(wday, minute)) return;
-  String msg;                                      // one at a time, sent without the lock
+  String msg, page;                                // one at a time, sent without the lock
   uint8_t ways = 0;
   {
     NetsLock lock;
@@ -147,10 +179,16 @@ void processNets() {
     for (int i = 0; i < netCount && !msg.length(); i++) {
       if (!netDue(mem->list[i], now, wday, minute, to)) continue;
       msg = netMessage(mem->list[i], to).c_str();
+      page = netPage(mem->list[i]).c_str();
       ways = mem->list[i].ways;
+      if (ways & WATCH_SCREEN) mem->list[i].showFor = netStart(now, to);
     }
   }
+  showNet();
   if (!msg.length()) return;
   bool sent = (ways & WATCH_TELEGRAM) && sendTelegramMessage(msg);
-  addLogMessage("[Nets] " + msg + (sent ? " (to Telegram)" : ""));
+  bool paged = false;
+  if ((ways & WATCH_PAGER) && watchListPager() == WATCH_PAGER_READY)
+    paged = queuePocsagMessage(watchListRic(), pocsagChinesePager ? page : screenText(page, true)) != 0;
+  addLogMessage("[Nets] " + msg + (sent && paged ? " (to Telegram and pager)" : sent ? " (to Telegram)" : paged ? " (to pager)" : ""));
 }

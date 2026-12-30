@@ -33,6 +33,7 @@ enum NetResult : uint8_t { NET_ADDED, NET_SAVED, NET_BAD_DAY, NET_BAD_TIME, NET_
 struct NetEntry {
   uint32_t id;                                     // for the web page; new after a restart, not saved
   uint32_t toldUntil;                              // clock (s): this time is told already; not saved
+  uint32_t showFor;                                // clock (s): start of the net still to show on the screen, 0 = none; not saved
   uint16_t minute;                                 // of the day, local time
   uint8_t  day;                                    // 0 = every day, 1-7 = Monday-Sunday
   uint8_t  before;                                 // minutes
@@ -61,7 +62,7 @@ inline void netCleanName(const char *in, char *out, size_t size) {
   out[n] = 0;
 }
 
-// The fields of the form -> an entry (id and toldUntil 0)
+// The fields of the form -> an entry (id, toldUntil and showFor 0)
 inline NetResult netMake(int day, const char *time, int before, int ways, const char *where, const char *name, NetEntry &out) {
   NetEntry e = {};
   if (day < 0 || day > 7) return NET_BAD_DAY;
@@ -94,12 +95,13 @@ inline NetResult netPut(NetEntry *e, int &count, uint32_t id, NetEntry n, uint32
     bool sameTime = e[at].day == n.day && e[at].minute == n.minute && e[at].before == n.before;
     n.id = id;
     n.toldUntil = sameTime ? e[at].toldUntil : 0;
+    n.showFor = 0;
     e[at] = n;
     return NET_SAVED;
   }
   if (count >= NETS_MAX) return NET_FULL;
   n.id = newId;
-  n.toldUntil = 0;
+  n.toldUntil = n.showFor = 0;
   e[count++] = n;
   return NET_ADDED;
 }
@@ -163,6 +165,24 @@ inline bool netDue(NetEntry &e, uint32_t now, int wday, int minute, int &to) {
   return true;
 }
 
+// The clock at the start of a net that starts in "to" minutes, and back: 10 during the whole minute 19:50
+inline uint32_t netStart(uint32_t now, int to) { return now - now % 60 + (uint32_t)to * 60; }
+inline int netLeft(uint32_t start, uint32_t now) { return start > now ? (int)((start - now + 59) / 60) : 0; }
+
+// The next net to show on the screen, -1 = none. Not any more when it has been on for a minute
+inline int netToShow(NetEntry *e, int count, uint32_t now) {
+  int first = -1;
+  for (int i = 0; i < count; i++) {
+    if (e[i].showFor && (now >= e[i].showFor + 60 || e[i].showFor > now + (NET_BEFORE_MAX + 2) * 60)) e[i].showFor = 0;
+    if (e[i].showFor && (first < 0 || e[i].showFor < e[first].showFor)) first = i;
+  }
+  return first;
+}
+
+inline std::string netLeftText(int to) {
+  return to <= 0 ? "now" : to == 1 ? "in 1 minute" : "in " + std::to_string(to) + " minutes";
+}
+
 // "Sunday net at 20:00 on TG 204, in 10 minutes", "Net at 20:00 on TG 204, now"
 inline std::string netMessage(const NetEntry &e, int to) {
   char hhmm[8];
@@ -170,5 +190,13 @@ inline std::string netMessage(const NetEntry &e, int to) {
   std::string s = e.name[0] ? e.name : "Net";
   s += " at "; s += hhmm;
   if (e.where[0]) { s += " on "; s += e.where; }
-  return s + (to <= 0 ? ", now" : to == 1 ? ", in 1 minute" : ", in " + std::to_string(to) + " minutes");
+  return s + ", " + netLeftText(to);
 }
+
+// "20:00 TG 204", and for a pager "Sunday net 20:00 TG 204"
+inline std::string netWhen(const NetEntry &e) {
+  char hhmm[8];
+  quietText(e.minute, hhmm, sizeof(hhmm));
+  return e.where[0] ? std::string(hhmm) + " " + e.where : hhmm;
+}
+inline std::string netPage(const NetEntry &e) { return std::string(e.name[0] ? e.name : "Net") + " " + netWhen(e); }

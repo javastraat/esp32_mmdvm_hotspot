@@ -37,7 +37,8 @@ String getServiceNetsPageHTML()
 <div class='container'>
 <h1>Net Reminder</h1>
 <p>Get a message a few minutes before a net starts.</p>
-<div id='n-tg' class='info' style='display:none;margin-bottom:15px;'>Telegram is off, so no messages are sent. Turn it on in <a href='/service-telegram' style='color:var(--link-color)'>Telegram Config</a>.</div>
+<div id='n-tg' class='info' style='display:none;margin-bottom:15px;'>Telegram is off, so no Telegram messages are sent. Turn it on in <a href='/service-telegram' style='color:var(--link-color)'>Telegram Config</a>.</div>
+<div id='n-pg' class='info' style='display:none;margin-bottom:15px;'></div>
 <div id='n-clock' class='info' style='display:none;margin-bottom:15px;'>The clock of the hotspot is not set yet, so no reminders are sent. See the time server in <a href='/system-network' style='color:var(--link-color)'>Network Config</a>.</div>
 <div class='card'>
 <h3>Nets <span id='n-count' style='font-weight:normal;opacity:0.7;font-size:0.8em'></span></h3>
@@ -58,8 +59,9 @@ String getServiceNetsPageHTML()
 </div>
 <div class='info' style='margin-top:20px'>
 The time is the local time of the hotspot<span id='n-now'></span>. A name or a talkgroup is enough; you can fill in both.<br>
-One message for each time the net is on, for example "Sunday net at 20:00 on TG 204, in 10 minutes". Nothing is sent in the
-<a href='/system-hotspot#quiet' style='color:var(--link-color)'>quiet hours</a>. The hotspot does not link the talkgroup for you.
+One reminder for each time the net is on, for example "Sunday net at 20:00 on TG 204, in 10 minutes". <b>Screen:</b> for 10 seconds on the screen of the
+hotspot, also during a call. <b>Telegram:</b> a message at once. <b>Pager:</b> a page to your own number; POCSAG must be on.<br>
+There are no reminders in the <a href='/system-hotspot#quiet' style='color:var(--link-color)'>quiet hours</a>. The hotspot does not link the talkgroup for you.
 </div>
 </div>
 <script>
@@ -107,7 +109,11 @@ function nButton(text, title, cls, click) {
   return x;
 }
 function nShow(d) {
-  el('n-tg').style.display = d.telegram ? 'none' : '';
+  function uses(way) { return d.items.some(function(e) { return e.w & way; }); }
+  el('n-tg').style.display = !d.telegram && uses(2) ? '' : 'none';
+  el('n-pg').style.display = d.pager && uses(4) ? '' : 'none';
+  el('n-pg').innerHTML = (d.pager == 1 ? 'POCSAG is off, so no pages are sent. Turn it on in ' : 'There is no pager number yet, so no pages are sent. Fill it in on ') +
+    '<a href="/mode-pocsag" style="color:var(--link-color)">POCSAG Mode</a>.';
   el('n-clock').style.display = d.clock ? 'none' : '';
   el('n-now').textContent = d.clock ? ' (now ' + nDays[d.day] + ' ' + d.time + ')' : '';
   el('n-count').textContent = d.items.length + ' of ' + d.max;
@@ -120,10 +126,14 @@ function nShow(d) {
     var h = document.createElement('div'); h.style.cssText = 'font-size:0.85em;opacity:0.75';
     h.textContent = [nDays[e.day] + ' ' + e.time, e.name ? e.where : '', nIn(e.in), e.before ? 'reminder ' + e.before + ' min before' : 'reminder at the start'].filter(Boolean).join(', ');
     l.appendChild(h); r.appendChild(l);
-    var c = document.createElement('label'); c.style.cssText = 'white-space:nowrap;cursor:pointer;margin-right:12px';
-    var i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!(e.w & 2); i.style.cssText = 'width:auto;margin-right:5px';
-    i.onchange = function() { nPost('/api/nets-set', 'id=' + e.id + '&ways=' + (i.checked ? e.w | 2 : e.w & ~2)); };
-    c.appendChild(i); c.appendChild(document.createTextNode('Telegram')); r.appendChild(c);
+    var ways = document.createElement('div'); ways.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;margin-right:12px';
+    [[1, 'Screen'], [2, 'Telegram'], [4, 'Pager']].forEach(function(k) {
+      var c = document.createElement('label'); c.style.cssText = 'white-space:nowrap;cursor:pointer';
+      var i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!(e.w & k[0]); i.style.cssText = 'width:auto;margin-right:5px';
+      i.onchange = function() { nPost('/api/nets-set', 'id=' + e.id + '&ways=' + (i.checked ? e.w | k[0] : e.w & ~k[0])); };
+      c.appendChild(i); c.appendChild(document.createTextNode(k[1])); ways.appendChild(c);
+    });
+    r.appendChild(ways);
     var two = document.createElement('div'); two.style.whiteSpace = 'nowrap';
     var change = nButton('Change', 'Change this net', 'btn-primary', function() { nEdit(e); }); change.style.marginRight = '6px'; two.appendChild(change);
     two.appendChild(nButton('\u2715', 'Remove this net', 'btn-danger', function() { nPost('/api/nets-del', 'id=' + e.id, function() { if (nId == e.id) nEdit(null); }); }));

@@ -127,11 +127,11 @@ uint8_t watchListStars(const WatchCall &c) {
 }
 
 // Your own pager number, as on the POCSAG page and in the Pager menu
-static uint32_t ownRic() { return dapnetRic ? dapnetRic : userDmrId; }
+uint32_t watchListRic() { return dapnetRic ? dapnetRic : userDmrId; }
 
 WatchPager watchListPager() {
   if (!modePocsagEnabled) return WATCH_PAGER_OFF;
-  uint32_t ric = ownRic();
+  uint32_t ric = watchListRic();
   return ric >= 1 && ric <= POCSAG_RIC_MAX ? WATCH_PAGER_READY : WATCH_PAGER_NO_NUMBER;
 }
 
@@ -159,7 +159,7 @@ static void tellWatch(const String &msg, const String &page, uint8_t ways) {
   bool sent = (ways & WATCH_TELEGRAM) && sendTelegramMessage(msg);
   bool paged = false;
   if ((ways & WATCH_PAGER) && watchListPager() == WATCH_PAGER_READY)
-    paged = queuePocsagMessage(ownRic(), hhmm[0] ? page + " " + hhmm : page) != 0;
+    paged = queuePocsagMessage(watchListRic(), hhmm[0] ? page + " " + hhmm : page) != 0;
   addLogMessage("[Watch] " + msg + (sent && paged ? " (to Telegram and pager)" : sent ? " (to Telegram)" : paged ? " (to pager)" : ""));
 }
 

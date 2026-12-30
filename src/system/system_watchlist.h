@@ -29,4 +29,5 @@ const char *watchListResultText(WatchResult r);
 uint8_t     watchListStars(const WatchCall &c);    // WatchStar bits for the call screen, any task
 enum WatchPager : uint8_t { WATCH_PAGER_READY, WATCH_PAGER_OFF, WATCH_PAGER_NO_NUMBER };
 WatchPager  watchListPager();                      // can a page go out now?
+uint32_t    watchListRic();                        // your own pager number (also for the net reminder)
 void        processWatchList();                    // web server loop: looks at the calls, once a second

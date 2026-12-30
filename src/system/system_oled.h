@@ -64,7 +64,7 @@ void displayFirmwareReadyMessage();
 //                  on; stays until the button is pressed (that press does nothing else) or ms pass.
 //   alarm = false: shown for ms once no call / page is on (the time starts when it shows); dropped when
 //                  it could not show within a minute. A newer notice replaces an older one.
-void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms, bool alarm = false);
+void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms, bool alarm = false, bool overCalls = false);
 void displayArduinoOtaProgress();
 
 // Firmware update progress tracking (defined in modem_flasher.cpp and system_firmware.cpp)

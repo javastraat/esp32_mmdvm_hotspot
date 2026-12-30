@@ -63,6 +63,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_telegram.h"
 #include "src/system/system_watchlist.h"   // stars on the call screen
 #include "src/system/text_logic.h"         // screenText(): letters the fonts do not have
+#include "src/system/nets_logic.h"         // netLeft(): net reminder
 #include "src/system/system_quiet.h"       // quiet hours: the screen stays dark
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
@@ -1864,6 +1865,45 @@ static bool drawChatNotice() {                     // Ch 1 message: once no call
   else                         drawWrapped(chatText, 32, 1, RGB565_WHITE, 50, 10, 10);
   String from = String("from ") + chatFrom + (chatWhen[0] ? String("  ") + chatWhen : String(""));
   centerText(from, g->height() - 14, 1, C_MUTED);
+  flush();
+  return true;
+}
+
+// Net reminder: at once for 10 s, also over a call (only the picture). It waits while somebody is in the menu,
+// until the net has been on for a minute
+static char netName[40], netWhenText[32];
+static uint32_t netStartsAt = 0;
+static volatile unsigned long netUntil = 0;       // 0 = not shown yet
+static volatile bool netActive = false;
+
+void tftNetReminder(const char *name, const char *when, uint32_t startsAt) {
+  netActive = false;                              // not drawn while the texts change
+  strlcpy(netName, name, sizeof(netName));
+  strlcpy(netWhenText, when, sizeof(netWhenText));
+  netStartsAt = startsAt;
+  netUntil = 0;
+  netActive = true;
+}
+
+static bool netReminderShowing() {
+  if (!netActive) return false;
+  if (netUntil ? (long)(netUntil - millis()) <= 0 : (uint32_t)time(nullptr) >= netStartsAt + 60) netActive = false;
+  return netActive;
+}
+
+bool tftNetReminderBusy() { return netReminderShowing(); }
+
+static bool drawNetReminder() {
+  if (!netReminderShowing()) return false;
+  if (!netUntil) netUntil = (millis() + 10000) | 1;
+  g->fillScreen(C_BG);
+  drawHeader("REMINDER");
+  int n = strlen(netName);                        // size 3: 17 characters a line, size 2: 25
+  if (n <= 17) centerText(netName, 40, 3, RGB565_WHITE);
+  else         drawWrapped(netName, 36, 2, RGB565_WHITE, 25, 2, 18);
+  if (strlen(netWhenText) <= 17) centerText(netWhenText, 82, 3, C_GREEN);
+  else                           drawWrapped(netWhenText, 80, 2, C_GREEN, 25, 2, 18);
+  centerText(netLeftText(netLeft(netStartsAt, (uint32_t)time(nullptr))).c_str(), 124, 2, C_MUTED);
   flush();
   return true;
 }
@@ -7566,7 +7606,9 @@ static void tftTask(void *) {
       if (drawSystemMessageScreen()) {
         shown = true;
       } else if (!manual) {
-        shown = drawVoiceActivityScreen(pulsePhase);
+        shown = drawNetReminder();                     // also over a call
+        if (shown) expireActivity();
+        else shown = drawVoiceActivityScreen(pulsePhase);
         if (!shown) shown = drawChatNotice();          // UniversalMesh Ch 1 message, after the call
       } else {
         expireActivity();

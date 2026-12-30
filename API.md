@@ -159,9 +159,9 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 
 ### GET `/api/nets`
 - **Description:** The net reminder: nets to get a message about before they start.
-- **Response:** JSON: `max` (10), `telegram` (is Telegram on), `clock` (is the clock set; without it there are no reminders),
+- **Response:** JSON: `max` (10), `telegram` (is Telegram on), `pager` (as in `/api/watchlist`), `clock` (is the clock set; without it there are no reminders),
   `day` and `time` (now, local time) and `items`: `id`, `day` (`0` every day, `1`-`7` Monday-Sunday), `time` (`hh:mm`),
-  `before` (minutes), `w` (where the message goes, bits as in `/api/watchlist`; only `2`, Telegram, is used now), `in` (minutes until
+  `before` (minutes), `w` (where the message goes, bits as in `/api/watchlist`), `in` (minutes until
   it starts, `-1` = no clock), `where` and `name`.
 
 ### POST `/api/nets-save`

@@ -83,6 +83,7 @@ static bool oledBeginDisplay() {
 static void oledClear() { if (oledSh1106Display) oledSh1106Display->clearDisplay(); else if (oledSsd1306Display) oledSsd1306Display->clearDisplay(); }
 static void oledShow()  { if (oledSh1106Display) oledSh1106Display->display();      else if (oledSsd1306Display) oledSsd1306Display->display(); }
 static bool oledNotifyShowing(bool alarm);   // oledNotify() notice, see below
+static bool oledNotifyOverCalls();
 static void oledQuietCheck(bool input);      // quiet hours, see below
 static bool oledAlarmDismiss();
 static void displayNotify();
@@ -951,6 +952,9 @@ void oledTask(void *parameter)
       else if (wifiSetupApOn()) {                 // set up with phone (button hold): over calls
         displayPhoneSetup();
       }
+      else if (oledNotifyOverCalls()) {           // net reminder: also during a call
+        displayNotify();
+      }
       else if (getPocsagTxInfo().active) {
         PocsagTxInfo page = getPocsagTxInfo();
         drawPocsagTxInfo(page);
@@ -994,8 +998,9 @@ static volatile unsigned long oledNotifySetMs = 0;    // when it was set (0 = no
 static volatile uint32_t oledNotifyMs = 0;
 static volatile bool oledNotifyAlarm = false;
 static volatile bool oledNotifyWake = false;
+static volatile bool oledNotifyOver = false;          // a plain notice that does not wait for the end of a call
 
-void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms, bool alarm) {
+void oledNotify(const char *title, const char *text, const char *bottom, uint32_t ms, bool alarm, bool overCalls) {
   if (!alarm && oledNotifyAlarm && oledNotifySetMs) return;   // an alarm on screen is not replaced by chat
   oledNotifySetMs = 0;                         // not drawn while the texts change
   strlcpy(oledNotifyTitle, title ? title : "", sizeof(oledNotifyTitle));
@@ -1004,6 +1009,7 @@ void oledNotify(const char *title, const char *text, const char *bottom, uint32_
   oledNotifyMs = ms;
   oledNotifyAlarm = alarm;
   oledNotifyWake = alarm;
+  oledNotifyOver = overCalls;
   oledNotifyUntil = alarm ? millis() + ms : 0;   // a plain notice starts its time when it shows
   oledNotifySetMs = timeMark(millis());
 }
@@ -1019,6 +1025,8 @@ static bool oledNotifyShowing(bool alarm) {
   if ((long)(until - millis()) <= 0) { oledNotifySetMs = 0; return false; }
   return true;
 }
+
+static bool oledNotifyOverCalls() { return oledNotifyOver && oledNotifyShowing(false); }
 
 static bool oledAlarmDismiss() {               // button pressed while an alarm shows: close it
   if (!oledNotifySetMs || !oledNotifyAlarm) return false;

@@ -20,10 +20,12 @@ for what's actually running, and the Firmware page for an update check.
 
 **Net reminder**
 
-- **New page Messaging > Net Reminder:** a Telegram message a few minutes before a net starts, for example "Sunday net at 20:00
+- **New page Messaging > Net Reminder:** a reminder a few minutes before a net starts, for example "Sunday net at 20:00
   on TG 204, in 10 minutes". Choose a day or every day, the time, a talkgroup or reflector and / or a name, and how many
   minutes before. At most 10 nets.
-- One message for each time the net is on, and none in the quiet hours. The hotspot needs the right time for it.
+- **Choose Screen, Telegram and Pager for each net.** The screen shows it for 10 seconds, also during a call. Pager is a page to
+  your own number, off until you tick it.
+- One reminder for each time the net is on, and none in the quiet hours. The hotspot needs the right time for it.
 
 **Quiet hours**
 

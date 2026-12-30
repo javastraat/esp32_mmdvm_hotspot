@@ -13,6 +13,8 @@
  *
  * The rules are in nets_logic.h. NVS "mmdvm/nets" (one string), so the configuration export and the
  * snapshots carry the list. Needs the clock (NTP) and the time zone; in the quiet hours nothing is told.
+ * Screen: a notice at once, also over a call. Telegram: at once. Pager: a page to your own number (as the watch
+ * list); it waits in the POCSAG queue until the radio is quiet.
  */
 #pragma once
 #include <Arduino.h>

@@ -15,6 +15,7 @@
 #include <vector>
 #include "src/services/service_telegram.h"
 #include "src/system/system_nets.h"
+#include "src/system/system_watchlist.h"     // watchListPager()
 #include "src/system/system_webserver.h"
 
 String jsonEscape(const String &s);          // sdcard_handlers.cpp
@@ -41,8 +42,8 @@ void registerNetsRoutes() {
     quietText((uint16_t)minute, hhmm, sizeof(hhmm));
     String j;
     j.reserve(100 + n * 170);
-    j = "{\"max\":" + String(NETS_MAX) + ",\"telegram\":" + (telegramEnabled ? "true" : "false") + ",\"clock\":" +
-        (clock ? "true" : "false") + ",\"day\":" + String(wday ? wday : 7) + ",\"time\":\"" + hhmm + "\",\"items\":[";
+    j = "{\"max\":" + String(NETS_MAX) + ",\"telegram\":" + (telegramEnabled ? "true" : "false") + ",\"pager\":" +
+        String((int)watchListPager()) + ",\"clock\":" + (clock ? "true" : "false") + ",\"day\":" + String(wday ? wday : 7) + ",\"time\":\"" + hhmm + "\",\"items\":[";
     for (int i = 0; i < n; i++) {
       quietText(e[i].minute, hhmm, sizeof(hhmm));
       if (i) j += ',';

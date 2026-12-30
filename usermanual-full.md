@@ -1485,7 +1485,7 @@ Messaging > **Watch List**. You get a Telegram message when somebody you want to
 - The list is in your backup and snapshots.
 
 #### Net Reminder Page
-Messaging > **Net Reminder**. You get a Telegram message a few minutes before a net starts, for example "Sunday net at 20:00 on TG 204, in 10 minutes".
+Messaging > **Net Reminder**. You get a reminder a few minutes before a net starts, on the screen, in Telegram or on your pager, for example "Sunday net at 20:00 on TG 204, in 10 minutes".
 
 **Adding:**
 - **Day and time:** one day of the week or every day, in the local time of the hotspot. The page shows what time it is there.
@@ -1493,12 +1493,15 @@ Messaging > **Net Reminder**. You get a Telegram message a few minutes before a 
 - **Name:** what you want to call it. With a talkgroup or reflector you can leave it empty.
 - **Reminder:** at the start, or 5 to 60 minutes before.
 
-**In the list:** the net that comes first is at the top, with how long it takes until it starts. Untick **Telegram** to keep a net without a message, for example in the holidays.
+**In the list:** the net that comes first is at the top, with how long it takes until it starts. Without ticks there is no reminder, for example in the holidays, but the net stays on the list.
+- **Screen:** a notice with the name, the time, the talkgroup and the minutes left, for 10 seconds, also during a call (you keep hearing it). While you are in the menu of a TFT board it waits. The TFT screen switches on for it when it timed out. A screen that you switched off stays off.
+- **Telegram:** a message at once.
+- **Pager** (off until you tick it): a page to your own number, for example "Sunday net 20:00 TG 204". It goes out when the radio is quiet, so on a busy talkgroup it can come late. POCSAG must be on.
 
 **Good to know:**
-- At most 10 nets, and one message for each time a net is on. After a restart in the last minutes before a net it can come a second time.
-- Nothing is sent in the [quiet hours](#quiet-hours).
-- The hotspot needs the right time (Network Config: time server and time zone), and Telegram must be on (Messaging > **Telegram Config**).
+- At most 10 nets, and one reminder for each time a net is on. After a restart in the last minutes before a net it can come a second time.
+- There are no reminders in the [quiet hours](#quiet-hours).
+- The hotspot needs the right time (Network Config: time server and time zone), and for Telegram messages Telegram must be on (Messaging > **Telegram Config**).
 - The hotspot does not link the talkgroup or reflector for you.
 - The list is in your backup and snapshots.
 

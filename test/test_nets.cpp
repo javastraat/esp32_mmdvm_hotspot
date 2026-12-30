@@ -109,6 +109,22 @@ int main() {
   CHECK(netMessage(net(7, "20:00", 10, "", "Club net"), 1) == "Club net at 20:00, in 1 minute");
   CHECK(netMessage(net(7, "9:00", 10, "ref001 c", "Club net"), 0) == "Club net at 09:00 on REF001 C, now");
 
+  CHECK(netPage(net(7, "20:00", 10, "204", "Sunday net")) == "Sunday net 20:00 TG 204" && netPage(net(7, "9:00", 10, "", "Club")) == "Club 09:00" && netPage(net(0, "9:00")) == "Net 09:00 TG 204");
+
+  // The screen: the minutes left are the same as in the message, and the first net comes first
+  for (uint32_t s = 0; s < 60; s++) {
+    uint32_t at = eight - 600 + s;
+    CHECK(netStart(at, 10) == eight && netLeft(eight, at) == 10 && netLeft(eight, eight - 60 + s) == 1 && netLeft(eight, eight + s) == 0);
+  }
+  NetEntry w[3] = {net(1, "20:05"), net(1, "20:00"), net(1, "20:00", 10, "91")};
+  CHECK(netToShow(w, 3, eight - 60) == -1);
+  w[0].showFor = eight + 300; w[1].showFor = w[2].showFor = eight;
+  CHECK(netToShow(w, 3, eight - 60) == 1 && netToShow(w, 3, eight + 59) == 1);
+  w[1].showFor = 0;
+  CHECK(netToShow(w, 3, eight - 60) == 2 && netToShow(w, 3, eight + 60) == 0 && !w[2].showFor && netToShow(w, 3, eight + 360) == -1 && !w[0].showFor);
+  w[0].showFor = eight + 86400;                    // the clock was put back
+  CHECK(netToShow(w, 3, eight) == -1);
+
   printf("%d checks, %d failures\n", checks, failures);
   return failures != 0;
 }
