@@ -109,6 +109,72 @@ inline bool watchIsCallsign(const char *text, const char *callsign) {
   return false;
 }
 
+// The callsign to watch from one that was heard, without what comes with it: "DL/N0CALL-7" -> "N0CALL".
+// false = there is none (a DMR ID, a name). The same rule as the star on the main page (main.h)
+inline bool watchBase(const char *heard, char *out, size_t size) {
+  for (const char *p = heard; *p;) {
+    size_t n = strcspn(p, "-/ ."), letters = 0, digits = 0;
+    for (size_t i = 0; i < n; i++) {
+      char c = watchUp(p[i]);
+      if (watchDigit(c)) digits++;
+      else if (c >= 'A' && c <= 'Z') letters++;
+    }
+    if (n >= 3 && n <= 8 && n < size && letters && digits && letters + digits == n) {
+      for (size_t i = 0; i < n; i++) out[i] = watchUp(p[i]);
+      out[n] = 0;
+      return true;
+    }
+    p += n;
+    if (*p) p++;
+  }
+  return false;
+}
+
+// The entry this callsign is on the list with, -1 = none
+inline int watchFindCall(const WatchEntry *e, int count, const char *heard) {
+  for (int i = 0; i < count; i++) if (!watchTg(e[i].text) && watchIsCallsign(e[i].text, heard)) return i;
+  return -1;
+}
+
+// The last callers to choose from (menu of the TFT boards), newest first, each callsign once
+struct WatchHeard {
+  char     callsign[16], base[16];                 // as heard, and what to add
+  char     where[24];                              // "TG 91"
+  uint32_t start;                                  // clock (s)
+  bool     on;                                     // on the list
+};
+
+// Fills h from the call list. sel = the chosen row; rows after the callers count on from hn. A chosen caller stays
+// chosen and stays in h, whoever is heard meanwhile: a push never hits somebody else.
+inline void watchHeardUpdate(WatchHeard *h, int &hn, int max, int &sel, const WatchCall *calls, int n,
+                             const WatchEntry *e, int count, const char *own) {
+  WatchHeard keep = {};
+  int after = sel - hn, m = 0;
+  if (after < 0) keep = h[sel];
+  sel = -1;
+  for (int i = 0; i < n && m < max; i++) {
+    const WatchCall &c = calls[i];
+    WatchHeard w = {};
+    if (!c.fromNetwork || (own && *own && watchIsCallsign(own, c.callsign)) || !watchBase(c.callsign, w.base, sizeof(w.base))) continue;
+    bool twice = false;
+    for (int k = 0; k < m; k++) twice = twice || !strcmp(h[k].base, w.base);
+    if (twice) continue;
+    snprintf(w.callsign, sizeof(w.callsign), "%s", c.callsign);
+    if (c.talkgroup) snprintf(w.where, sizeof(w.where), c.groupCall ? "TG %lu" : "private", (unsigned long)c.talkgroup);
+    else snprintf(w.where, sizeof(w.where), "%.23s", c.dest);
+    w.start = c.start;
+    if (after < 0 && !strcmp(w.base, keep.base)) sel = m;
+    h[m++] = w;
+  }
+  if (after < 0 && sel < 0) {
+    sel = m < max ? m++ : max - 1;
+    h[sel] = keep;
+  }
+  if (after >= 0) sel = m + after;
+  for (int i = 0; i < m; i++) h[i].on = watchFindCall(e, count, h[i].callsign) >= 0;
+  hn = m;
+}
+
 // "REF001 C" is that module, "REF001" every module of it
 inline bool watchIsReflector(const char *text, const char *dest) {
   size_t len = strlen(text);

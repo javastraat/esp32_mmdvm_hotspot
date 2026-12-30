@@ -15,6 +15,9 @@ for what's actually running, and the Firmware page for an update check.
 - **On the screen too:** a yellow star on the call screen (TFT boards), at the caller or at the talkgroup, or a notice after the
   call (OLED boards).
 - **And on your pager:** a page to your own number after the call, for example "N0CALL TG 91 14:32", while POCSAG is on.
+- **With the knob (TFT boards):** the new menu item Watch list shows the last callers. A push puts one on the list (yellow star) or
+  takes it off. My list has everything you watch, with Screen, Telegram, Pager and Remove, and you can type a callsign, talkgroup
+  or reflector.
 - Choose Screen, Telegram and Pager for each entry. Pager is off until you tick it.
 - At most one message per entry in 30 minutes, and none for your own calls. For Telegram messages, Telegram must be on.
 
@@ -33,6 +36,7 @@ for what's actually running, and the Firmware page for an update check.
   not wake it; there are no pop-ups, Telegram messages or watch list messages. A 112 always comes through.
 - Turn or push the knob (OLED: press the button) to switch the screen on for a minute. The radio and DAPNET pages go on as
   always. Off until you switch it on; no reboot needed.
+- **With the knob (TFT boards):** Settings > Quiet hours switches them on or off. The times are set on the web page.
 - **A clock in the top bar** of the screen (TFT boards) and the web page shows that quiet hours are switched on: grey, or
   yellow while it is quiet.
 

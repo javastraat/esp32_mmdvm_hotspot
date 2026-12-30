@@ -136,6 +136,42 @@ int main() {
   CHECK(watchPage(other("PD8JO  ", "REF001 C", T), "D-STAR") == "PD8JO REF001 C" && watchPage(other("PD8JO", "P25 TG 10200", T), "P25") == "PD8JO P25 TG 10200");
   CHECK(watchPage(other("PD8JO", "not linked", T), "D-STAR") == "PD8JO D-STAR" && watchPage(other("PD8JO", "", T), "") == "PD8JO");
 
+  // The caller for the menu: the callsign without the rest, and what it is on the list with
+  char base[24];
+  struct { const char *heard, *base; } BASE[] = {{"N0CALL", "N0CALL"}, {"n0call-7", "N0CALL"}, {"DL/N0CALL/P", "N0CALL"}, {"N0CALL  B", "N0CALL"},
+                                                 {"2041234", ""}, {"", ""}, {"PARROT", ""}, {"N0", ""}, {"N0CALL123", ""}, {"N0CÄLL", ""}};
+  for (auto &b : BASE) CHECK(watchBase(b.heard, base, sizeof(base)) ? !strcmp(base, b.base) : !b.base[0]);
+  CHECK(!watchBase("N0CALL", base, 6) && watchBase("N0CALL", base, 7));
+  WatchEntry menu[WATCH_MAX] = {};
+  int menuCount = watchParse("TG 91|3;REF001 C|3;N0CALL-7|3;N1CALL|3", menu);
+  CHECK(menuCount == 4 && watchFindCall(menu, 4, "N0CALL-7") == 2 && watchFindCall(menu, 4, "N0CALL") == -1 && watchFindCall(menu, 4, "n1call-3") == 3);
+  CHECK(watchFindCall(menu, 4, "N2CALL") == -1 && watchFindCall(menu, 0, "N1CALL") == -1 && watchFindCall(menu, 4, "91") == -1);
+
+  // The last callers in the menu
+  WatchCall heard[15] = {};
+  auto put = [&](const char *who, uint32_t tg, bool net = true) {      // a new call, on top
+    for (int i = 14; i > 0; i--) heard[i] = heard[i - 1];
+    heard[0] = WatchCall{};
+    snprintf(heard[0].callsign, sizeof(heard[0].callsign), "%s", who);
+    heard[0].talkgroup = tg; heard[0].groupCall = heard[0].fromNetwork = true; heard[0].fromNetwork = net; heard[0].start = 1000 + tg;
+  };
+  WatchHeard h[4] = {}; int hn = 0, sel = 0;
+  auto update = [&] { watchHeardUpdate(h, hn, 4, sel, heard, 15, menu, menuCount, "N9OWN"); };
+  update();
+  CHECK(hn == 0 && sel == 0);
+  put("N1CALL", 91); put("N9OWN-1", 91); put("2041234", 91); put("N1CALL", 91, false); put("N2CALL-5", 204); put("N2CALL", 91);
+  update();                                        // the chosen row "My list" stays "My list"
+  CHECK(hn == 2 && sel == 2 && !strcmp(h[0].base, "N2CALL") && !h[0].on && !strcmp(h[1].base, "N1CALL") && h[1].on && !strcmp(h[1].where, "TG 91"));
+  sel = 1;                                         // N1CALL stays chosen while others are heard
+  for (const char *who : {"N3CALL", "N4CALL"}) put(who, 91), update();
+  CHECK(hn == 4 && sel == 3 && !strcmp(h[3].base, "N1CALL"));
+  for (const char *who : {"N5CALL", "N6CALL", "N7CALL"}) { put(who, 91); update(); CHECK(hn == 4 && sel == 3 && !strcmp(h[3].base, "N1CALL") && h[3].on); }
+  put("N1CALL/P", 0); snprintf(heard[0].dest, sizeof(heard[0].dest), "REF001 C");
+  update();
+  CHECK(sel == 0 && hn == 4 && !strcmp(h[0].callsign, "N1CALL/P") && !strcmp(h[0].where, "REF001 C") && !strcmp(h[3].base, "N5CALL"));
+  sel = hn + 2; put("N8CALL", 91); update();
+  CHECK(sel == hn + 2);
+
   printf("%d checks, %d failures\n", checks, failures);
   return failures != 0;
 }

@@ -1454,6 +1454,7 @@ You set up home automation; connect device to MQTT broker and monitor events.
 #### Quiet Hours
 Settings > **Hotspot Config**, card **Quiet Hours**. Every day between the two times, for example from 23:00 to 07:00:
 - **The screen is off** and calls do not wake it. Turn or push the knob (OLED boards: press the button) to switch it on; a minute after your last input it goes off again. When the quiet hours are over it comes back on.
+- **On or off with the knob** (TFT boards): Settings > **Quiet hours**.
 - **A clock** in the top bar shows that quiet hours are switched on: grey, or yellow while it is quiet. On TFT boards and on the web page (on a phone in the menu); a click on the web page opens this card. With a long title or badge the TFT leaves the clock out.
 - **No pop-ups:** UniversalMesh Channel 1 and Home messages do not show on the screen. They are in the inbox in the morning.
 - **No Telegram messages,** also no forwarded pages. They are not sent later. The test message does work.
@@ -1467,7 +1468,7 @@ It applies at once, without a reboot. The hotspot needs the right time for it (N
 #### Watch List Page
 Messaging > **Watch List**. You get a Telegram message when somebody you want to hear comes on the air, for example "N0CALL is on TG 91". It works in every mode.
 
-**Adding:** click the star next to a call on the main page, or type here:
+**Adding:** click the star next to a call on the main page, use **Watch list** in the menu of a TFT board, or type here:
 - **A callsign:** `N0CALL` is also N0CALL-7 and N0CALL/P. Type `N0CALL-7` to watch only that one.
 - **A talkgroup:** the number, for example `91`. You get a message when anybody starts talking on it.
 - **A reflector:** the name as the main page shows it. `REF001` is every module, `REF001 C` only that one.
@@ -1714,10 +1715,11 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | First page | What is in it |
 |---|---|
 | **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
+| **Watch list** | The last callers: a push puts one on your [watch list](#watch-list-page) or takes it off. And the list itself. |
 | **Mode: …** | The active voice mode, and POCSAG on / off |
 | **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code), Services |
-| **Settings** | Brightness, Screen off, Screen timeout, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
+| **Settings** | Brightness, Screen off, Screen timeout, Quiet hours, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, Switch off (with a battery), About |
 | **Pager** | Only while POCSAG is on: send a page, the pages received and sent |
 | **UniversalMesh** | Only while UniversalMesh is on. With new messages it is the first item. |
@@ -1770,6 +1772,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
 | **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list or by its number, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
+| **Watch list** | always | On the first page. The last 10 callers from the network, newest first: a push puts one on your [watch list](#watch-list-page) (yellow star) or takes it off. When others are heard meanwhile, the callsign you chose stays chosen. **My list:** everything you watch, with how long ago it was heard; push one for **Screen**, **Telegram** and **Pager** on / off, and **Remove**. **Type one:** a callsign, talkgroup or reflector. A new one gets Screen and Telegram. |
 | **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). The last item is **POCSAG: on / off**: paging runs next to the voice mode, a push switches it at once. |
 
 <details>
@@ -1901,6 +1904,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Brightness: …** | Push to cycle Full / Mid / Dim. Remembered after a reboot (also when you change it with the button or on the web page; "off" is never remembered). |
 | **Screen off** | Switches the screen off now. It stays off, also during calls, until you turn or push the knob (that first input only switches it on). |
 | **Screen timeout: …** | Push to change: never, 1, 5, 10 or 30 minutes. The screen goes dark after that time without a call or input. Same setting as on the web page. |
+| **Quiet hours: …** | Push to switch the [quiet hours](#quiet-hours) on or off. The line below it shows the times; you set them on the web page. |
 | **Call screen: …** | Push to switch the main page between the **map** (the default) and **big text**: the caller in large type without the map (see Pages, above). Saved. |
 | **Menu style: …** | Push to switch between **simple** (list) and **wheel** (icons). Saved. |
 | **Rotate 180: …** | Push to turn the picture upside down (for a board mounted the other way). Saved, same setting as on the web page. |

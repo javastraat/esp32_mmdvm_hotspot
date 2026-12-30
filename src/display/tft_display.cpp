@@ -1986,7 +1986,7 @@ static bool drawVoiceActivityScreen(int pulse) {
 static const int PAGE_COUNT = 4;
 static int page = 0;
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services, Watch };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
@@ -2000,11 +2000,11 @@ static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when nee
 }
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_WATCH, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_QUIET, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_PHONE, MI_QR, MI_SERVICES, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
                 MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "Watch list", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Quiet hours", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
                                      "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)", "Services",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "Switch off", "About", "Back",
                                      "Talkgroups", "Radio", "Network", "Settings", "System" };
@@ -2019,6 +2019,7 @@ static bool tgrLinkActive();
 static bool x2dActive();
 static bool staticActive();
 static void drawStaticPage();
+static void drawWatchPage();
 static void pkOpen(uint8_t kind);
 static void drawPickPage();
 static bool pickInput(uint8_t ev);
@@ -2087,7 +2088,7 @@ static void menuBuild() {
       menuAdd(MI_WIFI); menuAdd(MI_PHONE); menuAdd(MI_QR); menuAdd(MI_SERVICES);
       break;
     case MG_SETTINGS:
-      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_TIMEOUT); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
+      menuAdd(MI_BRIGHT); menuAdd(MI_SCREEN_OFF); menuAdd(MI_TIMEOUT); menuAdd(MI_QUIET); menuAdd(MI_CALLSCR); menuAdd(MI_STYLE); menuAdd(MI_ROTATE);
       menuAdd(MI_LOGO); menuAdd(MI_TZONE); menuAdd(MI_POWER);
       if (BOARD.hasBattery) { menuAdd(MI_BATTERY); menuAdd(MI_BATSAVER); }
       break;
@@ -2102,6 +2103,7 @@ static void menuBuild() {
       int before = menuCount;
       menuAddTg();
       if (menuCount - before > 1) { menuCount = before; menuAdd(MG_TG); }   // one item: no group around it
+      menuAdd(MI_WATCH);
       menuAdd(MI_MODE); menuAdd(MG_RADIO); menuAdd(MG_NET); menuAdd(MG_SETTINGS); menuAdd(MG_SYSTEM);
       if (modePocsagEnabled) menuAdd(MI_PAGER);              // only while POCSAG is on
       if (mesh && !unread) menuAdd(MI_MESH);                 // only while UniversalMesh is on
@@ -2168,6 +2170,7 @@ static String menuLabel(int i) {
   if (i == MI_RESTART && armed) return "Push again to restart";
   if (i == MI_OFF && armed) return "Push again: off";
   if (i == MI_TIMEOUT) return "Screen timeout: " + (tftScreenTimeoutMin ? String(tftScreenTimeoutMin) + " min" : String("never"));
+  if (i == MI_QUIET) return String("Quiet hours: ") + (quietHoursGet().on ? "on" : "off");
   if (i == MI_PHONE && wifiSetupApOn()) return "Set up with phone: on";
   if (i == MI_MESH) {
     int u = espnowInboxUnread();
@@ -2194,6 +2197,7 @@ static WheelIcon menuIcon(int i) {
   switch (i) {
     case MG_TG:         return {228, WC_TG, 0, nullptr};       // people
     case MI_LINK_HEARD: return {198, WC_TG, 0, nullptr};       // chain link
+    case MI_WATCH:      return {258, WC_FAV, 0, nullptr};      // star
     case MI_X2D:        return {199, WC_TG, 0, nullptr};       // list
     case MI_YSF: case MI_DSTAR: case MI_M17: case MI_TGREFL: return {228, WC_TG, 0, nullptr};
     case MI_STATIC:     return {232, WC_TG, 0, nullptr};       // pin
@@ -2216,6 +2220,7 @@ static WheelIcon menuIcon(int i) {
     case MI_BRIGHT:     return {259, WC_SET, 0, nullptr};      // sun
     case MI_SCREEN_OFF: return {223, WC_SET, 0, nullptr};      // moon
     case MI_TIMEOUT:    return {123, WC_SET, 0, nullptr};      // clock
+    case MI_QUIET:      return {93, WC_SET, 0, nullptr};       // bell
     case MI_TZONE:      return {175, WC_SET, 0, nullptr};      // globe
     case MI_CALLSCR:    return {208, WC_SET, 0, nullptr};      // map
     case MI_STYLE:      return {200, WC_SET, 0, nullptr};      // list with blocks
@@ -2243,6 +2248,7 @@ static String menuWhat(int i) {
     case MG_TG:         return dmrLinkedTg[2] ? "Linked to TG " + String(dmrLinkedTg[2]) + ". Link another or disconnect"
                                               : String("Link a talkgroup, favourites, disconnect");
     case MI_LINK_HEARD: return "Join the talkgroup you just heard";
+    case MI_WATCH:      return "A message when somebody is heard";
     case MI_X2D:        return "Favourites and the list: pick one to link";
     case MI_YSF: case MI_DSTAR: case MI_M17: return "Choose the reflector to talk on";
     case MI_TGREFL:     return "Choose the talkgroup to talk on";
@@ -2266,6 +2272,13 @@ static String menuWhat(int i) {
     case MI_BRIGHT:     return "Push to change: full, mid, dim";
     case MI_SCREEN_OFF: return "Dark until you turn or push the knob";
     case MI_TIMEOUT:    return "Push to change: dark after this many minutes";
+    case MI_QUIET: {
+      QuietHours q = quietHoursGet();
+      char a[8], b[8];
+      quietText(q.from, a, sizeof(a));
+      quietText(q.to, b, sizeof(b));
+      return String(a) + " - " + b + ": no screen, no messages";
+    }
     case MI_TZONE:      return "The right clock in another country";
     case MI_CALLSCR:    return "Push to change: map or big text";
     case MI_STYLE:      return "Push to change: wheel or simple list";
@@ -5136,6 +5149,7 @@ static void drawPage() {
     case ScreenMode::Mesh:        drawMeshPage();   return;
     case ScreenMode::Pager:       drawPagerPage();  return;
     case ScreenMode::Services:    drawServicesPage(); return;
+    case ScreenMode::Watch:       drawWatchPage();  return;
     default: break;   // Normal: the page rotation below
   }
   switch (page) {
@@ -5656,6 +5670,8 @@ static void pagerSend() {
   pagerWhy = pocsagWaitingCount() >= POCSAG_QUEUE_SIZE ? "Too many pages wait"
            : "Black or white list on the web page";
 }
+
+#include "src/display/tft_watch_menu.h"      // Watch list: the last callers, your list, type one
 
 static bool pagerInput(uint8_t ev) {
   pagerInputMs = millis();
@@ -7241,6 +7257,12 @@ static void tftTask(void *) {
                 addLogMessage("[TFT Task] Screen timeout " + (next ? String(next) + " min" : String("off")) + " (menu)");
                 break;
               }
+              case MI_QUIET: {                           // on / off, the times are set on the web page
+                QuietHours q = quietHoursGet();
+                q.on = !q.on;
+                if (!quietHoursSet(q)) tftNotify("QUIET HOURS", "Could not be saved", "", 2500);
+                break;
+              }
               case MI_TZONE: mode = ScreenMode::TimeZone; tzOpen(); break;
               case MI_CALLSCR: {                         // map / big text; cycles in place
                 extern void saveSettings();
@@ -7316,6 +7338,7 @@ static void tftTask(void *) {
               case MI_ABOUT: mode = ScreenMode::About; break;
               case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
               case MI_PAGER: mode = ScreenMode::Pager; pagerOpen(); break;
+              case MI_WATCH: if (wlOpen()) mode = ScreenMode::Watch; break;
               case MI_SERVICES: mode = ScreenMode::Services; svOpen(); break;
               case MI_BACK:  if (!menuUp()) mode = ScreenMode::Normal; break;
               default: break;
@@ -7342,6 +7365,12 @@ static void tftTask(void *) {
       }
       if (mode == ScreenMode::Mesh) {                  // UniversalMesh: inbox / message / mesh info
         if (meshInput(ev)) mode = ScreenMode::Menu;
+        lastButtonMs = millis();
+        lastDraw = 0;
+        continue;
+      }
+      if (mode == ScreenMode::Watch) {                 // Watch list
+        if (watchInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -7527,6 +7556,12 @@ static void tftTask(void *) {
       if (!modePocsagEnabled) { mode = ScreenMode::Menu; lastDraw = 0; }
       if (millis() - pagerInputMs < (slow ? 180000UL : 60000UL)) lastButtonMs = millis();
       if (millis() - pagerRefresh > 500) { pagerRefresh = millis(); lastDraw = 0; }
+    }
+    // Watch list: new callers, and the blinking cursor while typing
+    if (mode == ScreenMode::Watch) {
+      static unsigned long watchRefresh = 0;
+      if (millis() - wlInputMs < (wlView == WLV_KEYS ? 180000UL : 60000UL)) lastButtonMs = millis();
+      if (millis() - watchRefresh > 500) { watchRefresh = millis(); lastDraw = 0; }
     }
     // Services: the state changes by itself (connecting, test message)
     if (mode == ScreenMode::Services) {
