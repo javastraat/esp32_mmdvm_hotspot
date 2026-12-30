@@ -3997,16 +3997,16 @@ static void drawLogoPage() {
 }
 
 // ---- UniversalMesh: the chat / 112 inbox and the mesh state ------------------------------------------
-// Top list: Inbox, Send ..., Mesh info, Back. Inbox: newest first (112 red, Ch 1 green); push = read the message,
+// Top list: Inbox, Send ..., Mesh info, Coordinator (automatic or one of the list), Back. Inbox: newest first (112 red, Ch 1 green); push = read the message,
 // turn there = older / newer. Mesh info: coordinator, Wijk, counters and the known Wijks (turn scrolls).
 // Hold = one level back. Opening the inbox marks its messages as read (web page too).
-enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO, MV_PICK, MV_KEYS, MV_CONFIRM, MV_MSGMENU };
+enum MeshView : uint8_t { MV_TOP, MV_INBOX, MV_MSG, MV_INFO, MV_PICK, MV_KEYS, MV_CONFIRM, MV_MSGMENU, MV_COORD };
 // Open message, push: Back / Delete / Delete all (Delete all asks for a second push)
 enum : uint8_t { MM_BACK, MM_DELETE, MM_DELALL, MM_COUNT };
 static int meshMenuSel = 0;
 static uint32_t meshMenuId = 0;                  // MeshInboxMsg.id of the message the menu is for
 // Top list rows
-enum : uint8_t { MT_INBOX, MT_SEND1, MT_SENDHOME, MT_SEND112, MT_INFO, MT_CH1NTF, MT_HOMENTF, MT_BACK, MT_COUNT };
+enum : uint8_t { MT_INBOX, MT_SEND1, MT_SENDHOME, MT_SEND112, MT_INFO, MT_COORD, MT_CH1NTF, MT_HOMENTF, MT_BACK, MT_COUNT };
 static uint8_t meshView = MV_TOP;
 static int meshSel = 0, meshTop = 0, meshMsg = 0, meshInfoTop = 0;
 static int meshNewAtOpen = 0;                    // unread when the inbox was opened: those rows get a dot
@@ -4099,25 +4099,109 @@ static int meshTopStep(int sel, int dir) {
   return sel;
 }
 
+// Coordinator page. Rows: Automatic, the coordinators, Back. A push means the rows that were on the screen, also when
+// the list has changed since: it is only read again when drawn, and the selection stays on its coordinator.
+static MeshCoordInfo meshCoords[MESH_COORD_MAX];
+static int meshCoordN = 0, meshCoordSel = 0, meshCoordTop = 0;
+
+static void meshCoordRead() {
+  bool onOne = meshCoordSel > 0 && meshCoordSel <= meshCoordN, onBack = meshCoordSel > meshCoordN;
+  uint8_t mac[6];
+  if (onOne) memcpy(mac, meshCoords[meshCoordSel - 1].mac, 6);
+  meshCoordN = espnowMeshCoordinators(meshCoords, MESH_COORD_MAX);
+  if (!onOne && !onBack) return;                 // Automatic
+  meshCoordSel = meshCoordN + 1;                 // Back, also when the selected one has left the list
+  if (onOne) for (int i = 0; i < meshCoordN; i++) if (!memcmp(meshCoords[i].mac, mac, 6)) meshCoordSel = i + 1;
+}
+static int meshCoordChosen() {                   // row of the choice, 0 = Automatic
+  for (int i = 0; i < meshCoordN; i++) if (meshCoords[i].chosen) return i + 1;
+  return 0;
+}
+static String meshCoordName(const MeshCoordInfo &c) {
+  if (c.name[0]) return c.name;
+  char b[18];
+  snprintf(b, sizeof(b), "%02X:%02X:%02X:%02X:%02X:%02X", c.mac[0], c.mac[1], c.mac[2], c.mac[3], c.mac[4], c.mac[5]);
+  return b;
+}
+static String meshCoordState() {                 // "Automatic, now Wijk-3"
+  MeshCoordInfo list[MESH_COORD_MAX];
+  int n = espnowMeshCoordinators(list, MESH_COORD_MAX);
+  String used;
+  for (int i = 0; i < n; i++) {
+    if (list[i].chosen) return "Only " + meshCoordName(list[i]) + (list[i].used ? "" : ", no answer");
+    if (list[i].used) used = meshCoordName(list[i]);
+  }
+  return used.length() ? "Automatic, now " + used : String("Automatic, searching");
+}
+
+static void drawMeshCoord() {
+  g->fillScreen(C_BG);
+  drawHeader("COORDINATOR");
+  if (!espnowMeshReady()) {
+    centerText("UniversalMesh is off", 70, 2, C_MUTED);
+    centerText("Push / Hold=back", g->height() - 11, 1, C_DIM);
+    flush();
+    return;
+  }
+  meshCoordRead();
+  const int ROWS = 4, n = meshCoordN + 2;
+  const int16_t ROW_H = 26, Y0 = 28;
+  if (meshCoordSel < meshCoordTop) meshCoordTop = meshCoordSel;
+  if (meshCoordSel >= meshCoordTop + ROWS) meshCoordTop = meshCoordSel - ROWS + 1;
+  meshCoordTop = constrain(meshCoordTop, 0, max(0, n - ROWS));
+  const int chosen = meshCoordChosen();
+  bool answer = false;                           // the choice works: something is in use, and it is the chosen one
+  for (int i = 0; i < meshCoordN; i++) if (meshCoords[i].used && (!chosen || chosen == i + 1)) answer = true;
+  for (int r = 0; r < ROWS && meshCoordTop + r < n; r++) {
+    int i = meshCoordTop + r;
+    int16_t y = Y0 + r * ROW_H;
+    bool sel = i == meshCoordSel;
+    if (sel) g->fillRoundRect(4, y - 4, g->width() - 14, ROW_H - 2, 3, C_BAR);
+    uint16_t ink = sel ? RGB565_WHITE : C_MUTED;
+    if (i == n - 1) { printFit("Back", 26, y, 2, ink, 22); break; }
+    if (i == chosen) g->fillCircle(15, y + 7, 4, answer ? C_GREEN : C_ORANGE);
+    if (i == 0) { printFit("Automatic", 26, y, 2, ink, 22); continue; }
+    const MeshCoordInfo &c = meshCoords[i - 1];
+    printFit(meshCoordName(c), 26, y, 2, c.used ? C_GREEN : ink, 18);
+    String at = !c.heard ? String("not heard") : c.ageS > 200 ? "silent " + String(c.ageS / 60) + "m"
+                : c.rssi ? String(c.rssi) + " dBm" : String("");
+    printFit(at, g->width() - 14 - (int)at.length() * 6, y + 4, 1, c.heard && c.ageS <= 200 ? C_MUTED : C_ORANGE, 11);
+  }
+  meshScrollbar(meshCoordTop, ROWS, n, Y0, ROW_H);
+  String what;                                   // about the selected row
+  if (meshCoordSel == 0) what = "The first one that answers, another one when it is silent";
+  else if (meshCoordSel <= meshCoordN) {
+    const MeshCoordInfo &c = meshCoords[meshCoordSel - 1];
+    char mac[18];
+    snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X", c.mac[0], c.mac[1], c.mac[2], c.mac[3], c.mac[4], c.mac[5]);
+    what = String(mac) + (c.used ? (c.chosen ? "  in use, only this one" : "  in use") : c.chosen ? "  waiting for it" : "");
+  }
+  centerText(what, g->height() - 28, 1, C_MUTED);
+  centerText(meshCoordSel == n - 1 ? "Push=back" : meshCoordSel == chosen ? "Hold=back" : "Push=use  Hold=back",
+             g->height() - 11, 1, C_DIM);
+  flush();
+}
+
 static void drawMeshTop() {
   if (!meshTopShown(meshSel)) meshSel--;                   // the row above it: the Home channel was removed meanwhile
   g->fillScreen(C_BG);
   drawHeader("MESH");
   int n = espnowInboxCount(), u = espnowInboxUnread();
   String rows[MT_COUNT] = { "Inbox (" + String(n) + (u ? ", " + String(u) + " new" : String("")) + ")",
-                            "Send Ch 1", "Send Home", "Send 112", "Mesh info",
+                            "Send Ch 1", "Send Home", "Send 112", "Mesh info", "Coordinator",
                             String("Ch 1 on screen: ") + (meshCh1Notice ? "on" : "off"),
                             String("Home on screen: ") + (meshHomeNotice ? "on" : "off"), "Back" };
   if (tftMenuWheel) {
     static const char *const WHAT[MT_COUNT] = {"Read the messages you got", "Send a message to your neighbourhood",
                                                "Encrypted, to your own Home channel",
                                                "Emergency: a red alarm on every screen", "Who is in the mesh, and how far away",
+                                               "",          // Coordinator: its state, below
                                                "Push to change: show new Ch 1 messages",
                                                "Push to change: show new Home messages", "Back to the menu"};
     const uint16_t HOME = RGB565(35, 100, 200);            // the blue of the envelope
     const WheelIcon icons[MT_COUNT] = {{156, WC_MESH, u, nullptr}, {114, WC_MESH, 0, nullptr},
                                        {184, HOME, 0, nullptr}, {280, WC_RED, 0, nullptr},
-                                       {WHEEL_MESH, WC_MESH, 0, nullptr}, {222, WC_MESH, 0, nullptr},
+                                       {WHEEL_MESH, WC_MESH, 0, nullptr}, {WHEEL_TOWER, WC_MESH, 0, nullptr}, {222, WC_MESH, 0, nullptr},
                                        {222, HOME, 0, nullptr}, {80, WC_BACK, 0, nullptr}};
     WheelIcon shown[MT_COUNT];
     int k = 0, at = 0;
@@ -4126,7 +4210,7 @@ static void drawMeshTop() {
       if (i == meshSel) at = k;
       shown[k++] = icons[i];
     }
-    wheelDraw(g, shown, k, at, wheelShift(), rows[meshSel], WHAT[meshSel]);
+    wheelDraw(g, shown, k, at, wheelShift(), rows[meshSel], meshSel == MT_COORD ? meshCoordState() : String(WHAT[meshSel]));
     centerText("Turn=choose  Push=select  Hold=back", g->height() - 11, 1, C_DIM);
     flush();
     return;
@@ -4386,6 +4470,7 @@ static void drawMeshPage() {
     case MV_MSG:   drawMeshMessage(); break;
     case MV_MSGMENU: drawMeshMsgMenu(); break;
     case MV_INFO:  drawMeshInfo();    break;
+    case MV_COORD: drawMeshCoord();   break;
     default:       drawMeshTop();     break;
   }
 }
@@ -5283,6 +5368,12 @@ static bool meshInput(uint8_t ev) {
         } else if (meshSel == MT_SEND1 || meshSel == MT_SENDHOME || meshSel == MT_SEND112) {
           meshSendOpen(meshSel == MT_SEND112, meshSel == MT_SENDHOME);
         } else if (meshSel == MT_INFO) { meshView = MV_INFO; meshInfoTop = 0; }
+        else if (meshSel == MT_COORD) {
+          meshCoordSel = meshCoordTop = 0;
+          meshCoordRead();
+          meshCoordSel = meshCoordChosen();
+          meshView = MV_COORD;
+        }
         else if (meshSel == MT_CH1NTF) {                   // Ch 1 messages on the screen: on / off
           meshCh1Notice = !meshCh1Notice;
           extern void saveSettings();
@@ -5385,6 +5476,18 @@ static bool meshInput(uint8_t ev) {
         }
       }
       return false;
+    case MV_COORD: {
+      int rows = meshCoordN + 2;                         // Automatic, the coordinators, Back
+      if (ev == EV_RIGHT) meshCoordSel = (meshCoordSel + 1) % rows;
+      else if (ev == EV_LEFT) meshCoordSel = (meshCoordSel + rows - 1) % rows;
+      else if (ev == EV_PUSH_LONG || meshCoordSel == rows - 1 || !espnowMeshReady()) { meshView = MV_TOP; meshSel = MT_COORD; }
+      else if (meshCoordSel != meshCoordChosen()) {
+        addLogMessage("[TFT Task] Mesh coordinator from the menu: " +
+                      (meshCoordSel ? meshCoordName(meshCoords[meshCoordSel - 1]) : String("automatic")));
+        espnowMeshCoordinatorSet(meshCoordSel ? meshCoords[meshCoordSel - 1].mac : nullptr);
+      }
+      return false;
+    }
     case MV_INFO:
       if (ev == EV_PUSH_LONG || ev == EV_PUSH) { meshView = MV_TOP; meshSel = MT_INFO; }
       else if (ev == EV_RIGHT) meshInfoTop = meshInfoTop >= meshInfoMaxTop ? 0 : meshInfoTop + 1;   // wraps (2-button boards)

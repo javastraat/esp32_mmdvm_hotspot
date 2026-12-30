@@ -1457,7 +1457,7 @@ In the **Mesh Status** card. The first dot is the coordinator: green = found, or
 - **Automatic** (the default): the first one that answers. When it is silent for about 3 minutes, the hotspot takes another one that answers.
 - **One you choose:** the hotspot uses only that one. When it does not answer, the dot turns orange with **no answer from coordinator**, and the hotspot waits until it is back.
 
-A choice applies at once, without a reboot, and is kept across a reboot. **Only coordinators on the Wi-Fi channel of your hotspot are in the list:** one on another channel cannot be heard.
+A choice applies at once, without a reboot, and is kept across a reboot. **Only coordinators on the Wi-Fi channel of your hotspot are in the list:** one on another channel cannot be heard. On TFT boards the same choice is in the knob menu: UniversalMesh > **Coordinator**.
 
 #### UniversalMesh Page: Home channel
 An encrypted channel of your own, inside your Wijk. Only devices with the same name, salt and key can read it.
@@ -2294,6 +2294,7 @@ Shown while UniversalMesh is on (UniversalMesh page). Menu > **UniversalMesh**:
 - **Send Home** (only with a Home channel, see the UniversalMesh page): the same, with the texts OK, On my way, Call me and Test. It is encrypted and always goes to your own Wijk.
 - **Send 112:** the same, with emergency texts. It always goes to every Wijk. The confirm screen is red: push twice within 5 seconds to send.
 - **Mesh info:** the coordinator, your Wijk and the name you are registered under, packet counters, and the Wijks heard, with route, signal, distance, clients and age. Turn to scroll.
+- **Coordinator:** which coordinator the hotspot uses, the same choice as on the web page (UniversalMesh page, *Use coordinator*). **Automatic** or one from the list; push applies it at once. The dot marks your choice: green = it works, orange = no answer. The name in green is the one in use now.
 - **Ch 1 on screen: on / off:** show Channel 1 messages on the screen or not (also on the web page). A 112 always shows.
 - **Home on screen: on / off** (only with a Home channel): the same for Home messages.
 

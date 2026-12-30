@@ -4,6 +4,13 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-30
+
+**UniversalMesh with the knob (TFT boards)**
+
+- **New in the UniversalMesh menu: Coordinator.** Choose *Automatic* or one of the coordinators nearby, as on the web page. The
+  list shows the name, the signal and which one is in use (green). A push applies it at once and it is kept after a restart.
+
 ## 2026-12-29
 
 **Pager with the knob (TFT boards)**

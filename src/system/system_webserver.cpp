@@ -64,6 +64,7 @@
 #include "src/system/system_heapdebug.h"
 #include "src/system/system_fwcheck.h"
 #include "src/system/system_fwupdate.h"   // processDeviceFirmwareUpdate()
+#include "src/services/system_espnow.h"   // processCoordinatorChoice()
 #include "src/system/system_activity.h"   // getDmrTodayJson() (/api/today)
 #if BOARD_HAS_TFT
 #include "src/display/tft_display.h"
@@ -727,6 +728,8 @@ void webServerTask(void *parameter) {
     processRemoteFirmwareCheck();
     // Firmware download asked for from the device menu (TFT "Firmware update"), same reason
     processDeviceFirmwareUpdate();
+    // Mesh coordinator chosen in the device menu: this task keeps and saves the choice
+    processCoordinatorChoice();
     // Downloaded lists: only when the radio is quiet and enough RAM is free (system_dirgate.h)
     dirGateTick();
     // YSF reflector list / caller names (YSF mode), same reason

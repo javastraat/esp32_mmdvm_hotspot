@@ -157,7 +157,10 @@ static Coordinator::Seen* _coordSeen = nullptr;         // MAX_SEEN of them
 static const size_t      COORD_SEEN_BYTES = Coordinator::MAX_SEEN * sizeof(Coordinator::Seen);
 static uint8_t           _coordWanted[6]    = {};       // zeros = automatic
 static volatile bool     _coordChosen       = false;    // _coordWanted is new
-static volatile bool     _coordScan         = false;    // the web page wants to know who is there
+static volatile bool     _coordScan         = false;    // the web page or the menu wants to know who is there
+static char              _coordWantedName[20] = {};     // of _coordWanted, "" = unknown
+static uint8_t           _coordMenu[6]      = {};       // choice from the device menu, zeros = automatic
+static volatile bool     _coordMenuNew      = false;    // _coordMenu waits for the web task (it owns espnowCoordinator)
 
 static String macText(const uint8_t m[6]) {
   char t[18];
@@ -728,6 +731,7 @@ static void homeWant() {                             // the settings, for the me
 
 void initEspNow() {
   if (!umParseMacString(espnowCoordinator.substring(0, 17).c_str(), _coordWanted)) memset(_coordWanted, 0, 6);
+  strlcpy(_coordWantedName, espnowCoordinator.substring(18).c_str(), sizeof(_coordWantedName));
   homeWant();
   espnowDmrNetQueue = xQueueCreate(8, sizeof(EspNowDmrNetPacket));
   if (!espnowDmrNetQueue) {
@@ -908,14 +912,94 @@ bool espnowChooseCoordinator(const String &mac) {
     if (name.length()) keep += " " + name;             // shown while it does not answer
   }
   espnowCoordinator = keep;
+  char keepName[sizeof(_coordWantedName)];
+  strlcpy(keepName, keep.substring(18).c_str(), sizeof(keepName));
   portENTER_CRITICAL(&_coordMux);
   memcpy(_coordWanted, want, 6);
+  memcpy(_coordWantedName, keepName, sizeof(keepName));
   _coordChosen = true;
   portEXIT_CRITICAL(&_coordMux);
   addLogMessage("[MESH] Coordinator: " + (keep.length() ? keep : String("automatic")));
   return true;
   #else
   return false;
+  #endif
+}
+
+// ── Which coordinator: the device menu ───────────────────────────────────────
+void espnowMeshCoordinatorSet(const uint8_t *mac) {
+  #if ESPNOW_SENDER
+  portENTER_CRITICAL(&_coordMux);
+  if (mac) memcpy(_coordMenu, mac, 6);
+  else     memset(_coordMenu, 0, 6);
+  _coordMenuNew = true;
+  portEXIT_CRITICAL(&_coordMux);
+  #else
+  (void)mac;
+  #endif
+}
+
+void processCoordinatorChoice() {
+  #if ESPNOW_SENDER
+  if (!_coordMenuNew) return;
+  uint8_t mac[6];
+  portENTER_CRITICAL(&_coordMux);
+  memcpy(mac, _coordMenu, 6);
+  portEXIT_CRITICAL(&_coordMux);
+  bool ok = espnowChooseCoordinator(Coordinator::zero(mac) ? String("auto") : macText(mac));
+  portENTER_CRITICAL(&_coordMux);
+  if (Coordinator::same(mac, _coordMenu)) _coordMenuNew = false;   // else: another choice meanwhile, next loop
+  portEXIT_CRITICAL(&_coordMux);
+  extern void saveSettings();
+  if (ok) saveSettings();
+  #endif
+}
+
+int espnowMeshCoordinators(MeshCoordInfo *out, int maxN) {
+  #if ESPNOW_SENDER
+  if (!_meshReady) return 0;
+  Coordinator::Seen seen[Coordinator::MAX_SEEN];
+  uint8_t mac[6], want[6];
+  char wantName[sizeof(_coordWantedName)];
+  portENTER_CRITICAL(&_coordMux);
+  memcpy(seen, _coordSeen, COORD_SEEN_BYTES);
+  memcpy(mac, _coordinatorMac, 6);
+  bool found = _coordinatorFound;
+  memcpy(want, _coordMenuNew ? _coordMenu : _coordWanted, 6);
+  bool nameFits = Coordinator::same(want, _coordWanted);
+  memcpy(wantName, _coordWantedName, sizeof(wantName));
+  portEXIT_CRITICAL(&_coordMux);
+  _coordScan = true;
+  uint32_t now = millis();
+  bool fixed = !Coordinator::zero(want), listed = false;
+  int n = 0;
+  auto add = [&](const uint8_t *m, const char *name) -> MeshCoordInfo * {
+    if (n >= maxN) return nullptr;
+    int at = n++;                                    // by address, so that the rows stay where they are
+    while (at > 0 && memcmp(out[at - 1].mac, m, 6) > 0) { out[at] = out[at - 1]; at--; }
+    MeshCoordInfo &c = out[at];
+    memset(&c, 0, sizeof(c));
+    memcpy(c.mac, m, 6);
+    strlcpy(c.name, meshJsonText(name).c_str(), sizeof(c.name));
+    c.used = found && Coordinator::same(m, mac);
+    c.chosen = fixed && Coordinator::same(m, want);
+    return &c;
+  };
+  for (const auto &s : seen) {
+    if (!s.used || now - s.ms > 600000) continue;    // as on the web page
+    MeshCoordInfo *c = add(s.mac, s.name);
+    if (!c) break;
+    if (!c->name[0] && c->chosen && nameFits) strlcpy(c->name, wantName, sizeof(c->name));
+    c->heard = true;
+    c->rssi = s.rssi;
+    c->ageS = (now - s.ms) / 1000;
+    if (c->chosen) listed = true;
+  }
+  if (fixed && !listed) add(want, nameFits ? wantName : "");
+  return n;
+  #else
+  (void)out; (void)maxN;
+  return 0;
   #endif
 }
 

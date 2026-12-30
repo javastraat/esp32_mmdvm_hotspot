@@ -93,6 +93,7 @@ String espnowGetPeerStatusJson();
 String espnowGetCoordinatorsJson();
 // "auto" or a MAC address: at once, and in espnowCoordinator (the caller saves the settings). false = no valid address
 bool   espnowChooseCoordinator(const String &mac);
+void   processCoordinatorChoice();              // web task, every loop: a choice from the device menu
 
 // ── Home channel (always compiled, web task) ─────────────────────────────────
 // An encrypted channel of your own: name, salt and key must be the same as on the coordinator. At once, and in
@@ -149,6 +150,20 @@ struct MeshInfo {
   int      wijks;                // known Wijks (Wijk discovery)
 };
 bool espnowMeshInfo(MeshInfo &out);             // false = UniversalMesh off
+
+// Which coordinator, for the device menu (any task)
+struct MeshCoordInfo {
+  uint8_t  mac[6];
+  char     name[20];             // "" = unknown
+  int16_t  rssi;                 // 0 = unknown
+  bool     heard;                // in the last 10 minutes
+  uint32_t ageS;                 // since last heard
+  bool     used;                 // the one in use now
+  bool     chosen;               // only this one is used (none chosen = automatic)
+};
+#define MESH_COORD_MAX 9                        // the ones heard + a chosen one that is not
+int  espnowMeshCoordinators(MeshCoordInfo *out, int maxN);   // by address, number copied. Also asks who is there
+void espnowMeshCoordinatorSet(const uint8_t *mac);           // nullptr = automatic. At once, saved by the web task
 
 struct MeshWijkInfo {
   char     name[20];
