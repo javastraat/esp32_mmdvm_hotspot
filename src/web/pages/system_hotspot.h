@@ -109,7 +109,7 @@ A 112 always comes through. The radio and DAPNET pages go on as always.</p>
 </div>
 <script>
 function quietEl(i) { return document.getElementById('q-' + i); }
-function quietMsg(t, bad) { quietEl('msg').textContent = t; quietEl('msg').style.color = bad ? '#ff8a65' : ''; }
+function quietMsg(t, bad) { quietEl('msg').textContent = t; quietEl('msg').style.color = bad ? 'var(--bad-color)' : ''; }
 function quietLoad(said) {
   fetch('/api/quiet-hours').then(function(r) { if (!r.ok) throw 0; return r.json(); }).then(function(d) {
     if (window.quietIcon) quietIcon(d);              // the clock in the menu bar

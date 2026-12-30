@@ -32,9 +32,9 @@ String getSystemSerialPageHTML()
   html += ".log-container{background:var(--bg-secondary);padding:15px;border-radius:8px;margin:20px 0}";
   html += ".log{background:#000;color:#0f0;padding:15px;font-family:'Courier New',monospace;font-size:12px;height:500px;overflow-y:auto;border-radius:5px;border:1px solid #333}";
   html += ".log-controls{margin-bottom:15px;display:flex;gap:10px}";
-  html += ".log-controls button{padding:8px 16px;background:var(--accent-color);color:white;border:none;border-radius:4px;cursor:pointer}";
+  html += ".log-controls button{padding:8px 16px;background:#007bff;color:white;border:none;border-radius:4px;cursor:pointer}";
   html += ".log-controls button:hover{opacity:0.8}";
-  html += ".status-bar{padding:8px;background:var(--bg-tertiary);border-radius:4px;margin-bottom:10px;font-size:13px}";
+  html += ".status-bar{padding:8px;background:var(--container-bg);border-radius:4px;margin-bottom:10px;font-size:13px}";
   html += "</style>";
   html += "<script>";
   html += "let autoScroll=true;";

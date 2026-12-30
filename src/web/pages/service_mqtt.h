@@ -368,8 +368,8 @@ String getServiceMqttPageHTML()
   // Save All
   html += "function saveMqtt112(el){var st=document.getElementById('mqtt-112-status');";
   html += "fetch('/api/save-mqtt-112',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})";
-  html += ".then(function(r){return r.text().then(function(t){st.textContent=t;st.style.color=r.ok?'#2e7d32':'#c62828';});})";
-  html += ".catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}";
+  html += ".then(function(r){return r.text().then(function(t){st.textContent=t;st.style.color=r.ok?'var(--ok-color)':'var(--bad-color)';});})";
+  html += ".catch(function(){st.textContent='Network error';st.style.color='var(--bad-color)';el.checked=!el.checked;});}";
   html += "function saveAllMqttSettings() {";
   html += "  var broker = document.getElementById('mqtt-broker').value;";
   html += "  var port = document.getElementById('mqtt-port').value;";

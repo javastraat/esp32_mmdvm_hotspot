@@ -309,12 +309,12 @@ function pollLive(){
       subEl.textContent='Waiting for the first call'; botEl.textContent=''; flagEl.textContent='';
       routeEl.textContent=''; routeEl.style.opacity='1';
     } else {
-      callEl.textContent=cur.callsign||'?'; callEl.style.color = live ? '#28a745' : 'var(--text-primary)';
+      callEl.textContent=cur.callsign||'?'; callEl.style.color = live ? 'var(--ok-color)' : 'var(--text-primary)';
       var loc=placeStr(cur);
       var dt=distText(ownLat,ownLon,cur.lat,cur.lon,cur.country||'');
       subEl.innerHTML=[cur.name, loc ? loc+dt : dt.replace(/^ &middot; /,'')].filter(Boolean).join('<br>');
       flagEl.innerHTML=countryFlag(cur.country||'');
-      if(live){ botEl.textContent=fmtSec(d.elapsed||0); botEl.style.color='#28a745'; }
+      if(live){ botEl.textContent=fmtSec(d.elapsed||0); botEl.style.color='var(--ok-color)'; }
       else { botEl.textContent='LAST HEARD '+((cur.time||'').substring(0,5)); botEl.style.color='var(--text-secondary)'; }
       var route = (cur.mode && cur.mode!=='dmr') ? (cur.mode.toUpperCase()+' '+(cur.dest||'')) : ((cur.group?'TG ':'PRIV ')+(cur.tg||'')+(cur.slot?'  TS'+cur.slot:''));
       routeEl.textContent = route;

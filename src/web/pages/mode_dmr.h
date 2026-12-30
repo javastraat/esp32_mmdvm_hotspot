@@ -353,7 +353,7 @@ String getModeDmrPageHTML()
   html += "    var el = document.getElementById('xlx-status'); if (!el) return;\n";
   html += "    if (!d.active) { el.textContent = 'Off: using the master above.'; el.style.color = ''; return; }\n";
   html += "    el.textContent = d.label + (d.country ? ' (' + d.country + ')' : '') + (d.linked ? ' - module linked' : ' - linking...');\n";
-  html += "    el.style.color = d.linked ? '#28a745' : '#fd7e14';\n";
+  html += "    el.style.color = d.linked ? 'var(--ok-color)' : 'var(--warn-color)';\n";
   html += "  }).catch(function(){});\n";
   html += "}\n";
   html += "function xlxLink() {\n";

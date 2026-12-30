@@ -80,7 +80,7 @@ String getSystemLittlefsPageHTML()
   html += "</div>";
   // Mkdir input row (hidden by default)
   html += "<div id='lfs-mkdir-row' style='display:none;align-items:center;gap:6px;margin-bottom:8px;'>";
-  html += "  <input id='lfs-mkdir-input' type='text' placeholder='New folder name' style='flex:1;padding:4px 8px;background:#1e1e1e;color:#fff;border:1px solid #555;border-radius:4px;font-size:13px;' onkeydown='if(event.key==\"Enter\")lfsMkdir();'>";
+  html += "  <input id='lfs-mkdir-input' type='text' placeholder='New folder name' style='flex:1;padding:4px 8px;border-radius:4px;font-size:13px;' onkeydown='if(event.key==\"Enter\")lfsMkdir();'>";
   html += "  <button class='btn btn-success' onclick='lfsMkdir()' style='padding:3px 10px;font-size:0.85em;flex-shrink:0;'>Create</button>";
   html += "  <button class='btn btn-secondary' onclick='document.getElementById(\"lfs-mkdir-row\").style.display=\"none\"' style='padding:3px 10px;font-size:0.85em;flex-shrink:0;'>Cancel</button>";
   html += "</div>";
@@ -164,7 +164,7 @@ String getSystemLittlefsPageHTML()
   html += "  fetch('/api/littlefs/info').then(r=>r.json()).then(data=>{";
   html += "    var statusEl = document.getElementById('lfs-status');";
   html += "    statusEl.textContent = 'Available';";
-  html += "    statusEl.style.color = '#4CAF50';";
+  html += "    statusEl.style.color = 'var(--ok-color)';";
   html += "    var usedPct = data.totalKB > 0 ? Math.round(data.usedKB * 100 / data.totalKB) : 0;";
   html += "    var freePct = 100 - usedPct;";
   html += "    document.getElementById('lfs-total').textContent = data.totalKB.toLocaleString() + ' KB';";
@@ -173,7 +173,7 @@ String getSystemLittlefsPageHTML()
   html += "  }).catch(function() {";
   html += "    var statusEl = document.getElementById('lfs-status');";
   html += "    statusEl.textContent = 'Error checking status';";
-  html += "    statusEl.style.color = '#dc3545';";
+  html += "    statusEl.style.color = 'var(--bad-color)';";
   html += "  });";
   html += "}";
 
@@ -209,7 +209,7 @@ String getSystemLittlefsPageHTML()
   html += "      entries.forEach(function(e) {";
   html += "        rows += '<tr style=\"border-bottom:1px solid #333\">';";
   html += "        if (e.isDir) {";
-  html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:#5b9bd5\" data-path=\"' + e.path + '\" onclick=\"lfsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
+  html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:var(--link-color)\" data-path=\"' + e.path + '\" onclick=\"lfsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
   html += "          rows += '<td style=\"padding:4px 6px;color:var(--text-muted);font-size:11px\">dir</td>';";
   html += "          rows += '<td style=\"padding:4px 2px;text-align:right\"><button class=\"btn btn-danger\" data-path=\"' + e.path + '\" style=\"padding:2px 8px;font-size:12px\" onclick=\"lfsDelThis(this)\">Del</button></td>';";
   html += "        } else {";
@@ -227,7 +227,7 @@ String getSystemLittlefsPageHTML()
   html += "      if (!rows) rows = '<tr><td colspan=\"3\" style=\"color:var(--text-muted);padding:8px;text-align:center\">Empty directory</td></tr>';";
   html += "      tbody.innerHTML = rows;";
   html += "    })";
-  html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#dc3545;padding:8px\">Error loading directory</td></tr>'; });";
+  html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:var(--bad-color);padding:8px\">Error loading directory</td></tr>'; });";
   html += "}";
   html += "function lfsDeleteFile(path) {";
   html += "  showConfirm('Delete: ' + path + '?', function() {";
@@ -299,10 +299,10 @@ String getSystemLittlefsPageHTML()
   html += "  xhr.upload.onprogress = function(e) { if (e.lengthComputable) st.textContent = 'Uploading ' + Math.round(e.loaded*100/e.total) + '%'; };";
   html += "  xhr.onload = function() {";
   html += "    var ok = xhr.status === 200;";
-  html += "    st.style.color = ok ? '#2e7d32' : '#c62828'; st.textContent = xhr.responseText;";
+  html += "    st.style.color = ok ? 'var(--ok-color)' : 'var(--bad-color)'; st.textContent = xhr.responseText;";
   html += "    if (ok) { fi.value = ''; document.getElementById('lfs-upload-row').style.display = 'none'; lfsRefresh(); checkLittleFSStatus(); }";
   html += "  };";
-  html += "  xhr.onerror = function() { st.style.color = '#c62828'; st.textContent = 'Network error'; };";
+  html += "  xhr.onerror = function() { st.style.color = 'var(--bad-color)'; st.textContent = 'Network error'; };";
   html += "  xhr.open('POST', '/api/littlefs/upload?path=' + encodeURIComponent(lfsCurrentPath));";
   html += "  xhr.send(fd);";
   html += "}";

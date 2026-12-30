@@ -88,7 +88,7 @@ String getSystemSdcardPageHTML()
   html += "</div>";
   // Mkdir input row (hidden by default)
   html += "<div id='sd-mkdir-row' style='display:none;align-items:center;gap:6px;margin-bottom:8px;'>";
-  html += "  <input id='sd-mkdir-input' type='text' placeholder='New folder name' style='flex:1;padding:4px 8px;background:#1e1e1e;color:#fff;border:1px solid #555;border-radius:4px;font-size:13px;' onkeydown='if(event.key==\"Enter\")sdBrsMkdir();'>";
+  html += "  <input id='sd-mkdir-input' type='text' placeholder='New folder name' style='flex:1;padding:4px 8px;border-radius:4px;font-size:13px;' onkeydown='if(event.key==\"Enter\")sdBrsMkdir();'>";
   html += "  <button class='btn btn-success' onclick='sdBrsMkdir()' style='padding:3px 10px;font-size:0.85em;flex-shrink:0;'>Create</button>";
   html += "  <button class='btn btn-secondary' onclick='document.getElementById(\"sd-mkdir-row\").style.display=\"none\"' style='padding:3px 10px;font-size:0.85em;flex-shrink:0;'>Cancel</button>";
   html += "</div>";
@@ -172,7 +172,7 @@ String getSystemSdcardPageHTML()
   html += "    const statusEl = document.getElementById('card-status');";
   html += "    if(data.available) {";
   html += "      statusEl.textContent = 'Available';";
-  html += "      statusEl.style.color = '#4CAF50';";
+  html += "      statusEl.style.color = 'var(--ok-color)';";
   html += "      if(data.type) document.getElementById('card-type').textContent = data.type;";
   html += "      if(data.sizeGB) document.getElementById('card-size').textContent = data.sizeGB.toFixed(2) + ' MB';";
   html += "      if(data.totalGB) document.getElementById('card-total').textContent = data.totalGB.toFixed(2) + ' MB';";
@@ -182,12 +182,12 @@ String getSystemSdcardPageHTML()
   html += "      loadOwnerInfo();";
   html += "    } else {";
   html += "      statusEl.textContent = 'Not Available';";
-  html += "      statusEl.style.color = '#dc3545';";
+  html += "      statusEl.style.color = 'var(--bad-color)';";
   html += "    }";
   html += "  }).catch(e=>{";
   html += "    const statusEl = document.getElementById('card-status');";
   html += "    statusEl.textContent = 'Error checking status';";
-  html += "    statusEl.style.color = '#dc3545';";
+  html += "    statusEl.style.color = 'var(--bad-color)';";
   html += "  });";
   html += "}";
 
@@ -201,7 +201,7 @@ String getSystemSdcardPageHTML()
   html += "  btn.disabled = true; st.style.color = ''; st.textContent = 'Starting...';";
   html += "  var fd = new FormData(); fd.append('confirm', 'FORMAT');";
   html += "  fetch('/api/sdcard/format', { method: 'POST', body: fd }).then(r=>r.json()).then(d=>{";
-  html += "    if (!d.success) { st.textContent = d.message; st.style.color = '#dc3545'; btn.disabled = false; return; }";
+  html += "    if (!d.success) { st.textContent = d.message; st.style.color = 'var(--bad-color)'; btn.disabled = false; return; }";
   html += "    var started = Date.now();";
   html += "    (function poll() {";
   html += "      fetch('/api/sdcard/format/status').then(r=>r.json()).then(s=>{";
@@ -209,12 +209,12 @@ String getSystemSdcardPageHTML()
   html += "          st.textContent = s.message + ' ' + Math.round((Date.now() - started) / 1000) + ' s (a large card can take a minute)';";
   html += "          setTimeout(poll, 1500); return;";
   html += "        }";
-  html += "        st.textContent = s.message; st.style.color = s.state === 'done' ? '#4CAF50' : '#dc3545';";
+  html += "        st.textContent = s.message; st.style.color = s.state === 'done' ? 'var(--ok-color)' : 'var(--bad-color)';";
   html += "        btn.disabled = false;";
   html += "        if (s.state === 'done') { showAlert(s.message); checkSDCardStatus(); sdBrsNavigate('/'); }";
   html += "      }).catch(()=>setTimeout(poll, 2000));";   // the hotspot may be slow to answer while writing
   html += "    })();";
-  html += "  }).catch(e=>{ st.textContent = 'Error: ' + e.message; st.style.color = '#dc3545'; btn.disabled = false; });";
+  html += "  }).catch(e=>{ st.textContent = 'Error: ' + e.message; st.style.color = 'var(--bad-color)'; btn.disabled = false; });";
   html += "}";
 
   // Refresh file list — delegates to the browser card
@@ -264,7 +264,7 @@ String getSystemSdcardPageHTML()
   html += "    .then(function(r) { return r.json(); })";
   html += "    .then(function(data) {";
   html += "      if (data.mounted === false) {";
-  html += "        tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#dc3545;padding:8px;text-align:center\">SD card not mounted</td></tr>';";
+  html += "        tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:var(--bad-color);padding:8px;text-align:center\">SD card not mounted</td></tr>';";
   html += "        return;";
   html += "      }";
   html += "      var entries = data.entries || [];";
@@ -273,7 +273,7 @@ String getSystemSdcardPageHTML()
   html += "      entries.forEach(function(e) {";
   html += "        rows += '<tr style=\"border-bottom:1px solid #333\">';";
   html += "        if (e.isDir) {";
-  html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:#5b9bd5\" data-path=\"' + e.path + '\" onclick=\"sdBrsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
+  html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:var(--link-color)\" data-path=\"' + e.path + '\" onclick=\"sdBrsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
   html += "          rows += '<td style=\"padding:4px 6px;color:var(--text-muted);font-size:11px\">dir</td>';";
   html += "          rows += '<td style=\"padding:4px 2px;text-align:right\"><button class=\"btn btn-danger\" data-path=\"' + e.path + '\" style=\"padding:2px 8px;font-size:12px\" onclick=\"sdBrsDelThis(this)\">Del</button></td>';";
   html += "        } else {";
@@ -291,7 +291,7 @@ String getSystemSdcardPageHTML()
   html += "      if (!rows) rows = '<tr><td colspan=\"3\" style=\"color:var(--text-muted);padding:8px;text-align:center\">Empty directory</td></tr>';";
   html += "      tbody.innerHTML = rows;";
   html += "    })";
-  html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#dc3545;padding:8px\">Error loading directory</td></tr>'; });";
+  html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:var(--bad-color);padding:8px\">Error loading directory</td></tr>'; });";
   html += "}";
   html += "function sdBrsDeleteFile(path) {";
   html += "  showConfirm('Delete: ' + path + '?', function() {";
@@ -350,10 +350,10 @@ String getSystemSdcardPageHTML()
   html += "  xhr.upload.onprogress = function(e) { if (e.lengthComputable) st.textContent = 'Uploading ' + Math.round(e.loaded*100/e.total) + '%'; };";
   html += "  xhr.onload = function() {";
   html += "    var ok = xhr.status === 200;";
-  html += "    st.style.color = ok ? '#2e7d32' : '#c62828'; st.textContent = xhr.responseText;";
+  html += "    st.style.color = ok ? 'var(--ok-color)' : 'var(--bad-color)'; st.textContent = xhr.responseText;";
   html += "    if (ok) { fi.value = ''; document.getElementById('sd-upload-row').style.display = 'none'; sdBrsRefresh(); }";
   html += "  };";
-  html += "  xhr.onerror = function() { st.style.color = '#c62828'; st.textContent = 'Network error'; };";
+  html += "  xhr.onerror = function() { st.style.color = 'var(--bad-color)'; st.textContent = 'Network error'; };";
   html += "  xhr.open('POST', '/api/sdcard/upload?path=' + encodeURIComponent(sdBrsCurrentPath));";
   html += "  xhr.send(fd);";
   html += "}";

@@ -242,8 +242,8 @@ String getModePocsagPageHTML()
   html += "    +'&pocsag_blist='+encodeURIComponent(document.getElementById('pocsag_blist').value)\n";
   html += "    +'&pocsag_cn='+(document.getElementById('pocsag_cn').checked?'1':'0');\n";
   html += "  fetch('/api/save-pocsag-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})\n";
-  html += "    .then(r=>r.text()).then(msg=>{document.getElementById('pocsagModemResult').innerHTML='<span style=\\'color:green\\'>'+msg+'</span>';})\n";
-  html += "    .catch(function(){document.getElementById('pocsagModemResult').innerHTML='<span style=\\'color:red\\'>Save failed</span>';});\n";
+  html += "    .then(r=>r.text()).then(msg=>{document.getElementById('pocsagModemResult').innerHTML='<span style=\\'color:var(--ok-color)\\'>'+msg+'</span>';})\n";
+  html += "    .catch(function(){document.getElementById('pocsagModemResult').innerHTML='<span style=\\'color:var(--bad-color)\\'>Save failed</span>';});\n";
   html += "}\n";
   html += "function resetPocsagNetSettings(){\n";
   html += "  showConfirm('Reset POCSAG settings to defaults?',function(){\n";
@@ -264,10 +264,10 @@ String getModePocsagPageHTML()
   html += "  fetch('/api/send-pocsag',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ric='+encodeURIComponent(ric)+'&message='+encodeURIComponent(msg)+'&encoding='+enc})\n";
   html += "  .then(r=>r.json())\n";
   html += "  .then(j=>{\n";
-  html += "    if(j.success)result.innerHTML='<span style=\\'color:green\\'>Message sent!</span>';\n";
-  html += "    else result.innerHTML='<span style=\\'color:red\\'>Error: '+(j.error||'Unknown error')+'</span>';\n";
+  html += "    if(j.success)result.innerHTML='<span style=\\'color:var(--ok-color)\\'>Message sent!</span>';\n";
+  html += "    else result.innerHTML='<span style=\\'color:var(--bad-color)\\'>Error: '+(j.error||'Unknown error')+'</span>';\n";
   html += "  })\n";
-  html += "  .catch(function(){result.innerHTML='<span style=\\'color:red\\'>Request failed</span>';});\n";
+  html += "  .catch(function(){result.innerHTML='<span style=\\'color:var(--bad-color)\\'>Request failed</span>';});\n";
   html += "  return false;\n";
   html += "}\n";
 

@@ -60,7 +60,7 @@ for what's actually running, and the Firmware page for an update check.
 - **Easier to read:** the smooth letters of the big text call screen. The callsign is larger, names and places fit better and
   accented letters show as they should (Kraków, São Paulo).
 
-**Main screens of the TFT boards** (after release 20261230)
+**Main screens of the TFT boards**
 
 - **Today** has the calls, the time on air and the longest call in blocks, and new: the calls per hour. The busiest talkgroups are
   next to it.
@@ -70,11 +70,14 @@ for what's actually running, and the Firmware page for an update check.
 **Web page**
 
 - **Fixed: the license link at the bottom** of every page was dark blue on the dark background.
-- **The same for the other links,** such as Check now on the Firmware page and the links on the License page (after release 20261230).
-- **The small grey hints on the pages** (such as Telegram, MQTT, Modem and Network) are easier to read on the dark background
-  (after release 20261230).
-- **File browsers, Backup/Restore and the database page:** the small grey texts are easier to read in the light theme (after
-  release 20261230).
+- **The same for the other links,** such as Check now on the Firmware page and the links on the License page.
+- **The small grey hints on the pages** (such as Telegram, MQTT, Modem and Network) are easier to read on the dark background.
+- **File browsers, Backup/Restore and the database page:** the small grey texts are easier to read in the light theme.
+- **Fixed: some buttons had no colour,** such as Upload ZIP on the Backup/Restore page, and the buttons of the Serial Monitor in the
+  light theme.
+- **Red, green and orange messages** (saved, failed, waiting) are easy to read in both themes, on every page. The messages during a
+  firmware update have a colour too.
+- **Fixed: System Info never showed its warning colours** for a low battery, little free memory or full settings memory.
 
 **Names and places**
 

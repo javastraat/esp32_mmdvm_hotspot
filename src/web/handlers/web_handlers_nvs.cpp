@@ -53,7 +53,7 @@ static String buildNvsHtml(const String& ns)
   int keyCount = 0;
   String html =
     "<style>"
-      ".secret-dots{color:#888;letter-spacing:3px;font-family:monospace;}"
+      ".secret-dots{color:var(--text-muted);letter-spacing:3px;font-family:monospace;}"
       ".lock-btn{background:none;border:none;cursor:pointer;font-size:1.1em;"
         "padding:0 4px;vertical-align:middle;}"
     "</style>"

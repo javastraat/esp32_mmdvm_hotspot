@@ -116,7 +116,7 @@ String getSystemFirmwarePageHTML()
   // Update Options open while there is no result yet or an update is waiting, closed when up to date
   bool fwUpToDate = remote.checked && !remote.running && ota_url_size > 0 && sketch_size == ota_url_size;
   html += String("<details id='fw-options' style='margin-top:10px;'") + (fwUpToDate ? "" : " open") + ">";
-  html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Update Options</summary>";
+  html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;'>Update Options</summary>";
   html += "<div style='margin-top:8px;'>";
   html += "<p>Over-the-Air (OTA) firmware update options:</p>";
   html += "<div style='margin-bottom: 10px;'>";
@@ -299,7 +299,7 @@ String getSystemFirmwarePageHTML()
     html += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>Modem not detected</div></div>";
     html += "<details style='margin-top:10px;' open>";
   }
-  html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Update Options</summary>";
+  html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;'>Update Options</summary>";
   html += "<div style='margin-top:8px;'>";
   html += "<div id='modem-update-status' style='text-align: center; font-size: 0.9em; display: flex; justify-content: center;'></div>";
   html += "<p>Flash firmware to your MMDVM modem (STM32):</p>";
@@ -695,7 +695,7 @@ String getSystemFirmwarePageHTML()
   html += "    disableFwButtons();";
   html += "    document.getElementById('modem-flash-progress').style.display = 'block';";
   html += "    document.getElementById('modem-flash-status').style.display = 'block';";
-  html += "    document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: #007bff;\">Downloading firmware...</div>';";
+  html += "    document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: var(--link-color);\">Downloading firmware...</div>';";
   html += "    fetch('/flash-modem-url', {";
   html += "      method: 'POST',";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
@@ -714,12 +714,12 @@ String getSystemFirmwarePageHTML()
   html += "        document.getElementById('modem-progress-bar').style.width = data.progress + '%';";
   html += "        document.getElementById('modem-progress-text').textContent = data.progress + '%';";
   html += "        if (data.status) {";
-  html += "          document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: #007bff;\">' + data.status + '</div>';";
+  html += "          document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: var(--link-color);\">' + data.status + '</div>';";
   html += "        }";
   html += "        if (!data.inProgress && data.status && data.status.includes('ERROR')) {";
   html += "          clearInterval(pollInterval);";
   html += "          enableFwButtons();";
-  html += "          document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: #dc3545;\">' + data.status + '</div>';";
+  html += "          document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: var(--bad-color);\">' + data.status + '</div>';";
   html += "        }";
   html += "      }).catch(err => console.error('Status poll error:', err));";
   html += "    }, 500);";
@@ -739,14 +739,14 @@ String getSystemFirmwarePageHTML()
   html += "  showConfirm('Save ArduinoOTA settings and reboot?', function() {";
   html += "    var statusDiv = document.getElementById('ota-settings-status');";
   html += "    statusDiv.style.display = 'block';";
-  html += "    statusDiv.innerHTML = '<div style=\"color: #007bff;\">Saving...</div>';";
+  html += "    statusDiv.innerHTML = '<div style=\"color: var(--link-color);\">Saving...</div>';";
   html += "    fetch('/api/save-ota-settings', {";
   html += "      method: 'POST',";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
   html += "      body: 'enabled=' + enabled + '&password=' + encodeURIComponent(password) + '&port=' + port";
   html += "    }).then(r => r.text()).then(msg => {";
   html += "      if (msg.includes('saved') || msg.includes('SUCCESS')) {";
-  html += "        statusDiv.innerHTML = '<div style=\"color: #28a745;\">' + msg + '<br>Device will reboot in 10 seconds.</div>';";
+  html += "        statusDiv.innerHTML = '<div style=\"color: var(--ok-color);\">' + msg + '<br>Device will reboot in 10 seconds.</div>';";
   html += "        document.getElementById('ota-save-btn').disabled = true;";
   html += "        document.getElementById('ota-reset-btn').disabled = true;";
   html += "        setTimeout(function() {";
@@ -755,12 +755,12 @@ String getSystemFirmwarePageHTML()
   html += "          setTimeout(function() { location.reload(); document.getElementById('ota-save-btn').disabled = false; document.getElementById('ota-reset-btn').disabled = false; }, 10000);";
   html += "        }, 1000);";
   html += "      } else {";
-  html += "        statusDiv.innerHTML = '<div style=\"color: #dc3545;\">' + msg + '</div>';";
+  html += "        statusDiv.innerHTML = '<div style=\"color: var(--bad-color);\">' + msg + '</div>';";
   html += "        document.getElementById('ota-save-btn').disabled = false;";
   html += "        document.getElementById('ota-reset-btn').disabled = false;";
   html += "      }";
   html += "    }).catch(err => {";
-  html += "      statusDiv.innerHTML = '<div style=\"color: #dc3545;\">Error: ' + err + '</div>';";
+  html += "      statusDiv.innerHTML = '<div style=\"color: var(--bad-color);\">Error: ' + err + '</div>';";
   html += "      document.getElementById('ota-save-btn').disabled = false;";
   html += "      document.getElementById('ota-reset-btn').disabled = false;";
   html += "    });";

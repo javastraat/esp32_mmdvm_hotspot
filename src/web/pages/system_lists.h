@@ -71,16 +71,16 @@ function lDate(e){
 function lMin(s){ return s>=3600 ? Math.round(s/360)/10+' h' : Math.max(1,Math.round(s/60))+' min'; }
 var lWhy='';
 function lStatus(it){
-  if(it.running) return '<span style="color:#17a2b8;">&#8987; downloading</span>';
-  if(it.waiting) return '<span style="color:#fd7e14;">&#9208; waiting</span>'+(lWhy?'<br><small>'+le(lWhy)+'</small>':'<br><small>next in the queue</small>');
+  if(it.running) return '<span style="color:var(--link-color);">&#8987; downloading</span>';
+  if(it.waiting) return '<span style="color:var(--warn-color);">&#9208; waiting</span>'+(lWhy?'<br><small>'+le(lWhy)+'</small>':'<br><small>next in the queue</small>');
   if(it.fails && it.retry>0){
-    var t='<span style="color:#dc3545;">&#10060; failed'+(it.http?' (HTTP '+it.http+')':'')+'</span>';
+    var t='<span style="color:var(--bad-color);">&#10060; failed'+(it.http?' (HTTP '+it.http+')':'')+'</span>';
     return t+'<br><small>next try in '+lMin(it.retry)+(it.count?', the saved list stays':'')+'</small>';
   }
-  if(it.state=='loading') return '<span style="color:#17a2b8;">&#8987; asked</span>';
-  if(it.state=='ready') return '<span style="color:#28a745;">&#9989; ok</span>';
+  if(it.state=='loading') return '<span style="color:var(--link-color);">&#8987; asked</span>';
+  if(it.state=='ready') return '<span style="color:var(--ok-color);">&#9989; ok</span>';
   if(it.state=='built-in') return '<span style="opacity:0.8;">built-in list</span>';
-  if(it.state=='failed') return '<span style="color:#dc3545;">&#10060; failed'+(it.http?' (HTTP '+it.http+')':'')+'</span>';
+  if(it.state=='failed') return '<span style="color:var(--bad-color);">&#10060; failed'+(it.http?' (HTTP '+it.http+')':'')+'</span>';
   return '<span style="opacity:0.7;">not loaded (loads when its page or mode is used)</span>';
 }
 function lLoad(){
@@ -88,9 +88,9 @@ function lLoad(){
     lWhy=j.why||'';
     var g=document.getElementById('l-gate');
     g.textContent = j.why ? 'waiting: '+j.why : 'allowed (radio quiet, memory ok)';
-    g.style.color = j.why ? '#fd7e14' : '#28a745';
+    g.style.color = j.why ? 'var(--warn-color)' : 'var(--ok-color)';
     var pz=document.getElementById('l-pause'); if(document.activeElement!==pz) pz.checked=j.pause;
-    var pd=document.getElementById('l-paused'); pd.textContent=j.paused?'paused for a download':'connected as usual'; pd.style.color=j.paused?'#fd7e14':'';
+    var pd=document.getElementById('l-paused'); pd.textContent=j.paused?'paused for a download':'connected as usual'; pd.style.color=j.paused?'var(--warn-color)':'';
     var h='';
     j.items.forEach(function(it){
       h+='<tr style="border-bottom:1px solid rgba(128,128,128,0.2);">'

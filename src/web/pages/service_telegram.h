@@ -204,7 +204,7 @@ String getServiceTelegramPageHTML()
   html += "var el=document.getElementById('tg-test-result');";
   html += "el.style.color='var(--text-muted)';el.textContent='Sending...';";
   html += "fetch('/api/telegram-test',{method:'POST'}).then(r=>r.text()).then(msg=>{";
-  html += "el.style.color=msg.startsWith('OK')?'#2e7d32':'#c62828';";
+  html += "el.style.color=msg.startsWith('OK')?'var(--ok-color)':'var(--bad-color)';";
   html += "el.textContent=msg;});";
   html += "}";
 
@@ -228,8 +228,8 @@ String getServiceTelegramPageHTML()
   // Save All
   html += "function saveTg112(el){var st=document.getElementById('tg-112-status');";
   html += "fetch('/api/save-telegram-112',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')})";
-  html += ".then(function(r){return r.text().then(function(t){st.textContent=t;st.style.color=r.ok?'#2e7d32':'#c62828';});})";
-  html += ".catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}";
+  html += ".then(function(r){return r.text().then(function(t){st.textContent=t;st.style.color=r.ok?'var(--ok-color)':'var(--bad-color)';});})";
+  html += ".catch(function(){st.textContent='Network error';st.style.color='var(--bad-color)';el.checked=!el.checked;});}";
   html += "function saveAllTelegram(){";
   html += "var token=document.getElementById('tg-token').value.trim();";
   html += "var chatid=document.getElementById('tg-chatid').value.trim();";

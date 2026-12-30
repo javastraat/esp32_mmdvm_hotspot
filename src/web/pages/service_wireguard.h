@@ -62,9 +62,9 @@ String getServiceWireguardPageHTML()
   if (!wgEnabled)
     html += "Disabled";
   else if (wireguardConnected)
-    html += "<span style='color:var(--success-color,#28a745);'>Connected</span>";
+    html += "<span style='color:var(--ok-color);'>Connected</span>";
   else
-    html += "<span style='color:var(--warning-color,#ffc107);'>Connecting...</span>";
+    html += "<span style='color:var(--warn-color);'>Connecting...</span>";
   html += "</span></div>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveWgService()'>Save</button>";

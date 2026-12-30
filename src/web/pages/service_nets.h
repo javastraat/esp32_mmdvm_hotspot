@@ -72,7 +72,7 @@ function nBefore(m) { return m == 0 ? 'At the start' : m + (m == 1 ? ' minute' :
 nDays.forEach(function(d, i) { nOption(el('n-day'), i, d); });
 [0, 5, 10, 15, 30, 60].forEach(function(m) { nOption(el('n-before'), m, nBefore(m)); });
 el('n-day').value = 7; el('n-before').value = 10;
-function nMsg(t, bad) { el('n-msg').textContent = t; el('n-msg').style.color = bad ? '#ff8a65' : ''; }
+function nMsg(t, bad) { el('n-msg').textContent = t; el('n-msg').style.color = bad ? 'var(--bad-color)' : ''; }
 function nPost(url, body, done) {
   fetch(url, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body})
     .then(function(r) { return r.text().then(function(t) { if (r.ok && done) done(); nMsg(t, !r.ok); nLoad(); }); })

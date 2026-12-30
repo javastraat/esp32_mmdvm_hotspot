@@ -114,7 +114,7 @@ function bmSlots(d) {
 function bmShow(d) {
   var msg = document.getElementById('bm-msg');
   msg.style.color = '';
-  if (d.err) { msg.textContent = bmErrText(d.err); msg.style.color = '#ff8a65';
+  if (d.err) { msg.textContent = bmErrText(d.err); msg.style.color = 'var(--bad-color)';
     if (d.detail) msg.appendChild(bmEl('span', ' (' + d.detail + ')')); }
   else if (!d.fetched && !d.key && BM_NET == 'tgif') msg.textContent = 'No API key saved: add it under API key below.';
   else msg.textContent = '';

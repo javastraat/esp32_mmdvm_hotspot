@@ -58,7 +58,7 @@ whoever is on the main page. The star next to a call on the main page puts that 
 </div>
 </div>
 <script>
-function wMsg(t, bad) { var m = document.getElementById('w-msg'); m.textContent = t; m.style.color = bad ? '#ff8a65' : ''; }
+function wMsg(t, bad) { var m = document.getElementById('w-msg'); m.textContent = t; m.style.color = bad ? 'var(--bad-color)' : ''; }
 function wPost(url, body, done) {
   fetch(url, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body})
     .then(function(r) { return r.text().then(function(t) { wMsg(t, !r.ok); if (r.ok && done) done(); wLoad(); }); })

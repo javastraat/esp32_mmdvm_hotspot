@@ -112,15 +112,15 @@ String getServiceHampagerPageHTML()
   html += "    +'&hp_pass='+encodeURIComponent(document.getElementById('hp_pass').value)\n";
   html += "    +'&hp_txg='+encodeURIComponent(document.getElementById('hp_txg').value);\n";
   html += "  fetch('/api/save-hampager-settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})\n";
-  html += "    .then(r=>r.text()).then(msg=>{document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:green\\'>'+msg+'</span>';})\n";
-  html += "    .catch(function(){document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:red\\'>Save failed</span>';});\n";
+  html += "    .then(r=>r.text()).then(msg=>{document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:var(--ok-color)\\'>'+msg+'</span>';})\n";
+  html += "    .catch(function(){document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:var(--bad-color)\\'>Save failed</span>';});\n";
   html += "}\n";
 
   html += "function resetHampagerSettings(){\n";
   html += "  showConfirm('Reset HamPager settings to defaults?',function(){\n";
   html += "    fetch('/api/reset-hampager-settings',{method:'POST'})\n";
-  html += "    .then(r=>r.text()).then(msg=>{document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:green\\'>'+msg+'</span>';})\n";
-  html += "    .catch(function(){document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:red\\'>Reset failed</span>';});\n";
+  html += "    .then(r=>r.text()).then(msg=>{document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:var(--ok-color)\\'>'+msg+'</span>';})\n";
+  html += "    .catch(function(){document.getElementById('hampagerSaveResult').innerHTML='<span style=\\'color:var(--bad-color)\\'>Reset failed</span>';});\n";
   html += "  });\n";
   html += "}\n";
 
@@ -130,26 +130,26 @@ String getServiceHampagerPageHTML()
   html += "  var msg=document.getElementById('hp_msg').value.trim();\n";
   html += "  var txg=document.getElementById('hp_send_txg').value.trim();\n";
   html += "  var result=document.getElementById('hampagerSendResult');\n";
-  html += "  if(!dest||!msg){result.innerHTML='<span style=\\'color:red\\'>Callsign and message are required</span>';return;}\n";
+  html += "  if(!dest||!msg){result.innerHTML='<span style=\\'color:var(--bad-color)\\'>Callsign and message are required</span>';return;}\n";
   html += "  result.innerHTML='Sending...';\n";
   html += "  var body='callsign='+encodeURIComponent(dest)+'&text='+encodeURIComponent(msg)+'&txg='+encodeURIComponent(txg);\n";
   html += "  fetch('/api/send-hampager',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})\n";
   html += "    .then(function(r){\n";
   html += "      return r.json().then(function(j){\n";
   html += "        if(r.ok){\n";
-  html += "          result.innerHTML='<span style=\\'color:green\\'>Sent to '+dest+'!</span>';\n";
+  html += "          result.innerHTML='<span style=\\'color:var(--ok-color)\\'>Sent to '+dest+'!</span>';\n";
   html += "        } else {\n";
   html += "          var errMsg='Send failed';\n";
   html += "          if(j.violations&&j.violations.length>0){\n";
   html += "            var v=j.violations[0];\n";
   html += "            errMsg=(v.constraint==='ValidCallSignNames')?'Callsign <b>'+dest+'</b> is not registered in DAPNET.':(v.message||j.message||'Unknown error');\n";
   html += "          } else if(j.message){errMsg=j.message;}\n";
-  html += "          result.innerHTML='<span style=\\'color:red\\'>'+errMsg+'</span>';\n";
+  html += "          result.innerHTML='<span style=\\'color:var(--bad-color)\\'>'+errMsg+'</span>';\n";
   html += "          showAlert(errMsg);\n";
   html += "        }\n";
   html += "      });\n";
   html += "    })\n";
-  html += "    .catch(function(){result.innerHTML='<span style=\\'color:red\\'>Request failed</span>';});\n";
+  html += "    .catch(function(){result.innerHTML='<span style=\\'color:var(--bad-color)\\'>Request failed</span>';});\n";
   html += "}\n";
 
   html += "</script>\n";

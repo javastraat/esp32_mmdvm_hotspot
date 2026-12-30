@@ -345,8 +345,8 @@ s.textContent='';o.forEach(function(x){var e=document.createElement('option');e.
 s.value=d.choice||'auto';s.disabled=false;}).catch(function(){});}
 function chooseCoord(s){var st=document.getElementById('coord-status');st.textContent='Saving...';st.style.color='';s.blur();
 fetch('/api/mesh/coordinator',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'mac='+encodeURIComponent(s.value)})
-.then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'#2e7d32':'#c62828';
-coordShown='';loadCoords();setTimeout(updateDots,700);});}).catch(function(){st.textContent='Network error';st.style.color='#c62828';coordShown='';loadCoords();});}
+.then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'var(--ok-color)':'var(--bad-color)';
+coordShown='';loadCoords();setTimeout(updateDots,700);});}).catch(function(){st.textContent='Network error';st.style.color='var(--bad-color)';coordShown='';loadCoords();});}
 loadCoords();setInterval(loadCoords,5000);
 function homeAgo(s){return s<60?s+' s ago':s<3600?Math.floor(s/60)+' min ago':Math.floor(s/3600)+' h ago';}
 function loadHome(){fetch('/api/mesh/home').then(function(r){return r.json();}).then(function(d){
@@ -357,10 +357,10 @@ t.title=d.on&&!d.heard?'Nobody sent anything yet, or the name, salt or key is di
 document.getElementById('send-home').style.display=d.on?'':'none';document.getElementById('home-ntf-row').style.display=d.name?'':'none';}).catch(function(){});}
 function postHome(body,done){var st=document.getElementById('home-status');st.textContent='Saving...';st.style.color='';
 fetch('/api/mesh/home',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
-.then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'#2e7d32':'#c62828';
-if(r.ok)done();setTimeout(loadHome,300);});}).catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
+.then(function(r){return r.text().then(function(x){st.textContent=x.replace(/^ERROR: /,'');st.style.color=r.ok?'var(--ok-color)':'var(--bad-color)';
+if(r.ok)done();setTimeout(loadHome,300);});}).catch(function(){st.textContent='Network error';st.style.color='var(--bad-color)';});}
 function saveHome(){var n=document.getElementById('home-name'),s=document.getElementById('home-salt'),k=document.getElementById('home-key');
-if(!n.value){var st=document.getElementById('home-status');st.textContent='Fill in the name. To switch the channel off: Remove.';st.style.color='#c62828';return;}
+if(!n.value){var st=document.getElementById('home-status');st.textContent='Fill in the name. To switch the channel off: Remove.';st.style.color='var(--bad-color)';return;}
 postHome('name='+encodeURIComponent(n.value)+'&salt='+encodeURIComponent(s.value)+'&key='+encodeURIComponent(k.value),
 function(){k.value='';k.placeholder='saved, empty = keep it';});}
 function removeHome(){if(!confirm('Remove the Home channel from this hotspot? The name, salt and key are forgotten.'))return;
@@ -383,23 +383,23 @@ var who=m.out?'sent by this hotspot to '+(m.all?'all Wijks':'own Wijk'):inboxEsc
 return '<div style="border-left:4px solid '+bd+';background:'+bg+';padding:6px 10px;margin-bottom:6px;border-radius:4px;position:relative;">'+
 '<button onclick="inboxDel('+i+')" title="Delete this message" style="position:absolute;top:4px;right:6px;border:none;background:none;'+
 'color:var(--text-muted);font-size:1.1em;cursor:pointer;padding:0 4px;">&times;</button>'+
-'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);padding-right:20px;">'+(m.e?'<b style="color:#e53935">112 EMERGENCY</b>':m.ch==='Home'?'<b>Home</b>':'Ch '+inboxEsc(m.ch))+
+'<div style="font-family:monospace;font-size:0.8em;color:var(--text-muted);padding-right:20px;">'+(m.e?'<b style="color:var(--bad-color)">112 EMERGENCY</b>':m.ch==='Home'?'<b>Home</b>':'Ch '+inboxEsc(m.ch))+
 ' &middot; '+who+' &middot; '+inboxWhen(m)+(m.new?' &middot; <b>new</b>':'')+'</div>'+
 '<div style="margin-top:2px;word-break:break-word;">'+inboxEsc(m.text)+'</div></div>';}).join('');
 }).catch(function(){});}
 function meshSend(ch){var t=document.getElementById('mesh-text'),st=document.getElementById('mesh-send-status');
-var txt=t.value.trim();if(!txt){st.textContent='Type a message first.';st.style.color='#c62828';return;}
+var txt=t.value.trim();if(!txt){st.textContent='Type a message first.';st.style.color='var(--bad-color)';return;}
 if(ch==='112'&&!confirm('Send a 112 EMERGENCY to every Wijk?\n\n"'+txt+'"'))return;
 var to=ch==='112'?'all':document.getElementById('mesh-to').value;
 st.textContent='Sending...';st.style.color='';
 fetch('/api/mesh/send',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
 body:'ch='+ch+'&to='+to+'&text='+encodeURIComponent(txt)}).then(function(r){return r.text().then(function(x){
-st.textContent=x.replace(/^(OK|ERROR): /,'');st.style.color=r.ok?'#2e7d32':'#c62828';if(r.ok){t.value='';loadInbox();}});})
-.catch(function(){st.textContent='Network error';st.style.color='#c62828';});}
+st.textContent=x.replace(/^(OK|ERROR): /,'');st.style.color=r.ok?'var(--ok-color)':'var(--bad-color)';if(r.ok){t.value='';loadInbox();}});})
+.catch(function(){st.textContent='Network error';st.style.color='var(--bad-color)';});}
 function meshNtf(el,ch){var st=document.getElementById('ntf-status');
 fetch('/api/mesh/ch1-notice',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'on='+(el.checked?'1':'0')+'&ch='+ch})
-.then(function(r){return r.text().then(function(x){st.textContent=x;st.style.color=r.ok?'#2e7d32':'#c62828';});})
-.catch(function(){st.textContent='Network error';st.style.color='#c62828';el.checked=!el.checked;});}
+.then(function(r){return r.text().then(function(x){st.textContent=x;st.style.color=r.ok?'var(--ok-color)':'var(--bad-color)';});})
+.catch(function(){st.textContent='Network error';st.style.color='var(--bad-color)';el.checked=!el.checked;});}
 function inboxDel(i){var m=inboxMsgs[i];if(!m)return;
 fetch('/api/mesh/inbox/delete',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
 body:'id='+m.id+'&k='+m.k}).then(function(r){if(!r.ok)r.text().then(function(x){alert(x.replace(/^ERROR: /,''));});loadInbox();})

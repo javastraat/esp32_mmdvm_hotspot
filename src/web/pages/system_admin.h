@@ -131,7 +131,7 @@ String getSystemAdminPageHTML()
   html += "    } else { out += '<span>No namespaces found</span>'; }";
   html += "    out += '</div>';";
   html += "    document.getElementById('nvs-namespaces-list').innerHTML = out;";
-  html += "  }).catch(err => { document.getElementById('nvs-namespaces-list').innerHTML = '<span style=\"color:#dc3545\">Error loading namespaces</span>'; });";
+  html += "  }).catch(err => { document.getElementById('nvs-namespaces-list').innerHTML = '<span style=\"color:var(--bad-color)\">Error loading namespaces</span>'; });";
   html += "}";
   html += "function showNvsContents(ns) {";
   html += "  fetch('/api/show-prefs-raw?namespace=' + encodeURIComponent(ns)).then(r => r.text()).then(data => {";

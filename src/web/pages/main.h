@@ -91,26 +91,26 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "<p style='color:var(--text-secondary);margin-bottom:16px;'>This is an <strong style='color:var(--text-primary);'>ESP32-based MMDVM hotspot</strong> for amateur radio operators. It connects your station to digital radio networks and amateur paging systems over the internet &mdash; all configured and monitored from this web interface.</p>";
     html += "<p style='color:var(--text-secondary);font-size:0.85em;font-weight:bold;margin-bottom:8px;letter-spacing:0.05em;text-transform:uppercase;'>Digital Voice &amp; Paging</p>";
     html += "<div style='display:flex;flex-direction:column;gap:8px;margin-bottom:16px;'>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>DMR &mdash; Digital Mobile Radio</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Connect to worldwide talkgroups via BrandMeister or DMR+ networks. Talk to amateur radio operators around the globe with your DMR radio.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>DAPNET &mdash; Decentralised Amateur Paging Network</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Receive paging messages from the DAPNET network, used by amateur radio operators and emergency services across Europe and beyond.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>POCSAG &mdash; RF Pager Transmitter</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Transmit DAPNET messages over the air via POCSAG to compatible pager receivers in your area &mdash; turning this hotspot into a local POCSAG transmitter (with API support, no DAPNET needed).</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>DMR &mdash; Digital Mobile Radio</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Connect to worldwide talkgroups via BrandMeister or DMR+ networks. Talk to amateur radio operators around the globe with your DMR radio.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>DAPNET &mdash; Decentralised Amateur Paging Network</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Receive paging messages from the DAPNET network, used by amateur radio operators and emergency services across Europe and beyond.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>POCSAG &mdash; RF Pager Transmitter</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Transmit DAPNET messages over the air via POCSAG to compatible pager receivers in your area &mdash; turning this hotspot into a local POCSAG transmitter (with API support, no DAPNET needed).</span></div></div>";
     html += "</div>";
     html += "<p style='color:var(--text-secondary);font-size:0.85em;font-weight:bold;margin-bottom:8px;letter-spacing:0.05em;text-transform:uppercase;'>Connectivity &amp; Integration</p>";
     html += "<div style='display:flex;flex-direction:column;gap:8px;margin-bottom:16px;'>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>MQTT</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Publish DMR activity, POCSAG messages, and system events to any MQTT broker. Integrate with Home Assistant, Node-RED, or your own automation.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>WireGuard VPN</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Built-in WireGuard client. Securely connect your hotspot to a private network or access it remotely without port forwarding.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>WiFi &amp; Ethernet</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Connect via WiFi or wired Ethernet. Supports mDNS for easy local hostname access.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>OLED Display</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Optional OLED screen shows live call info, callsign, and system status. Preview the display in real time from this web interface.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>SD Card &mdash; DMR User Database</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Store the full DMR user database on a microSD card for fast local callsign lookups. Users are resolved from an in-memory cache first, then from the SD card, with a fallback to RadioID.net for any missing entries.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>MQTT</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Publish DMR activity, POCSAG messages, and system events to any MQTT broker. Integrate with Home Assistant, Node-RED, or your own automation.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>WireGuard VPN</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Built-in WireGuard client. Securely connect your hotspot to a private network or access it remotely without port forwarding.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>WiFi &amp; Ethernet</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Connect via WiFi or wired Ethernet. Supports mDNS for easy local hostname access.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>OLED Display</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Optional OLED screen shows live call info, callsign, and system status. Preview the display in real time from this web interface.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>SD Card &mdash; DMR User Database</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Store the full DMR user database on a microSD card for fast local callsign lookups. Users are resolved from an in-memory cache first, then from the SD card, with a fallback to RadioID.net for any missing entries.</span></div></div>";
     html += "</div>";
     html += "<p style='color:var(--text-secondary);font-size:0.85em;font-weight:bold;margin-bottom:8px;letter-spacing:0.05em;text-transform:uppercase;'>Firmware Updates</p>";
     html += "<div style='display:flex;flex-direction:column;gap:8px;margin-bottom:4px;'>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>ESP32 OTA &mdash; Over-the-Air Updates</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Update the ESP32 firmware directly from this web interface or via Arduino IDE OTA &mdash; no USB cable, no disassembly needed.</span></div></div>";
-    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:#28a745;font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>Modem Firmware OTA</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Flash the MMDVM modem firmware over the air directly from the web interface, keeping your modem up to date without any tools.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>ESP32 OTA &mdash; Over-the-Air Updates</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Update the ESP32 firmware directly from this web interface or via Arduino IDE OTA &mdash; no USB cable, no disassembly needed.</span></div></div>";
+    html += "<div style='display:flex;gap:12px;align-items:flex-start;'><span style='color:var(--ok-color);font-size:1.1em;flex-shrink:0;'>&#9679;</span><div><strong style='color:var(--text-primary);'>Modem Firmware OTA</strong><br><span style='color:var(--text-secondary);font-size:0.9em;'>Flash the MMDVM modem firmware over the air directly from the web interface, keeping your modem up to date without any tools.</span></div></div>";
     html += "</div>";
     html += "</div>";
     html += "<div class='feature'>";
-    html += "<h3 style='margin-top:0;color:#dc3545;'>&#9888; First-time Setup</h3>";
+    html += "<h3 style='margin-top:0;color:var(--bad-color);'>&#9888; First-time Setup</h3>";
     html += "<p style='color:var(--text-secondary);margin-bottom:16px;'>Enter your callsign and DMR ID to get started. All other settings can be configured from the menu afterwards.</p>";
     html += "<div style='display:flex;flex-direction:column;gap:12px;max-width:320px;'>";
     html += "<div><label style='display:block;font-size:0.85em;color:var(--text-secondary);margin-bottom:4px;'>Callsign</label>";
@@ -127,13 +127,13 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
     html += "  var cs=document.getElementById('setup-callsign').value.trim().toUpperCase();";
     html += "  var id=document.getElementById('setup-dmrid').value.trim();";
     html += "  var msg=document.getElementById('setup-msg');";
-    html += "  if(cs.length<3||cs.length>10){ msg.style.color='#dc3545'; msg.textContent='Callsign must be 3-10 characters.'; return; }";
-    html += "  if(!id||parseInt(id)<1||parseInt(id)>9999999){ msg.style.color='#dc3545'; msg.textContent='Enter a valid DMR ID (1-7 digits).'; return; }";
+    html += "  if(cs.length<3||cs.length>10){ msg.style.color='var(--bad-color)'; msg.textContent='Callsign must be 3-10 characters.'; return; }";
+    html += "  if(!id||parseInt(id)<1||parseInt(id)>9999999){ msg.style.color='var(--bad-color)'; msg.textContent='Enter a valid DMR ID (1-7 digits).'; return; }";
     html += "  msg.style.color='var(--text-secondary)'; msg.textContent='Saving...';";
     html += "  var fd=new FormData(); fd.append('callsign',cs); fd.append('dmrid',id); fd.append('ssid','0');";
     html += "  fetch('/api/save-station',{method:'POST',body:fd}).then(function(r){ return r.text(); }).then(function(){";
-    html += "    msg.style.color='#28a745'; msg.textContent='Saved! Reloading...'; setTimeout(function(){ location.reload(); },1000);";
-    html += "  }).catch(function(){ msg.style.color='#dc3545'; msg.textContent='Save failed. Check connection.'; });";
+    html += "    msg.style.color='var(--ok-color)'; msg.textContent='Saved! Reloading...'; setTimeout(function(){ location.reload(); },1000);";
+    html += "  }).catch(function(){ msg.style.color='var(--bad-color)'; msg.textContent='Save failed. Check connection.'; });";
     html += "}";
     html += "</script>";
   } else {
@@ -519,7 +519,7 @@ String getMainPageHTML(int requestCount, float cpuUsage, uint32_t heapSize)
   html += "setInterval(function() {";
   html += "  if (onairStart > 0) {";
   html += "    var elapsed = Math.floor((Date.now() - onairStart) / 1000);";
-  html += "    var col = elapsed <= 120 ? '#28a745' : elapsed <= 150 ? '#fd7e14' : '#dc3545';";
+  html += "    var col = elapsed <= 120 ? 'var(--ok-color)' : elapsed <= 150 ? 'var(--warn-color)' : 'var(--bad-color)';";
   html += "    var txt = fmtSec(elapsed);";
   html += "    var timer = document.getElementById('onair-timer'); if(timer){timer.textContent=txt;timer.style.color=col;}";
   html += "    var liveDur = document.getElementById('live-dur'); if(liveDur){liveDur.textContent=txt;liveDur.style.color=col;}";
@@ -548,7 +548,7 @@ function watchStar(h) {
   if (!base || p.indexOf(ownCall) >= 0) return '';
   var full = h.callsign.toUpperCase().trim(), on = watched.filter(function(t) { return t === full || p.indexOf(t) >= 0; })[0];
   return ' <span role="button" onclick="watchToggle(\'' + (on ? encodeURIComponent(on).replace(/'/g, '%27') : base) + '\',' + !on + ')" title="' + (on ? 'On the watch list: click to remove' : 'Tell me when ' + base + ' is heard (watch list)') +
-    '" style="cursor:pointer;padding:0 4px;font-weight:normal;' + (on ? 'color:#ffc107' : 'opacity:0.45') + '">' + (on ? '\u2605' : '\u2606') + '</span>';
+    '" style="cursor:pointer;padding:0 4px;font-weight:normal;' + (on ? 'color:var(--star-color)' : 'opacity:0.45') + '">' + (on ? '\u2605' : '\u2606') + '</span>';
 }
 function watchToggle(t, add) {
   fetch(add ? '/api/watchlist-add' : '/api/watchlist-del', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'text=' + (add ? encodeURIComponent(t) : t)})
@@ -578,7 +578,7 @@ watchLoad();
   html += "    var durHtml, durStyle;";
   html += "    if (isLive) {";
   html += "      var el0 = Math.floor((Date.now() - onairStart) / 1000);";
-  html += "      var lc = el0 <= 120 ? '#28a745' : el0 <= 150 ? '#fd7e14' : '#dc3545';";
+  html += "      var lc = el0 <= 120 ? 'var(--ok-color)' : el0 <= 150 ? 'var(--warn-color)' : 'var(--bad-color)';";
   html += "      durHtml = '<span id=\"live-dur\" style=\"color:'+lc+';font-weight:bold;\">'+fmtSec(el0)+'</span>';";
   html += "      durStyle = 'padding:4px 6px;white-space:nowrap;';";
   html += "    } else {";
@@ -586,15 +586,15 @@ watchLoad();
   html += "      durStyle = 'padding:4px 6px;color:var(--text-secondary);white-space:nowrap;';";
   html += "    }";
   html += "    rows += '<tr style=\"' + bg + '\">';";
-  html += "    rows += '<td style=\"padding:4px 6px;color:var(--text-secondary);white-space:nowrap;\">' + (h.time||'') + (isLive ? ' <span style=\"color:#dc3545;font-size:0.7em;\">&#9679;</span>' : '') + '</td>';";
+  html += "    rows += '<td style=\"padding:4px 6px;color:var(--text-secondary);white-space:nowrap;\">' + (h.time||'') + (isLive ? ' <span style=\"color:var(--bad-color);font-size:0.7em;\">&#9679;</span>' : '') + '</td>';";
   html += "    rows += '<td style=\"'+durStyle+'\">' + durHtml + '</td>';";
   // BER: green < 1 %, orange < 3 %, red above
   html += "    var berHtml = '';";
-  html += "    if (h.ber !== null && h.ber !== undefined) { var bc = h.ber < 1 ? '#28a745' : h.ber < 3 ? '#fd7e14' : '#dc3545'; berHtml = '<span style=\"color:'+bc+';\">' + h.ber.toFixed(1) + '%</span>'; }";
+  html += "    if (h.ber !== null && h.ber !== undefined) { var bc = h.ber < 1 ? 'var(--ok-color)' : h.ber < 3 ? 'var(--warn-color)' : 'var(--bad-color)'; berHtml = '<span style=\"color:'+bc+';\">' + h.ber.toFixed(1) + '%</span>'; }";
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + berHtml + '</td>';";
   // Loss (network calls): green < 1 %, orange < 5 %, red above
   html += "    var lossHtml = '';";
-  html += "    if (h.loss !== null && h.loss !== undefined) { var lcl = h.loss < 1 ? '#28a745' : h.loss < 5 ? '#fd7e14' : '#dc3545'; lossHtml = '<span style=\"color:'+lcl+';\">' + h.loss.toFixed(1) + '%</span>'; }";
+  html += "    if (h.loss !== null && h.loss !== undefined) { var lcl = h.loss < 1 ? 'var(--ok-color)' : h.loss < 5 ? 'var(--warn-color)' : 'var(--bad-color)'; lossHtml = '<span style=\"color:'+lcl+';\">' + h.loss.toFixed(1) + '%</span>'; }";
   html += "    rows += '<td style=\"padding:4px 6px;white-space:nowrap;\">' + lossHtml + '</td>';";
   html += "    var flag = countryFlag(h.country||'');";
   html += "    var flagHtml = flag ? '<span title=\"'+(h.country||'')+'\" style=\"cursor:default;\">'+flag+'</span> ' : '';";
@@ -640,7 +640,7 @@ watchLoad();
   html += "      onairCallsign = c.callsign;";
   html += "      onairStart = Date.now() - (d.elapsed || 0) * 1000;";
   html += "      var initSec = d.elapsed || 0;";
-  html += "      var col = initSec <= 120 ? '#28a745' : initSec <= 150 ? '#fd7e14' : '#dc3545';";
+  html += "      var col = initSec <= 120 ? 'var(--ok-color)' : initSec <= 150 ? 'var(--warn-color)' : 'var(--bad-color)';";
   html += "      var timer=document.getElementById('onair-timer'); if(timer){timer.textContent=fmtSec(initSec);timer.style.color=col;}";
   html += "    } else if (!d.active && onairCallsign !== '') {";
   html += "      onairCallsign = '';";

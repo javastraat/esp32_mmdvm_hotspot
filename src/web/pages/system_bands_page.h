@@ -80,7 +80,7 @@ function bShow(d) {
   el('b-on').checked = d.on;
   el('b-data').style.display = d.have ? '' : 'none';
   el('b-msg').textContent = !d.on ? '' : d.have ? (d.when ? 'Data of ' + d.when + (d.old ? ': this is old, there is nothing newer yet' : '') : '') + (d.noaa ? '. HAMQSL.com does not answer: only the numbers, from NOAA' : '') + (d.why ? (d.when ? '. ' : '') + d.why : '') : d.why;
-  el('b-msg').style.color = d.have && d.old ? '#ff8a65' : '';
+  el('b-msg').style.color = d.have && d.old ? 'var(--bad-color)' : '';
   if (!d.have) return;
   el('b-rows').innerHTML = ''; el('b-nums').innerHTML = '';
   el('b-warn').textContent = d.warn; el('b-warn').style.display = d.warn ? '' : 'none';

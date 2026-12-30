@@ -168,7 +168,7 @@ String getSystemHardwarePageHTML()
           "type 6 (SH1106): same I2C address, different chip. If the screen stays blank or shows a shifted image "
           "while the web preview works, choose the other type and Save - this setting + a reboot, no other firmware.</p>";
   html += "<details style='margin-top:10px;'>";
-  html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Advanced Pin Configuration</summary>";
+  html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;'>Advanced Pin Configuration</summary>";
   html += "<div style='margin-top:8px;'>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>I2C SDA Pin:</span>";
@@ -216,7 +216,7 @@ String getSystemHardwarePageHTML()
   html += "</label>";
   html += "</div>";
   html += "<details style='margin-top:10px;'>";
-  html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;'>Advanced Pin Configuration</summary>";
+  html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;'>Advanced Pin Configuration</summary>";
   html += "<div style='margin-top:8px;'>";
   html += "<div class='metric' style='position:relative;'>";
   html += "<span class='metric-label'>SPI MISO Pin:</span>";

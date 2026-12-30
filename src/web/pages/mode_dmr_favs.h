@@ -37,7 +37,7 @@ a dynamic link. Your radio still needs the talkgroup, or a receive group with it
 </div>
 <script>
 var favNet = '', favSet = {};
-function favMsg(t, bad) { var m = document.getElementById('fav-msg'); m.textContent = t; m.style.color = bad ? '#ff8a65' : ''; }
+function favMsg(t, bad) { var m = document.getElementById('fav-msg'); m.textContent = t; m.style.color = bad ? 'var(--bad-color)' : ''; }
 function favPost(url, body, done) {
   fetch(url, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body})
     .then(function(r) { return r.text().then(function(t) { favMsg(t, !r.ok); if (r.ok && done) done(); favLoad(); }); })
@@ -63,7 +63,7 @@ function favShow(d) {
     var r = document.createElement('div'); r.className = 'metric';
     var s = document.createElement('span'); s.className = 'metric-label';
     s.textContent = 'TG ' + t.tg + (t.n ? '  ' + t.n : '') + (t.tg == d.linked ? '  (linked)' : '');
-    if (t.tg == d.linked) s.style.color = '#28a745';
+    if (t.tg == d.linked) s.style.color = 'var(--ok-color)';
     r.appendChild(s);
     var w = document.createElement('span'); w.style.whiteSpace = 'nowrap';
     w.appendChild(favButton('Link', 'btn-primary', 'Link TG ' + t.tg, function() {
@@ -86,7 +86,7 @@ function favStarDraw(b) {   // the star in the BrandMeister talkgroup list
   var tg = +b.dataset.tg, on = !!favSet[tg];
   var can = tg != 9 && tg != 9990 && !(tg >= 4000 && tg <= 4026);   // as dmrFavValidTg()
   b.style.display = favNet == 'BrandMeister' && can ? '' : 'none';
-  b.style.color = on ? '#ffc107' : '';
+  b.style.color = on ? 'var(--star-color)' : '';
   b.textContent = on ? '★' : '☆';
   b.title = on ? 'Remove from favourites' : 'Add to favourites';
 }

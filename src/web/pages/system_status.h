@@ -92,9 +92,7 @@ String getSystemStatusPageHTML()
   html += ".status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin: 20px 0; }";
   html += ".metric { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }";
   html += ".metric:last-child { border-bottom: none; }";
-  html += ".metric-label { font-weight: bold; color: #555; }";
-  html += ".metric-value { color: #333; }";
-  html += ".uptime { color: #007bff; font-weight: bold; }";
+  html += ".uptime { color: var(--link-color); font-weight: bold; }";
   html += ".refresh-info { color: var(--text-color); font-size: 0.9em; margin: 10px 0; padding: 8px; background: var(--info-bg); border-radius: 4px; text-align: center; }";
   html += ".controls { margin: 15px 0; padding: 10px; background: var(--card-bg); border-radius: 4px; text-align: center; }";
   html += ".btn { padding: 8px 16px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }";

@@ -40,7 +40,7 @@ String getLoginPageHTML() {
   html += "body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:var(--bg-color)}";
   html += ".login-box{width:280px;margin-bottom:20px}";
   html += ".login-box h4{text-align:center}";
-  html += "#login-error{color:#dc3545;font-size:0.9em;margin-bottom:10px;display:none;text-align:center}";
+  html += "#login-error{color:var(--bad-color);font-size:0.9em;margin-bottom:10px;display:none;text-align:center}";
   html += "</style></head><body>";
   html += "<div class='modal-box login-box'>";
   html += "<h4>&#128274; " + station + "</h4>";

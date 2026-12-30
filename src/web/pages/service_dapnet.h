@@ -206,7 +206,7 @@ String getServiceDapnetPageHTML()
   html += "      h+='<td style=\\'padding:3px;word-break:break-all;\\'>'+item.msg+'</td></tr>';\n";
   html += "    }\n";
   html += "    h+='</table>'; tbl.innerHTML=h;\n";
-  html += "  }).catch(function(){document.getElementById('historyTable').innerHTML='<p style=\\'color:red;font-size:0.9em;\\'>Error loading history</p>';});\n";
+  html += "  }).catch(function(){document.getElementById('historyTable').innerHTML='<p style=\\'color:var(--bad-color);font-size:0.9em;\\'>Error loading history</p>';});\n";
   html += "}\n";
   html += "refreshHistory();\n";
   html += "setInterval(refreshHistory,10000);\n";

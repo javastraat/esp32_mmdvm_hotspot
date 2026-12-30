@@ -39,7 +39,7 @@ inline String getModeBarHTML(const char *key, const char *name)
   html += "</div>";
   html += "<script>(function(){var K='" + k + "',N='" + n + "';";
   html += R"MB(
-var C={ok:'#28a745',warn:'#fd7e14',bad:'#dc3545'};
+var C={ok:'var(--ok-color)',warn:'var(--warn-color)',bad:'var(--bad-color)'};
 function g(i){return document.getElementById(i);}
 function upd(){
   fetch('/api/mode-bar?mode='+K).then(function(r){return r.json();}).then(function(j){

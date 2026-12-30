@@ -46,8 +46,6 @@ String getSystemInfoPageHTML()
   html += ".admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin: 20px 0; }";
   html += ".metric { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }";
   html += ".metric:last-child { border-bottom: none; }";
-  html += ".metric-label { font-weight: bold; color: #555; }";
-  html += ".metric-value { color: #333; }";
   html += "</style></head><body>";
   html += getNavigation("system-info");
   html += "<div class='container'>";
@@ -65,7 +63,7 @@ String getSystemInfoPageHTML()
   {
     float bv; int bp; bool usb;
     if (tftBatteryStatus(bv, bp, usb)) {
-      String colour = usb || bp > 30 ? "inherit" : (bp > 10 ? "#fd7e14" : "#dc3545");
+      String colour = usb || bp > 30 ? "inherit" : (bp > 10 ? "var(--warn-color)" : "var(--bad-color)");
       html += "<div class='metric'><span class='metric-label'>Battery:</span><span class='metric-value' style='color:" + colour + ";'>" +
               String(bv, 2) + " V, " + (usb ? String("USB power / charging") : String(bp) + " %") + "</span></div>";
       // Calibration: a full battery reading < 100 % (ADC + divider tolerance). No multimeter needed:
@@ -90,8 +88,8 @@ String getSystemInfoPageHTML()
       html += "<script>";
       html += "function batCalShow(d){var s=document.getElementById('batcal-status'),f=document.getElementById('batcal-factor');";
       html += " f.textContent=Math.abs(d.factor-1)<0.0005?'none (default)':'x'+d.factor.toFixed(4)+' ('+d.source+')';";
-      html += " var m={running:[(d.auto?'Learning full charge... ':'Calibrating... ')+d.secondsLeft+' s left (keep USB out)','#fd7e14'],done:[d.source==='measured'?'Calibrated from your multimeter reading':'Calibrated: a full battery now reads 100 %','#28a745'],";
-      html += "  refused:['Refused: read '+d.lastRaw.toFixed(2)+' V - battery not full, or the value is too far off','#dc3545'],usb:['Unplug USB first, then try again','#dc3545'],idle:['','']}[d.state]||['',''];";
+      html += " var m={running:[(d.auto?'Learning full charge... ':'Calibrating... ')+d.secondsLeft+' s left (keep USB out)','var(--warn-color)'],done:[d.source==='measured'?'Calibrated from your multimeter reading':'Calibrated: a full battery now reads 100 %','var(--ok-color)'],";
+      html += "  refused:['Refused: read '+d.lastRaw.toFixed(2)+' V - battery not full, or the value is too far off','var(--bad-color)'],usb:['Unplug USB first, then try again','var(--bad-color)'],idle:['','']}[d.state]||['',''];";
       html += " s.textContent=m[0]; s.style.color=m[1]; if(d.state==='running') setTimeout(batCalPoll,2000);}";
       html += "function batCalPoll(){fetch('/api/battery-cal').then(function(r){return r.json();}).then(batCalShow).catch(function(){});}";
       html += "function batCal(a){if(a==='reset'){uiConfirm('Reset the battery calibration to default?',function(){batCalGo(a);});return;} batCalGo(a);}";
@@ -146,7 +144,7 @@ String getSystemInfoPageHTML()
     nvs_stats_t st;
     if (nvs_get_stats(NULL, &st) == ESP_OK && st.total_entries > 0) {
       int pct = (int)(100UL * st.used_entries / st.total_entries);
-      String colour = pct >= 90 ? "#dc3545" : (pct >= 75 ? "#fd7e14" : "inherit");
+      String colour = pct >= 90 ? "var(--bad-color)" : (pct >= 75 ? "var(--warn-color)" : "inherit");
       html += "<div class='metric'><span class='metric-label'>Settings memory (NVS):</span><span class='metric-value' style='color:" +
               colour + ";'>" + String(st.used_entries) + " / " + String(st.total_entries) + " entries (" + String(pct) + "%)" +
               (pct >= 90 ? String(" - nearly full!") : String("")) + "</span></div>";
@@ -188,7 +186,7 @@ String getSystemInfoPageHTML()
 
       for (int i = 0; i < matchCount; i++) {
         int fb = matched[i].freeBytes;
-        String color = (fb < 512) ? "#f44336" : (fb < 1024) ? "#ff9800" : "#4CAF50";
+        String color = (fb < 512) ? "var(--bad-color)" : (fb < 1024) ? "var(--warn-color)" : "var(--ok-color)";
         String freeStr = (fb >= 1024) ? String(fb / 1024.0, 1) + " KB" : String(fb) + " B";
         html += "<div class='metric'>";
         html += "<span class='metric-label'>" + String(matched[i].name) + ":</span>";
@@ -198,7 +196,7 @@ String getSystemInfoPageHTML()
 
       vPortFree(taskArray);
     } else {
-      html += "<p style='color:red;'>Memory allocation failed.</p>";
+      html += "<p style='color:var(--bad-color);'>Memory allocation failed.</p>";
     }
   }
 
@@ -215,7 +213,7 @@ String getSystemInfoPageHTML()
     UBaseType_t actualCount = uxTaskGetSystemState(taskArray, taskCount, &totalRuntime);
 
     html += "<details>";
-    html += "<summary style='cursor:pointer;color:#007bff;font-size:0.9em;margin-bottom:8px;'>" + String(actualCount) + " tasks &mdash; click to expand</summary>";
+    html += "<summary style='cursor:pointer;color:var(--link-color);font-size:0.9em;margin-bottom:8px;'>" + String(actualCount) + " tasks &mdash; click to expand</summary>";
 
     html += "<table id='tasks-table' style='width:100%;font-size:0.82em;'>";
     html += "<thead><tr>";
@@ -238,7 +236,7 @@ String getSystemInfoPageHTML()
         ? String(freeBytes / 1024.0, 1) + " KB"
         : String(freeBytes) + " B";
 
-      String stackColor = (freeBytes < 512) ? "#f44336" : (freeBytes < 1024) ? "#ff9800" : "";
+      String stackColor = (freeBytes < 512) ? "var(--bad-color)" : (freeBytes < 1024) ? "var(--warn-color)" : "";
       String stackStyle = stackColor.length() ? "color:" + stackColor + ";" : "";
 
       String coreStr = (taskArray[i].xCoreID == 0 || taskArray[i].xCoreID == 1)
@@ -257,7 +255,7 @@ String getSystemInfoPageHTML()
     html += "</details>";
     vPortFree(taskArray);
   } else {
-    html += "<p style='color:red;'>Memory allocation failed.</p>";
+    html += "<p style='color:var(--bad-color);'>Memory allocation failed.</p>";
   }
   html += "</div>";
 

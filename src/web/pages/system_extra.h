@@ -61,11 +61,11 @@ String getSystemExtraPageHTML()
 #if BOARD_HAS_TFT
   html += "<h3>Colour Bootlogos Package</h3>";
   html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:12px;'>Download the official colour bootlogos package from GitHub and extract it to <code>/bootlogos_tft</code> on the target filesystem. Existing files are overwritten. "
-          "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos_tft' target='_blank' style='color:#1976d2;'>Preview available logos &rarr;</a></p>";
+          "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos_tft' target='_blank' style='color:var(--link-color);'>Preview available logos &rarr;</a></p>";
 #else
   html += "<h3>Bootlogos Package</h3>";
   html += "<p style='font-size:0.85em;color:var(--text-muted);margin-bottom:12px;'>Download the official bootlogos package from GitHub and extract it to <code>/bootlogos</code> on the target filesystem. Existing files are overwritten. "
-          "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos' target='_blank' style='color:#1976d2;'>Preview available logos &rarr;</a></p>";
+          "<a href='https://github.com/javastraat/esp32_mmdvm_hotspot/tree/main/images/bootlogos' target='_blank' style='color:var(--link-color);'>Preview available logos &rarr;</a></p>";
 #endif
 
   html += "<button class='btn btn-primary' id='bl-lfs-btn' onclick='blInstall(\"littlefs\")' style='margin-right:8px;margin-bottom:8px;'>Install to Flash (LittleFS)</button>";
@@ -224,7 +224,7 @@ bmDraw();
   html += "    if (blPollTimer) { clearInterval(blPollTimer); blPollTimer = null; }";
   html += "    blSetBusy(false);";
   html += "    var isDone = data.status && data.status.indexOf('Done') === 0;";
-  html += "    if (stat) stat.style.color = isDone ? '#2e7d32' : '#c62828';";
+  html += "    if (stat) stat.style.color = isDone ? 'var(--ok-color)' : 'var(--bad-color)';";
   html += "  }";
   html += "}";
   html += "function blPoll() {";
@@ -257,13 +257,13 @@ bmDraw();
   html += "      } else {";
   html += "        blSetBusy(false);";
   html += "        document.getElementById('bl-status').textContent = d.message || d.status;";
-  html += "        document.getElementById('bl-status').style.color = '#c62828';";
+  html += "        document.getElementById('bl-status').style.color = 'var(--bad-color)';";
   html += "      }";
   html += "    })";
   html += "    .catch(function(){";
   html += "      blSetBusy(false);";
   html += "      document.getElementById('bl-status').textContent = 'Network error';";
-  html += "      document.getElementById('bl-status').style.color = '#c62828';";
+  html += "      document.getElementById('bl-status').style.color = 'var(--bad-color)';";
   html += "    });";
   html += "}";
 

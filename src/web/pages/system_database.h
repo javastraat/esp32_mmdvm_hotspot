@@ -201,8 +201,8 @@ String getSystemDatabasePageHTML()
   html += "    updateDBInfo(data);";
   html += "  }).catch(e=>{";
   html += "    console.error('Error loading SD info:', e);";
-  html += "    document.getElementById('csv-db-info').innerHTML = '<p style=\"color:#dc3545\">Error: ' + e.message + '</p>';";
-  html += "    document.getElementById('sqlite-db-info').innerHTML = '<p style=\"color:#dc3545\">Error: ' + e.message + '</p>';";
+  html += "    document.getElementById('csv-db-info').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + e.message + '</p>';";
+  html += "    document.getElementById('sqlite-db-info').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + e.message + '</p>';";
   html += "  });";
   html += "}";
 
@@ -241,8 +241,8 @@ String getSystemDatabasePageHTML()
   html += "  }).catch(e=>{";
   html += "    document.getElementById('check-csv-btn').disabled = false;";
   html += "    document.getElementById('check-sqlite-btn').disabled = false;";
-  html += "    document.getElementById('csv-db-info').innerHTML = '<p style=\"color:#dc3545\">Error: ' + e.message + '</p>';";
-  html += "    document.getElementById('sqlite-db-info').innerHTML = '<p style=\"color:#dc3545\">Error: ' + e.message + '</p>';";
+  html += "    document.getElementById('csv-db-info').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + e.message + '</p>';";
+  html += "    document.getElementById('sqlite-db-info').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + e.message + '</p>';";
   html += "  });";
   html += "}";
   html += "function checkSQLiteUpdate() { checkCSVUpdate(); }"; // Same function, checks both
@@ -361,11 +361,11 @@ String getSystemDatabasePageHTML()
   html += "      html += '</table>';";
   html += "      document.getElementById('search-result').innerHTML = html;";
   html += "    } else {";
-  html += "      document.getElementById('search-result').innerHTML = '<p style=\"color:#dc3545\">No results found for Radio ID: ' + id + '</p>';";
+  html += "      document.getElementById('search-result').innerHTML = '<p style=\"color:var(--bad-color)\">No results found for Radio ID: ' + id + '</p>';";
   html += "    }";
   html += "  }).catch(e=>{";
   html += "    document.getElementById('search-btn').disabled = false;";
-  html += "    document.getElementById('search-result').innerHTML = '<p style=\"color:#dc3545\">Error: ' + e.message + '</p>';";
+  html += "    document.getElementById('search-result').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + e.message + '</p>';";
   html += "  });";
   html += "}";
 
@@ -379,7 +379,7 @@ String getSystemDatabasePageHTML()
   html += "  fetch('/api/sqlite/search?field=radio_id&value=' + id).then(r=>r.json()).then(data=>{";
   html += "    document.getElementById('sqlite-search-btn').disabled = false;";
   html += "    if(data.error) {";
-  html += "      document.getElementById('sqlite-result').innerHTML = '<p style=\"color:#dc3545\">Error: ' + data.error + '</p>';";
+  html += "      document.getElementById('sqlite-result').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + data.error + '</p>';";
   html += "      return;";
   html += "    }";
   html += "    if(data.results && data.results.length > 0) {";
@@ -394,11 +394,11 @@ String getSystemDatabasePageHTML()
   html += "      html += '</table>';";
   html += "      document.getElementById('sqlite-result').innerHTML = html;";
   html += "    } else {";
-  html += "      document.getElementById('sqlite-result').innerHTML = '<p style=\"color:#dc3545\">No results found for Radio ID: ' + id + '</p>';";
+  html += "      document.getElementById('sqlite-result').innerHTML = '<p style=\"color:var(--bad-color)\">No results found for Radio ID: ' + id + '</p>';";
   html += "    }";
   html += "  }).catch(e=>{";
   html += "    document.getElementById('sqlite-search-btn').disabled = false;";
-  html += "    document.getElementById('sqlite-result').innerHTML = '<p style=\"color:#dc3545\">Error: ' + e.message + '</p>';";
+  html += "    document.getElementById('sqlite-result').innerHTML = '<p style=\"color:var(--bad-color)\">Error: ' + e.message + '</p>';";
   html += "  });";
   html += "}";
 
@@ -421,7 +421,7 @@ String getSystemDatabasePageHTML()
   html += "    .then(function(r) { return r.json(); })";
   html += "    .then(function(data) {";
   html += "      if (data.mounted === false) {";
-  html += "        tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#dc3545;padding:8px;text-align:center\">SD card not mounted</td></tr>';";
+  html += "        tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:var(--bad-color);padding:8px;text-align:center\">SD card not mounted</td></tr>';";
   html += "        return;";
   html += "      }";
   html += "      var entries = data.entries || [];";
@@ -430,7 +430,7 @@ String getSystemDatabasePageHTML()
   html += "      entries.forEach(function(e) {";
   html += "        rows += '<tr style=\"border-bottom:1px solid #333\">';";
   html += "        if (e.isDir) {";
-  html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:#5b9bd5\" data-path=\"' + e.path + '\" onclick=\"sdBrsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
+  html += "          rows += '<td style=\"padding:4px 6px;cursor:pointer;color:var(--link-color)\" data-path=\"' + e.path + '\" onclick=\"sdBrsNavThis(this)\">&#128193; ' + e.name + '/</td>';";
   html += "          rows += '<td style=\"padding:4px 6px;color:var(--text-muted);font-size:11px\">dir</td>';";
   html += "          rows += '<td style=\"padding:4px 2px;text-align:right\"><button class=\"btn btn-danger\" data-path=\"' + e.path + '\" style=\"padding:2px 8px;font-size:12px\" onclick=\"sdBrsDelThis(this)\">Del</button></td>';";
   html += "        } else {";
@@ -448,7 +448,7 @@ String getSystemDatabasePageHTML()
   html += "      if (!rows) rows = '<tr><td colspan=\"3\" style=\"color:var(--text-muted);padding:8px;text-align:center\">Empty directory</td></tr>';";
   html += "      tbody.innerHTML = rows;";
   html += "    })";
-  html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:#dc3545;padding:8px\">Error loading directory</td></tr>'; });";
+  html += "    .catch(function() { tbody.innerHTML = '<tr><td colspan=\"3\" style=\"color:var(--bad-color);padding:8px\">Error loading directory</td></tr>'; });";
   html += "}";
   html += "function sdBrsDeleteFile(path) {";
   html += "  showConfirm('Delete: ' + path + '?', function() {";
@@ -496,10 +496,10 @@ String getSystemDatabasePageHTML()
   html += "  xhr.upload.onprogress = function(e) { if (e.lengthComputable) st.textContent = 'Uploading ' + Math.round(e.loaded*100/e.total) + '%'; };";
   html += "  xhr.onload = function() {";
   html += "    var ok = xhr.status === 200;";
-  html += "    st.style.color = ok ? '#2e7d32' : '#c62828'; st.textContent = xhr.responseText;";
+  html += "    st.style.color = ok ? 'var(--ok-color)' : 'var(--bad-color)'; st.textContent = xhr.responseText;";
   html += "    if (ok) { fi.value = ''; document.getElementById('sd-upload-row').style.display = 'none'; sdBrsRefresh(); }";
   html += "  };";
-  html += "  xhr.onerror = function() { st.style.color = '#c62828'; st.textContent = 'Network error'; };";
+  html += "  xhr.onerror = function() { st.style.color = 'var(--bad-color)'; st.textContent = 'Network error'; };";
   html += "  xhr.open('POST', '/api/sdcard/upload?path=' + encodeURIComponent(sdBrsCurrentPath));";
   html += "  xhr.send(fd);";
   html += "}";

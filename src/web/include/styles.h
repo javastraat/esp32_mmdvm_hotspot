@@ -57,8 +57,8 @@ String getSharedStyles() {
   css += "<style>";
 
   // ===== 1. CSS Variables / Theme =====
-  css += ":root { --bg-color: #f0f0f0; --container-bg: white; --text-color: #333; --text-primary: #333; --text-muted: #6c757d; --border-color: #dee2e6; --card-bg: #f8f9fa; --bg-secondary: #f8f9fa; --info-bg: #e7f3ff; --topnav-bg: #333; --topnav-text: #f2f2f2; --topnav-hover: #ddd; --topnav-hover-text: black; --link-color: #007bff; --link-hover-color: #0056b3; }";
-  css += "[data-theme='dark'] { --bg-color: #1a1a1a; --container-bg: #2d2d2d; --text-color: #ffffff; --text-primary: #ffffff; --text-muted: #adb5bd; --border-color: #555; --card-bg: #3a3a3a; --bg-secondary: #3a3a3a; --info-bg: #1e3a5f; --topnav-bg: #000; --topnav-text: #f2f2f2; --topnav-hover: #444; --topnav-hover-text: #ffffff; --link-color: #4da6ff; --link-hover-color: #66b3ff; }";
+  css += ":root { --bg-color: #f0f0f0; --container-bg: white; --text-color: #333; --text-primary: #333; --text-muted: #6c757d; --border-color: #dee2e6; --card-bg: #f8f9fa; --bg-secondary: #f8f9fa; --info-bg: #e7f3ff; --topnav-bg: #333; --topnav-text: #f2f2f2; --topnav-hover: #ddd; --topnav-hover-text: black; --link-color: #007bff; --link-hover-color: #0056b3; --ok-color: #1e7e34; --bad-color: #c82333; --warn-color: #b35900; --star-color: #b8860b; }";
+  css += "[data-theme='dark'] { --bg-color: #1a1a1a; --container-bg: #2d2d2d; --text-color: #ffffff; --text-primary: #ffffff; --text-muted: #adb5bd; --border-color: #555; --card-bg: #3a3a3a; --bg-secondary: #3a3a3a; --info-bg: #1e3a5f; --topnav-bg: #000; --topnav-text: #f2f2f2; --topnav-hover: #444; --topnav-hover-text: #ffffff; --link-color: #4da6ff; --link-hover-color: #66b3ff; --ok-color: #5dd879; --bad-color: #ff8a80; --warn-color: #ffb74d; --star-color: #ffc107; }";
 
   // ===== 2. Base / Reset =====
   css += "body { font-family: Arial, sans-serif; margin: 0; padding-top: 50px; background: var(--bg-color); color: var(--text-color); transition: background-color 0.3s, color 0.3s; }";
@@ -148,6 +148,7 @@ String getSharedStyles() {
   css += ".btn-warning:hover:not(:disabled) { background-color: #e0a800; }";
   css += ".btn-secondary { background-color: #6c757d; color: white; }";
   css += ".btn-secondary:hover:not(:disabled) { background-color: #545b62; }";
+  css += ".btn-info { background-color: #117a8b; color: white; }";
   css += ".btn-enable-muted { background-color: #6b8e7f !important; color: white; border-color: #6b8e7f; }";
   css += ".btn-enable-muted:hover:not(:disabled) { background-color: #5a7d6e !important; }";
   css += ".btn-enable-muted:disabled { background-color: #6b8e7f !important; opacity: 0.6; }";
@@ -172,12 +173,13 @@ String getSharedStyles() {
 
   // Status indicators
   css += ".status { padding: 12px; margin: 10px 0; border-radius: 6px; font-weight: bold; }";
-  css += ".status.connected { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }";
-  css += ".status.disconnected { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }";
-  css += ".status.warning { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; }";
+  css += ".status.connected, .status-success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }";
+  css += ".status.disconnected, .status-danger { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }";
+  css += ".status.warning, .status-warning { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; }";
+  css += ".status-info { background: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; }";
   css += ".status-text { padding: 10px; background: var(--bg-secondary); border-radius: 4px; margin: 10px 0; color: var(--text-color); }";
-  css += ".update-available { color: #ff9800; font-weight: bold; margin: 10px 0; }";
-  css += ".up-to-date { color: #4CAF50; font-weight: bold; margin: 10px 0; }";
+  css += ".update-available { color: var(--warn-color); font-weight: bold; margin: 10px 0; }";
+  css += ".up-to-date { color: var(--ok-color); font-weight: bold; margin: 10px 0; }";
   css += ".status-badge-wrap { margin-top: 10px; display: flex; justify-content: center; }";
   css += ".status-badge { padding: 8px 16px; border-radius: 6px; font-weight: bold; text-align: center; display: inline-block; }";
   css += ".status-badge.badge-success { background: #28a745; color: white; }";
@@ -190,7 +192,7 @@ String getSharedStyles() {
   css += ".metric .metric-label { font-weight: bold; color: var(--text-muted); }";
   css += ".metric .metric-value { font-weight: normal; color: var(--text-color); }";
   css += ".metric-label { color: var(--text-color) !important; padding-right: 8px; }";
-  css += ".metric-value { color: var(--text-color) !important; }";
+  css += ".metric-value { color: var(--text-color); }";
 
   // Progress bar
   css += ".progress-container { margin: 15px 0; display: none; }";

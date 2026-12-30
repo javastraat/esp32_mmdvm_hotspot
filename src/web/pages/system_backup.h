@@ -258,7 +258,7 @@ String getSystemBackupPageHTML()
   html += "    });";
   html += "    html += '</table>';";
   html += "    el.innerHTML = html;";
-  html += "  }).catch(function() { document.getElementById(listId).innerHTML = '<small style=\"color:#dc3545\">Error loading list</small>'; });";
+  html += "  }).catch(function() { document.getElementById(listId).innerHTML = '<small style=\"color:var(--bad-color)\">Error loading list</small>'; });";
   html += "}";
 
   html += "function saveSnapshot(storage) {";
