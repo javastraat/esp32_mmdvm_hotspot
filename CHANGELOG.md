@@ -37,6 +37,12 @@ for what's actually running, and the Firmware page for an update check.
 - **Easier to read:** the smooth letters of the big text call screen. The callsign is larger, names and places fit better and
   accented letters show as they should (Kraków, São Paulo).
 
+**Names and places**
+
+- **Fixed: codes in a name or city,** such as `Eski\u015fehir` instead of Eskişehir, when the caller was looked up online.
+- **Letters the screen does not have** now show as the plain letter (Eskisehir, Lodz) instead of being left out or showing as
+  odd characters: on the call screen, Recent Calls and the OLED.
+
 **Building it yourself**
 
 - **Fixed: a clean PlatformIO build of the TFT boards failed.** GFX Library for Arduino 1.6.7 is no longer in the PlatformIO

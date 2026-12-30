@@ -62,6 +62,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_mqtt.h"  // publishMqtt (battery), mqttApply (Services screen)
 #include "src/services/service_telegram.h"
 #include "src/system/system_watchlist.h"   // stars on the call screen
+#include "src/system/text_logic.h"         // screenText(): letters the fonts do not have
 #include "src/system/system_quiet.h"       // quiet hours: the screen stays dark
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
 #include "src/system/system_power.h"    // powerMode, powerModeName() (Power menu item)
@@ -1632,7 +1633,8 @@ static void drawCallScreen(const DmrCallInfo &call, int pulse) {
   CallView v;
   v.live = true; v.empty = false; v.fromRf = !call.fromNetwork;
   v.callsign = call.callsign.length() ? call.callsign : call.id;
-  v.name = call.name; v.city = call.city; v.state = cleanState(call.state); v.country = call.country;
+  v.name = screenText(call.name); v.city = screenText(call.city);
+  v.state = screenText(cleanState(call.state)); v.country = screenText(call.country);
   v.talkgroup = call.talkgroup; v.slot = call.slot; v.groupCall = call.groupCall;
   v.mode = call.mode; v.dest = call.dest;
   unsigned long secs = (millis() - call.startMillis) / 1000;
@@ -1649,7 +1651,8 @@ static void drawLastHeardPage() {
   v.live = false; v.fromRf = false; v.empty = !h.valid;
   v.talkgroup = 0; v.slot = 0; v.groupCall = true;
   if (h.valid) {
-    v.callsign = h.callsign; v.name = h.name; v.city = h.city; v.state = cleanState(h.state); v.country = h.country;
+    v.callsign = h.callsign; v.name = screenText(h.name); v.city = screenText(h.city);
+    v.state = screenText(cleanState(h.state)); v.country = screenText(h.country);
     v.talkgroup = h.talkgroup; v.slot = h.slot; v.groupCall = h.groupCall;
     v.mode = h.mode; v.dest = h.dest;
     v.bottomLine = "LAST HEARD " + h.time.substring(0, 5);
@@ -1706,7 +1709,7 @@ static void drawRecentCallsPage() {
       printFit(tg, tgX, y, 2, C_MUTED, 9);
 
       // First name only (database names are "First Last"), in the gap between callsign and TG
-      String name = r.name;
+      String name = screenText(r.name, true);         // the built-in font: ASCII only
       name.trim();
       int sp = name.indexOf(' ');
       if (sp > 0) name = name.substring(0, sp);

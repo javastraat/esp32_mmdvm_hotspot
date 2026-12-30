@@ -34,6 +34,7 @@ volatile bool firmwareReadyMessageActive = false;
 #include <Adafruit_SH110X.h>
 #include <qrcode.h>                     // set up with phone: Wi-Fi QR code, bundled with the arduino-esp32 framework
 #include "src/system/system_quiet.h"
+#include "src/system/text_logic.h"     // screenText(): letters the font does not have
 #include "src/system/time_mark.h"
 
 // External runtime settings from .ino
@@ -140,14 +141,14 @@ void drawDmrTxUserInfo(const DmrCallInfo& call) {
 
   // Name, big, centered, moved down 5 pixels
   display->setTextSize(2);
-  String nameOnly = call.name;
+  String nameOnly = screenText(call.name, true);
   display->getTextBounds(nameOnly, 0, 0, &x1, &y1, &w, &h);
   display->setCursor((OLED_WIDTH - w) / 2, 27);
   display->print(nameOnly);
 
   // City, small, centered, moved down 5 pixels
   display->setTextSize(1);
-  String cityOnly = call.city;
+  String cityOnly = screenText(call.city, true);
   display->getTextBounds(cityOnly, 0, 0, &x1, &y1, &w, &h);
   int cityY = 45;
   if (cityOnly.length() > 0) {
@@ -156,7 +157,7 @@ void drawDmrTxUserInfo(const DmrCallInfo& call) {
   }
 
   // Country, small, centered, bottom row
-  String countryOnly = call.country;
+  String countryOnly = screenText(call.country, true);
   display->getTextBounds(countryOnly, 0, 0, &x1, &y1, &w, &h);
   int countryY = 56;
   if (countryOnly.length() > 0) {

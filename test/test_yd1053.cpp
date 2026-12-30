@@ -1,4 +1,14 @@
-// Host tests for the Chinese pager encoding (src/mmdvm/pocsag_yd1053.h). Build and run from the repo root:
+/*
+ * ESP32 MMDVM Hotspot
+ * Copyright (c) 2025-2026 PD2EMC and PD8JO
+ *
+ * Amateur Radio Non-Commercial License: free for licensed radio amateurs,
+ * no commercial use without the written consent of the authors.
+ * See LICENSE in the project root:
+ * https://github.com/javastraat/esp32_mmdvm_hotspot
+ */
+
+ // Host tests for the Chinese pager encoding (src/mmdvm/pocsag_yd1053.h). Build and run from the repo root:
 //   c++ -std=c++17 -I. -o test_yd1053 test/test_yd1053.cpp && ./test_yd1053
 // By Fernando Francisco Azevedo (fernandofatech), from his Community Edition fork (PR #61); the two
 // vectors in testIssueVectors() were checked by BD4TWO on his pager.

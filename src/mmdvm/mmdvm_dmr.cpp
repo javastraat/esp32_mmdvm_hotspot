@@ -56,6 +56,7 @@
 
 // System
 #include "src/system/system_logger.h"
+#include "src/system/text_logic.h"         // letters from the online lookup (\u00f3 -> ó)
 #include "src/system/system_modem.h"
 #include "src/system/system_eth.h"
 #include "src/system/system_nethealth.h"
@@ -2830,6 +2831,7 @@ String lookupDmrUserInfo(uint32_t dmrId, String &source) {
           if (name.length() > 0 || city.length() > 0 || state.length() > 0 || country.length() > 0) {
             userInfo += "|" + name + "|" + city + "|" + state + "|" + country;
           }
+          userInfo = jsonUnescaped(userInfo);
           addLogMessage("[DMR-LOOKUP] Found in RadioID.net: " + userInfo);
         } else {
           addLogMessage("[DMR-LOOKUP] No result from RadioID.net for DMR ID: " + String(dmrId));
