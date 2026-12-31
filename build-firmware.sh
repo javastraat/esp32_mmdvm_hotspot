@@ -292,7 +292,6 @@ build_eth_factory() {
     local app_file="$1"
     local factory_file="${app_file/update/factory_eth_elite}"
     local pio_py="$HOME/.platformio/penv/bin/python"
-    local esptool="$HOME/.platformio/packages/tool-esptoolpy/esptool.py"
     local boot_app0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
     local pio_dir="${PIO_BUILD_DIR}/eth-elite"
     if [ "$NO_TFT" = true ]; then
@@ -325,7 +324,7 @@ build_eth_factory() {
         print_error "Could not read otadata/app0 offsets from $csv - not publishing"
         exit 1
     fi
-    "$pio_py" "$esptool" --chip esp32s3 merge-bin -o "$factory_file" \
+    "$pio_py" -m esptool --chip esp32s3 merge-bin -o "$factory_file" \
         --flash-mode dio --flash-freq 80m --flash-size 16MB \
         0x0 "$pio_dir/bootloader.bin" 0x8000 "$pio_dir/partitions.bin" "$ota_off" "$boot_app0" "$app_off" "$app_file"
     # The app inside the image must be byte-identical to the update file, at app0's offset
