@@ -1292,11 +1292,11 @@ static void drawCallView(const CallView &v, int pulse) {
   // Under the map: network + mode, talkgroup + slot (or connection state when empty)
   g->setUTF8Print(true);
   const int16_t LEFT_W = MAP_X + WORLDMAP_W - 6;   // from x = 6 to the right edge of the map
-  String net = dmrServer;
+  String net = dmrServerInUse();
   net.toLowerCase();
   net = (net.indexOf("brandmeister") >= 0) ? String("BRANDMEISTER - DMR")
       : (net.indexOf("tgif") >= 0)       ? String("TGIF - DMR")
-                                         : String("DMR - ") + dmrServer;
+                                         : String("DMR - ") + dmrServerInUse();
   uint8_t viewMode = v.empty ? (uint8_t)mmdvmActiveMode : v.mode;
   if (viewMode == MMDVM_MODE_YSF)
     net = String("YSF - ") + (ysfSettings.reflName[0] ? String(ysfSettings.reflName) : String("no reflector"));

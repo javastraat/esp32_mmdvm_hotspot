@@ -37,6 +37,7 @@
 
 // DMR itself
 #include "src/mmdvm/mmdvm_dmr.h"
+#include "src/mmdvm/dmr_backup.h"
 #include "src/mmdvm/dmr_lc.h"
 #include "src/mmdvm/dmr_encode.h"
 #include "src/mmdvm/dmr_ambe.h"            // BER of the RF voice for the network (DMRD byte 53)
@@ -164,6 +165,10 @@ static WiFiUDP dmrUdp;
 // never dmrServer/dmrPort directly, so XLX can swap the destination without touching every call site.
 static String dmrConnHost;
 static uint16_t dmrConnPort = 0;
+
+static DmrBackup dmrBackup;                       // the normal or the backup server, see dmr_backup.h
+bool dmrOnBackup() { return dmrBackup.onBackup && dmrServer2.length() > 0; }
+String dmrServerInUse() { return dmrOnBackup() ? dmrServer2 : dmrServer; }
 
 // Login state tracking
 static uint8_t dmrSalt[4];
@@ -425,7 +430,7 @@ void dmrXlxOff(const char *from) {
   if (!dmrXlxNum.length()) return;
   dmrXlxNum = "";
   saveSettings();
-  addLogMessage("[DMR] XLX off (" + String(from ? from : "?") + "): back to the master " + dmrServer);
+  addLogMessage("[DMR] XLX off (" + String(from ? from : "?") + "): back to the master " + dmrServerInUse());
   dmrLoggedIn = false;
   dmrState = DMR_STATE::DISCONNECTED;
 }
@@ -940,13 +945,14 @@ void connectToDMRNetwork()
     dmrConnHost = dmrXlxHost;
     dmrConnPort = XLX_PORT;
   } else {
-    dmrConnHost = dmrServer;
+    dmrConnHost = dmrServerInUse();
     dmrConnPort = dmrPort;
   }
 
   uint32_t idToSend = getDmrIdToSend();
 
-  addLogMessage("[DMR] Connecting to " + dmrConnHost + ":" + String(dmrConnPort));
+  addLogMessage("[DMR] Connecting to " + dmrConnHost + ":" + String(dmrConnPort) +
+                (dmrOnBackup() && !dmrXlxActive() ? " (backup server)" : ""));
   addLogMessage("[DMR] Callsign: " + userCallsign + " ID: " + String(idToSend));
   publishMqtt(mqttDmrTaskTopic.c_str(),
               "{\"event\":\"connecting\",\"server\":\"" + jsonStr(dmrConnHost) +
@@ -1699,6 +1705,8 @@ static void handleDMRUdpPacket(uint8_t *packet, int len)
     addLogMessage("[DMR] Master NAK at stage " + stage + (hint.length() ? " - " + hint : ""));
     publishMqtt(mqttDmrTaskTopic.c_str(), ("{\"event\":\"nak\",\"stage\":\"" + stage + "\"}").c_str());
 
+    if (!dmrXlxActive() && dmrBackup.refused())
+      addLogMessage("[DMR] The backup server refused the login: back to " + dmrServer);
     dmrState = DMR_STATE::DISCONNECTED;
     return;
   }
@@ -1744,7 +1752,8 @@ static void handleDMRUdpPacket(uint8_t *packet, int len)
       lastKeepalive = millis();
       lastMasterRxMs = millis();
       addLogMessage(dmrXlxActive() ? "[DMR] Config ACK - CONNECTED to XLX" + dmrXlxNum + "!"
-                                    : "[DMR] Config ACK - CONNECTED to BrandMeister!");
+                                    : dmrOnBackup() ? "[DMR] Config ACK - CONNECTED to the backup server " + dmrServer2 + "!"
+                                    : String("[DMR] Config ACK - CONNECTED to BrandMeister!"));
       if (dmrXlxActive()) xlxLinkDueMs = millis() + 1500;   // link the module shortly
       publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"connected\"}");
       break;
@@ -1984,6 +1993,7 @@ static void dmrReconnectStep(bool netOnly)
   String from = dmrConnHost.length() ? dmrConnHost + ":" + String(dmrConnPort) : String("-");
   if (!dmrServerEspNow && dmrLoggedIn) sendRptcl();
   dmrLoggedIn = false;
+  dmrBackup.settingsChanged();                     // start with the normal server
   // new frequency / power / colour code to the modem (C4FM > DMR: the mode core owns it and does that)
   bool ok = netOnly ? true : mmdvmModemReinit();
   addLogMessage("[DMR] Network settings saved: logged out of " + from + ", logging in on " + dmrServer + ":" +
@@ -2183,7 +2193,10 @@ void dmrTask(void *parameter)
             publishMqtt(mqttDmrTaskTopic.c_str(), "{\"event\":\"login_failed\",\"reason\":\"max_retries\"}");
             dmrLoginStatus = "Login Failed";
             dmrState = DMR_STATE::DISCONNECTED;
-            netHealthLoginRoundFailed();   // zombie Wi-Fi check (system_nethealth.h)
+            bool networkWorks = netHealthLoginRoundFailed();   // zombie Wi-Fi check (system_nethealth.h)
+            if (!dmrXlxActive() && dmrBackup.noAnswer(dmrServer2.length() > 0, networkWorks))
+              addLogMessage("[DMR] No answer from " + dmrConnHost + ", next: " + dmrServerInUse() +
+                            (dmrOnBackup() ? " (backup server)" : ""));
           }
         }
       }

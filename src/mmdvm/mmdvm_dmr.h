@@ -83,6 +83,10 @@ void dmrRequestLinkTg(uint32_t tg);
 // New network settings: log out (RPTCL), new radio settings to the modem, log in on the new master.
 // Safe from any task; done by the DMR task. From fernandofatech's CE fork (idea).
 void dmrRequestReconnect();
+// The server in use (not for XLX or the mesh): the normal one or the backup server, see dmr_backup.h
+extern String dmrServer2;                    // NVS "dmr_srv2": backup server on the same network, "" = none
+bool dmrOnBackup();
+String dmrServerInUse();
 extern bool dmrSingleTg;                     // NVS "dmr_single": one talkgroup at a time (default off)
 extern bool dmrTalkerAlias;                  // NVS "dmr_ta_on": looked-up callsign + name as Talker Alias (default off)
 extern bool dmrSelfOnly;                     // NVS "dmr_self": only the own DMR ID goes from RF to the network (default off)

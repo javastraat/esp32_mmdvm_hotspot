@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2026-12-31
 
+**Backup server for DMR**
+
+- **New on the DMR page: Backup server.** When your server does not answer any more, the hotspot logs in on the second one by itself,
+  after about a minute. If that one is silent too, it takes turns until one answers.
+- Choose another server of the same network, for example a second BrandMeister server: it uses the same port and password.
+- The page and the network screen (TFT boards) show it when the hotspot is on the backup server. It stays there until you save
+  the DMR page or restart, or until the backup server fails.
+- C4FM > DMR and NXDN > DMR use it too. From the Community Edition by Fernando ([fernandofatech](https://github.com/fernandofatech), PU2TQF).
+
 **Updating the modem**
 
 - **Fixed: "Flash erase failed" on some modem boards.** The hotspot now asks the chip which erase command it knows. Before, it always

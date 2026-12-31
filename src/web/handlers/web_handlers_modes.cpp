@@ -161,8 +161,7 @@ void registerModeRoutes() {
       switch (mode) {
         case MMDVM_MODE_DMR: {
           extern bool dmrServerEspNow;
-          extern String dmrServer;
-          String net = dmrXlxActive() ? dmrXlxLabel() : dmrServer;
+          String net = dmrXlxActive() ? dmrXlxLabel() : dmrServerInUse() + (dmrOnBackup() ? " (backup server)" : "");
           if (dmrServerEspNow)           { state = "via UniversalMesh"; level = "ok"; }
           else if (dmrLoggedIn)          { state = "connected to " + net; level = "ok"; }
           else if (dmrAuthRefused())     { state = "WRONG PASSWORD (" + net + ")"; level = "bad"; }

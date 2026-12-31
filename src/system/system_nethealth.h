@@ -24,7 +24,7 @@
 #define SYSTEM_NETHEALTH_H
 
 void netHealthMasterLost();
-void netHealthLoginRoundFailed();
+bool netHealthLoginRoundFailed();   // true = our own network works, so it is the master or the internet
 void netHealthMasterBack();
 
 #endif // SYSTEM_NETHEALTH_H

@@ -296,6 +296,7 @@ void registerNvsRoutes()
       { "web_user", WEB_USERNAME },
       { "web_pass", WEB_PASSWORD },
       { "dmr_server", DMR_SERVER },
+      { "dmr_srv2", DMR_SERVER2 },
       { "dmr_pass", DMR_PASSWORD },
       { "hs_callsign", HOTSPOT_CALLSIGN },
       { "hs_suffix", HOTSPOT_SUFFIX },

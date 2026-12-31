@@ -30,6 +30,7 @@
 #include "src/web/pages/mode_dmr_bm.h"     // BrandMeister / TGIF Manager card (static talkgroups)
 
 extern String dmrServer;
+extern String dmrServer2;
 extern String dmrPassword;
 extern uint16_t dmrPort;
 extern uint32_t dmrRxFreq;
@@ -109,6 +110,12 @@ String getModeDmrPageHTML()
   html += "</select>";
   html += "<input type='text' id='serverInput' name='dmr_server' placeholder='IP or FQDN' value='" + htmlEscape(dmrServer) + "' style='width:38%;display:inline-block;'>";
   html += "</div>";
+  // Backup server: the page fills the list with the other servers of the same network (fillBackup). Idea: fernandofatech's CE
+  html += "<div class='metric'><span class='metric-label'>Backup server:</span>";
+  html += "<select id='backupSelect' style='width:60%;margin-right:8px;' onchange='updateBackupField()'></select>";
+  html += "<input type='text' id='backupInput' name='dmr_server2' placeholder='none' value='" + htmlEscape(dmrServer2) + "' style='width:38%;display:inline-block;'>";
+  html += "</div>";
+  html += "<p style='font-size:0.85em;opacity:0.8;'>Takes over when your server has not answered for about a minute. It must be on the same network: it uses the same port and password.</p>";
   html += "<div class='metric'><span class='metric-label'>Port:</span><input type='text' name='dmr_port' value='" + String(dmrPort) + "' maxlength='5' pattern='\\d{1,5}' title='1-65535'></div>";
   html += "<div class='metric'><span class='metric-label'>Password:</span><input type='password' name='dmr_password' value='" + htmlEscape(dmrPassword) + "'></div>";
   html += "<p id='net-hint' style='font-size:0.85em;opacity:0.8;'>" +
@@ -261,9 +268,35 @@ String getModeDmrPageHTML()
   html += "}\n";
 
   // Server dropdown helper
+  html += "function serverNet(o) { return o && o.value !== 'custom' ? o.parentNode.label + '|' + (o.dataset.port || '62031') + '|' + (o.dataset.pw || '') : ''; }\n";
+  // The backup list: the other servers with the same network, port and password (all of them for a custom server)
+  html += "function fillBackup() {\n";
+  html += "  var sel = document.getElementById('serverSelect'), bak = document.getElementById('backupSelect'), inp = document.getElementById('backupInput');\n";
+  html += "  var net = serverNet(sel.options[sel.selectedIndex]), found = false;\n";
+  html += "  bak.innerHTML = '';\n";
+  html += "  bak.add(new Option('None', '')); bak.add(new Option('Custom server (enter below)', 'custom'));\n";
+  html += "  for (var i = 0; i < sel.options.length; i++) {\n";
+  html += "    var o = sel.options[i];\n";
+  html += "    if (o.value === 'custom' || o.value === sel.value || (net && serverNet(o) !== net)) continue;\n";
+  html += "    bak.add(new Option(net ? o.text : o.parentNode.label + ': ' + o.text, o.value));\n";
+  html += "    if (o.value.toLowerCase() === inp.value.toLowerCase()) found = o.value;\n";
+  html += "  }\n";
+  html += "  bak.value = !inp.value ? '' : found || 'custom';\n";
+  html += "}\n";
+  html += "function updateBackupField() {\n";
+  html += "  var v = document.getElementById('backupSelect').value, inp = document.getElementById('backupInput');\n";
+  html += "  inp.value = v === 'custom' ? '' : v;\n";
+  html += "  if (v === 'custom') inp.focus();\n";
+  html += "}\n";
+  html += "var backupNet = serverNet(document.getElementById('serverSelect').selectedOptions[0]);\n";
+  html += "fillBackup();\n";
   html += "function updateServerField() {\n";
   html += "  var sel = document.getElementById('serverSelect');\n";
   html += "  var inp = document.getElementById('serverInput');\n";
+  html += "  var net = serverNet(sel.options[sel.selectedIndex]), bak = document.getElementById('backupInput');\n";
+  html += "  if (net !== backupNet || bak.value === sel.value) bak.value = '';\n";   // a backup of another network does not work
+  html += "  backupNet = net;\n";
+  html += "  fillBackup();\n";
   html += "  if (sel.value === 'custom') { inp.value = ''; inp.focus(); return; }\n";
   html += "  inp.value = sel.value;\n";
   html += "  var o = sel.options[sel.selectedIndex];\n";
@@ -297,7 +330,9 @@ String getModeDmrPageHTML()
   html += "    var port = document.querySelector('[name=dmr_port]').value;\n";
   html += "    if (!/^\\d{1,5}$/.test(port) || port < 1 || port > 65535) { showAlert('Port must be 1-65535'); return false; }\n";
   html += "    body += '&server=' + encodeURIComponent(server) + '&password=' + encodeURIComponent(password) + '&port=' + port;\n";
-  html += "    confirmMsg = 'Save DMR network settings?<br><br>Server: ' + server;\n";
+  html += "    var backup = document.getElementById('backupInput').value.trim();\n";
+  html += "    body += '&server2=' + encodeURIComponent(backup);\n";
+  html += "    confirmMsg = 'Save DMR network settings?<br><br>Server: ' + server + (backup ? '<br>Backup server: ' + backup.replace(/</g, '&lt;') : '');\n";
   html += "  }\n";
   html += "  showConfirm(confirmMsg, function() {\n";
   html += "    fetch('/api/save-dmr-network', {\n";

@@ -102,20 +102,20 @@ void netHealthMasterLost()
   logHealth("Master silent");
 }
 
-void netHealthLoginRoundFailed()
+bool netHealthLoginRoundFailed()
 {
   int gw = logHealth("Login round failed");
   if (gw > 0) {
     addLogMessage("[NET] Local network works - the master or the internet path is down, waiting");
-    return;
+    return true;
   }
-  if (ethConnected) return;   // the Ethernet driver handles its own link
-  if (WiFi.status() != WL_CONNECTED) return;   // the Wi-Fi task is already reconnecting
+  if (ethConnected) return true;   // the Ethernet driver handles its own link
+  if (WiFi.status() != WL_CONNECTED) return false;   // the Wi-Fi task is already reconnecting
 
   if (wifiKicks >= KICKS_BEFORE_RESTART) {
     if (esp_timer_get_time() < NO_RESTART_FIRST_US) {
       addLogMessage("[NET] Still no network after " + String(wifiKicks) + " Wi-Fi reconnects - no restart in the first 10 min");
-      return;
+      return false;
     }
     addLogMessage("[NET] Still no network after " + String(wifiKicks) + " Wi-Fi reconnects - restarting");
     delay(500);   // let the log line reach USB
@@ -125,6 +125,7 @@ void netHealthLoginRoundFailed()
   addLogMessage("[NET] Wi-Fi says connected but nothing gets through - reconnecting Wi-Fi (" +
                 String(wifiKicks) + "/" + String(KICKS_BEFORE_RESTART) + ")");
   WiFi.disconnect(false, false);   // the Wi-Fi task sees the loss and connects again (all slots)
+  return false;
 }
 
 void netHealthMasterBack()

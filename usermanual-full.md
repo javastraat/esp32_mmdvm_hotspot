@@ -1091,6 +1091,7 @@ You want to test DMR; enable the mode and verify status before transmitting.
 - **Color Code:** DMR color code.
 - **Talkgroup:** Group ID for communication.
 - **Network Server:** Address of DMR server.
+- **Backup Server:** Optional, a second server of the same network (same port and password). The hotspot logs in there by itself when the first one has not answered for about a minute.
 - **Save Button:** Applies configuration changes.
 - **Reset Button:** Restores default settings.
 **Fields (POCSAG Example):**

@@ -124,14 +124,15 @@ static NetCard netCard() {                       // the network side of the acti
   }
   bool cross = m == MMDVM_MODE_YSF2DMR || m == MMDVM_MODE_NXDN2DMR;
   c.name = dmrServerEspNow ? String("UniversalMesh") : dmrXlxActive() ? dmrXlxLabel() : dmrNetworkName();
-  if (!c.name.length() || c.name.startsWith("Homebrew")) c.name = dmrServer;
+  if (!c.name.length() || c.name.startsWith("Homebrew")) c.name = dmrServerInUse();
   if (!modeDmrEnabled && !cross) { c.state = "off"; c.colour = C_DIM; }
   else if (dmrLoggedIn) { c.state = "connected"; c.colour = C_GREEN; }
   else if (dmrAuthRefused()) { c.state = "WRONG PASSWORD"; c.colour = RED; }   // from fernandofatech's CE fork
   else { c.state = "connecting"; c.colour = C_ORANGE; }
   uint32_t tg = dmrServerEspNow || dmrXlxActive() ? 0 : cross ? x2dTg() : dmrLinkedTg[2];
+  if (dmrLoggedIn && !dmrServerEspNow && !dmrXlxActive() && dmrOnBackup()) c.state = "on backup";
   if (tg && dmrLoggedIn) c.below = "Linked: TG " + String(tg);
-  else if (!dmrServerEspNow && c.name != dmrServer) c.below = shortHost(dmrServer);       // which master
+  else if (!dmrServerEspNow && c.name != dmrServerInUse()) c.below = shortHost(dmrServerInUse());       // which master
   return c;
 }
 

@@ -37,6 +37,7 @@ extern uint8_t dmrColorCode;
 extern uint8_t dmrRfPower;
 extern bool   dmrServerEspNow;
 extern String dmrServer;
+extern String dmrServer2;
 extern uint16_t dmrPort;
 extern uint16_t dmrLocalPort;
 extern String dmrPassword;
@@ -170,6 +171,11 @@ void registerDmrSettingsRoutes()
         return;
       }
       dmrServer   = srv;
+      if (server.hasArg("server2")) {          // backup server on the same network, empty = none
+        String srv2 = server.arg("server2");
+        srv2.trim();
+        dmrServer2 = srv2.equalsIgnoreCase(srv) ? String("") : srv2;
+      }
       dmrPassword = server.arg("password");
       if (server.hasArg("port")) {             // FreeDMR / DMR+ etc. use other ports than 62031
         long port = server.arg("port").toInt();
@@ -194,7 +200,7 @@ void registerDmrSettingsRoutes()
 
     saveSettings();
     String src = espnow ? "UniversalMesh" : dmrServer;
-    if (!espnow) src += ":" + String(dmrPort);
+    if (!espnow) src += ":" + String(dmrPort) + (dmrServer2.length() ? ", backup " + dmrServer2 : String(""));
     addLogMessage("[Settings] DMR network updated: " + src + " CC=" + String(dmrColorCode));
     // Apply now instead of after a restart (idea from fernandofatech's CE fork, CE commit 155b844):
     // new frequency / power / colour code to the modem, log out of the old master and in on the new one.
@@ -208,6 +214,7 @@ void registerDmrSettingsRoutes()
   server.on("/api/reset-dmr-network", HTTP_POST, []()
             {
     dmrServer = DMR_SERVER;
+    dmrServer2 = DMR_SERVER2;
     dmrPassword = DMR_PASSWORD;
     dmrPort = DMR_PORT;
     dmrRxFreq = DMR_RX_FREQ;

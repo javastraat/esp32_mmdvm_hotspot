@@ -158,6 +158,7 @@ uint8_t dmrRfPower = DMR_RF_POWER;
 
 // DMR Server Settings (loaded from NVS or defaults from config.h)
 String dmrServer = DMR_SERVER;
+String dmrServer2 = DMR_SERVER2;     // backup server on the same network, "" = none
 uint16_t dmrPort = DMR_PORT;
 uint16_t dmrLocalPort = DMR_LOCAL_PORT;
 String dmrPassword = DMR_PASSWORD;
@@ -439,6 +440,7 @@ void loadSettings()
     // DMR Server Settings
     dmrServerEspNow = preferences.getBool("dmr_srv_espnow", DMR_SERVER_ESPNOW);
     dmrServer = getStringNonEmpty("dmr_server", DMR_SERVER);
+    dmrServer2 = preferences.getString("dmr_srv2", DMR_SERVER2);
     dmrPort = preferences.getUShort("dmr_port", DMR_PORT);
     dmrLocalPort = preferences.getUShort("dmr_lport", DMR_LOCAL_PORT);
     dmrPassword = getStringNonEmpty("dmr_pass", DMR_PASSWORD);
@@ -906,6 +908,7 @@ void saveSettings()
   // DMR Server Settings
   nvsCheck(preferences.putBool("dmr_srv_espnow", dmrServerEspNow), "dmr_srv_espnow");
   nvsPutString("dmr_server", dmrServer);
+  nvsPutString("dmr_srv2", dmrServer2);
   nvsCheck(preferences.putUShort("dmr_port", dmrPort), "dmr_port");
   nvsCheck(preferences.putUShort("dmr_lport", dmrLocalPort), "dmr_lport");
   nvsPutString("dmr_pass", dmrPassword);

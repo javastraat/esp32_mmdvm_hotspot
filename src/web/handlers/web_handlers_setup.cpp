@@ -14,6 +14,7 @@
 
 #include "src/web/handlers/web_handlers_setup.h"
 #include "src/web/handlers/web_handlers_wifi.h"   // sendWifiScanJson()
+#include "src/system/system_dmrhostdir.h"   // dmrServerFind()
 #include "src/system/system_wifi.h"             // wifiSlotFor(), WIFI_SLOT_COUNT
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
@@ -34,6 +35,7 @@ extern uint32_t userDmrId;
 extern uint8_t  userDmrSsid;
 extern String   hotspotCallsign;
 extern String   dmrServer;
+extern String   dmrServer2;
 extern String   dmrPassword;
 extern bool     dmrServerEspNow;
 extern bool     modeDmrEnabled;
@@ -125,6 +127,10 @@ static void handleSetupSave() {
   // BrandMeister: only for DMR talkgroups (a reflector mode keeps the DMR settings as they are)
   if (dmrNet) {
     dmrServerEspNow = false;
+    // The backup server belongs to the network of the old server: keep it only when that stays the same
+    const BMServer *was = dmrServerFind(dmrServer), *is = dmrServerFind(srv);
+    if (srv.equalsIgnoreCase(dmrServer2) ||
+        !(srv.equalsIgnoreCase(dmrServer) || (was && is && !strcmp(was->network, is->network)))) dmrServer2 = "";
     dmrServer       = srv;
     dmrPassword     = pass;
   }

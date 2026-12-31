@@ -175,6 +175,7 @@ const int WEB_SERVER_PORT = 80;
 // #define DMR_SERVER "45.248.50.1"   // BrandMeister Australia
 #define DMR_SERVER "api.brandmeister.network"  // Main BrandMeister hub
 #define DMR_PORT 62031    // BrandMeister default port
+#define DMR_SERVER2 ""     // Backup server on the same network (same port and password), "" = none
 
 // Net->RF pacing. 1: send a frame only when the modem reports room in its DMR queue (GET_STATUS),
 // like MMDVMHost (hasDMRSpace) and the factory firmware of the 1.9" TFT hotspot. 0: legacy fixed
