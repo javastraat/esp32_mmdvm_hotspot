@@ -4,6 +4,19 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2026-12-31
+
+**Updating the modem**
+
+- **Fixed: "Flash erase failed" on some modem boards.** The hotspot now asks the chip which erase command it knows. Before, it always
+  used the newer one, and chips with an older bootloader refuse that. Reported by N2HYO.
+- **New: Unlock and update.** Some sellers lock the modem. The Firmware page now says so, and with a click it removes the lock and
+  writes the new firmware straight after it. This wipes the old modem firmware, so it asks first.
+- **Safer:** the hotspot gets the whole file and checks that it is modem firmware before it touches the modem. A lost connection
+  could leave half a firmware before.
+- **Fixed: a second try after a failed update** always stopped with "Bootloader sync failed". The page now has a button to restart the
+  hotspot too, because the radio stays off after a failed update.
+
 ## 2026-12-30
 
 **Watch list**

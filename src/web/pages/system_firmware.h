@@ -620,11 +620,37 @@ String getSystemFirmwarePageHTML()
   html += "  uploadFirmware();";
   html += "};";
 
+  // The update stopped: say why, and offer what helps. again(true) = the same update, but unlock the chip first
+  html += "function modemFlashError(data, again) {";
+  html += "  enableFwButtons();";
+  html += "  document.getElementById('modem-flash-progress').style.display = 'none';";
+  html += "  var box = document.getElementById('modem-flash-status');";
+  html += "  box.innerHTML = '<div class=\"status status-danger\"></div>';";
+  html += "  box.firstChild.textContent = data.status;";
+  html += "  function add(cls, text, click) {";
+  html += "    var b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = text; b.style.margin = '10px 10px 0 0'; b.onclick = click; box.appendChild(b);";
+  html += "  }";
+  html += "  if (data.locked) {";
+  html += "    var p = document.createElement('p'); p.textContent = 'Some sellers lock the modem. Unlocking removes the old firmware from the modem, and the new one is written straight after it.'; box.appendChild(p);";
+  html += "    add('btn-danger', 'Unlock and update', function() {";
+  html += "      showConfirm('Unlock the modem and write the firmware you chose?\\n\\nThis wipes the old modem firmware, there is no way back to it. Be sure that the file is the right one for your board: single or dual, and the crystal (12.288 or 14.7456 MHz).\\n\\nDo not switch the hotspot off until it is done.', function() { again(true); });";
+  html += "    });";
+  html += "  }";
+  html += "  if (data.restart) {";
+  html += "    var r = document.createElement('p'); r.textContent = 'The radio works again after a restart of the hotspot.'; box.appendChild(r);";
+  html += "    add('btn-primary', 'Restart hotspot', rebootESP32);";
+  html += "  }";
+  html += "}";
+
   html += "document.getElementById('modem-file-input').onchange = function(e) {";
   html += "  var file = e.target.files[0];";
   html += "  if (!file) { return; }";
   html += "  if (!file.name.endsWith('.bin')) { showAlert('Please select a valid .bin file'); return; }";
-  html += "  showConfirm('Upload and flash modem firmware: ' + file.name + '?\\n\\nThis will update your MMDVM modem.', function() {";
+  html += "  e.target.value = '';";   // the same file can be chosen again
+  html += "  showConfirm('Upload and flash modem firmware: ' + file.name + '?\\n\\nThis will update your MMDVM modem.', function() { uploadModem(file, false); });";
+  html += "};";
+
+  html += "function uploadModem(file, unlock) {";
   html += "    disableFwButtons();";
   html += "    var formData = new FormData();";
   html += "    formData.append('firmware', file);";
@@ -670,8 +696,7 @@ String getSystemFirmwarePageHTML()
   html += "          if (!data.inProgress && data.status && data.status.includes('ERROR')) {";
   html += "            flashDone = true;";
   html += "            clearInterval(pollInterval);";
-  html += "            enableFwButtons();";
-  html += "            document.getElementById('modem-flash-status').innerHTML = '<div class=\"status status-danger\">' + data.status + '</div>';";
+  html += "            modemFlashError(data, function(u) { uploadModem(file, u); });";
   html += "          }";
   html += "        }).catch(err => console.error('Status poll error:', err));";
   html += "      }, 500);";
@@ -680,10 +705,9 @@ String getSystemFirmwarePageHTML()
   html += "      enableFwButtons();";
   html += "      document.getElementById('modem-flash-status').innerHTML = '<div class=\"status status-danger\">Upload error</div>';";
   html += "    };";
-  html += "    xhr.open('POST', '/flash-modem-upload?size=' + file.size);";
+  html += "    xhr.open('POST', '/flash-modem-upload?size=' + file.size + (unlock ? '&unlock=1' : ''));";
   html += "    xhr.send(formData);";
-  html += "  });";
-  html += "};";
+  html += "}";
 
   html += "function flashModemFromURL() {";
   html += "  var select = document.getElementById('modem-firmware-select');";
@@ -691,7 +715,10 @@ String getSystemFirmwarePageHTML()
   html += "  var url = select.value === 'custom' ? customInput.value : select.value;";
   html += "  if (!url) { showAlert('Please select or enter a firmware URL'); return; }";
   html += "  var selectedText = select.value === 'custom' ? 'Custom URL' : select.options[select.selectedIndex].text;";
-  html += "  showConfirm('Download and flash modem firmware from:\\n' + selectedText + '?\\n\\nThis will update your MMDVM modem.', function() {";
+  html += "  showConfirm('Download and flash modem firmware from:\\n' + selectedText + '?\\n\\nThis will update your MMDVM modem.', function() { downloadModem(url, false); });";
+  html += "}";
+
+  html += "function downloadModem(url, unlock) {";
   html += "    disableFwButtons();";
   html += "    document.getElementById('modem-flash-progress').style.display = 'block';";
   html += "    document.getElementById('modem-flash-status').style.display = 'block';";
@@ -699,7 +726,7 @@ String getSystemFirmwarePageHTML()
   html += "    fetch('/flash-modem-url', {";
   html += "      method: 'POST',";
   html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
-  html += "      body: 'url=' + encodeURIComponent(url)";
+  html += "      body: 'url=' + encodeURIComponent(url) + (unlock ? '&unlock=1' : '')";
   html += "    });";
   html += "    var pollInterval = setInterval(function() {";
   html += "      fetch('/flash-modem-status').then(r => r.json()).then(data => {";
@@ -718,12 +745,10 @@ String getSystemFirmwarePageHTML()
   html += "        }";
   html += "        if (!data.inProgress && data.status && data.status.includes('ERROR')) {";
   html += "          clearInterval(pollInterval);";
-  html += "          enableFwButtons();";
-  html += "          document.getElementById('modem-flash-status').innerHTML = '<div style=\"color: var(--bad-color);\">' + data.status + '</div>';";
+  html += "          modemFlashError(data, function(u) { downloadModem(url, u); });";
   html += "        }";
   html += "      }).catch(err => console.error('Status poll error:', err));";
   html += "    }, 500);";
-  html += "  });";
   html += "}";
 
   html += "function testMmdvm() {";

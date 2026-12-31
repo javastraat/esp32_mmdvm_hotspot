@@ -13,6 +13,7 @@
  */
 
 #include "src/system/modem_flasher.h"
+#include "src/system/stm32_boot.h"
 #include "src/system/system_logger.h"
 
 // Modem pins from Modem Settings (NVS); defaults = board profile (src/boards/)
@@ -26,6 +27,8 @@ bool modemInBootloaderMode = false;
 bool modemFlashInProgress = false;
 int modemFlashProgress = 0;
 String modemFlashStatus = "";
+bool modemFlashLocked = false;
+bool modemNeedsRestart = false;
 uint8_t* modemFirmwareBuffer = nullptr;
 size_t modemFirmwareSize = 0;
 
@@ -191,44 +194,59 @@ bool modemSyncBootloader()
   return false;
 }
 
-bool modemEraseFlash()
+// The real chip, for stm32_boot.h
+struct ModemPort
+{
+  void write(const uint8_t *data, size_t length)
+  {
+    MMDVM_SERIAL.write(data, length);
+    MMDVM_SERIAL.flush();
+  }
+  int read(uint32_t timeoutMs)
+  {
+    unsigned long start = millis();
+    while (!MMDVM_SERIAL.available())
+    {
+      if (millis() - start >= timeoutMs) return -1;
+      delay(1);
+    }
+    return MMDVM_SERIAL.read();
+  }
+  bool restart()
+  {
+    modemEnterBootloader();
+    return modemSyncBootloader();
+  }
+  void log(const char *text) { addLogMessage("[Modem] " + String(text)); }
+};
+
+bool modemEraseFlash(bool unlock)
 {
   addLogMessage("[Modem] Erasing flash memory...");
-
-  if (!modemSendCommand(STM32_CMD_EE))
+  ModemPort port;
+  Stm32Erase result = stm32EraseChip(port, unlock);
+  if (result == Stm32Erase::Ok)
   {
-    addLogMessage("[Modem] ERROR: Extended erase command failed");
-    return false;
+    addLogMessage("[Modem] Flash erase complete!");
+    return true;
   }
-
-  // Global erase: 0xFFFF
-  MMDVM_SERIAL.write(0xFF);
-  MMDVM_SERIAL.write(0xFF);
-  MMDVM_SERIAL.write(0x00); // Checksum
-  MMDVM_SERIAL.flush();
-
-  // Wait for erase (can take 10-30 seconds)
-  unsigned long timeout = millis() + 60000;
-  while (millis() < timeout)
+  modemFlashLocked = !unlock && (result == Stm32Erase::Locked || result == Stm32Erase::WriteProtected);
+  switch (result)
   {
-    if (MMDVM_SERIAL.available())
-    {
-      uint8_t response = MMDVM_SERIAL.read();
-      if (response == STM32_ACK)
-      {
-        addLogMessage("[Modem] Flash erase complete!");
-        return true;
-      }
-      else if (response == STM32_NACK)
-      {
-        addLogMessage("[Modem] ERROR: Erase NACK received");
-        return false;
-      }
-    }
-    delay(100);
+  case Stm32Erase::Locked:
+    modemFlashFailed(unlock ? "The modem chip is locked (read protection) and could not be unlocked"
+                            : "The modem chip is locked by the seller (read protection)");
+    break;
+  case Stm32Erase::WriteProtected:
+    modemFlashFailed(unlock ? "The modem chip is write-protected and could not be unlocked"
+                            : "The modem chip is locked by the seller (write protection)");
+    break;
+  case Stm32Erase::Refused:
+    modemFlashFailed("Flash erase failed: the modem chip refuses it, but it is not locked");
+    break;
+  default:
+    modemFlashFailed("Flash erase failed: the modem chip stopped answering");
   }
-
-  addLogMessage("[Modem] ERROR: Erase timeout");
   return false;
 }
 
@@ -391,4 +409,19 @@ void modemExitBootloader()
   modemInBootloaderMode = false;
 
   addLogMessage("[Modem] Modem reset to normal mode");
+}
+
+// Leave update mode, so that a next try starts from the beginning. The protocol tasks stay stopped:
+// the radio works again after a restart of the hotspot.
+void modemFlashFailed(const String &why)
+{
+  addLogMessage("[Modem] ERROR: " + why);
+  if (modemInBootloaderMode)
+  {
+    modemExitBootloader();
+    modemNeedsRestart = true;
+  }
+  modemFlashStatus = "ERROR: " + why;
+  modemFirmwareUpdateActive = false;
+  modemFlashInProgress = false;
 }

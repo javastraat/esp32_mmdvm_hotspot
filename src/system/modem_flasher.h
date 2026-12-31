@@ -34,7 +34,6 @@
 #define STM32_CMD_GID 0x02
 #define STM32_CMD_RM 0x11
 #define STM32_CMD_WM 0x31
-#define STM32_CMD_EE 0x44
 
 // Flash Memory
 #define FLASH_START_ADDR 0x08000000
@@ -45,6 +44,8 @@ extern bool modemInBootloaderMode;
 extern bool modemFlashInProgress;
 extern int modemFlashProgress; // 0-100 percentage
 extern String modemFlashStatus;
+extern bool modemFlashLocked;    // the last update stopped at a lock of the chip: the page offers to unlock
+extern bool modemNeedsRestart;   // the modem was in update mode, the radio works again after a restart
 extern uint8_t* modemFirmwareBuffer;
 extern size_t modemFirmwareSize;
 
@@ -54,7 +55,8 @@ String getModemVersion();
 bool modemWaitForAck(const char *context);
 bool modemSendCommand(uint8_t cmd);
 bool modemSyncBootloader();
-bool modemEraseFlash();
+bool modemEraseFlash(bool unlock);       // unlock = also remove a lock (wipes the old firmware)
+void modemFlashFailed(const String &why); // modem back to normal mode, "ERROR: why" on the page
 bool modemWriteMemory(uint32_t address, uint8_t *data, uint16_t length);
 void modemEnterBootloader();
 void modemExitBootloader();

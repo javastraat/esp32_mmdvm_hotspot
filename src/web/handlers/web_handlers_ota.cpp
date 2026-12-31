@@ -22,6 +22,7 @@
 #include "src/system/system_oled.h"        // displayRebootMessage(), oledTaskHandle
 #include "src/system/system_firmware.h"    // handleSwitchPartition(), modemFirmwareVersion
 #include "src/system/modem_flasher.h"     // modem flash functions and state globals
+#include "src/system/stm32_boot.h"        // stm32LooksLikeFirmware()
 #include "src/system/fw_board_check.h"
 #include "src/system/system_fwupdate.h"   // fwDownloadAndStage()
 #include "include/config.h"            // OTA URLs, MMDVM_RX_PIN, OTA_TIMEOUT …
@@ -51,6 +52,147 @@ extern volatile bool firmwareReadyMessageActive;
 
 // Reason why the last uploaded file was refused (wrong board), empty = OK
 static String uploadBoardProblem;
+
+static const size_t MODEM_FILE_MAX = 256 * 1024;
+static size_t modemFileRoom = 0;   // size of modemFirmwareBuffer during an upload, 0 = take nothing
+
+static void freeModemFile()
+{
+  if (modemFirmwareBuffer) free(modemFirmwareBuffer);
+  modemFirmwareBuffer = nullptr;
+}
+
+static void modemFlashStart(int progress, const char *status)
+{
+  modemFlashInProgress = true;
+  modemFlashLocked = false;
+  modemFlashProgress = progress;
+  modemFlashStatus = status;
+  modemFirmwareUpdateActive = true;
+  modemFirmwareUpdateProgress = progress;
+  modemFirmwareBytesTotal = 0;
+  modemFirmwareBytesWritten = 0;
+}
+
+static void modemFlashStep(int progress, const char *status)
+{
+  modemFlashProgress = progress;
+  modemFirmwareUpdateProgress = progress;
+  modemFlashStatus = status;
+  server.handleClient();
+}
+
+// The whole file in memory before the modem is touched: a lost connection can not leave half a firmware.
+static bool modemDownload(const String &url)
+{
+  addLogMessage("[Modem] Downloading from: " + url);
+  HTTPClient http;
+  http.begin(url);
+  http.setTimeout(30000);
+  http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
+  int httpCode = http.GET();
+  HEAP_MARK("after GET ota #2");
+  if (httpCode != HTTP_CODE_OK) {
+    http.end();
+    modemFlashFailed("Download failed, HTTP " + String(httpCode));
+    return false;
+  }
+
+  int fileSize = http.getSize();                  // -1 = the server does not say
+  if (fileSize > (int)MODEM_FILE_MAX) {
+    http.end();
+    modemFlashFailed("This file is too large for the modem");
+    return false;
+  }
+  size_t room = fileSize > 0 ? fileSize : MODEM_FILE_MAX;
+  freeModemFile();
+  modemFirmwareSize = 0;
+  modemFirmwareBuffer = (uint8_t*)malloc(room);
+  if (!modemFirmwareBuffer) {
+    http.end();
+    modemFlashFailed("Not enough memory");
+    return false;
+  }
+
+  WiFiClient* stream = http.getStreamPtr();
+  unsigned long lastData = millis();
+  while (modemFirmwareSize < room && millis() - lastData < 15000) {
+    size_t available = stream->available();
+    if (available) {
+      int n = stream->read(modemFirmwareBuffer + modemFirmwareSize, min(available, room - modemFirmwareSize));
+      if (n > 0) { modemFirmwareSize += n; lastData = millis(); }
+    } else if (!http.connected()) {
+      break;
+    } else {
+      server.handleClient();
+      delay(1);
+    }
+  }
+  http.end();
+  addLogMessage("[Modem] File size: " + String(modemFirmwareSize) + " bytes");
+  if (modemFirmwareSize == 0 || (fileSize > 0 && modemFirmwareSize != (size_t)fileSize)) {
+    freeModemFile();
+    modemFlashFailed("The download stopped halfway, the modem is not changed");
+    return false;
+  }
+  return true;
+}
+
+// Write modemFirmwareBuffer to the modem and free it. unlock = also remove a lock of the chip.
+static bool modemFlashFile(bool unlock)
+{
+  if (!stm32LooksLikeFirmware(modemFirmwareBuffer, modemFirmwareSize)) {
+    freeModemFile();
+    modemFlashFailed("This is not a firmware file for the modem, the modem is not changed");
+    return false;
+  }
+  modemFirmwareBytesTotal = modemFirmwareSize;
+
+  modemFlashStep(10, "Entering bootloader mode...");
+  initModemSerial();
+  modemEnterBootloader();
+  modemFlashStep(15, "Syncing with bootloader...");
+  if (!modemSyncBootloader()) {
+    freeModemFile();
+    modemFlashFailed("Bootloader sync failed: check the BOOT and RESET wires to the modem");
+    return false;
+  }
+
+  modemFlashStep(20, unlock ? "Unlocking and erasing the modem..." : "Erasing flash memory...");
+  if (!modemEraseFlash(unlock)) {
+    freeModemFile();
+    return false;
+  }
+
+  modemFlashStep(30, "Flashing modem firmware...");
+  uint8_t block[MAX_WRITE_SIZE];
+  for (size_t done = 0; done < modemFirmwareSize; ) {
+    size_t n = min((size_t)MAX_WRITE_SIZE, modemFirmwareSize - done);
+    memcpy(block, modemFirmwareBuffer + done, n);
+    memset(block + n, 0xFF, MAX_WRITE_SIZE - n);
+    if (!modemWriteMemory(FLASH_START_ADDR + done, block, MAX_WRITE_SIZE)) {
+      freeModemFile();
+      modemFlashFailed("Write failed at 0x" + String(FLASH_START_ADDR + done, HEX) +
+                       ". The modem has no firmware now: try again");
+      return false;
+    }
+    done += n;
+    modemFlashProgress = 30 + (done * 60) / modemFirmwareSize;
+    modemFirmwareUpdateProgress = modemFlashProgress;
+    modemFirmwareBytesWritten = done;
+    if (done % (16 * 256) == 0) addLogMessage("[Modem] Progress: " + String(done) + " bytes");
+    server.handleClient();
+    yield();
+  }
+  freeModemFile();
+  addLogMessage("[Modem] Flash complete! " + String(modemFirmwareSize) + " bytes written");
+  return true;
+}
+
+static void serveFor(int quarterSeconds)
+{
+  for (int i = 0; i < quarterSeconds; i++) { server.handleClient(); delay(250); }
+}
 
 void registerOtaRoutes()
 {
@@ -268,6 +410,8 @@ void registerOtaRoutes()
     String json = "{";
     json += "\"inProgress\":" + String(modemFlashInProgress ? "true" : "false") + ",";
     json += "\"progress\":" + String(modemFlashProgress) + ",";
+    json += "\"locked\":" + String(modemFlashLocked ? "true" : "false") + ",";
+    json += "\"restart\":" + String(modemNeedsRestart ? "true" : "false") + ",";
     json += "\"status\":\"" + modemFlashStatus + "\"";
     json += "}";
     server.send(200, "application/json", json); });
@@ -279,184 +423,35 @@ void registerOtaRoutes()
       return;
     }
 
-    String url = server.arg("url");
+    if (modemFlashInProgress) {
+      server.send(409, "text/plain", "ERROR: A modem update is already running");
+      return;
+    }
 
+    String url = server.arg("url");
+    bool unlock = server.arg("unlock") == "1";
+    modemFlashStart(5, "Downloading firmware...");
     server.send(202, "text/plain", "Firmware flash started. Check status for progress.");
 
-    initModemSerial();
+    if (!modemDownload(url) || !modemFlashFile(unlock)) return;
 
-    modemFlashInProgress = true;
-    modemFlashProgress = 5;
-    modemFlashStatus = "Connecting to server...";
+    modemFlashStep(95, "Flash complete! Rebooting...");
+    serveFor(4);
+    modemFlashStep(100, "Complete! Rebooting ESP32...");
+    serveFor(2);
+    modemFirmwareUpdateActive = false;
 
-    modemFirmwareUpdateActive = true;
-    modemFirmwareUpdateProgress = 0;
-    modemFirmwareBytesTotal = 0;
-    modemFirmwareBytesWritten = 0;
+    displayRebootMessage();
+    if (oledTaskHandle != NULL) {
+      vTaskSuspend(oledTaskHandle);
+    }
 
-    addLogMessage("[Modem] Downloading from: " + url);
+    modemFlashInProgress = false;
+    modemExitBootloader();
 
-    HTTPClient http;
-    http.begin(url);
-    http.setTimeout(30000);
-    http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
-
-    int httpCode = http.GET();
-    HEAP_MARK("after GET ota #2");
-
-    if (httpCode == HTTP_CODE_OK) {
-      int totalLen = http.getSize();
-      addLogMessage("[Modem] File size: " + String(totalLen) + " bytes");
-
-      modemFirmwareBytesTotal = totalLen;
-
-      modemFlashProgress = 10;
-      modemFlashStatus = "Entering bootloader mode...";
-      modemFirmwareUpdateProgress = 10;
-
-      if (!modemInBootloaderMode) {
-        modemEnterBootloader();
-        delay(500);
-      }
-
-      if (!modemInBootloaderMode) {
-        http.end();
-        modemFlashInProgress = false;
-        modemFlashStatus = "ERROR: Could not enter bootloader";
-        return;
-      }
-
-      modemFlashProgress = 15;
-      modemFlashStatus = "Syncing with bootloader...";
-
-      if (!modemSyncBootloader()) {
-        http.end();
-        modemFlashInProgress = false;
-        modemFlashStatus = "ERROR: Bootloader sync failed";
-        return;
-      }
-
-      modemFlashProgress = 20;
-      modemFlashStatus = "Erasing flash memory...";
-      server.handleClient();
-
-      if (!modemEraseFlash()) {
-        http.end();
-        modemFlashInProgress = false;
-        modemFlashStatus = "ERROR: Flash erase failed";
-        return;
-      }
-
-      modemFlashProgress = 30;
-      modemFlashStatus = "Downloading and flashing...";
-      server.handleClient();
-
-      WiFiClient* stream = http.getStreamPtr();
-      uint8_t buffer[MAX_WRITE_SIZE];
-      size_t bufferPtr = 0;
-      uint32_t address = FLASH_START_ADDR;
-      size_t bytesWritten = 0;
-
-      addLogMessage("[Modem] Starting download and flash...");
-
-      while (http.connected() && (totalLen > 0 || totalLen == -1)) {
-        size_t available = stream->available();
-        if (available) {
-          size_t toRead = min(available, MAX_WRITE_SIZE - bufferPtr);
-          size_t readBytes = stream->read(buffer + bufferPtr, toRead);
-          bufferPtr += readBytes;
-
-          if (totalLen > 0) {
-            totalLen -= readBytes;
-          }
-
-          if (bufferPtr >= MAX_WRITE_SIZE) {
-            if (!modemWriteMemory(address, buffer, MAX_WRITE_SIZE)) {
-              addLogMessage("[Modem] ERROR: Write failed at 0x" + String(address, HEX));
-              http.end();
-              modemFlashInProgress = false;
-              modemFlashStatus = "ERROR: Write failed";
-              return;
-            }
-
-            address += MAX_WRITE_SIZE;
-            bytesWritten += MAX_WRITE_SIZE;
-            bufferPtr = 0;
-
-            int fileSize = http.getSize();
-            if (fileSize > 0) {
-              modemFlashProgress = 30 + ((bytesWritten * 60) / fileSize);
-              modemFirmwareUpdateProgress = modemFlashProgress;
-              modemFirmwareBytesWritten = bytesWritten;
-            }
-
-            if (bytesWritten % (16 * 256) == 0) {
-              addLogMessage("[Modem] Progress: " + String(bytesWritten) + " bytes");
-            }
-
-            server.handleClient();
-          }
-        }
-
-        server.handleClient();
-        yield();
-        delay(1);
-      }
-
-      if (bufferPtr > 0) {
-        memset(buffer + bufferPtr, 0xFF, MAX_WRITE_SIZE - bufferPtr);
-        if (!modemWriteMemory(address, buffer, MAX_WRITE_SIZE)) {
-          addLogMessage("[Modem] ERROR: Final write failed");
-          http.end();
-          modemFlashInProgress = false;
-          modemFlashStatus = "ERROR: Final write failed";
-          return;
-        }
-        bytesWritten += bufferPtr;
-      }
-
-      modemFlashProgress = 95;
-      modemFlashStatus = "Flash complete! Rebooting...";
-      modemFirmwareUpdateProgress = 95;
-
-      addLogMessage("[Modem] Download complete! " + String(bytesWritten) + " bytes written");
-
-      http.end();
-
-      for (int i = 0; i < 4; i++) {
-        server.handleClient();
-        delay(250);
-      }
-
-      modemFlashProgress = 100;
-      modemFlashStatus = "Complete! Rebooting ESP32...";
-      modemFirmwareUpdateProgress = 100;
-
-      for (int i = 0; i < 2; i++) {
-        server.handleClient();
-        delay(250);
-      }
-
-      modemFirmwareUpdateActive = false;
-
-      displayRebootMessage();
-      if (oledTaskHandle != NULL) {
-        vTaskSuspend(oledTaskHandle);
-      }
-
-      modemFlashInProgress = false;
-      modemExitBootloader();
-
-      addLogMessage("[SYSTEM] Rebooting ESP32 to reinitialize...");
-      delay(500);
-      ESP.restart();
-
-    } else {
-      addLogMessage("[Modem] ERROR: HTTP " + String(httpCode));
-      http.end();
-      modemFlashInProgress = false;
-      modemFlashStatus = "ERROR: HTTP " + String(httpCode);
-    } });
+    addLogMessage("[SYSTEM] Rebooting ESP32 to reinitialize...");
+    delay(500);
+    ESP.restart(); });
 
   // ---------------------------------------------------------------------------
   // Modem flashing — upload-based (buffer file, then flash)
@@ -465,9 +460,13 @@ void registerOtaRoutes()
   server.on(
       "/flash-modem-upload", HTTP_POST, []()
       {
+        if (modemFlashInProgress) {
+          server.send(409, "text/plain", "ERROR: A modem update is already running");
+          return;
+        }
         if (modemFlashStatus.startsWith("ERROR")) {
           server.send(500, "text/plain", modemFlashStatus);
-          if (modemFirmwareBuffer) { free(modemFirmwareBuffer); modemFirmwareBuffer = nullptr; }
+          freeModemFile();
           return;
         }
 
@@ -476,120 +475,17 @@ void registerOtaRoutes()
           return;
         }
 
+        bool unlock = server.arg("unlock") == "1";
+        modemFlashStart(10, "Entering bootloader mode...");
         server.send(202, "text/plain", "Firmware upload complete. Flashing modem...");
-
         addLogMessage("[Modem] Starting modem flash from uploaded file (" + String(modemFirmwareSize) + " bytes)");
 
-        initModemSerial();
+        if (!modemFlashFile(unlock)) return;
 
-        modemFlashInProgress = true;
-        modemFlashProgress = 10;
-        modemFlashStatus = "Entering bootloader mode...";
-        modemFirmwareUpdateActive = true;
-        modemFirmwareUpdateProgress = 10;
-        modemFirmwareBytesTotal = modemFirmwareSize;
-        modemFirmwareBytesWritten = 0;
-        server.handleClient();
-
-        if (!modemInBootloaderMode) {
-          modemEnterBootloader();
-          delay(500);
-        }
-        if (!modemInBootloaderMode) {
-          modemFlashInProgress = false;
-          modemFlashStatus = "ERROR: Could not enter bootloader";
-          modemFirmwareUpdateActive = false;
-          free(modemFirmwareBuffer); modemFirmwareBuffer = nullptr;
-          return;
-        }
-
-        modemFlashProgress = 15;
-        modemFlashStatus = "Syncing with bootloader...";
-        server.handleClient();
-
-        if (!modemSyncBootloader()) {
-          modemFlashInProgress = false;
-          modemFlashStatus = "ERROR: Bootloader sync failed";
-          modemFirmwareUpdateActive = false;
-          free(modemFirmwareBuffer); modemFirmwareBuffer = nullptr;
-          return;
-        }
-
-        modemFlashProgress = 20;
-        modemFlashStatus = "Erasing flash memory...";
-        server.handleClient();
-
-        if (!modemEraseFlash()) {
-          modemFlashInProgress = false;
-          modemFlashStatus = "ERROR: Flash erase failed";
-          modemFirmwareUpdateActive = false;
-          free(modemFirmwareBuffer); modemFirmwareBuffer = nullptr;
-          return;
-        }
-
-        modemFlashProgress = 30;
-        modemFlashStatus = "Flashing modem firmware...";
-        server.handleClient();
-
-        uint32_t address = FLASH_START_ADDR;
-        size_t bytesWritten = 0;
-        uint8_t writeBuffer[MAX_WRITE_SIZE];
-        bool writeError = false;
-
-        while (bytesWritten < modemFirmwareSize && !writeError) {
-          size_t chunkSize = min((size_t)MAX_WRITE_SIZE, modemFirmwareSize - bytesWritten);
-          memcpy(writeBuffer, modemFirmwareBuffer + bytesWritten, chunkSize);
-
-          if (chunkSize < MAX_WRITE_SIZE) {
-            memset(writeBuffer + chunkSize, 0xFF, MAX_WRITE_SIZE - chunkSize);
-          }
-
-          if (!modemWriteMemory(address, writeBuffer, MAX_WRITE_SIZE)) {
-            addLogMessage("[Modem] ERROR: Write failed at 0x" + String(address, HEX));
-            modemFlashInProgress = false;
-            modemFlashStatus = "ERROR: Write failed";
-            modemFirmwareUpdateActive = false;
-            free(modemFirmwareBuffer); modemFirmwareBuffer = nullptr;
-            return;
-          }
-
-          address += chunkSize;
-          bytesWritten += chunkSize;
-
-          modemFlashProgress = 30 + ((bytesWritten * 60) / modemFirmwareSize);
-          modemFirmwareUpdateProgress = modemFlashProgress;
-          modemFirmwareBytesWritten = bytesWritten;
-
-          if (bytesWritten % (16 * 256) == 0) {
-            addLogMessage("[Modem] Progress: " + String(bytesWritten) + " bytes");
-            server.handleClient();
-          }
-
-          server.handleClient();
-          yield();
-        }
-
-        free(modemFirmwareBuffer);
-        modemFirmwareBuffer = nullptr;
-
-        modemFlashProgress = 95;
-        modemFlashStatus = "Finishing up...";
-        modemFirmwareUpdateProgress = 95;
-        addLogMessage("[Modem] Flash complete! " + String(bytesWritten) + " bytes written");
-
-        for (int i = 0; i < 4; i++) {
-          server.handleClient();
-          delay(250);
-        }
-
-        modemFlashProgress = 100;
-        modemFlashStatus = "Modem flash complete!";
-        modemFirmwareUpdateProgress = 100;
-
-        for (int i = 0; i < 2; i++) {
-          server.handleClient();
-          delay(250);
-        }
+        modemFlashStep(95, "Finishing up...");
+        serveFor(4);
+        modemFlashStep(100, "Modem flash complete!");
+        serveFor(2);
 
         modemFlashInProgress = false;
         modemExitBootloader();
@@ -603,6 +499,8 @@ void registerOtaRoutes()
 
         if (upload.status == UPLOAD_FILE_START)
         {
+          modemFileRoom = 0;
+          if (modemFlashInProgress) return;      // another tab: leave the running update alone
           addLogMessage("[Modem] Receiving firmware file: " + String(upload.filename));
           modemFlashStatus = "Receiving firmware file...";
           modemFirmwareSize = 0;
@@ -611,31 +509,37 @@ void registerOtaRoutes()
           if (server.hasArg("size")) {
             expectedSize = server.arg("size").toInt();
           }
-          if (expectedSize == 0 || expectedSize > 256 * 1024) {
-            expectedSize = 256 * 1024;
+          if (expectedSize == 0 || expectedSize > MODEM_FILE_MAX) {
+            expectedSize = MODEM_FILE_MAX;
           }
           if (modemFirmwareBuffer) { free(modemFirmwareBuffer); }
           modemFirmwareBuffer = (uint8_t*)malloc(expectedSize);
           if (!modemFirmwareBuffer) {
             modemFlashStatus = "ERROR: Not enough memory";
             addLogMessage("[Modem] ERROR: Failed to allocate " + String(expectedSize) + " bytes");
+          } else {
+            modemFileRoom = expectedSize;
           }
         }
         else if (upload.status == UPLOAD_FILE_WRITE)
         {
-          if (modemFirmwareBuffer && !modemFlashStatus.startsWith("ERROR")) {
+          if (modemFileRoom > 0 && modemFirmwareSize + upload.currentSize <= modemFileRoom) {
             memcpy(modemFirmwareBuffer + modemFirmwareSize, upload.buf, upload.currentSize);
             modemFirmwareSize += upload.currentSize;
+          } else if (modemFileRoom > 0) {
+            modemFileRoom = 0;
+            modemFlashStatus = "ERROR: This file is too large for the modem";
           }
         }
         else if (upload.status == UPLOAD_FILE_END)
         {
-          addLogMessage("[Modem] File received: " + String(modemFirmwareSize) + " bytes");
+          if (modemFileRoom > 0) addLogMessage("[Modem] File received: " + String(modemFirmwareSize) + " bytes");
         }
         else if (upload.status == UPLOAD_FILE_ABORTED)
         {
           addLogMessage("[Modem] Upload aborted");
-          if (modemFirmwareBuffer) { free(modemFirmwareBuffer); modemFirmwareBuffer = nullptr; }
+          if (modemFileRoom > 0) freeModemFile();
+          modemFileRoom = 0;
         }
       });
 }

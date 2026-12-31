@@ -561,7 +561,9 @@ Device resets every hour; Reset Reason shows Watchdog, indicating a stuck task.
 2. Use Build Date and Git ID for troubleshooting and support.
 **Troubleshooting:**
 - If modem is not detected, check hardware connections and firmware compatibility.
-- If firmware version is outdated, update modem firmware.
+- If firmware version is outdated, update modem firmware on the Firmware page. The BOOT and RESET wires to the modem are needed for this.
+- "The modem chip is locked by the seller": click **Unlock and update**. This wipes the old modem firmware and writes the one you chose, so first check that it is the right file for your board (single or dual, and the crystal).
+- After a failed update, click **Restart hotspot** to use the radio again.
 **Advanced Tips:**
 - Use Git ID for precise bug tracking and support requests.
 **Example Scenario:**
