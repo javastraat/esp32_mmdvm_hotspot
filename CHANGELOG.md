@@ -26,6 +26,14 @@ for what's actually running, and the Firmware page for an update check.
 - **Fixed: a second try after a failed update** always stopped with "Bootloader sync failed". The page now has a button to restart the
   hotspot too, because the radio stays off after a failed update.
 
+**The blinking LED on the modem**
+
+- **New: modem firmware with a quiet LED,** for a hotspot in a see-through case. Two new choices on the Firmware page: "LED always on"
+  (a power light: slow blinking = not started yet, on = OK) and "LED always off". The LEDs of the modes no longer blink in turn
+  either, but still light up during a call.
+- For single modems with a 14.7456 MHz crystal (MMDVM_HS_Hat). The normal modem firmware has not changed. The page shows which one you have.
+- The [full manual](usermanual-full.md) now explains what the LEDs mean.
+
 **WireGuard without a restart**
 
 - **On and off at once,** on the web page and with the knob (Network > Services). Other keys or another server work right after Save too.

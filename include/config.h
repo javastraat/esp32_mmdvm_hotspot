@@ -289,6 +289,9 @@ const int MMDVM_ENC_B_PIN = BOARD.encoderBPin;   // rotary encoder B
 
 // MMDVM Modem Firmware URLs
 #define MMDVM_FIRMWARE_SINGLE_V161_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw.bin"
+// The same, but the blinking service LED of the modem is always on / always off (14.7456 MHz, MMDVM_HS_Hat)
+#define MMDVM_FIRMWARE_SINGLE_V161_LED_ON_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw-led-on.bin"
+#define MMDVM_FIRMWARE_SINGLE_V161_LED_OFF_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw-led-off.bin"
 #define MMDVM_FIRMWARE_DUAL_V161_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_dual_hat_fw.bin"
 #define MMDVM_FIRMWARE_SINGLE_V152_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/generic_gpio_fw152.bin"
 

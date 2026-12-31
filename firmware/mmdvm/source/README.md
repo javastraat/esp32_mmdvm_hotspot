@@ -14,6 +14,16 @@ The 18 files with version **v1.6.1 20260130** are built from commit
 
 - `version.h`: version number, date and the name text ("FW by CA6JAU, G4KLX, PD2EMC")
 - `configs/MMDVM_HS_Hat.h`: `DISABLE_FREQ_CHECK` and `DISABLE_FREQ_BAN` are on. This is only used for `mmdvm_hs_hat_fw.bin`
+  and its two LED versions below
+
+Two more files are built from the same commit and patch on 2026-12-31 (v1.6.1 **20261231**). They are `mmdvm_hs_hat_fw.bin` with a
+quiet service LED, for hotspots in a see-through case:
+
+- `mmdvm_hs_hat_fw-led-on.bin`: always on once the hotspot has started the modem (`CONSTANT_SRV_LED`)
+- `mmdvm_hs_hat_fw-led-off.bin`: always off (`CONSTANT_SRV_LED_INVERTED`)
+- Both: the mode LEDs do not blink while the modem scans (`QUIET_MODE_LEDS`), and the version text says "LED on" or "LED off"
+
+On and off are as seen on the commercial 1.9" TFT board. On a board with the LED wired the other way round they are swapped.
 
 `generic_gpio_fw152.bin` is v1.5.2 (20201108) by CA6JAU, commit
 [`89daa20`](https://github.com/juribeparada/MMDVM_HS/tree/89daa20). It is the file of the original
@@ -40,6 +50,8 @@ For the files marked "USB" use `make bl` in place of `make`; the result is `bin/
 | File in `firmware/mmdvm/` | Config | |
 |---|---|---|
 | `mmdvm_hs_hat_fw.bin` | `MMDVM_HS_Hat.h` | |
+| `mmdvm_hs_hat_fw-led-on.bin` | `MMDVM_HS_Hat-led-on.h` | |
+| `mmdvm_hs_hat_fw-led-off.bin` | `MMDVM_HS_Hat-led-off.h` | |
 | `mmdvm_hs_hat_fw-12mhz.bin` | `MMDVM_HS_Hat-12mhz.h` | |
 | `mmdvm_hs_dual_hat_fw.bin` | `MMDVM_HS_Dual_Hat.h` | |
 | `mmdvm_hs_dual_hat_fw-12mhz.bin` | `MMDVM_HS_Dual_Hat-12mhz.h` | |

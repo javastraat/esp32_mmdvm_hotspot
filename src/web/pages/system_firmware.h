@@ -259,6 +259,9 @@ String getSystemFirmwarePageHTML()
         html += "<div class='metric'><span class='metric-label'>Crystal:</span><span class='metric-value'>" + modemCrystal + "</span></div>";
       if (modemChip.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Chip:</span><span class='metric-value'>" + modemChip + "</span></div>";
+      // Our versions with a quiet service LED say so between the chip and "FW by"
+      if (fw.indexOf(" LED on ") > 0 || fw.indexOf(" LED off ") > 0)
+        html += "<div class='metric'><span class='metric-label'>Modem LED:</span><span class='metric-value'>" + String(fw.indexOf(" LED on ") > 0 ? "always on" : "always off") + "</span></div>";
       if (modemFwBy.length() > 0)
         html += "<div class='metric'><span class='metric-label'>FW by:</span><span class='metric-value'>" + modemFwBy + "</span></div>";
       if (modemGitId.length() > 0)
@@ -308,6 +311,8 @@ String getSystemFirmwarePageHTML()
   html += "<select id='modem-firmware-select' style='width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--input-bg); color: var(--text-color);'>";
   html += "<option value=''>Select firmware version...</option>";
   html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V161_URL) + "'>Single MMDVM Modem v1.6.1</option>";
+  html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V161_LED_ON_URL) + "'>Single MMDVM Modem v1.6.1, LED always on</option>";
+  html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V161_LED_OFF_URL) + "'>Single MMDVM Modem v1.6.1, LED always off</option>";
   html += "<option value='" + String(MMDVM_FIRMWARE_DUAL_V161_URL) + "'>Dual MMDVM Modem v1.6.1</option>";
   html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V152_URL) + "'>Single MMDVM Modem v1.5.2</option>";
   html += "<option value='custom'>Enter custom URL...</option>";

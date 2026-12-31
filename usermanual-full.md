@@ -566,6 +566,24 @@ Device resets every hour; Reset Reason shows Watchdog, indicating a stuck task.
 - After a failed update, click **Restart hotspot** to use the radio again.
 **Advanced Tips:**
 - Use Git ID for precise bug tracking and support requests.
+
+**The LEDs on the modem:**
+The modem firmware controls these, not the hotspot. The one that blinks all the time is the service LED:
+
+| Service LED | Meaning |
+|---|---|
+| A few quick blinks together with the other LEDs | The modem starts (self-test) |
+| Slow blinking | The modem has power, but the hotspot has not started it yet |
+| Fast blinking | The modem is started, all OK |
+| No blinking | The modem hangs or is in update mode, or it has the firmware with a quiet LED |
+
+The other LEDs show transmit, receive and the mode. With more than one mode on, the mode LEDs blink in turn while the modem scans.
+
+Is the blinking annoying, for example in a see-through case? On the Firmware page, under **Update Options**, choose one of these and click **Download & Flash**:
+- **Single MMDVM Modem v1.6.1, LED always on:** a power light. It still blinks slowly until the hotspot has started the modem.
+- **Single MMDVM Modem v1.6.1, LED always off.**
+
+With both, the mode LEDs only light up during a call. They are for single modems with a **14.7456 MHz** crystal (MMDVM_HS_Hat): check the card first. If on and off are swapped on your board, choose the other one. To go back, choose **Single MMDVM Modem v1.6.1**.
 **Example Scenario:**
 After a firmware update, modem fails to initialize; check Modem Information Card for mismatched versions.
 
@@ -603,7 +621,7 @@ The System Hardware Page is where you configure all physical connections and per
 **Header:** `<h3>LED & Button Settings</h3>`
 **Purpose:** Configure GPIO pins for the status LED and OLED toggle button. Includes input fields for pin numbers and save/reset buttons.
 **Fields:**
-- **LED Pin:** GPIO number for the status LED. Indicates device state (on, off, blinking for activity/errors).
+- **LED Pin:** GPIO number for the status LED. On = network connected, blinking = no network yet, very fast blinking = downloading the user database. The TFT boards do not have this LED. The blinking LED on the modem board is another one, see "The LEDs on the modem" below the Modem Information Card.
 - **Button Pin:** GPIO number for the user button. Used to toggle OLED display or trigger user actions.
 - **Save Button:** Saves current pin configuration to non-volatile storage.
 - **Reset Button:** Restores default pin settings.

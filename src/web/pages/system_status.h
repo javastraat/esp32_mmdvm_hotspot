@@ -438,6 +438,8 @@ String getSystemStatusPageHTML()
         html += "<div class='metric'><span class='metric-label'>Crystal:</span><span class='metric-value'>" + crystal + "</span></div>";
       if (chip.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Chip:</span><span class='metric-value'>" + chip + "</span></div>";
+      if (fw.indexOf(" LED on ") > 0 || fw.indexOf(" LED off ") > 0)
+        html += "<div class='metric'><span class='metric-label'>Modem LED:</span><span class='metric-value'>" + String(fw.indexOf(" LED on ") > 0 ? "always on" : "always off") + "</span></div>";
       if (gitId.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Git ID:</span><span class='metric-value'>" + gitId + "</span></div>";
     }
