@@ -177,7 +177,7 @@ The TFT screens, with made-up callsigns. All of them are in [usermanual-full.md,
 
 ## Hardware Requirements
 
-An ESP32-S3 board with 16 MB flash (8 MB for one devkit build) and PSRAM, plus an MMDVM_HS-compatible modem board (UART). Supported boards:
+An ESP32-S3 board with 16 MB flash (8 MB for two devkit builds) and PSRAM, plus an MMDVM_HS-compatible modem board (UART). Supported boards:
 
 | Board | Display | Status | Web flasher choice | Update file |
 |-------|---------|--------|--------------------|-------------|
@@ -185,9 +185,9 @@ An ESP32-S3 board with 16 MB flash (8 MB for one devkit build) and PSRAM, plus a
 | LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | 1.9" colour TFT | Supported, tested | LilyGO | `update_tft.bin` |
 | 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | Supported, its own dedicated build | 1.9" TFT hotspot | `update_tft_commercial.bin` |
 | Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD) | OLED | Experimental, tested with 16 MB flash, 8 MB flash untested | ESP32-S3 devkit (16/8 MB flash, Quad PSRAM) | `update_s3_oled_16mb.bin` / `update_s3_oled_8mb.bin` |
-| Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD), Octal PSRAM | OLED | Experimental, tested on a board with 16 MB flash and 8 MB Octal PSRAM | ESP32-S3 devkit (16 MB flash, Octal PSRAM) | `update_s3_oled_16mb_opi.bin` |
+| Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD), Octal PSRAM | OLED | Experimental, tested on a board with 16 MB flash and 8 MB Octal PSRAM, 8 MB flash untested | ESP32-S3 devkit (16/8 MB flash, Octal PSRAM) | `update_s3_oled_16mb_opi.bin` / `update_s3_oled_8mb_opi.bin` |
 
-Choose the devkit build by **flash size and PSRAM type**. Boards sold as N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. If yours does not start, or reports `wrong PSRAM line mode`, install the other 16 MB build. A Quad (QSPI) build on an Octal (OPI) board can leave PSRAM unavailable and the web interface unreachable. If you built the 16 MB OPI firmware before it had its own board marker, install the Octal image over USB once to switch to the [OPI update channel](HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board).
+Choose the devkit build by **flash size and PSRAM type**. Boards sold as N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. If yours does not start, or reports `wrong PSRAM line mode`, install the other build for the same flash size. A Quad (QSPI) build on an Octal (OPI) board can leave PSRAM unavailable and the web interface unreachable. If you built the 16 MB OPI firmware before it had its own board marker, install the Octal image over USB once to switch to the [OPI update channel](HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board).
 
 Modem firmware: MMDVM_HS_Hat v1.6.1 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).
 
@@ -261,13 +261,13 @@ If the hotspot cannot join your WiFi (wrong password), the `MMDVM-Setup` network
 | `update_tft.bin`, `update_tft_beta.bin` | OTA update for the LilyGO T-Display-S3 (bare board, stable / beta) |
 | `update_tft_commercial.bin`, `update_tft_commercial_beta.bin` | OTA update for the commercial 1.9" TFT hotspot (stable / beta) |
 | `update_s3_oled_16mb.bin`, `update_s3_oled_8mb.bin` (and `_beta`) | OTA update for ESP32-S3 devkits with Quad PSRAM (stable / beta) |
-| `update_s3_oled_16mb_opi.bin` (and `_beta`) | OTA update for ESP32-S3 devkits with 16 MB flash and Octal PSRAM (stable / beta) |
-| `factory_eth_elite.bin`, `factory_tft.bin`, `factory_tft_commercial.bin`, `factory_s3_oled_16mb.bin`, `factory_s3_oled_16mb_opi.bin`, `factory_s3_oled_8mb.bin` (and `_beta`) | Complete USB image (bootloader, partition table and firmware), flashed at address `0x0`. Used by the web flasher |
+| `update_s3_oled_16mb_opi.bin`, `update_s3_oled_8mb_opi.bin` (and `_beta`) | OTA update for ESP32-S3 devkits with Octal PSRAM (stable / beta) |
+| `factory_eth_elite.bin`, `factory_tft.bin`, `factory_tft_commercial.bin`, `factory_s3_oled_16mb.bin`, `factory_s3_oled_16mb_opi.bin`, `factory_s3_oled_8mb.bin`, `factory_s3_oled_8mb_opi.bin` (and `_beta`) | Complete USB image (bootloader, partition table and firmware), flashed at address `0x0`. Used by the web flasher |
 | `mmdvm/` | MMDVM modem firmware |
 
 ### Building from source
 
-- **PlatformIO** (pinned core and libraries, see [platformio.ini](platformio.ini)): `pio run -e eth-elite`, `pio run -e tdisplay-s3`, `pio run -e tft-commercial`, or `pio run -e s3-oled-16mb` / `s3-oled-8mb` (Quad PSRAM) or `pio run -e s3-oled-16mb-opi` (Octal PSRAM); add `-t upload` to flash over USB.
+- **PlatformIO** (pinned core and libraries, see [platformio.ini](platformio.ini)): `pio run -e eth-elite`, `pio run -e tdisplay-s3`, `pio run -e tft-commercial`, or `pio run -e s3-oled-16mb` / `s3-oled-8mb` (Quad PSRAM) or `pio run -e s3-oled-16mb-opi` / `s3-oled-8mb-opi` (Octal PSRAM); add `-t upload` to flash over USB.
 - **Arduino IDE / arduino-cli:** the ETH-Elite build; board definitions are in [boards/](boards/). Install [UniversalMesh](https://github.com/johestephan/UniversalMesh) by PD8JO once as a library (the folder `lib/UniversalMesh` of commit `43b5a50`, the same version as in platformio.ini) and add `-DUM_DEBUG_MODE=0 -DUM_NO_USER_CONFIG -DUM_ESPNOW_RX_QUEUE_DEPTH=8` to the compiler flags; PlatformIO and `build-firmware.sh` fetch it themselves.
 - **Release builds** (maintainers): `./build-firmware.sh [normal|beta|both] [--no-push] [--no-commit] [--no-tft]` builds the update files and USB images, checks the board markers and updates the version files and the web flasher manifests.
 

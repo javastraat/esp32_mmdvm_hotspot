@@ -49,6 +49,7 @@ TFT_COMMERCIAL_ENV="tft-commercial"
 S3OLED_ENV="s3-oled-16mb"
 S3OLED_OPI_ENV="s3-oled-16mb-opi"
 S3OLED_8MB_ENV="s3-oled-8mb"
+S3OLED_8MB_OPI_ENV="s3-oled-8mb-opi"
 
 # Arduino CLI settings
 #FQBN="esp32:esp32:esp32s3:CDCOnBoot=cdc,CPUFreq=240,DebugLevel=none,DFUOnBoot=default,EraseFlash=none,EventsCore=1,FlashMode=qio,FlashSize=16M,JTAGAdapter=default,LoopCore=1,MSCOnBoot=default,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,UploadMode=default,UploadSpeed=921600,USBMode=hwcdc,ZigbeeMode=default"
@@ -384,7 +385,7 @@ git_commit_push() {
 write_flasher_manifest() {
     local version_string="$1"
     local manifest
-    for manifest in docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_16mb_opi.json docs/manifest_s3_oled_8mb.json; do
+    for manifest in docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_16mb_opi.json docs/manifest_s3_oled_8mb.json docs/manifest_s3_oled_8mb_opi.json; do
         [ -f "$manifest" ] || continue
         sed "s/\"version\": \"[^\"]*\"/\"version\": \"${version_string}\"/" "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
     done
@@ -401,6 +402,7 @@ build_normal() {
     local s3oled_file="firmware/update_s3_oled_16mb.bin"
     local s3oled_opi_file="firmware/update_s3_oled_16mb_opi.bin"
     local s3oled_8mb_file="firmware/update_s3_oled_8mb.bin"
+    local s3oled_8mb_opi_file="firmware/update_s3_oled_8mb_opi.bin"
     local version_file="version.txt"
 
     echo ""
@@ -441,6 +443,9 @@ build_normal() {
     build_s3_oled_8mb "$s3oled_8mb_file"
     [ "$NO_TFT" = true ] || check_board_marker "$s3oled_8mb_file" "s3-oled-8mb"
 
+    build_s3_oled "$s3oled_8mb_opi_file" "$S3OLED_8MB_OPI_ENV"
+    [ "$NO_TFT" = true ] || check_board_marker "$s3oled_8mb_opi_file" "$S3OLED_8MB_OPI_ENV"
+
     # Write version file
     write_version_file "$version_string" "$version_file"
     [ "$NO_TFT" = true ] || write_flasher_manifest "$version_string"
@@ -456,11 +461,12 @@ build_normal() {
         [ "$NO_TFT" = true ] || git add "$s3oled_file" "${s3oled_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_opi_file" "${s3oled_opi_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_8mb_file" "${s3oled_8mb_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
-        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_16mb_opi.json docs/manifest_s3_oled_8mb.json
+        [ "$NO_TFT" = true ] || git add "$s3oled_8mb_opi_file" "${s3oled_8mb_opi_file/update_s3_oled/factory_s3_oled}"
+        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_16mb_opi.json docs/manifest_s3_oled_8mb.json docs/manifest_s3_oled_8mb_opi.json
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else
-            git commit -m "Updated update files (update.bin, update_tft.bin, update_tft_commercial.bin, update_s3_oled_16mb.bin, update_s3_oled_16mb_opi.bin, update_s3_oled_8mb.bin) - Version: $version_string"
+            git commit -m "Updated update files (update.bin, update_tft.bin, update_tft_commercial.bin, update_s3_oled_16mb.bin, update_s3_oled_16mb_opi.bin, update_s3_oled_8mb.bin, update_s3_oled_8mb_opi.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -488,6 +494,7 @@ build_beta() {
     local s3oled_file="firmware/update_s3_oled_16mb_beta.bin"
     local s3oled_opi_file="firmware/update_s3_oled_16mb_opi_beta.bin"
     local s3oled_8mb_file="firmware/update_s3_oled_8mb_beta.bin"
+    local s3oled_8mb_opi_file="firmware/update_s3_oled_8mb_opi_beta.bin"
     local version_file="version_beta.txt"
 
     echo ""
@@ -528,6 +535,9 @@ build_beta() {
     build_s3_oled_8mb "$s3oled_8mb_file"
     [ "$NO_TFT" = true ] || check_board_marker "$s3oled_8mb_file" "s3-oled-8mb"
 
+    build_s3_oled "$s3oled_8mb_opi_file" "$S3OLED_8MB_OPI_ENV"
+    [ "$NO_TFT" = true ] || check_board_marker "$s3oled_8mb_opi_file" "$S3OLED_8MB_OPI_ENV"
+
     # Write version file
     write_version_file "$version_string" "$version_file"
 
@@ -542,10 +552,11 @@ build_beta() {
         [ "$NO_TFT" = true ] || git add "$s3oled_file" "${s3oled_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_opi_file" "${s3oled_opi_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_8mb_file" "${s3oled_8mb_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
+        [ "$NO_TFT" = true ] || git add "$s3oled_8mb_opi_file" "${s3oled_8mb_opi_file/update_s3_oled/factory_s3_oled}"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for beta version"
         else
-            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin, update_tft_commercial_beta.bin, update_s3_oled_16mb_beta.bin, update_s3_oled_16mb_opi_beta.bin, update_s3_oled_8mb_beta.bin) - Version: $version_string"
+            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin, update_tft_commercial_beta.bin, update_s3_oled_16mb_beta.bin, update_s3_oled_16mb_opi_beta.bin, update_s3_oled_8mb_beta.bin, update_s3_oled_8mb_opi_beta.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -596,7 +607,7 @@ show_usage() {
     echo "Each run builds the ETH-Elite (arduino-cli → update.bin / update_beta.bin), the TFT boards"
     echo "(PlatformIO env tdisplay-s3 → update_tft.bin / update_tft_beta.bin, env tft-commercial →"
     echo "update_tft_commercial.bin / update_tft_commercial_beta.bin), and the S3-OLED boards"
-    echo "(s3-oled-16mb, s3-oled-16mb-opi and s3-oled-8mb), all with the same version."
+    echo "(s3-oled-16mb, s3-oled-16mb-opi, s3-oled-8mb and s3-oled-8mb-opi), all with the same version."
     echo ""
     echo "Examples:"
     echo "  $0                    # Build both versions and push"

@@ -25,7 +25,12 @@
 #include "src/boards/board_profile.h"
 
 inline constexpr BoardProfile BOARD_PROFILE_S3_OLED = {
-#if defined(BOARD_S3_OLED_16MB_OPI)
+// The same id as the marker in the update files (src/system/fw_board_check.cpp checks that at compile time)
+#if defined(BOARD_S3_OLED_8MB_OPI)
+  /* id             */ "s3-oled-8mb-opi",
+#elif defined(BOARD_S3_OLED_8MB)
+  /* id             */ "s3-oled-8mb",
+#elif defined(BOARD_S3_OLED_16MB_OPI)
   /* id             */ "s3-oled-16mb-opi",
 #else
   /* id             */ "s3-oled-16mb",

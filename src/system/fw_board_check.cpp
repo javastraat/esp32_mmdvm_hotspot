@@ -18,11 +18,13 @@
 
 // The marker of this build. "used" + referenced from fwBoardMarker() so the linker keeps it.
 #define MARKER_TEXT_(id) "MMDVM-BOARD:" id ";"
-__attribute__((used)) static const char BOARD_MARKER[] =
+__attribute__((used)) static constexpr char BOARD_MARKER[] =
 #if defined(BOARD_TDISPLAY_S3)
   MARKER_TEXT_("tdisplay-s3");
 #elif defined(BOARD_TFT_COMMERCIAL)
   MARKER_TEXT_("tft-commercial");
+#elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB_OPI)
+  MARKER_TEXT_("s3-oled-8mb-opi");
 #elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB)
   MARKER_TEXT_("s3-oled-8mb");
 #elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_16MB_OPI)
@@ -32,6 +34,15 @@ __attribute__((used)) static const char BOARD_MARKER[] =
 #else
   MARKER_TEXT_("eth-elite");
 #endif
+
+// The marker must be "MMDVM-BOARD:<BOARD.id>;". If they differ, a board refuses its own updates and accepts
+// those of another board (the 8 MB devkit did, until 2026-12-31).
+static constexpr bool markerIsBoardId(const char *marker, const char *id) {
+  for (const char *p = "MMDVM-BOARD:"; *p; p++, marker++) if (*marker != *p) return false;
+  for (; *id; id++, marker++) if (*marker != *id) return false;
+  return marker[0] == ';' && marker[1] == 0;
+}
+static_assert(markerIsBoardId(BOARD_MARKER, BOARD.id), "BOARD.id (src/boards/) and the board marker differ");
 
 const char *fwBoardMarker() { return BOARD_MARKER; }
 
@@ -98,7 +109,9 @@ String fwBoardCheckResult(const FwBoardScanner &scanner) {
   }
 #endif
   if (f.length()) return "this firmware is for board '" + f + "', this device is '" + String(BOARD.id) + "'";
-#if defined(BOARD_S3_OLED_16MB_OPI)
+#if defined(BOARD_S3_OLED_8MB_OPI) || defined(BOARD_S3_OLED_8MB)
+  return "no board marker in this firmware - cannot verify that it is for 8 MB flash";
+#elif defined(BOARD_S3_OLED_16MB_OPI)
   return "no board marker in this firmware - cannot verify Octal PSRAM support";
 #elif defined(BOARD_TDISPLAY_S3) || defined(BOARD_TFT_COMMERCIAL)
   return "no board marker in this firmware (older or ETH-Elite build) - not installed on a TFT board";

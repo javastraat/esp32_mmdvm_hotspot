@@ -35,6 +35,10 @@ for what's actually running, and the Firmware page for an update check.
   install the other one.
 - **Did you build the Octal version yourself before?** Save your settings and install the new one over USB once, or the hotspot
   keeps getting the Quad updates.
+- **New: ESP32-S3 devkit, 8 MB flash, Octal PSRAM** (usually sold as N8R8), also in the web flasher and with its own updates. Nobody has
+  tested an 8 MB devkit yet, so please let us know if you have one.
+- **Fixed: the 8 MB devkit refused its own updates,** because it called itself the 16 MB board. Do you have one? Save your settings and
+  install the new version over USB once. After that, updates work over Wi-Fi.
 - **Fixed: building on Linux** stopped at a file name with the wrong capitals, also by wendells01.
 
 ## 2026-12-30

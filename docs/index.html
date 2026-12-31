@@ -115,6 +115,7 @@
     <option value="tft19">1.9" TFT hotspot (eBay/commercial board, colour screen, knob)</option>
     <option value="tdisplay">LilyGO T&#8209;Display&#8209;S3 (bare board + your own modem, same screen as the 1.9" eBay version)</option>
     <option value="s3oled8">ESP32-S3 devkit, 8 MB, Quad PSRAM (OLED), experimental</option>
+    <option value="s3oled8opi">ESP32-S3 devkit, 8 MB, Octal PSRAM (OLED), experimental</option>
     <option value="s3oled16">ESP32-S3 devkit, 16 MB, Quad PSRAM (OLED), experimental</option>
     <option value="s3oled16opi">ESP32-S3 devkit, 16 MB, Octal PSRAM (OLED), experimental</option>
   </select>
@@ -137,7 +138,7 @@
     For an ESP32-S3 devkit that you wire to an MMDVM hotspot board yourself, with an OLED display, no Ethernet and
     no SD card. Check the flash size (16 or 8 MB) and PSRAM type in your devkit's specifications. Boards sold as
     N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. If yours does not
-    start, or reports <code>wrong PSRAM line mode</code>, install the other 16 MB build.
+    start, or reports <code>wrong PSRAM line mode</code>, install the other build for the same flash size.
     Check the modem RX/TX/BOOT0/RESET wiring against the
     <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board">pin list</a>.
   </p>
@@ -241,10 +242,11 @@
     tdisplay: 'manifest_tft.json',
     s3oled16: 'manifest_s3_oled_16mb.json',
     s3oled16opi: 'manifest_s3_oled_16mb_opi.json',
-    s3oled8:  'manifest_s3_oled_8mb.json'
+    s3oled8:  'manifest_s3_oled_8mb.json',
+    s3oled8opi: 'manifest_s3_oled_8mb_opi.json'
   };
   var TFT_VALUES = ['tft19', 'tdisplay'];
-  var S3OLED_VALUES = ['s3oled16', 's3oled16opi', 's3oled8'];
+  var S3OLED_VALUES = ['s3oled16', 's3oled16opi', 's3oled8', 's3oled8opi'];
 
   function pickBoard(v) {
     document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (TFT_VALUES.indexOf(v) === -1); });

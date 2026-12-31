@@ -17,6 +17,7 @@ Which firmware goes on which board:
 | Generic ESP32-S3 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB, Quad PSRAM | `firmware/update_s3_oled_16mb.bin` |
 | Generic ESP32-S3 devkit + MMDVM board, 16 MB flash, Octal PSRAM | ESP32-S3 devkit, 16 MB, Octal PSRAM | `firmware/update_s3_oled_16mb_opi.bin` |
 | Generic ESP32-S3 devkit + MMDVM board, 8 MB flash | ESP32-S3 devkit, 8 MB, Quad PSRAM | `firmware/update_s3_oled_8mb.bin` |
+| Generic ESP32-S3 devkit + MMDVM board, 8 MB flash, Octal PSRAM | ESP32-S3 devkit, 8 MB, Octal PSRAM | `firmware/update_s3_oled_8mb_opi.bin` |
 
 Install over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/); the written guide is [FLASH-TFT.md](FLASH-TFT.md).
 
@@ -271,7 +272,7 @@ populated.
 |---|---|
 | ESP32 board | Generic ESP32-S3 devkit (two USB ports: native USB + UART bridge), e.g. diymore ESP32-S3 DevKitC-1 |
 | MCU | ESP32-S3, dual-core Xtensa LX7, 240 MHz |
-| Flash / PSRAM | 16 MB flash with Quad or Octal PSRAM, or 8 MB flash with Quad PSRAM in the web flasher |
+| Flash / PSRAM | 16 or 8 MB flash, with Quad or Octal PSRAM |
 | Ethernet | None |
 | Modem | MMDVM_HS-compatible hotspot board, wired externally (not on the same PCB) |
 | Display | SSD1306 OLED, 128×64, I2C (address 0x3C) |
@@ -282,9 +283,9 @@ populated.
 | Setting | Value |
 |---|---|
 | Board (FQBN) | `esp32:esp32:mmdvm` (same custom board definition as ETH-Elite) |
-| PlatformIO env | `s3-oled-16mb` or `s3-oled-8mb` (Quad), `s3-oled-16mb-opi` (Octal). `s3-oled-8mb-opi` is an untested source build only. |
+| PlatformIO env | `s3-oled-16mb` or `s3-oled-8mb` (Quad), `s3-oled-16mb-opi` or `s3-oled-8mb-opi` (Octal) |
 | Partition scheme | `s3_oled_16MB.csv` / `s3_oled_8MB.csv`: 16 MB: 6 MB + 6 MB OTA app slots, ~3.9 MB LittleFS; 8 MB: 3 MB + 3 MB, ~1.9 MB LittleFS; 64 KB coredump on both ([boards/](boards/)) |
-| Flash mode | QIO for Quad PSRAM builds, DIO for the Octal PSRAM build, 80 MHz |
+| Flash mode | QIO for Quad PSRAM builds, DIO for the Octal PSRAM builds, 80 MHz |
 | PSRAM | Quad (QSPI) or Octal (OPI) |
 
 ### GPIO assignment
@@ -311,11 +312,16 @@ Same as [ETH-Elite's](#modem-connection): UART TX→RX crossed on 43/44, BOOT0 o
 Check the module specifications for both flash size and PSRAM type. Boards sold as
 N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. A board with
 16 MB flash and **Octal** PSRAM needs `s3-oled-16mb-opi`, one with **Quad** PSRAM needs `s3-oled-16mb`.
+With 8 MB flash that is `s3-oled-8mb-opi` (Octal, usually sold as N8R8) or `s3-oled-8mb` (Quad, usually sold as N8R2).
 The flash mode alone does not tell you how the PSRAM is connected. If the board does not start, or reports
-`PSRAM chip is not connected, or wrong PSRAM line mode`, install the other 16 MB build. Running without PSRAM can leave too little internal RAM for TLS and UniversalMesh.
+`PSRAM chip is not connected, or wrong PSRAM line mode`, install the other build for the same flash size. Running without PSRAM can leave too little internal RAM for TLS and UniversalMesh.
 
 The 8 MB and 16 MB flash builds use different flash/cache driver settings and are not interchangeable.
 Each web flasher choice has its own OTA file and board marker. Earlier local 16 MB OPI builds shared
 the Quad marker (`s3-oled-16mb`) and could download Quad firmware. Save your settings and install the
 16 MB Octal build over USB once to get the `s3-oled-16mb-opi` marker. Subsequent stable and beta updates
 use the dedicated OPI files.
+
+The first 8 MB builds (December 2026) called themselves `s3-oled-16mb` and refuse their own updates. Save your settings
+and install the 8 MB build over USB once. **Do not** upload a 16 MB file on such a board: it is accepted, but it is
+for another flash size. Later updates work over Wi-Fi again.
