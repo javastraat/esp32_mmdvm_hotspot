@@ -20,6 +20,9 @@
 
 #include "esp32-hal-log.h"
 
+#include "esp_netif.h"
+#include "esp_netif_net_stack.h"
+
 extern "C" {
 #include "wireguardif.h"
 #include "wireguard-platform.h"
@@ -40,6 +43,7 @@ bool WireGuardVPN::begin(const IPAddress& localIP, const char* privateKey, const
 	ip_addr_t netmask = IPADDR4_INIT_BYTES(255, 255, 255, 255);
 	ip_addr_t gateway = IPADDR4_INIT_BYTES(0, 0, 0, 0);
 
+	this->_error = "";
 	assert(privateKey != NULL);
 	assert(remotePeerAddress != NULL);
 	assert(remotePeerPublicKey != NULL);
@@ -82,6 +86,7 @@ bool WireGuardVPN::begin(const IPAddress& localIP, const char* privateKey, const
     }
 	if( !success_get_endpoint_ip  ) {
 		log_e(TAG "failed to get endpoint ip.");
+		this->_error = "Server address not found";
 		return false;
 	}
 
@@ -93,6 +98,7 @@ bool WireGuardVPN::begin(const IPAddress& localIP, const char* privateKey, const
 
 	if( wg_netif == nullptr ) {
 		log_e(TAG "failed to initialize WG netif.");
+		this->_error = "Check the private key";
 		return false;
 	}
 
@@ -144,28 +150,62 @@ bool WireGuardVPN::begin(const IPAddress& localIP, const char* privateKey, const
 	wireguardif_add_peer(wg_netif, &peer, &wireguard_peer_index);
 	UNLOCK_TCPIP_CORE();
 
-	if ((wireguard_peer_index != WIREGUARDIF_INVALID_INDEX) && !ip_addr_isany(&peer.endpoint_ip)) {
+	this->_is_initialized = true;
+	if (wireguard_peer_index == WIREGUARDIF_INVALID_INDEX) {
+		this->end();
+		this->_error = "Check the public key";
+		return false;
+	}
+
+	if (!ip_addr_isany(&peer.endpoint_ip)) {
 		// Start outbound connection to peer
         log_i(TAG "connecting wireguard...");
 		LOCK_TCPIP_CORE();
 		wireguardif_connect(wg_netif, wireguard_peer_index);
-		// Save the current default interface for restoring when shutting down the WG interface.
-		previous_default_netif = netif_default;
-		// Set default interface to WG device.
-        netif_set_default(wg_netif);
 		UNLOCK_TCPIP_CORE();
 	}
 
-	this->_is_initialized = true;
 	return true;
+}
+
+bool WireGuardVPN::answers() const {
+	if( !this->_is_initialized ) return false;
+	LOCK_TCPIP_CORE();
+	bool up = wireguardif_peer_is_up(wg_netif, wireguard_peer_index, NULL, NULL) == ERR_OK;
+	UNLOCK_TCPIP_CORE();
+	return up;
+}
+
+bool WireGuardVPN::hasRoute() const {
+	return this->_is_initialized && netif_default == wg_netif;
+}
+
+void WireGuardVPN::useRoute() {
+	if( !this->_is_initialized ) return;
+	LOCK_TCPIP_CORE();
+	if( netif_default != wg_netif ) {
+		// Save the current default interface for restoring when shutting down the WG interface.
+		previous_default_netif = netif_default;
+		// Set default interface to WG device.
+		netif_set_default(wg_netif);
+	}
+	UNLOCK_TCPIP_CORE();
 }
 
 void WireGuardVPN::end() {
 	if( !this->_is_initialized ) return;
 
+	// Wi-Fi or Ethernet, whichever the system uses now: that can be another one than when the tunnel opened
+	char name[NETIF_NAMESIZE] = {0};
+	esp_netif_t *now = esp_netif_get_default_netif();
+	if( now == NULL || esp_netif_get_netif_impl_name(now, name) != ESP_OK ) name[0] = 0;
+
 	LOCK_TCPIP_CORE();
 	// Restore the default interface.
-	netif_set_default(previous_default_netif);
+	if( netif_default == wg_netif ) {
+		struct netif *back = name[0] ? netif_find(name) : NULL;
+		netif_set_default(back ? back : previous_default_netif);
+	}
 	previous_default_netif = nullptr;
 	// Disconnect the WG interface.
 	wireguardif_disconnect(wg_netif, wireguard_peer_index);

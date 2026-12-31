@@ -17,6 +17,16 @@ for what's actually running, and the Firmware page for an update check.
 - **Fixed: a second try after a failed update** always stopped with "Bootloader sync failed". The page now has a button to restart the
   hotspot too, because the radio stays off after a failed update.
 
+**WireGuard without a restart**
+
+- **On and off at once,** on the web page and with the knob (Network > Services). Other keys or another server work right after Save too.
+- **The status is real now:** "Connected" only when your server has answered. Before, it said so as soon as the tunnel was set up, also
+  with a wrong key. The page also says what it is waiting for.
+- **A server that does not answer no longer cuts off the hotspot:** the internet traffic goes through the tunnel only after an answer. If
+  the server is gone for more than a minute, the hotspot uses the normal internet again and keeps trying, also when the address of
+  the server has changed.
+- It switches between two calls, or after a minute at most. DMR, DAPNET and MQTT then log in again.
+
 **ESP32-S3 devkits with Octal memory**
 
 - **New in the web flasher: ESP32-S3 devkit, 16 MB flash, Octal PSRAM,** next to the Quad version, with its own updates. Tested on a

@@ -1580,18 +1580,16 @@ Off: the message still comes into **Mesh Messages**. A 112 always shows. On TFT 
 - **Port Field:** Input for WireGuard UDP port.
 - **Allowed IPs Field:** Input for IPs routed through VPN.
 - **DNS Field:** Input for VPN DNS server.
-- **Connect Button:** Establishes VPN tunnel.
-- **Disconnect Button:** Ends VPN session.
-- **Save Button:** Saves WireGuard configuration.
+- **Enable WireGuard:** Switches the tunnel on or off.
+- **Save Buttons:** Save the settings and use them at once, without a reboot.
 - **Reset Button:** Restores default VPN settings.
 **Step-by-Step Usage:**
 1. Enter endpoint, port, allowed IPs, and DNS as required.
-2. Click Connect to start VPN session.
-3. Monitor tunnel state indicator for activity.
-4. Click Save to store configuration.
-5. Use Reset to revert to defaults.
+2. Switch on **Enable WireGuard** and click **Save All**.
+3. The status says **Connected** when your server has answered. Until then the hotspot uses the normal internet.
+4. Use Reset to revert to defaults.
 **Troubleshooting:**
-- If tunnel does not connect, check endpoint and credentials.
+- If the status stays on "Waiting for an answer", check the keys, the endpoint and the port.
 - If routing is incorrect, update allowed IPs and DNS.
 **Advanced Tips:**
 - Use VPN for secure remote access and telemetry.
@@ -2300,7 +2298,7 @@ Push on a service to open its page:
 | **DAPNET** | at once | Details: server, login, the last page. It needs POCSAG; while POCSAG is off the hotspot is logged out, and it logs in again by itself when POCSAG goes on. |
 | **Telegram** | at once | **Send a test message** (shows if it arrived, or why not), **Forward pages** (POCSAG pages to the numbers from the web page), **Forward 112**, Details |
 | **MQTT** | at once | **Publish 112**, Details: broker, status topic |
-| **WireGuard** | push twice, the hotspot restarts | Details: own address, server |
+| **WireGuard** | at once, or after the call (at most a minute). DMR, DAPNET and MQTT log in again. | Details: state, own address, server |
 | **UniversalMesh** | push twice, the hotspot restarts | **Share DMR** and **Share pages** with hotspots nearby (at once) |
 
 - Servers, passwords, keys and tokens are typed on the web page. A service that is not set up yet says so and cannot be switched on here.
@@ -2329,10 +2327,6 @@ Push on a service to open its page:
 <td align="center" valign="top" width="260"><img src="images/manual/services-telegram-pages.png" width="250" alt="Telegram: forward pages"><br><sub>Telegram: forward pages</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/services-mqtt-112.png" width="250" alt="MQTT: publish 112"><br><sub>MQTT: publish 112</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/services-mesh-dmr.png" width="250" alt="UniversalMesh: share DMR"><br><sub>UniversalMesh: share DMR</sub></td>
-</tr>
-<tr>
-<td align="center" valign="top" width="260"><img src="images/manual/services-wireguard-switch.png" width="250" alt="WireGuard: push twice"><br><sub>WireGuard: push twice</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/services-wireguard-again.png" width="250" alt="The second push restarts"><br><sub>The second push restarts</sub></td>
 </tr>
 </table>
 

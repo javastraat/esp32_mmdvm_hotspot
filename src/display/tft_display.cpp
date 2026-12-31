@@ -60,6 +60,7 @@
 // The saved YSF reflector number for the YSF menu; 0 when an FCS room is linked (its number is a room)
 static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_mqtt.h"  // publishMqtt (battery), mqttApply (Services screen)
+#include "src/services/service_wireguard.h"  // wireguardApply, wireguardState (Services screen)
 #include "src/services/service_telegram.h"
 #include "src/system/system_watchlist.h"   // stars on the call screen
 #include "src/system/text_logic.h"         // screenText(): letters the fonts do not have
@@ -4831,11 +4832,10 @@ static void drawPagerPage() {
 // ---- Services (Network > Services): DAPNET, Telegram, MQTT, WireGuard, UniversalMesh --------------
 // Every service has a page: on / off, what can be chosen with the knob, and its state. Servers, passwords
 // and keys are typed on the web page; a service without them cannot be switched on here.
-// WireGuard and UniversalMesh start only at boot: push twice, the hotspot restarts.
+// UniversalMesh starts only at boot: push twice, the hotspot restarts.
 extern void saveSettings();
 extern bool wgEnabled, espnowSenderEnabled, espnowDmrEnabled, espnowPocsagEnabled;
 extern volatile bool dapnetLoggedIn;
-extern bool wireguardConnected;
 extern String dapnetServer, dapnetAuthKey, dapnetNodeCs, mqttBroker, mqttStatusTopic;
 extern String wgLocalIp, wgPrivateKey, wgPublicKey, wgEndpoint, wgAllowedIps;
 extern uint16_t mqttPort, wgEndpointPort, mqttSendHardwareInfo;
@@ -4856,7 +4856,7 @@ static unsigned long svNoteMs = 0;
 static bool svArmed() { return svArmedMs && millis() - svArmedMs < 5000; }
 static void svSay(const char *t) { svNote = t; svNoteMs = millis(); }
 static bool svMeshNeeded() { return dmrServerEspNow || pocsagServerEspNow; }   // the mesh starts for that anyway
-static bool svRestarts(int s) { return s == SV_WG || s == SV_MESH; }
+static bool svRestarts(int s) { return s == SV_MESH; }
 
 static bool svOn(int s) {
   switch (s) {
@@ -4898,7 +4898,7 @@ static String svState(int s) {                   // in one line, "" = nothing mo
       return up ? "Logged in as " + svLogin() : String("On, not logged in yet");
     case SV_TELEGRAM: return up ? "" : svSetUp(s) ? "On, the last message did not arrive" : "On, but not set up: use the web page";
     case SV_MQTT:     return up ? "Connected to " + mqttBroker.substring(0, 34) : String("On, no connection yet");
-    case SV_WG:       return up ? "On, own address " + wgLocalIp : String("On, not started yet");
+    case SV_WG:       return up ? "On, own address " + wgLocalIp : String(wireguardState());
     case SV_MESH:     return svMeshNeeded() ? "On, DMR or DAPNET takes its traffic from it" : up ? "" : "On, starting";
   }
   return "";
@@ -5003,7 +5003,7 @@ static void drawServicesList(const String *rows, int n, const String &what, uint
 static void drawServicesInfo() {
   struct Line { const char *name; String value; } l[4];
   int n = 0;
-  l[n++] = {"State", svOn(svService) ? (!svUp(svService) ? "No connection" : svService == SV_WG ? "Started" : "Connected") : "Off"};
+  l[n++] = {"State", svOn(svService) ? (!svUp(svService) ? "No connection" : "Connected") : "Off"};
   switch (svService) {
     case SV_DAPNET: {
       if (dapnetEnabled && !modePocsagEnabled) l[0].value = "Waits for POCSAG";
@@ -5024,6 +5024,7 @@ static void drawServicesInfo() {
       l[n++] = {"Hardware info", "every " + String(mqttSendHardwareInfo) + " seconds"};
       break;
     case SV_WG:
+      if (wgEnabled) l[0].value = wireguardState();
       l[n++] = {"Own address", wgLocalIp};
       l[n++] = {"Server", wgEndpoint.length() ? wgEndpoint + ":" + String(wgEndpointPort) : String("not set")};
       l[n++] = {"Through the tunnel", wgAllowedIps};
@@ -5699,7 +5700,7 @@ static bool pagerInput(uint8_t ev) {
 }
 
 // Services screens (above, before drawPage)
-// On / off. DAPNET, Telegram and MQTT at once; WireGuard and UniversalMesh with a restart (push twice)
+// On / off. DAPNET, Telegram, MQTT and WireGuard at once; UniversalMesh with a restart (push twice)
 static void svToggle() {
   const int s = svService;
   const bool on = !svOn(s);
@@ -5724,6 +5725,7 @@ static void svToggle() {
   addLogMessage(String("[TFT Task] ") + SV_NAME[s] + (on ? " on" : " off") + " (menu)");
   if (s == SV_DAPNET) pocsagDapnetApply();
   if (s == SV_MQTT) mqttApply();
+  if (s == SV_WG) wireguardApply();
   if (svRestarts(s)) {
     drawMessageScreen("SERVICES", "Restarting...", (String(SV_NAME[s]) + (on ? " on" : " off")).c_str());
     delay(800);

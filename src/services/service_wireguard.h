@@ -22,8 +22,14 @@
 extern bool wireguardConnected;
 extern TaskHandle_t wireguardTaskHandle;
 
-// Initialize WireGuard task
+// Start the WireGuard task; nothing happens when it runs already. It ends by itself when WireGuard is off.
 void initWireguardTask();
+
+// WireGuard switched on / off, or other tunnel settings (web page, TFT menu): applied without a restart
+void wireguardApply();
+
+// What it does now, in a few words: "Connected", "Waiting for an answer", ...
+const char *wireguardState();
 
 // WireGuard task function
 void wireguardTask(void *parameter);

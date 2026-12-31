@@ -21,6 +21,7 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/services/service_wireguard.h"   // wireguardConnected, wireguardState
 
 // External references to runtime WireGuard settings
 extern bool wgEnabled;
@@ -31,7 +32,6 @@ extern String wgEndpoint;
 extern String wgDns;
 extern String wgAllowedIps;
 extern uint16_t wgEndpointPort;
-extern bool wireguardConnected;
 
 String getServiceWireguardPageHTML()
 {
@@ -58,13 +58,11 @@ String getServiceWireguardPageHTML()
   html += "<span class='metric-label'>Enable WireGuard:</span>";
   html += "<label class='switch'><input type='checkbox' id='wg-enabled'" + String(wgEnabled ? " checked" : "") + "><span class='slider'></span></label>";
   html += "</div>";
-  html += "<div class='metric'><span class='metric-label'>Status:</span><span class='metric-value'>";
+  html += "<div class='metric'><span class='metric-label'>Status:</span><span class='metric-value' id='wg-state'>";
   if (!wgEnabled)
     html += "Disabled";
-  else if (wireguardConnected)
-    html += "<span style='color:var(--ok-color);'>Connected</span>";
   else
-    html += "<span style='color:var(--warn-color);'>Connecting...</span>";
+    html += String("<span style='color:var(") + (wireguardConnected ? "--ok-color" : "--warn-color") + ");'>" + wireguardState() + "</span>";
   html += "</span></div>";
   html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
   html += "<button class='btn btn-success' onclick='saveWgService()'>Save</button>";
@@ -114,12 +112,12 @@ String getServiceWireguardPageHTML()
 
   html += "</div>"; // Close admin-grid
 
-  // Save All & Reboot button
+  // Save All button
   html += "<div class='action-buttons-vertical' style='margin-top:20px;'>";
-  html += "<button class='btn btn-success' onclick='saveAllWgSettings()'>Save All &amp; Reboot</button>";
+  html += "<button class='btn btn-success' onclick='saveAllWgSettings()'>Save All</button>";
   html += "</div>";
   html += "<div class='info' style='margin-top:20px'>";
-  html += "<strong>Note:</strong> WireGuard requires a reboot to apply changes. Use <b>Save All &amp; Reboot</b> to save both cards at once, or use the individual Save buttons on each card.";
+  html += "<strong>Note:</strong> Changes work at once, without a reboot. The internet traffic goes through the tunnel as soon as the server answers, between two calls (at most a minute later). DMR, DAPNET and MQTT then log in again.";
   html += "</div>";
 
   // JavaScript functions
@@ -169,102 +167,67 @@ String getServiceWireguardPageHTML()
   html += "  });";
   html += "};";
 
-  // Save WireGuard service (enable/disable)
+  // Is this page open through the tunnel? Then a change can close the way to it
+  const bool throughTunnel = wireguardConnected && server.client().localIP().toString() == wgLocalIp;
+  html += "var wgThrough = " + String(throughTunnel ? "true" : "false") + ";";
+  html += "function wgAsk(msg, yes) {";
+  html += "  var warn = wgThrough ? 'You opened this page through the tunnel: it can stop working now.' : '';";
+  html += "  if (!msg && !warn) { yes(); return; }";
+  html += "  showConfirm((msg || '') + (msg && warn ? '<br><br>' : '') + warn + (msg ? '' : '<br><br>Save?'), yes);";
+  html += "}";
+  html += "function wgPost(url, body) {";
+  html += "  return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: body || ''}).then(function(r) {";
+  html += "    return r.text().then(function(t) { if (!r.ok) throw t; return t; });";
+  html += "  });";
+  html += "}";
+  html += "function wgFail(e) { showAlert(typeof e === 'string' ? e : 'No answer from the hotspot'); }";
+  html += "function wgService() { return 'enabled=' + (document.getElementById('wg-enabled').checked ? '1' : '0'); }";
+
+  // The tunnel settings, or null after telling what is missing
+  html += "function wgConfig() {";
+  html += "  var f = {local_ip: ['wg-local-ip', 'Local IP is required'], private_key: ['wg-private-key', 'Private key is required'],";
+  html += "    public_key: ['wg-public-key', 'Peer public key is required'], endpoint: ['wg-endpoint', 'Endpoint address is required'],";
+  html += "    port: ['wg-endpoint-port', ''], dns: ['wg-dns', ''], allowed_ips: ['wg-allowed-ips', '']};";
+  html += "  var body = [];";
+  html += "  for (var k in f) {";
+  html += "    var v = document.getElementById(f[k][0]).value.trim();";
+  html += "    if (!v && f[k][1]) { showAlert(f[k][1]); return null; }";
+  html += "    if (k == 'port' && !(v >= 1 && v <= 65535)) { showAlert('Port must be 1-65535'); return null; }";
+  html += "    body.push(k + '=' + encodeURIComponent(v));";
+  html += "  }";
+  html += "  return body.join('&');";
+  html += "}";
+
   html += "function saveWgService() {";
-  html += "  var enabled = document.getElementById('wg-enabled').checked ? '1' : '0';";
-  html += "  showConfirm('Save WireGuard service setting and reboot?', function() {";
-  html += "    fetch('/api/save-wg-service', {";
-  html += "      method: 'POST',";
-  html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
-  html += "      body: 'enabled=' + enabled";
-  html += "    }).then(r => r.text()).then(msg => {";
-  html += "      showAlert(msg + '<br><br>The device will now reboot.');";
-  html += "      fetch('/api/reboot', {method: 'POST'});";
-  html += "      document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';";
-  html += "      setTimeout(function() { location.reload(); }, 10000);";
-  html += "    });";
-  html += "  });";
+  html += "  wgAsk('', function() { wgPost('/api/save-wg-service', wgService()).then(showAlert).then(wgPoll).catch(wgFail); });";
   html += "}";
-
-  // Reset WireGuard service to default
-  html += "function resetWgService() {";
-  html += "  showConfirm('Reset WireGuard service to default and reboot?', function() {";
-  html += "    fetch('/api/reset-wg-service', {method: 'POST'}).then(r => r.text()).then(msg => {";
-  html += "      showAlert(msg + '<br><br>The device will now reboot.');";
-  html += "      fetch('/api/reboot', {method: 'POST'});";
-  html += "      document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';";
-  html += "      setTimeout(function() { location.reload(); }, 10000);";
-  html += "    });";
-  html += "  });";
-  html += "}";
-
-  // Save WireGuard tunnel configuration
   html += "function saveWgConfig() {";
-  html += "  var localIp = document.getElementById('wg-local-ip').value;";
-  html += "  var privateKey = document.getElementById('wg-private-key').value;";
-  html += "  var publicKey = document.getElementById('wg-public-key').value;";
-  html += "  var endpoint = document.getElementById('wg-endpoint').value;";
-  html += "  var port = document.getElementById('wg-endpoint-port').value;";
-  html += "  if (!localIp) { showAlert('Local IP is required'); return; }";
-  html += "  if (!privateKey) { showAlert('Private key is required'); return; }";
-  html += "  if (!publicKey) { showAlert('Peer public key is required'); return; }";
-  html += "  if (!endpoint) { showAlert('Endpoint address is required'); return; }";
-  html += "  if (port < 1 || port > 65535) { showAlert('Port must be 1-65535'); return; }";
-  html += "  showConfirm('Save WireGuard configuration and reboot?<br><br>Endpoint: ' + endpoint + ':' + port, function() {";
-  html += "    fetch('/api/save-wg-config', {";
-  html += "      method: 'POST',";
-  html += "      headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
-  html += "      body: 'local_ip=' + encodeURIComponent(localIp) + '&private_key=' + encodeURIComponent(privateKey) + '&public_key=' + encodeURIComponent(publicKey) + '&endpoint=' + encodeURIComponent(endpoint) + '&port=' + port + '&dns=' + encodeURIComponent(document.getElementById('wg-dns').value) + '&allowed_ips=' + encodeURIComponent(document.getElementById('wg-allowed-ips').value)";
-  html += "    }).then(r => r.text()).then(msg => {";
-  html += "      showAlert(msg + '<br><br>The device will now reboot.');";
-  html += "      fetch('/api/reboot', {method: 'POST'});";
-  html += "      document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';";
-  html += "      setTimeout(function() { location.reload(); }, 10000);";
-  html += "    });";
-  html += "  });";
+  html += "  var body = wgConfig();";
+  html += "  if (body) wgAsk('', function() { wgPost('/api/save-wg-config', body).then(showAlert).then(wgPoll).catch(wgFail); });";
   html += "}";
-
-  // Reset WireGuard config to defaults
-  html += "function resetWgConfig() {";
-  html += "  showConfirm('Reset WireGuard configuration to defaults and reboot?', function() {";
-  html += "    fetch('/api/reset-wg-config', {method: 'POST'}).then(r => r.text()).then(msg => {";
-  html += "      showAlert(msg + '<br><br>The device will now reboot.');";
-  html += "      fetch('/api/reboot', {method: 'POST'});";
-  html += "      document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';";
-  html += "      setTimeout(function() { location.reload(); }, 10000);";
-  html += "    });";
-  html += "  });";
-  html += "}";
-
-  // Save All & Reboot
   html += "function saveAllWgSettings() {";
-  html += "  var localIp = document.getElementById('wg-local-ip').value;";
-  html += "  var privateKey = document.getElementById('wg-private-key').value;";
-  html += "  var publicKey = document.getElementById('wg-public-key').value;";
-  html += "  var endpoint = document.getElementById('wg-endpoint').value;";
-  html += "  var port = document.getElementById('wg-endpoint-port').value;";
-  html += "  if (!localIp) { showAlert('Local IP is required'); return; }";
-  html += "  if (!privateKey) { showAlert('Private key is required'); return; }";
-  html += "  if (!publicKey) { showAlert('Peer public key is required'); return; }";
-  html += "  if (!endpoint) { showAlert('Endpoint address is required'); return; }";
-  html += "  if (port < 1 || port > 65535) { showAlert('Port must be 1-65535'); return; }";
-  html += "  showConfirm('Save all WireGuard settings and reboot?', function() {";
-  html += "    var enabled = document.getElementById('wg-enabled').checked ? '1' : '0';";
-  html += "    var dns = document.getElementById('wg-dns').value;";
-  html += "    var allowedIps = document.getElementById('wg-allowed-ips').value;";
-  html += "    fetch('/api/save-wg-service', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'enabled='+enabled})";
-  html += "    .then(function() {";
-  html += "      return fetch('/api/save-wg-config', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},";
-  html += "        body:'local_ip='+encodeURIComponent(localIp)+'&private_key='+encodeURIComponent(privateKey)+'&public_key='+encodeURIComponent(publicKey)+'&endpoint='+encodeURIComponent(endpoint)+'&port='+port+'&dns='+encodeURIComponent(dns)+'&allowed_ips='+encodeURIComponent(allowedIps)});";
-  html += "    })";
-  html += "    .then(function() {";
-  html += "      showAlert('All WireGuard settings saved.<br><br>The device will now reboot.');";
-  html += "      fetch('/api/reboot', {method: 'POST'});";
-  html += "      document.body.innerHTML = '<div style=\"display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:24px;\">Rebooting... Page will reload in 10 seconds.</div>';";
-  html += "      setTimeout(function() { location.reload(); }, 10000);";
-  html += "    }).catch(function(err) { showAlert('Error saving settings: ' + err); });";
+  html += "  var body = wgConfig();";
+  html += "  if (body) wgAsk('', function() {";
+  html += "    wgPost('/api/save-wg-config', body).then(function() { return wgPost('/api/save-wg-service', wgService()); })";
+  html += "      .then(function() { showAlert('All WireGuard settings saved'); wgPoll(); }).catch(wgFail);";
   html += "  });";
   html += "}";
+  html += "function resetWgService() {";
+  html += "  wgAsk('Reset the WireGuard service to default?', function() { wgPost('/api/reset-wg-service').then(function() { location.reload(); }).catch(wgFail); });";
+  html += "}";
+  html += "function resetWgConfig() {";
+  html += "  wgAsk('Reset the tunnel configuration to default? Your keys are removed.', function() { wgPost('/api/reset-wg-config').then(function() { location.reload(); }).catch(wgFail); });";
+  html += "}";
+
+  // The status goes along by itself
+  html += "function wgPoll() {";
+  html += "  fetch('/api/wg-status').then(function(r) { return r.json(); }).then(function(d) {";
+  html += "    var s = document.getElementById('wg-state');";
+  html += "    s.textContent = d.enabled || d.state != 'Off' ? d.state : 'Disabled';";
+  html += "    s.style.color = d.connected ? 'var(--ok-color)' : d.enabled ? 'var(--warn-color)' : '';";
+  html += "  }).catch(function() {});";
+  html += "}";
+  html += "setInterval(function() { if (!document.hidden) wgPoll(); }, 2000);";
 
   html += "</script>";
 

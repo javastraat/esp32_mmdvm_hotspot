@@ -23,6 +23,7 @@
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "include/config.h"
+#include "src/services/service_wireguard.h"   // wireguardApply, wireguardState
 
 extern bool wgEnabled;
 extern String wgLocalIp;
@@ -36,7 +37,13 @@ extern void saveSettings();
 
 void registerWgSettingsRoutes()
 {
-  // WireGuard VPN Settings
+  server.on("/api/wg-status", HTTP_GET, []()
+            {
+    server.send(200, "application/json", String("{\"enabled\":") + (wgEnabled ? "true" : "false") +
+                ",\"connected\":" + (wireguardConnected ? "true" : "false") +
+                ",\"state\":\"" + wireguardState() + "\"}"); });
+
+  // WireGuard VPN Settings: applied at once, see wireguardApply()
   server.on("/api/save-wg-service", HTTP_POST, []()
             {
     if (!server.hasArg("enabled")) {
@@ -45,6 +52,7 @@ void registerWgSettingsRoutes()
     }
     wgEnabled = (server.arg("enabled") == "1");
     saveSettings();
+    wireguardApply();
     addLogMessage("[Settings] WireGuard " + String(wgEnabled ? "enabled" : "disabled"));
     server.send(200, "text/plain", "WireGuard " + String(wgEnabled ? "enabled" : "disabled")); });
 
@@ -52,6 +60,7 @@ void registerWgSettingsRoutes()
             {
     wgEnabled = WG_ENABLED;
     saveSettings();
+    wireguardApply();
     addLogMessage("[Settings] WireGuard service reset to default");
     server.send(200, "text/plain", "WireGuard service reset to default"); });
 
@@ -67,12 +76,17 @@ void registerWgSettingsRoutes()
     String privateKey = server.arg("private_key");
     String publicKey = server.arg("public_key");
     String endpoint = server.arg("endpoint");
-    uint16_t port = server.arg("port").toInt();
+    long port = server.arg("port").toInt();
     String dns = server.arg("dns");
     String allowedIps = server.arg("allowed_ips");
 
     if (localIp.isEmpty()) {
       server.send(400, "text/plain", "ERROR: Local IP is required");
+      return;
+    }
+    IPAddress ip;
+    if (!ip.fromString(localIp)) {
+      server.send(400, "text/plain", "ERROR: Local IP is not a valid address");
       return;
     }
     if (privateKey.isEmpty()) {
@@ -100,6 +114,7 @@ void registerWgSettingsRoutes()
     wgDns = dns;
     wgAllowedIps = allowedIps;
     saveSettings();
+    wireguardApply();
 
     addLogMessage("[Settings] WireGuard config saved: " + wgEndpoint + ":" + String(wgEndpointPort) + ", DNS: " + wgDns + ", Allowed IPs: " + wgAllowedIps);
     server.send(200, "text/plain", "WireGuard configuration saved"); });
@@ -114,6 +129,7 @@ void registerWgSettingsRoutes()
     wgDns = WG_DNS;
     wgAllowedIps = WG_ALLOWED_IPS;
     saveSettings();
+    wireguardApply();
     addLogMessage("[Settings] WireGuard configuration reset to default");
     server.send(200, "text/plain", "WireGuard configuration reset to default"); });
 
