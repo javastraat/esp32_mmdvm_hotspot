@@ -25,6 +25,8 @@ __attribute__((used)) static const char BOARD_MARKER[] =
   MARKER_TEXT_("tft-commercial");
 #elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_8MB)
   MARKER_TEXT_("s3-oled-8mb");
+#elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_16MB_OPI)
+  MARKER_TEXT_("s3-oled-16mb-opi");
 #elif defined(BOARD_S3_OLED)
   MARKER_TEXT_("s3-oled-16mb");
 #else
@@ -96,7 +98,9 @@ String fwBoardCheckResult(const FwBoardScanner &scanner) {
   }
 #endif
   if (f.length()) return "this firmware is for board '" + f + "', this device is '" + String(BOARD.id) + "'";
-#if defined(BOARD_TDISPLAY_S3) || defined(BOARD_TFT_COMMERCIAL)
+#if defined(BOARD_S3_OLED_16MB_OPI)
+  return "no board marker in this firmware - cannot verify Octal PSRAM support";
+#elif defined(BOARD_TDISPLAY_S3) || defined(BOARD_TFT_COMMERCIAL)
   return "no board marker in this firmware (older or ETH-Elite build) - not installed on a TFT board";
 #else
   return "";                                        // older ETH-Elite releases have no marker

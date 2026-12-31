@@ -114,8 +114,9 @@
     <option value="eth" selected>ETH-Elite + JumboSPOT (OLED display, Ethernet): our own hardware</option>
     <option value="tft19">1.9" TFT hotspot (eBay/commercial board, colour screen, knob)</option>
     <option value="tdisplay">LilyGO T&#8209;Display&#8209;S3 (bare board + your own modem, same screen as the 1.9" eBay version)</option>
-    <option value="s3oled16">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash (OLED, no Ethernet/SD) — experimental</option>
-    <option value="s3oled8">ESP32-S3 devkit + MMDVM hotspot board, 8 MB flash (OLED, no Ethernet/SD) — experimental</option>
+    <option value="s3oled16">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash, Quad PSRAM (OLED, no Ethernet/SD) — experimental</option>
+    <option value="s3oled16opi">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash, Octal PSRAM (N16R8, OLED, no Ethernet/SD) — experimental</option>
+    <option value="s3oled8">ESP32-S3 devkit + MMDVM hotspot board, 8 MB flash, Quad PSRAM (OLED, no Ethernet/SD) — experimental</option>
   </select>
 </div>
 
@@ -133,10 +134,11 @@
 <div class="card info board-s3oled">
   <strong>Experimental &mdash; read this first</strong>
   <p>
-    This build is for a generic ESP32-S3 devkit wired to an MMDVM hotspot board yourself (OLED display,
-    no Ethernet, no SD card, modem RX/TX/BOOT0/RESET all connected). It has only been confirmed booting
-    on one test unit so far &mdash; GPIO pins, PSRAM type and flash size can vary between devkits sold as
-    similar, so treat this as early support rather than a finished, widely-tested board.
+    Check the flash size and PSRAM type in your devkit's specifications. For an N16R8 with
+    16 MB flash and 8 MB Octal PSRAM, choose <strong>16 MB flash, Octal PSRAM</strong>.
+    The Quad build may report <code>wrong PSRAM line mode</code> on an Octal board.
+    Check the modem RX/TX/BOOT0/RESET wiring against the
+    <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board">pin list</a>.
   </p>
 </div>
 
@@ -237,10 +239,11 @@
     tft19:    'manifest_tft_commercial.json',
     tdisplay: 'manifest_tft.json',
     s3oled16: 'manifest_s3_oled_16mb.json',
+    s3oled16opi: 'manifest_s3_oled_16mb_opi.json',
     s3oled8:  'manifest_s3_oled_8mb.json'
   };
   var TFT_VALUES = ['tft19', 'tdisplay'];
-  var S3OLED_VALUES = ['s3oled16', 's3oled8'];
+  var S3OLED_VALUES = ['s3oled16', 's3oled16opi', 's3oled8'];
 
   function pickBoard(v) {
     document.querySelectorAll('.board-tft').forEach(function (e) { e.hidden = (TFT_VALUES.indexOf(v) === -1); });

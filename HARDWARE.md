@@ -5,7 +5,7 @@ This document describes the hardware this firmware runs on, with all GPIO assign
 1. [Reference hardware: ETH-Elite + JumboSPOT](#1-reference-hardware-eth-elite--jumbospot), the setup this project is developed and tested on.
 2. [Commercially sold 1.9" TFT version](#2-commercially-sold-19-tft-version), sold by third parties without our permission. The standard (OLED) firmware does not work on it; fully supported with its own dedicated build.
 3. [GPIO comparison](#3-gpio-comparison), side by side, with the conflicts.
-4. [Generic ESP32-S3 devkit + MMDVM board](#4-generic-esp32-s3-devkit--mmdvm-board), a bare devkit wired to a separate MMDVM modem board yourself — experimental, confirmed on one test unit.
+4. [Generic ESP32-S3 devkit + MMDVM board](#4-generic-esp32-s3-devkit--mmdvm-board), a bare devkit wired to a separate MMDVM modem board yourself — experimental, tested with both Quad and Octal PSRAM on 16 MB flash boards.
 
 Which firmware goes on which board:
 
@@ -14,8 +14,9 @@ Which firmware goes on which board:
 | ETH-Elite + JumboSPOT | ETH-Elite | `firmware/update.bin` |
 | LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | LilyGO | `firmware/update_tft.bin` |
 | Commercially sold 1.9" TFT hotspot | 1.9" TFT hotspot | `firmware/update_tft_commercial.bin` |
-| Generic ESP32-S3 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB | `firmware/update_s3_oled_16mb.bin` |
-| Generic ESP32-S3 devkit + MMDVM board, 8 MB flash | ESP32-S3 devkit, 8 MB | `firmware/update_s3_oled_8mb.bin` |
+| Generic ESP32-S3 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB, Quad PSRAM | `firmware/update_s3_oled_16mb.bin` |
+| ESP32-S3 N16R8 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB, Octal PSRAM | `firmware/update_s3_oled_16mb_opi.bin` |
+| Generic ESP32-S3 devkit + MMDVM board, 8 MB flash | ESP32-S3 devkit, 8 MB, Quad PSRAM | `firmware/update_s3_oled_8mb.bin` |
 
 Install over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/); the written guide is [FLASH-TFT.md](FLASH-TFT.md).
 
@@ -254,10 +255,9 @@ GPIO 15 reused for the modem.
 
 ## 4. Generic ESP32-S3 devkit + MMDVM board
 
-> **Experimental.** Confirmed booting on one test unit (a LilyGO T8-S3) as of 2026-12-07. Not yet tested
-> on the board it was built for (M0FXB's own, a diymore ESP32-S3 DevKitC-1 N16R8). GPIO pins, PSRAM type
-> and flash size can vary between devkits sold as similar — treat this as early support, not a finished,
-> widely-tested board.
+> **Experimental.** The 16 MB Quad build booted on a LilyGO T8-S3. A contributor successfully tested
+> the existing `s3-oled-16mb-opi` build on an ESP32-S3 N16R8 with 16 MB flash and 8 MB Octal PSRAM.
+> The new OPI update path still needs a hardware test. Both 8 MB flash variants remain untested.
 
 For a ham who has a bare ESP32-S3 devkit (no integrated display/modem/Ethernet like ETH-Elite) and
 wires it to a separate MMDVM hotspot board themselves. Same OLED and modem UART/BOOT0/RESET pins as
@@ -270,7 +270,7 @@ populated.
 |---|---|
 | ESP32 board | Generic ESP32-S3 devkit (two USB ports: native USB + UART bridge), e.g. diymore ESP32-S3 DevKitC-1 |
 | MCU | ESP32-S3, dual-core Xtensa LX7, 240 MHz |
-| Flash / PSRAM | 16 MB or 8 MB flash (two builds); **quad** PSRAM confirmed on the tested unit, despite "N16R8"-style labeling more commonly meaning octal on genuine Espressif modules |
+| Flash / PSRAM | 16 MB flash with Quad or Octal PSRAM, or 8 MB flash with Quad PSRAM in the web flasher |
 | Ethernet | None |
 | Modem | MMDVM_HS-compatible hotspot board, wired externally (not on the same PCB) |
 | Display | SSD1306 OLED, 128×64, I2C (address 0x3C) |
@@ -281,10 +281,10 @@ populated.
 | Setting | Value |
 |---|---|
 | Board (FQBN) | `esp32:esp32:mmdvm` (same custom board definition as ETH-Elite) |
-| PlatformIO env | `s3-oled-16mb` or `s3-oled-8mb` (quad PSRAM, confirmed); `-opi` variants exist for octal PSRAM, untested |
+| PlatformIO env | `s3-oled-16mb` or `s3-oled-8mb` (Quad), `s3-oled-16mb-opi` (Octal). `s3-oled-8mb-opi` is an untested source build only. |
 | Partition scheme | `s3_oled_16MB.csv` / `s3_oled_8MB.csv`: 16 MB: 6 MB + 6 MB OTA app slots, ~3.9 MB LittleFS; 8 MB: 3 MB + 3 MB, ~1.9 MB LittleFS; 64 KB coredump on both ([boards/](boards/)) |
-| Flash mode | QIO, 80 MHz |
-| PSRAM | QSPI (quad) |
+| Flash mode | QIO for Quad PSRAM builds, DIO for the Octal PSRAM build, 80 MHz |
+| PSRAM | Quad (QSPI) or Octal (OPI) |
 
 ### GPIO assignment
 
@@ -305,10 +305,15 @@ Identical to [ETH-Elite's](#1-reference-hardware-eth-elite--jumbospot) OLED and 
 
 Same as [ETH-Elite's](#modem-connection): UART TX→RX crossed on 43/44, BOOT0 on 4, RESET on 13, shared GND, modem powered from its own regulated 5V supply (not from the ESP32's 5V rail). 115200 baud, 8N1.
 
-### Known gaps
+### Choosing the firmware and updating it
 
-- Two flash sizes exist (16 MB confirmed, 8 MB untested) because PlatformIO's flash-size setting changes
-  compiled ESP-IDF flash/cache driver code, not just upload metadata — the two are not interchangeable
-  over OTA, each gets its own update file and board marker
-- PSRAM type (quad vs octal) is a per-unit unknown until flashed and booted; `-opi` PlatformIO
-  environments exist for a board that turns out to need octal instead
+Check the module specifications for both flash size and PSRAM type. A devkit marked N16R8 with
+16 MB flash and 8 MB **Octal** PSRAM needs `s3-oled-16mb-opi`. The flash mode alone does not tell
+you how the PSRAM is connected. If you see `quad_psram: PSRAM chip is not connected, or wrong PSRAM line mode`,
+check the PSRAM type. Running without PSRAM can leave too little internal RAM for TLS and UniversalMesh.
+
+The 8 MB and 16 MB flash builds use different flash/cache driver settings and are not interchangeable.
+Each web flasher choice has its own OTA file and board marker. Earlier local 16 MB OPI builds shared
+the Quad marker (`s3-oled-16mb`) and could download Quad firmware. Save your settings and install the
+16 MB Octal build over USB once to get the `s3-oled-16mb-opi` marker. Subsequent stable and beta updates
+use the dedicated OPI files.

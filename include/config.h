@@ -420,6 +420,9 @@ const int MMDVM_TX_LEVEL = 128;   // TX level (0-255)
   // flash sizes need their own OTA files, they are not byte-compatible.
   #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_8mb.bin"
   #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_8mb_beta.bin"
+#elif defined(BOARD_S3_OLED) && defined(BOARD_S3_OLED_16MB_OPI)
+  #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_16mb_opi.bin"
+  #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_16mb_opi_beta.bin"
 #elif defined(BOARD_S3_OLED)
   #define OTA_BOARD_UPDATE_URL      "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_16mb.bin"
   #define OTA_BOARD_UPDATE_BETA_URL "https://raw.githubusercontent.com/javastraat/esp32_mmdvm_hotspot/refs/heads/main/firmware/update_s3_oled_16mb_beta.bin"
