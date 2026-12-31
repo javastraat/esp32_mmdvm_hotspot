@@ -173,10 +173,15 @@ String getSharedStyles() {
 
   // Status indicators
   css += ".status { padding: 12px; margin: 10px 0; border-radius: 6px; font-weight: bold; }";
-  css += ".status.connected, .status-success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }";
-  css += ".status.disconnected, .status-danger { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }";
-  css += ".status.warning, .status-warning { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; }";
-  css += ".status-info { background: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; }";
+  css += ".status.connected { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }";
+  css += ".status.disconnected { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }";
+  css += ".status.warning { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; }";
+  // Messages while updating (Firmware page): plain text on the card, no box; status-info has the normal text colour
+  css += ".status-success { color: var(--ok-color); }";
+  css += ".status-danger { color: var(--bad-color); }";
+  css += ".status-warning { color: var(--warn-color); }";
+  // The words inside keep the colour of the message, not the text colour of the theme
+  css += ".status > div, .status > span, .status > strong, .status > p { color: inherit; }";
   css += ".status-text { padding: 10px; background: var(--bg-secondary); border-radius: 4px; margin: 10px 0; color: var(--text-color); }";
   css += ".update-available { color: var(--warn-color); font-weight: bold; margin: 10px 0; }";
   css += ".up-to-date { color: var(--ok-color); font-weight: bold; margin: 10px 0; }";
@@ -198,6 +203,8 @@ String getSharedStyles() {
   css += ".progress-container { margin: 15px 0; display: none; }";
   css += ".progress-bar { width: 100%; height: 30px; background: var(--border-color); border-radius: 4px; overflow: hidden; position: relative; }";
   css += ".progress-fill { height: 100%; background: linear-gradient(90deg, #28a745, #34ce57); width: 0%; transition: width 0.3s; position: absolute; top: 0; left: 0; }";
+  css += ".progress-fill.moving { width: 30%; transition: none; animation: progress-move 1.5s ease-in-out infinite alternate; }";   // busy, how far is not known
+  css += "@keyframes progress-move { from { left: 0; } to { left: 70%; } }";
   css += ".progress-text { position: absolute; width: 100%; text-align: center; line-height: 30px; color: var(--text-color); font-weight: bold; z-index: 1; top: 0; }";
   css += ".progress-bar-fill { height: 100%; background: linear-gradient(90deg, #4CAF50, #45a049); transition: width 0.3s; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; }";
 

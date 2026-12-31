@@ -56,7 +56,7 @@ static const char *BOOT_UPDATE_FILE = "/fw_boot_update.txt";
 
 int fwLastHttpCode() { return lastHttpCode; }
 
-FwStageResult fwDownloadAndStage(const String &url, String &message) {
+FwStageResult fwDownloadAndStage(const String &url, String &message, void (*progress)(int percent)) {
   addLogMessage("[OTA] URL: " + url);
 
   espFirmwareUpdateActive = true;
@@ -114,6 +114,8 @@ FwStageResult fwDownloadAndStage(const String &url, String &message) {
     uint8_t buff[1024];
     size_t written = 0;
     unsigned long lastProgressMs = millis();
+    unsigned long lastCallMs = millis();
+    int lastCallPercent = 0;
     bool writeError = false;
 
     while (http.connected() && (written < (size_t)contentLength) && !writeError) {
@@ -135,6 +137,11 @@ FwStageResult fwDownloadAndStage(const String &url, String &message) {
           if (millis() - lastProgressMs > 2000) {
             addLogMessage("[OTA] Progress: " + String(written) + "/" + String(contentLength) + " bytes");
             lastProgressMs = millis();
+          }
+          if (progress && espFirmwareUpdateProgress != lastCallPercent && millis() - lastCallMs >= 500) {
+            lastCallMs = millis();
+            lastCallPercent = espFirmwareUpdateProgress;
+            progress(lastCallPercent);
           }
         }
       }

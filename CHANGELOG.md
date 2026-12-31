@@ -27,6 +27,13 @@ for what's actually running, and the Firmware page for an update check.
   the server has changed.
 - It switches between two calls, or after a minute at most. DMR, DAPNET and MQTT then log in again.
 
+**Web page**
+
+- **Fixed: the messages on the Firmware page** were white on a light box in the dark theme, for example during an online update. They are
+  plain text again, with green, red and orange for done, failed and warning.
+- **Online update: the page shows the real percentage** of the download now, as the screen of the hotspot does. Before, it was only a
+  guess that stopped at 90%.
+
 **ESP32-S3 devkits with Octal memory**
 
 - **New in the web flasher: ESP32-S3 devkit, 16 MB flash, Octal PSRAM,** next to the Quad version, with its own updates. Tested on a

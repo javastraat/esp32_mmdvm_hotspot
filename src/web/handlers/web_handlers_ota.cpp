@@ -194,6 +194,12 @@ static void serveFor(int quarterSeconds)
   for (int i = 0; i < quarterSeconds; i++) { server.handleClient(); delay(250); }
 }
 
+// Progress of /download-update: a line "43%" in the answer that is still open. The page may be closed by now: the
+// download goes on without it.
+static void sendDownloadPercent(int percent) {
+  if (server.client().connected()) server.sendContent(String(percent) + "%\n");
+}
+
 void registerOtaRoutes()
 {
   // ---------------------------------------------------------------------------
@@ -223,17 +229,22 @@ void registerOtaRoutes()
       addLogMessage("[OTA] Downloading stable firmware from GitHub...");
     }
 
+    // The answer comes in parts: lines with the percentage while it downloads, then "SUCCESS: ..." or "ERROR: ..."
+    server.sendHeader("Cache-Control", "no-store");
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "text/plain", "0%\n");
+
     String message;
-    FwStageResult r = fwDownloadAndStage(downloadUrl, message);
+    FwStageResult r = fwDownloadAndStage(downloadUrl, message, sendDownloadPercent);
     if (r == FW_STAGE_FAILED && fwLastHttpCode() < 0 && fwScheduleBootUpdate(downloadUrl)) {
       // connection error (low internal RAM for HTTPS): download at startup, see system_fwupdate.h
-      server.send(200, "text/plain", "SUCCESS: Not enough free memory now. The hotspot restarts, downloads the update at startup and restarts again with it (about a minute).");
+      server.sendContent("SUCCESS: Not enough free memory now. The hotspot restarts, downloads the update at startup and restarts again with it (about a minute).");
+      server.sendContent("");   // end of the answer
       delay(1500);
       ESP.restart();
     }
-    if (r == FW_STAGE_OK)            server.send(200, "text/plain", "SUCCESS: " + message);
-    else if (r == FW_STAGE_REFUSED)  server.send(400, "text/plain", "ERROR: " + message);
-    else                             server.send(500, "text/plain", "ERROR: " + message); });
+    server.sendContent((r == FW_STAGE_OK ? "SUCCESS: " : "ERROR: ") + message);
+    server.sendContent(""); });
 
   server.on("/flash-firmware", HTTP_POST, []()
             {

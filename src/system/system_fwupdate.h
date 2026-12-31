@@ -34,7 +34,8 @@ enum FwStageResult : uint8_t {
 // Download url into the other OTA partition (3 attempts). Updates the espFirmware* progress flags
 // (progress screens on OLED/TFT) and sets espFirmwareReadyToFlash + firmwareReadyMessageActive on
 // success. message: the success text or the reason it failed. Blocks until done.
-FwStageResult fwDownloadAndStage(const String &url, String &message);
+// progress (optional): called with the percentage during the download, when it changed and at most twice a second.
+FwStageResult fwDownloadAndStage(const String &url, String &message, void (*progress)(int percent) = nullptr);
 
 // ---- Download right after a restart -----------------------------------------------------------
 // HTTPS needs internal (DMA-capable) RAM for the AES engine. On a hotspot that has been on the air
