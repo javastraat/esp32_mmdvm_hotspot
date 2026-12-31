@@ -185,9 +185,9 @@ An ESP32-S3 board with 16 MB flash (8 MB for one devkit build) and PSRAM, plus a
 | LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | 1.9" colour TFT | Supported, tested | LilyGO | `update_tft.bin` |
 | 1.9" TFT hotspot sold on AliExpress / eBay | 1.9" colour TFT, knob, battery | Supported, its own dedicated build | 1.9" TFT hotspot | `update_tft_commercial.bin` |
 | Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD) | OLED | Experimental, tested with 16 MB flash, 8 MB flash untested | ESP32-S3 devkit (16/8 MB flash, Quad PSRAM) | `update_s3_oled_16mb.bin` / `update_s3_oled_8mb.bin` |
-| ESP32-S3 N16R8 devkit + MMDVM board (OLED, no Ethernet/SD) | OLED | Experimental, tested on an N16R8 with 8 MB Octal PSRAM | ESP32-S3 devkit (16 MB flash, Octal PSRAM) | `update_s3_oled_16mb_opi.bin` |
+| Generic ESP32-S3 devkit + MMDVM board (OLED, no Ethernet/SD), Octal PSRAM | OLED | Experimental, tested on a board with 16 MB flash and 8 MB Octal PSRAM | ESP32-S3 devkit (16 MB flash, Octal PSRAM) | `update_s3_oled_16mb_opi.bin` |
 
-Choose the devkit build by **flash size and PSRAM type**. A Quad (QSPI) build on an Octal (OPI) board can leave PSRAM unavailable and the web interface unreachable. If you built the 16 MB OPI firmware before it had its own board marker, install the Octal image over USB once to switch to the [OPI update channel](HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board).
+Choose the devkit build by **flash size and PSRAM type**. Boards sold as N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. If yours does not start, or reports `wrong PSRAM line mode`, install the other 16 MB build. A Quad (QSPI) build on an Octal (OPI) board can leave PSRAM unavailable and the web interface unreachable. If you built the 16 MB OPI firmware before it had its own board marker, install the Octal image over USB once to switch to the [OPI update channel](HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board).
 
 Modem firmware: MMDVM_HS_Hat v1.6.1 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).
 

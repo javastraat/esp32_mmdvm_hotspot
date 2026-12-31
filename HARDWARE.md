@@ -15,7 +15,7 @@ Which firmware goes on which board:
 | LilyGO T-Display-S3 + MMDVM_HS modem (bare board, no encoder) | LilyGO | `firmware/update_tft.bin` |
 | Commercially sold 1.9" TFT hotspot | 1.9" TFT hotspot | `firmware/update_tft_commercial.bin` |
 | Generic ESP32-S3 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB, Quad PSRAM | `firmware/update_s3_oled_16mb.bin` |
-| ESP32-S3 N16R8 devkit + MMDVM board, 16 MB flash | ESP32-S3 devkit, 16 MB, Octal PSRAM | `firmware/update_s3_oled_16mb_opi.bin` |
+| Generic ESP32-S3 devkit + MMDVM board, 16 MB flash, Octal PSRAM | ESP32-S3 devkit, 16 MB, Octal PSRAM | `firmware/update_s3_oled_16mb_opi.bin` |
 | Generic ESP32-S3 devkit + MMDVM board, 8 MB flash | ESP32-S3 devkit, 8 MB, Quad PSRAM | `firmware/update_s3_oled_8mb.bin` |
 
 Install over USB with the [web flasher](https://javastraat.github.io/esp32_mmdvm_hotspot/); the written guide is [FLASH-TFT.md](FLASH-TFT.md).
@@ -255,8 +255,9 @@ GPIO 15 reused for the modem.
 
 ## 4. Generic ESP32-S3 devkit + MMDVM board
 
-> **Experimental.** The 16 MB Quad build booted on a LilyGO T8-S3. A contributor successfully tested
-> the existing `s3-oled-16mb-opi` build on an ESP32-S3 N16R8 with 16 MB flash and 8 MB Octal PSRAM.
+> **Experimental.** The 16 MB Quad build booted on a LilyGO T8-S3, sold as N16R8 but with Quad PSRAM.
+> A contributor (wendells01) successfully tested the `s3-oled-16mb-opi` build on an ESP32-S3 N16R8 with
+> 16 MB flash and 8 MB Octal PSRAM.
 > The new OPI update path still needs a hardware test. Both 8 MB flash variants remain untested.
 
 For a ham who has a bare ESP32-S3 devkit (no integrated display/modem/Ethernet like ETH-Elite) and
@@ -307,10 +308,11 @@ Same as [ETH-Elite's](#modem-connection): UART TX→RX crossed on 43/44, BOOT0 o
 
 ### Choosing the firmware and updating it
 
-Check the module specifications for both flash size and PSRAM type. A devkit marked N16R8 with
-16 MB flash and 8 MB **Octal** PSRAM needs `s3-oled-16mb-opi`. The flash mode alone does not tell
-you how the PSRAM is connected. If you see `quad_psram: PSRAM chip is not connected, or wrong PSRAM line mode`,
-check the PSRAM type. Running without PSRAM can leave too little internal RAM for TLS and UniversalMesh.
+Check the module specifications for both flash size and PSRAM type. Boards sold as
+N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. A board with
+16 MB flash and **Octal** PSRAM needs `s3-oled-16mb-opi`, one with **Quad** PSRAM needs `s3-oled-16mb`.
+The flash mode alone does not tell you how the PSRAM is connected. If the board does not start, or reports
+`PSRAM chip is not connected, or wrong PSRAM line mode`, install the other 16 MB build. Running without PSRAM can leave too little internal RAM for TLS and UniversalMesh.
 
 The 8 MB and 16 MB flash builds use different flash/cache driver settings and are not interchangeable.
 Each web flasher choice has its own OTA file and board marker. Earlier local 16 MB OPI builds shared

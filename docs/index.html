@@ -115,7 +115,7 @@
     <option value="tft19">1.9" TFT hotspot (eBay/commercial board, colour screen, knob)</option>
     <option value="tdisplay">LilyGO T&#8209;Display&#8209;S3 (bare board + your own modem, same screen as the 1.9" eBay version)</option>
     <option value="s3oled16">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash, Quad PSRAM (OLED, no Ethernet/SD) — experimental</option>
-    <option value="s3oled16opi">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash, Octal PSRAM (N16R8, OLED, no Ethernet/SD) — experimental</option>
+    <option value="s3oled16opi">ESP32-S3 devkit + MMDVM hotspot board, 16 MB flash, Octal PSRAM (OLED, no Ethernet/SD) — experimental</option>
     <option value="s3oled8">ESP32-S3 devkit + MMDVM hotspot board, 8 MB flash, Quad PSRAM (OLED, no Ethernet/SD) — experimental</option>
   </select>
 </div>
@@ -134,9 +134,9 @@
 <div class="card info board-s3oled">
   <strong>Experimental &mdash; read this first</strong>
   <p>
-    Check the flash size and PSRAM type in your devkit's specifications. For an N16R8 with
-    16 MB flash and 8 MB Octal PSRAM, choose <strong>16 MB flash, Octal PSRAM</strong>.
-    The Quad build may report <code>wrong PSRAM line mode</code> on an Octal board.
+    Check the flash size and PSRAM type in your devkit's specifications. Boards sold as
+    N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. If yours does not
+    start, or reports <code>wrong PSRAM line mode</code>, install the other 16 MB build.
     Check the modem RX/TX/BOOT0/RESET wiring against the
     <a href="https://github.com/javastraat/esp32_mmdvm_hotspot/blob/main/HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board">pin list</a>.
   </p>

@@ -17,6 +17,16 @@ for what's actually running, and the Firmware page for an update check.
 - **Fixed: a second try after a failed update** always stopped with "Bootloader sync failed". The page now has a button to restart the
   hotspot too, because the radio stays off after a failed update.
 
+**ESP32-S3 devkits with Octal memory**
+
+- **New in the web flasher: ESP32-S3 devkit, 16 MB flash, Octal PSRAM,** next to the Quad version, with its own updates. Tested on a
+  real board and contributed by [wendells01](https://github.com/wendells01) ([PR #35](https://github.com/javastraat/esp32_mmdvm_hotspot/pull/35)).
+- **Which one do you need?** Boards sold as N16R8 can have either type. If yours does not start, or reports "wrong PSRAM line mode",
+  install the other one.
+- **Did you build the Octal version yourself before?** Save your settings and install the new one over USB once, or the hotspot
+  keeps getting the Quad updates.
+- **Fixed: building on Linux** stopped at a file name with the wrong capitals, also by wendells01.
+
 ## 2026-12-30
 
 **Watch list**
