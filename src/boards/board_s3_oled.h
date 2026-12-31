@@ -25,7 +25,11 @@
 #include "src/boards/board_profile.h"
 
 inline constexpr BoardProfile BOARD_PROFILE_S3_OLED = {
+#if defined(BOARD_S3_OLED_16MB_OPI)
+  /* id             */ "s3-oled-16mb-opi",
+#else
   /* id             */ "s3-oled-16mb",
+#endif
   /* name           */ "ESP32-S3 DevKit + MMDVM Hotspot (OLED, no Ethernet/SD)",
 
   /* display        */ BoardDisplay::OledSsd1306I2c,
