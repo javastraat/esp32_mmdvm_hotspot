@@ -47,6 +47,7 @@ export PLATFORMIO_BUILD_DIR="$(cd "$(dirname "$0")" && pwd)/$PIO_BUILD_DIR"
 TFT_ENV="tdisplay-s3"
 TFT_COMMERCIAL_ENV="tft-commercial"
 S3OLED_ENV="s3-oled-16mb"
+S3OLED_OPI_ENV="s3-oled-16mb-opi"
 S3OLED_8MB_ENV="s3-oled-8mb"
 
 # Arduino CLI settings
@@ -238,9 +239,9 @@ build_tft_commercial() {
 }
 
 # Function to build the S3-OLED firmware (PlatformIO, same version.h version string) and copy it.
-# UNTESTED on M0FXB's own board as of 2026-12-07 — confirmed only on a separate test T8-S3.
 build_s3_oled() {
     local output_file="$1"
+    local env="$2"
     if [ "$NO_TFT" = true ]; then
         print_warning "Skipping S3-OLED build (--no-tft): $output_file is NOT updated"
         return
@@ -249,14 +250,14 @@ build_s3_oled() {
         print_error "PlatformIO not found at $PIO (set PIO=..., or use --no-tft)"
         exit 1
     fi
-    print_info "Compiling S3-OLED firmware (PlatformIO env $S3OLED_ENV)..."
-    "$PIO" run $PIO_RUN_OPTS -e "$S3OLED_ENV"
+    print_info "Compiling S3-OLED firmware (PlatformIO env $env)..."
+    "$PIO" run $PIO_RUN_OPTS -e "$env"
     mkdir -p firmware
-    cp "${PIO_BUILD_DIR}/${S3OLED_ENV}/firmware.bin" "$output_file"
+    cp "${PIO_BUILD_DIR}/${env}/firmware.bin" "$output_file"
     print_success "S3-OLED binary copied to $output_file"
     # One image for USB flashing (bootloader + partition table + app, flash at 0x0)
     local factory_file="${output_file/update_s3_oled/factory_s3_oled}"
-    cp "${PIO_BUILD_DIR}/${S3OLED_ENV}/firmware.factory.bin" "$factory_file"
+    cp "${PIO_BUILD_DIR}/${env}/firmware.factory.bin" "$factory_file"
     print_success "S3-OLED USB flash image copied to $factory_file"
 }
 
@@ -383,7 +384,7 @@ git_commit_push() {
 write_flasher_manifest() {
     local version_string="$1"
     local manifest
-    for manifest in docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_8mb.json; do
+    for manifest in docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_16mb_opi.json docs/manifest_s3_oled_8mb.json; do
         [ -f "$manifest" ] || continue
         sed "s/\"version\": \"[^\"]*\"/\"version\": \"${version_string}\"/" "$manifest" > "$manifest.tmp" && mv "$manifest.tmp" "$manifest"
     done
@@ -398,6 +399,7 @@ build_normal() {
     local tft_file="firmware/update_tft.bin"
     local tft_commercial_file="firmware/update_tft_commercial.bin"
     local s3oled_file="firmware/update_s3_oled_16mb.bin"
+    local s3oled_opi_file="firmware/update_s3_oled_16mb_opi.bin"
     local s3oled_8mb_file="firmware/update_s3_oled_8mb.bin"
     local version_file="version.txt"
 
@@ -429,8 +431,11 @@ build_normal() {
     [ "$NO_TFT" = true ] || check_board_marker "$tft_commercial_file" "$TFT_COMMERCIAL_ENV"
 
     # S3-OLED (own update file, same version)
-    build_s3_oled "$s3oled_file"
+    build_s3_oled "$s3oled_file" "$S3OLED_ENV"
     [ "$NO_TFT" = true ] || check_board_marker "$s3oled_file" "s3-oled-16mb"
+
+    build_s3_oled "$s3oled_opi_file" "$S3OLED_OPI_ENV"
+    [ "$NO_TFT" = true ] || check_board_marker "$s3oled_opi_file" "$S3OLED_OPI_ENV"
 
     # S3-OLED 8MB (own update file - NOT the same bytes as the 16MB build, see build_s3_oled_8mb)
     build_s3_oled_8mb "$s3oled_8mb_file"
@@ -449,12 +454,13 @@ build_normal() {
         [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}" "${output_file/update/factory_eth_elite}"
         [ "$NO_TFT" = true ] || git add "$tft_commercial_file" "${tft_commercial_file/update_tft_commercial/factory_tft_commercial}"
         [ "$NO_TFT" = true ] || git add "$s3oled_file" "${s3oled_file/update_s3_oled/factory_s3_oled}"
+        [ "$NO_TFT" = true ] || git add "$s3oled_opi_file" "${s3oled_opi_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_8mb_file" "${s3oled_8mb_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
-        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_8mb.json
+        [ "$NO_TFT" = true ] || git add docs/manifest_tft.json docs/manifest_tft_commercial.json docs/manifest_eth_elite.json docs/manifest_s3_oled_16mb.json docs/manifest_s3_oled_16mb_opi.json docs/manifest_s3_oled_8mb.json
         if git diff --cached --quiet; then
             print_warning "No changes to commit for normal version"
         else
-            git commit -m "Updated update files (update.bin, update_tft.bin, update_tft_commercial.bin, update_s3_oled_16mb.bin, update_s3_oled_8mb.bin) - Version: $version_string"
+            git commit -m "Updated update files (update.bin, update_tft.bin, update_tft_commercial.bin, update_s3_oled_16mb.bin, update_s3_oled_16mb_opi.bin, update_s3_oled_8mb.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -480,6 +486,7 @@ build_beta() {
     local tft_file="firmware/update_tft_beta.bin"
     local tft_commercial_file="firmware/update_tft_commercial_beta.bin"
     local s3oled_file="firmware/update_s3_oled_16mb_beta.bin"
+    local s3oled_opi_file="firmware/update_s3_oled_16mb_opi_beta.bin"
     local s3oled_8mb_file="firmware/update_s3_oled_8mb_beta.bin"
     local version_file="version_beta.txt"
 
@@ -511,8 +518,11 @@ build_beta() {
     [ "$NO_TFT" = true ] || check_board_marker "$tft_commercial_file" "$TFT_COMMERCIAL_ENV"
 
     # S3-OLED (own update file, same version)
-    build_s3_oled "$s3oled_file"
+    build_s3_oled "$s3oled_file" "$S3OLED_ENV"
     [ "$NO_TFT" = true ] || check_board_marker "$s3oled_file" "s3-oled-16mb"
+
+    build_s3_oled "$s3oled_opi_file" "$S3OLED_OPI_ENV"
+    [ "$NO_TFT" = true ] || check_board_marker "$s3oled_opi_file" "$S3OLED_OPI_ENV"
 
     # S3-OLED 8MB (own update file - NOT the same bytes as the 16MB build, see build_s3_oled_8mb)
     build_s3_oled_8mb "$s3oled_8mb_file"
@@ -530,11 +540,12 @@ build_beta() {
         [ "$NO_TFT" = true ] || git add "$tft_file" "${tft_file/update_tft/factory_tft}" "${output_file/update/factory_eth_elite}"
         [ "$NO_TFT" = true ] || git add "$tft_commercial_file" "${tft_commercial_file/update_tft_commercial/factory_tft_commercial}"
         [ "$NO_TFT" = true ] || git add "$s3oled_file" "${s3oled_file/update_s3_oled/factory_s3_oled}"
+        [ "$NO_TFT" = true ] || git add "$s3oled_opi_file" "${s3oled_opi_file/update_s3_oled/factory_s3_oled}"
         [ "$NO_TFT" = true ] || git add "$s3oled_8mb_file" "${s3oled_8mb_file/update_s3_oled_8mb/factory_s3_oled_8mb}"
         if git diff --cached --quiet; then
             print_warning "No changes to commit for beta version"
         else
-            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin, update_tft_commercial_beta.bin, update_s3_oled_16mb_beta.bin, update_s3_oled_8mb_beta.bin) - Version: $version_string"
+            git commit -m "Updated update files (update_beta.bin, update_tft_beta.bin, update_tft_commercial_beta.bin, update_s3_oled_16mb_beta.bin, update_s3_oled_16mb_opi_beta.bin, update_s3_oled_8mb_beta.bin) - Version: $version_string"
             if [ "$NO_PUSH" = false ]; then
                 git push
                 print_success "Changes committed and pushed"
@@ -584,8 +595,8 @@ show_usage() {
     echo ""
     echo "Each run builds the ETH-Elite (arduino-cli → update.bin / update_beta.bin), the TFT boards"
     echo "(PlatformIO env tdisplay-s3 → update_tft.bin / update_tft_beta.bin, env tft-commercial →"
-    echo "update_tft_commercial.bin / update_tft_commercial_beta.bin), and the S3-OLED board"
-    echo "(PlatformIO env s3-oled-16mb → update_s3_oled_16mb.bin / update_s3_oled_16mb_beta.bin), all with the same version."
+    echo "update_tft_commercial.bin / update_tft_commercial_beta.bin), and the S3-OLED boards"
+    echo "(s3-oled-16mb, s3-oled-16mb-opi and s3-oled-8mb), all with the same version."
     echo ""
     echo "Examples:"
     echo "  $0                    # Build both versions and push"
