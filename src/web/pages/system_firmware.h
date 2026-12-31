@@ -18,7 +18,7 @@
 
 #include <Arduino.h>
 #include "src/web/include/html_out.h"
-#include <ESP.h>
+#include <Esp.h>
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 #include <Preferences.h>
