@@ -64,7 +64,7 @@ static uint32_t ysfListId() { return ysfOnFcs() ? 0 : ysfSettings.reflId; }
 #include "src/services/service_telegram.h"
 #include "src/system/system_watchlist.h"   // stars on the call screen
 #include "src/system/text_logic.h"         // screenText(): letters the fonts do not have
-#include "src/system/nets_logic.h"         // netLeft(): net reminder
+#include "src/system/system_nets.h"        // net reminder
 #include "src/system/system_quiet.h"       // quiet hours: the screen stays dark
 #include "src/system/system_bands.h"       // band conditions
 #include "src/system/system_wifi.h"     // wifiRequestSwitch() (Wi-Fi networks screen)
@@ -1910,7 +1910,7 @@ static void pageTurn(int dir) {
   do page = (page + dir + PAGE_COUNT) % PAGE_COUNT; while (!pageShown(page));
 }
 
-enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services, Watch, Quiet };
+enum class ScreenMode { Normal, Menu, System, RadioSetup, Wifi, Phone, Qr, Firmware, About, Mode, Ysf, Battery, Pick, Calib, TxLevel, Freq, RadioVal, TimeZone, Snap, Logo, Static, Mesh, Pager, Services, Watch, Nets, Quiet };
 static ScreenMode mode = ScreenMode::Normal;
 extern int mmdvmTxLevel;                // 1-255, NVS mmdvm_txlvl (.ino)
 extern uint32_t dmrRxFreq, dmrTxFreq;   // Hz, what the hotspot receives / sends on
@@ -1924,17 +1924,17 @@ static String mhzText(uint32_t hz) {    // 434.0125, five decimals only when nee
 }
 // Menu items; keep in sync with MENU_ITEMS below. Most labels are built at draw time (they show the
 // current value) - see menuLabel().
-enum MenuItem { MI_LINK_HEARD, MI_WATCH, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_QUIET, MI_BANDS, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
+enum MenuItem { MI_LINK_HEARD, MI_WATCH, MI_NETS, MI_DSTAR, MI_M17, MI_TGREFL, MI_X2D, MI_STATIC, MI_MESH, MI_PAGER, MI_SYSTEM, MI_BATTERY, MI_MODE, MI_YSF, MI_POWER, MI_BRIGHT, MI_BATSAVER, MI_SCREEN_OFF, MI_TIMEOUT, MI_QUIET, MI_BANDS, MI_TZONE, MI_ROTATE, MI_CALLSCR, MI_STYLE, MI_LOGO, MI_RADIO, MI_FREQ, MI_CCODE, MI_RFPOWER, MI_CALIB, MI_TXLEVEL, MI_SNAP, MI_UNLINK,
                 MI_WIFI, MI_PHONE, MI_QR, MI_SERVICES, MI_FIRMWARE, MI_CWID, MI_RESTART, MI_OFF, MI_ABOUT, MI_BACK,
-                MG_TG, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
+                MG_TG, MG_ALERTS, MG_RADIO, MG_NET, MG_SETTINGS, MG_SYSTEM,    // the groups: an item that opens its own page of items
                 MI_COUNT };
-static const char *MENU_ITEMS[] = { "Link TG", "Watch list", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Quiet hours", "Conditions", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
+static const char *MENU_ITEMS[] = { "Link TG", "Watch list", "Net reminder", "D-Star reflectors", "M17 reflectors", "Talkgroups", "DMR talkgroup", "Static talkgroups", "UniversalMesh", "Pager", "System info", "Battery", "Mode", "YSF reflectors", "Power", "Brightness", "Battery saver", "Screen off", "Screen timeout", "Quiet hours", "Conditions", "Time zone", "Rotate 180", "Call screen", "Menu style", "Boot logo",
                                      "Radio setup", "Frequency", "Color code", "RF power", "Calibrate", "TX level", "Snapshots", "Disconnect talkgroups", "Wi-Fi networks", "Set up with phone", "Web page (QR code)", "Services",
                                      "Firmware update", "Send CW ID", "Restart hotspot", "Switch off", "About", "Back",
-                                     "Talkgroups", "Radio", "Network", "Settings", "System" };
+                                     "Talkgroups", "Alerts", "Radio", "Network", "Settings", "System" };
 static_assert((int)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])) == MI_COUNT, "MENU_ITEMS and MenuItem must stay in sync");
 
-// The first page has the groups (Talkgroups, Radio, Network, Settings, System) and Mode; a group opens its
+// The first page has the groups (Talkgroups, Alerts, Radio, Network, Settings, System) and Mode; a group opens its
 // own page. menuGroup = the page shown, MG_HOME = the first one. The list is built each time it is shown,
 // so it only offers what applies now (idea and approach from fernandofatech's CE fork, his menuBuild()):
 // what belongs to the active mode comes first, Battery only on a board with a battery, Back last.
@@ -1944,6 +1944,7 @@ static bool x2dActive();
 static bool staticActive();
 static void drawStaticPage();
 static void drawWatchPage();
+static void drawNetsPage();
 static void drawQuietPage();
 static void pkOpen(uint8_t kind);
 static void drawPickPage();
@@ -2001,6 +2002,9 @@ static void menuBuild() {
     case MG_TG:
       menuAddTg();
       break;
+    case MG_ALERTS:
+      menuAdd(MI_WATCH); menuAdd(MI_NETS);
+      break;
     case MG_RADIO:
       menuAdd(MI_RADIO); menuAdd(MI_FREQ);
       if (mmdvmModemMode(mmdvmActiveMode) == MMDVM_MODE_DMR) menuAdd(MI_CCODE);     // the radio side is DMR
@@ -2028,8 +2032,8 @@ static void menuBuild() {
       int before = menuCount;
       menuAddTg();
       if (menuCount - before > 1) { menuCount = before; menuAdd(MG_TG); }   // one item: no group around it
-      menuAdd(MI_WATCH);
       menuAdd(MI_MODE); menuAdd(MG_RADIO); menuAdd(MG_NET); menuAdd(MG_SETTINGS); menuAdd(MG_SYSTEM);
+      menuAdd(MG_ALERTS);                                    // the messages together, last
       if (modePocsagEnabled) menuAdd(MI_PAGER);              // only while POCSAG is on
       if (mesh && !unread) menuAdd(MI_MESH);                 // only while UniversalMesh is on
       break;
@@ -2123,7 +2127,9 @@ static WheelIcon menuIcon(int i) {
   switch (i) {
     case MG_TG:         return {228, WC_TG, 0, nullptr};       // people
     case MI_LINK_HEARD: return {198, WC_TG, 0, nullptr};       // chain link
+    case MG_ALERTS:     return {93, WC_FAV, 0, nullptr};       // bell
     case MI_WATCH:      return {258, WC_FAV, 0, nullptr};      // star
+    case MI_NETS:       return {107, WC_FAV, 0, nullptr};      // calendar
     case MI_X2D:        return {199, WC_TG, 0, nullptr};       // list
     case MI_YSF: case MI_DSTAR: case MI_M17: case MI_TGREFL: return {228, WC_TG, 0, nullptr};
     case MI_STATIC:     return {232, WC_TG, 0, nullptr};       // pin
@@ -2175,7 +2181,9 @@ static String menuWhat(int i) {
     case MG_TG:         return dmrLinkedTg[2] ? "Linked to TG " + String(dmrLinkedTg[2]) + ". Link another or disconnect"
                                               : String("Link a talkgroup, favourites, disconnect");
     case MI_LINK_HEARD: return "Join the talkgroup you just heard";
+    case MG_ALERTS:     return "Tell me: somebody is heard, a net starts";
     case MI_WATCH:      return "A message when somebody is heard";
+    case MI_NETS:       return "Your nets: when they start, reminders";
     case MI_X2D:        return "Favourites and the list: pick one to link";
     case MI_YSF: case MI_DSTAR: case MI_M17: return "Choose the reflector to talk on";
     case MI_TGREFL:     return "Choose the talkgroup to talk on";
@@ -5091,6 +5099,7 @@ static void drawPage() {
     case ScreenMode::Pager:       drawPagerPage();  return;
     case ScreenMode::Services:    drawServicesPage(); return;
     case ScreenMode::Watch:       drawWatchPage();  return;
+    case ScreenMode::Nets:        drawNetsPage();   return;
     case ScreenMode::Quiet:       drawQuietPage();  return;
     default: break;   // Normal: the page rotation below
   }
@@ -5427,8 +5436,8 @@ static int phoneInput(uint8_t ev) {
   return 0;
 }
 
-// Knob on the keyboard of drawTextKeys(): 0 = goes on, 1 = OK (there is a text), -1 = hold, back
-static int textKeys(uint8_t ev, char *buf, int &len, int maxLen, bool digits = false) {
+// Knob on the keyboard of drawTextKeys(): 0 = goes on, 1 = OK (there is a text, or emptyOk), -1 = hold, back
+static int textKeys(uint8_t ev, char *buf, int &len, int maxLen, bool digits = false, bool emptyOk = false) {
   if (ev == EV_PUSH_LONG) return -1;
   int n = kbKeyCount();
   if (ev == EV_RIGHT) kbSel = (kbSel + 1) % n;
@@ -5446,7 +5455,7 @@ static int textKeys(uint8_t ev, char *buf, int &len, int maxLen, bool digits = f
       kbSel = kbKeyCount() - KA_COUNT + (kbSel - before);
     } else if (act == KA_SHOW) {                         // "clear" here
       len = 0; buf[0] = 0;
-    } else if (act == KA_OK && len) {
+    } else if (act == KA_OK && (len || emptyOk)) {
       return 1;
     }
   }
@@ -6164,7 +6173,11 @@ static const void *pkFor = nullptr;            // the directory the list was bui
 static char pkPickName[8] = "";
 static char pkPickModule = 'C';
 static DmrFav pkFavs[DMR_MAX_FAVS];            // DMR: the favourites of this network, copied for the open list
-static bool pkAddStatic = false;               // DMR list opened from Static talkgroups: push adds a static one
+// What a push in the DMR lists does: link it, add it as a static one (from Static talkgroups), or hand it to the net reminder
+enum PickUse : uint8_t { PF_LINK, PF_STATIC, PF_NET };
+static uint8_t pkUse = PF_LINK;
+static void nmPicked(uint32_t tg, const char *name);   // tft_nets_menu.h
+static void nmTypeWhere();
 static uint8_t stSlot();
 
 // P25 / NXDN: the talkgroup link of the network side of the active mode (nullptr when it has none)
@@ -6338,6 +6351,16 @@ static String pkGroupName(const TgGroup &gr) {
   return n ? String(n) : String(gr.key);
 }
 
+// The list of the countries: without the chooser page (pkUse) its choices are rows here. Without a list
+// of this network only those
+enum : uint8_t { PGR_SEARCH, PGR_FAVS, PGR_TYPE, PGR_COUNT };
+static int pkFirstRows() { return pkUse == PF_NET ? PGR_COUNT : pkUse == PF_STATIC ? 1 : 0; }
+static int pkGroupRows() { return pkFirstRows() + (tgDirData() && x2dListOk() ? tgDirData()->groupCount : 0); }
+static String pkFirstRow(int i) {
+  return i == PGR_FAVS ? "Favourites (" + String(dmrFavsList(pkFavs)) + ")" : i == PGR_TYPE ? String("Reflector: type it")
+       : pkUse == PF_NET ? String("Search or a number") : String("Search");
+}
+
 static bool pkUsesIdx() { return pkListKind == PK_FOUND || ((pkKind == PK_DSTAR || pkKind == PK_X2D) && pkListKind); }
 static int pkAt(int i) { return pkUsesIdx() ? pkIdx[i] : i; }          // row i: its entry in the directory
 static bool pkIsTyped(int i) { return pkListKind == PK_FOUND && pkTyped && i == 0; }
@@ -6373,7 +6396,7 @@ static String pkRow(int i, bool &green) {
         green = pkFavs[i].tg == x2dTg();
         return "TG " + String(pkFavs[i].tg) + "  " + pkFavs[i].name;
       }
-      if (pkIsTyped(i)) return String(pkAddStatic ? "Add TG " : "Link TG ") + String(pkTyped);
+      if (pkIsTyped(i)) return String(pkUse == PF_STATIC ? "Add TG " : pkUse == PF_NET ? "Take TG " : "Link TG ") + String(pkTyped);
       const TgEntry &e = tgDirData()->entries[pkIdx[i]];
       green = e.tg == x2dTg();
       return "TG " + String(e.tg) + "  " + e.name;
@@ -6440,7 +6463,7 @@ static String pkSearchLine() {                 // the line above the keyboard
          : x2dListOk() ? "Talkgroup number, or part of the name" : "No list on this network: type the number";
   uint32_t typed;
   int n = pkSearchCount(typed);
-  String link = String(pkAddStatic ? "add TG " : "link TG ") + String(typed);
+  String link = String(pkUse == PF_STATIC ? "add TG " : pkUse == PF_NET ? "take TG " : "link TG ") + String(typed);
   if (n < 0) return pkDirFailed() ? "List download failed" : "Loading the list...";
   if (typed) return n ? String(n) + " found, OK = show, or " + link : (x2dListOk() ? "Not in the list, OK = " : "OK = ") + link;
   if (n > PK_LIST_CAP) return String(n) + " found, OK = the first " + String(PK_LIST_CAP) + " (or type more)";
@@ -6452,7 +6475,7 @@ static String pkSearchLine() {                 // the line above the keyboard
 // Opened from the menu item of the active mode
 static void pkOpen(uint8_t kind) {
   pkKind = kind;
-  pkAddStatic = false;
+  pkUse = PF_LINK;
   pkChooseSel = 0;
   pkGroupSel = 0;
   pkFor = nullptr;
@@ -6472,16 +6495,15 @@ static void drawPickPage() {
   if (pkKind == PK_TGR && !tgrLink()) { drawHeader(title); centerText("Mode not active", 70, 1, C_MUTED); flush(); return; }
   switch (pkView) {
     case PV_GROUPS: {                                  // C4FM / NXDN > DMR: Worldwide, the countries, Other
-      drawHeader(pkAddStatic ? String("ADD TG") : x2dTg() ? "TG " + String(x2dTg()) : String(title));
+      drawHeader(pkUse == PF_STATIC ? String("ADD TG") : pkUse == PF_NET ? String("NET ON") : x2dTg() ? "TG " + String(x2dTg()) : String(title));
       const TgDirData *d = tgDirData();
-      if (!d) { listMessage(pkDirStateText()); break; }
-      int s = pkAddStatic ? 1 : 0;                     // Static talkgroups has no first page: Search is the first row here
-      int n = d->groupCount + s;
+      if (!d && pkUse != PF_NET) { listMessage(pkDirStateText()); break; }
+      int s = pkFirstRows(), n = pkGroupRows();
       int first = listFirst(pkGroupSel, n);
       String rows[PICK_ROWS];
       for (int i = 0; i < PICK_ROWS && first + i < n; i++) {
         int k = first + i - s;
-        rows[i] = k < 0 ? String("Search") : pkGroupName(d->groups[k]) + "  (" + String(d->groups[k].count) + ")";
+        rows[i] = k < 0 ? pkFirstRow(first + i) : pkGroupName(d->groups[k]) + "  (" + String(d->groups[k].count) + ")";
       }
       drawListRows(rows, first, n, pkGroupSel, nullptr);
       listFooter(pkGroupSel < n ? rows[pkGroupSel - first] : String(""), "Push=select  Hold=back");
@@ -6492,7 +6514,7 @@ static void drawPickPage() {
                   : pkKind == PK_DSTAR ? String(pkListKind == 0 ? "FAVS" : pkListKind == 1 ? "XLX / DCS" : "XRF")
                   : pkKind == PK_M17 ? "M17 REFS"
                   : pkKind == PK_TGR ? String(tgrName()) + (pkListKind ? " TGS" : " FAVS")
-                  : pkAddStatic ? "ADD TG" : pkListKind ? "DMR TGS" : "DMR FAVS";
+                  : pkUse == PF_STATIC ? "ADD TG" : pkListKind ? "DMR TGS" : "DMR FAVS";
       drawHeader(head);
       if (!pkDir()) { listMessage(pkDirStateText()); break; }
       if (pkDir() != pkFor || !pkUsesIdx()) pkBuildList();
@@ -6504,7 +6526,7 @@ static void drawPickPage() {
       for (int i = 0; i < PICK_ROWS && first + i < pkCount; i++) rows[i] = pkRow(first + i, green[i]);
       drawListRows(rows, first, pkCount, pkListSel, green);
       bool linksNow = (pkKind == PK_DSTAR && pkListKind == 0) || pkKind == PK_TGR || pkKind == PK_X2D;
-      listFooter(rows[pkListSel - first], String(pkListSel + 1) + "/" + String(pkCount) + (pkAddStatic ? "   Push=add static  Hold=back" : linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"));
+      listFooter(rows[pkListSel - first], String(pkListSel + 1) + "/" + String(pkCount) + (pkUse == PF_STATIC ? "   Push=add static  Hold=back" : pkUse == PF_NET ? "   Push=take it  Hold=back" : linksNow ? "   Push=link  Hold=back" : "   Push=select  Hold=back"));
       break;
     }
     case PV_MODULE: {                                  // D-Star / M17: turn picks the module, push links
@@ -6581,8 +6603,8 @@ static bool pickInput(uint8_t ev) {
     case PV_SEARCH:
       searchInputMs = millis();
       if (back) {                                        // Static on a network without a list came straight here
-        if (pkAddStatic && !x2dListOk()) return true;
-        pkView = pkAddStatic ? PV_GROUPS : PV_CHOOSER;
+        if (pkUse == PF_STATIC && !x2dListOk()) return true;
+        pkView = pkUse ? PV_GROUPS : PV_CHOOSER;
         return false;
       }
       if (kbInput(ev)) {                                 // OK
@@ -6595,20 +6617,23 @@ static bool pickInput(uint8_t ev) {
       }
       return false;
     case PV_GROUPS: {
-      if (back) { if (pkAddStatic) return true; pkView = PV_CHOOSER; return false; }
+      if (back) { if (pkUse) return true; pkView = PV_CHOOSER; return false; }
       const TgDirData *d = tgDirData();
-      if (!d) { if (ev == EV_PUSH && pkDirFailed()) tgDirRequest(); return false; }
-      int s = pkAddStatic ? 1 : 0;                       // the row Search
-      if (ev == EV_RIGHT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount + s, 1);
-      else if (ev == EV_LEFT) pkGroupSel = ysfMove(pkGroupSel, d->groupCount + s, -1);
-      else if (ev == EV_PUSH && pkGroupSel < s) pkSearchOpen();
-      else if (ev == EV_PUSH && pkGroupSel - s < d->groupCount) { pkGroupKey = d->groups[pkGroupSel - s].key; pkOpenList(1); }
+      if (!d && pkUse != PF_NET) { if (ev == EV_PUSH && pkDirFailed()) tgDirRequest(); return false; }
+      int s = pkFirstRows(), n = pkGroupRows();
+      if (ev == EV_RIGHT) pkGroupSel = ysfMove(pkGroupSel, n, 1);
+      else if (ev == EV_LEFT) pkGroupSel = ysfMove(pkGroupSel, n, -1);
+      else if (ev == EV_PUSH && pkGroupSel < s) {        // Search, and for a net the favourites and typing a reflector
+        if (pkGroupSel == PGR_SEARCH) pkSearchOpen();
+        else if (pkGroupSel == PGR_FAVS) pkOpenList(0);
+        else { mode = ScreenMode::Nets; nmTypeWhere(); }
+      } else if (ev == EV_PUSH && pkGroupSel < n) { pkGroupKey = d->groups[pkGroupSel - s].key; pkOpenList(1); }
       return false;
     }
     case PV_LIST: {
       if (back) {
         if (pkListKind == PK_FOUND) pkSearchOpen();      // change the text
-        else pkView = pkKind == PK_X2D && pkListKind ? PV_GROUPS : PV_CHOOSER;
+        else pkView = pkKind == PK_X2D && (pkListKind || pkUse) ? PV_GROUPS : PV_CHOOSER;
         return false;
       }
       if (!pkDir()) { if (ev == EV_PUSH && pkDirFailed()) pkDirRequest(); return false; }
@@ -6650,7 +6675,12 @@ static bool pickInput(uint8_t ev) {
           }
           default: {
             uint32_t tg = pkIsTyped(i) ? pkTyped : pkListKind ? tgDirData()->entries[pkIdx[i]].tg : pkFavs[i].tg;
-            if (pkAddStatic) {                         // from Static talkgroups: add it as a static one, back there
+            if (pkUse == PF_NET) {                     // from the net reminder: back there with it
+              nmPicked(tg, pkListKind == 0 ? pkFavs[i].name : x2dListOk() ? tgDirName(tg) : "");
+              mode = ScreenMode::Nets;
+              break;
+            }
+            if (pkUse == PF_STATIC) {                  // from Static talkgroups: add it as a static one, back there
               bmApiRequest(BMOP_ADD, tg, stSlot());
               addLogMessage("[TFT Task] Add static TG " + String(tg) + " on TS" + String(stSlot()) + " from the list");
               mode = ScreenMode::Static;
@@ -6890,7 +6920,7 @@ static bool staticInput(uint8_t ev) {
     if (stSel < listRow) {                             // Search, or the BrandMeister list: country, then talkgroup
       pkOpen(PK_X2D);
       pkView = PV_GROUPS;
-      pkAddStatic = true;
+      pkUse = PF_STATIC;
       if (!x2dListOk()) pkSearchOpen();                // TGIF: no list, type the number
       mode = ScreenMode::Pick;
     } else if (stSel < extra) {
@@ -6903,6 +6933,8 @@ static bool staticInput(uint8_t ev) {
   }
   return false;
 }
+
+#include "src/display/tft_nets_menu.h"       // Net reminder: your nets, add and change one
 
 static_assert((int)PK_DSTAR_ == (int)PK_DSTAR && (int)PK_M17_ == (int)PK_M17 && (int)PK_TGR_ == (int)PK_TGR &&
               (int)PK_X2D_ == (int)PK_X2D, "PK_*_ must match PickKind");
@@ -7143,7 +7175,7 @@ static void tftTask(void *) {
             wheelTurnMs = 0;
             if (menuItems[menuIndex] != MI_RESTART && menuItems[menuIndex] != MI_OFF) restartArmedMs = 0;
             switch ((MenuItem)menuItems[menuIndex]) {
-              case MG_TG: case MG_RADIO: case MG_NET: case MG_SETTINGS: case MG_SYSTEM:
+              case MG_TG: case MG_ALERTS: case MG_RADIO: case MG_NET: case MG_SETTINGS: case MG_SYSTEM:
                 menuOpen(menuItems[menuIndex]);
                 break;
               case MI_SYSTEM: mode = ScreenMode::System; break;
@@ -7283,6 +7315,7 @@ static void tftTask(void *) {
               case MI_MESH:  mode = ScreenMode::Mesh; meshOpen(); break;
               case MI_PAGER: mode = ScreenMode::Pager; pagerOpen(); break;
               case MI_WATCH: if (wlOpen()) mode = ScreenMode::Watch; break;
+              case MI_NETS:  if (nmOpen()) mode = ScreenMode::Nets; break;
               case MI_SERVICES: mode = ScreenMode::Services; svOpen(); break;
               case MI_BACK:  if (!menuUp()) mode = ScreenMode::Normal; break;
               default: break;
@@ -7319,8 +7352,8 @@ static void tftTask(void *) {
         lastDraw = 0;
         continue;
       }
-      if (mode == ScreenMode::Watch) {                 // Watch list
-        if (watchInput(ev)) mode = ScreenMode::Menu;
+      if (mode == ScreenMode::Watch || mode == ScreenMode::Nets) {   // Watch list, Net reminder
+        if (mode == ScreenMode::Watch ? watchInput(ev) : netsInput(ev)) mode = ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -7376,7 +7409,7 @@ static void tftTask(void *) {
         continue;
       }
       if (mode == ScreenMode::Pick) {                  // D-Star / M17 / P25 / NXDN / DMR talkgroup pickers
-        if (pickInput(ev) && mode == ScreenMode::Pick) mode = pkAddStatic ? ScreenMode::Static : ScreenMode::Menu;
+        if (pickInput(ev) && mode == ScreenMode::Pick) mode = pkUse == PF_STATIC ? ScreenMode::Static : pkUse == PF_NET ? ScreenMode::Nets : ScreenMode::Menu;
         lastButtonMs = millis();
         lastDraw = 0;
         continue;
@@ -7509,10 +7542,10 @@ static void tftTask(void *) {
     }
     // Quiet hours: choosing a time takes a while
     if (mode == ScreenMode::Quiet && millis() - qhInputMs < 60000UL) lastButtonMs = millis();
-    // Watch list: new callers, and the blinking cursor while typing
-    if (mode == ScreenMode::Watch) {
+    // Watch list: new callers, and the blinking cursor while typing. Net reminder: the time left
+    if (mode == ScreenMode::Watch || mode == ScreenMode::Nets) {
       static unsigned long watchRefresh = 0;
-      if (millis() - wlInputMs < (wlView == WLV_KEYS ? 180000UL : 60000UL)) lastButtonMs = millis();
+      if (millis() - wlInputMs < ((mode == ScreenMode::Watch ? wlView == WLV_KEYS : nmView >= NMV_FORM) ? 180000UL : 60000UL)) lastButtonMs = millis();
       if (millis() - watchRefresh > 500) { watchRefresh = millis(); lastDraw = 0; }
     }
     // Services: the state changes by itself (connecting, test message)

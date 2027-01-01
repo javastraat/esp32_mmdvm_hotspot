@@ -1502,7 +1502,7 @@ It applies at once, without a reboot. The hotspot needs the right time for it (N
 #### Watch List Page
 Messaging > **Watch List**. You get a message when somebody you want to hear comes on the air, for example "N0CALL is on TG 91". It works in every mode.
 
-**Adding:** click the star next to a call on the main page, use **Watch list** in the menu of a TFT board, or type here:
+**Adding:** click the star next to a call on the main page, use Alerts > **Watch list** in the menu of a TFT board, or type here:
 - **A callsign:** `N0CALL` is also N0CALL-7 and N0CALL/P. Type `N0CALL-7` to watch only that one.
 - **A talkgroup:** the number, for example `91`. You get a message when anybody starts talking on it.
 - **A reflector:** the name as the main page shows it. `REF001` is every module, `REF001 C` only that one.
@@ -1553,6 +1553,7 @@ Messaging > **Net Reminder**. You get a reminder a few minutes before a net star
 - There are no reminders in the [quiet hours](#quiet-hours).
 - The hotspot needs the right time (Network Config: time server and time zone), and for Telegram messages Telegram must be on (Messaging > **Telegram Config**).
 - The hotspot does not link the talkgroup or reflector for you.
+- **With the knob** (TFT boards): Alerts > **Net reminder** shows your nets, and there you can add, change and remove them and switch the four ways on / off.
 - The list is in your backup and snapshots.
 
 #### UniversalMesh Page: Coordinator
@@ -1766,12 +1767,12 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | First page | What is in it |
 |---|---|
 | **Talkgroups** | In DMR: link the talkgroup you just heard, favourites and the list, static talkgroups, disconnect. In the other modes the reflector or talkgroup picker of that mode is here directly. |
-| **Watch list** | The last callers: a push puts one on your [watch list](#watch-list-page) or takes it off. And the list itself. |
 | **Mode: …** | The active voice mode, and POCSAG on / off |
 | **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code), Services |
 | **Settings** | Brightness, Screen off, Screen timeout, Quiet hours, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, Switch off (with a battery), About |
+| **Alerts** | **Watch list**: the last callers, a push puts one on your [watch list](#watch-list-page) or takes it off, and the list itself. **Net reminder**: your [nets](#net-reminder-page), add and change them |
 | **Pager** | Only while POCSAG is on: send a page, the pages received and sent |
 | **UniversalMesh** | Only while UniversalMesh is on. With new messages it is the first item. |
 
@@ -1823,7 +1824,8 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
 | **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list or by its number, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
-| **Watch list** | always | On the first page. The last 10 callers from the network, newest first: a push puts one on your [watch list](#watch-list-page) (yellow star) or takes it off. When others are heard meanwhile, the callsign you chose stays chosen. **My list:** everything you watch, with how long ago it was heard; push one for **Screen**, **Telegram**, **Pager** and **DMR text** on / off, and **Remove**. **Type one:** a callsign, talkgroup or reflector. A new one gets Screen and Telegram. |
+| **Watch list** | always | In **Alerts**. The last 10 callers from the network, newest first: a push puts one on your [watch list](#watch-list-page) (yellow star) or takes it off. When others are heard meanwhile, the callsign you chose stays chosen. **My list:** everything you watch, with how long ago it was heard; push one for **Screen**, **Telegram**, **Pager** and **DMR text** on / off, and **Remove**. **Type one:** a callsign, talkgroup or reflector. A new one gets Screen and Telegram. |
+| **Net reminder** | always | In **Alerts**. Your [nets](#net-reminder-page), the one that starts first on top, with how long it takes until it starts; the bottom line has the day, time and talkgroup of the chosen one. Push one for **Change**, **Screen**, **Telegram**, **Pager** and **DMR text** on / off, and **Remove**. **Add a net** is under the list. Adding and changing work like setting an alarm: push a line, turn to change it, push again (hold = undo), and push **Save** at the end. A new net starts with today, the time now and the talkgroup or reflector you are linked to. **On:** push to choose a talkgroup from your favourites or the BrandMeister list, search for one, or type a reflector; the name of the talkgroup is filled in for you, unless you typed a name yourself. On networks without a list you type the number. |
 | **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). The last item is **POCSAG: on / off**: paging runs next to the voice mode, a push switches it at once. |
 
 <details>

@@ -6,6 +6,14 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2027-01-01
 
+**Net reminder in the menu of the TFT boards**
+
+- **New in the knob menu: Alerts**, behind System, with the Watch list (it was on the first page) and the new **Net reminder**.
+- **Net reminder** shows your nets with the time left until they start. Push one to change it, to switch Screen, Telegram, Pager and DMR text
+  on or off, or to remove it.
+- **Add a net** works like setting an alarm: it starts with today, the time now and your talkgroup. Choose another talkgroup from your favourites
+  or the list, and its name is filled in for you.
+
 **Text messages on your DMR radio**
 
 - **The Watch List and the Net Reminder can send a text to your own DMR radio.** Tick **DMR text**, next to Screen, Telegram and Pager. Your radio

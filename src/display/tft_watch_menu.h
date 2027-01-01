@@ -20,6 +20,7 @@
 enum WatchView : uint8_t { WLV_TOP, WLV_KEYS, WLV_LIST, WLV_ENTRY };
 enum : uint8_t { WLT_LIST, WLT_TYPE, WLT_BACK, WLT_COUNT };                       // rows after the callers
 enum : uint8_t { WLE_SCREEN, WLE_TELEGRAM, WLE_PAGER, WLE_DMR, WLE_REMOVE, WLE_BACK, WLE_COUNT };
+static const uint8_t WL_WAY[] = {WATCH_SCREEN, WATCH_TELEGRAM, WATCH_PAGER, WATCH_DMR};   // rows WLE_SCREEN..WLE_DMR
 static const int WL_CALLS = 15, WL_HEARD = 10, WL_ROWS = 5;
 static const int16_t WL_ROW_H = 26, WL_Y0 = 28;
 
@@ -80,7 +81,7 @@ static int16_t wlRow(int i, uint16_t &colour) {  // its y, and the bar behind th
   colour = i == wlSel ? RGB565_WHITE : C_MUTED;
   return y;
 }
-static void wlRight(const String &s, int16_t y) { printFit(s, g->width() - 16 - 12 * (int16_t)s.length(), y, 2, C_DIM, 4); }
+static void wlRight(const String &s, int16_t y) { printFit(s, g->width() - 16 - 12 * (int16_t)s.length(), y, 2, C_DIM, 7); }
 static void wlEnd(const String &hint, uint16_t colour = C_DIM) {
   centerText(hint, g->height() - 11, 1, colour);
   flush();
@@ -125,25 +126,26 @@ static void drawWatchList() {
   wlEnd(wlSel == wlCount ? "Push=back" : "Push=change  Hold=back");
 }
 
-static void drawWatchEntry() {
-  const uint8_t ways = wl->list[watchFind(wl->list, wlCount, wlEntry)].ways;
+// Where the message goes, remove, back: of an entry here, and of a net (tft_nets_menu.h), with a row before them
+static void drawWays(const String &title, uint8_t ways, const char *firstRow = nullptr) {
+  const int s = firstRow ? 1 : 0, sel = wlSel - s;
   auto onOff = [&](uint8_t way) { return ways & way ? "on" : "off"; };
   const String rows[WLE_COUNT] = {String("Screen: ") + onOff(WATCH_SCREEN), String("Telegram: ") + onOff(WATCH_TELEGRAM),
                                   String("Pager: ") + onOff(WATCH_PAGER), String("DMR text: ") + onOff(WATCH_DMR), "Remove", "Back"};
-  wlBegin(wlEntry, WLE_COUNT);
-  for (int i = wlTop; i < WLE_COUNT && i < wlTop + WL_ROWS; i++) {
+  wlBegin(title, WLE_COUNT + s);
+  for (int i = wlTop; i < WLE_COUNT + s && i < wlTop + WL_ROWS; i++) {
     uint16_t colour;
     int16_t y = wlRow(i, colour);
-    printFit(rows[i], 12, y, 2, colour, 22);
+    printFit(i < s ? String(firstRow) : rows[i - s], 12, y, 2, colour, 22);
   }
   const char *why = nullptr;                     // on, but nothing can go out
-  if (wlSel == WLE_TELEGRAM && (ways & WATCH_TELEGRAM) && !telegramEnabled) why = "Telegram is off: see Network > Services";
-  if (wlSel == WLE_PAGER && (ways & WATCH_PAGER) && watchListPager() != WATCH_PAGER_READY)
+  if (sel == WLE_TELEGRAM && (ways & WATCH_TELEGRAM) && !telegramEnabled) why = "Telegram is off: see Network > Services";
+  if (sel == WLE_PAGER && (ways & WATCH_PAGER) && watchListPager() != WATCH_PAGER_READY)
     why = watchListPager() == WATCH_PAGER_OFF ? "POCSAG is off: switch it on under Mode" : "No pager number yet: see the web page";
-  if (wlSel == WLE_DMR && (ways & WATCH_DMR) && dmrTextState() != DMR_TEXT_READY)
+  if (sel == WLE_DMR && (ways & WATCH_DMR) && dmrTextState() != DMR_TEXT_READY)
     why = dmrTextState() == DMR_TEXT_NOT_DMR ? "Only goes out while in DMR mode" : "No DMR ID yet: see Hotspot Config (web page)";
   if (why) wlEnd(why, C_ORANGE);
-  else wlEnd(wlSel < WLE_REMOVE ? "Push=on / off  Hold=back" : "Turn=choose  Push=select  Hold=back");
+  else wlEnd(sel >= 0 && sel < WLE_REMOVE ? "Push=on / off  Hold=back" : "Turn=choose  Push=select  Hold=back");
 }
 
 static void drawWatchPage() {
@@ -151,7 +153,7 @@ static void drawWatchPage() {
   switch (wlView) {
     case WLV_KEYS:  drawTextKeys("WATCH", *wlBad ? wlBad : "Callsign, talkgroup or reflector   OK = add", wlTyped); break;
     case WLV_LIST:  drawWatchList();  break;
-    case WLV_ENTRY: drawWatchEntry(); break;
+    case WLV_ENTRY: drawWays(wlEntry, wl->list[watchFind(wl->list, wlCount, wlEntry)].ways); break;
     default:        drawWatchTop();   break;
   }
 }
@@ -217,8 +219,7 @@ static bool watchInput(uint8_t ev) {             // true = back to the menu
         if (watchListRemove(wlEntry)) wlShow(WLV_LIST, i);
         else wlRefused(WLR_NOT_SAVED);
       } else {
-        static const uint8_t WAY[] = {WATCH_SCREEN, WATCH_TELEGRAM, WATCH_PAGER, WATCH_DMR};
-        WatchResult r = watchListAdd(wlEntry, wl->list[i].ways ^ WAY[wlSel]);
+        WatchResult r = watchListAdd(wlEntry, wl->list[i].ways ^ WL_WAY[wlSel]);
         if (r != WLR_SAVED) wlRefused(r);
       }
       return false;

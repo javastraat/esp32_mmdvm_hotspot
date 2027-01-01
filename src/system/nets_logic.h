@@ -20,6 +20,7 @@
  * restart, or when the quiet hours end, it still comes when the net has not started yet.
  */
 #pragma once
+#include <utility>
 #include "src/system/quiet_logic.h"          // quietMinutes(), quietText()
 #include "src/system/watchlist_logic.h"      // watchClean(), the ways
 
@@ -152,6 +153,41 @@ inline std::string netFormat(const NetEntry *e, int count) {
 inline int netMinutesTo(const NetEntry &e, int wday, int minute) {
   if (!e.day) return (e.minute - minute + NET_DAY) % NET_DAY;
   return ((e.day % 7 - wday) * NET_DAY + e.minute - minute + 2 * NET_WEEK) % NET_WEEK;
+}
+
+// The one that starts first on top
+inline void netSort(NetEntry *e, int count, int wday, int minute) {
+  for (int i = 1; i < count; i++)
+    for (int k = i; k > 0 && netMinutesTo(e[k], wday, minute) < netMinutesTo(e[k - 1], wday, minute); k--) std::swap(e[k], e[k - 1]);
+}
+
+// For the small screen: how long until it starts ("now", "12m", "3h 5m", "1d 22h"), and "Sun 20:00 TG 204, 10 min before"
+inline std::string netSoonText(int to) {
+  const int d = to / NET_DAY, h = to % NET_DAY / 60, m = to % 60;
+  if (to <= 0) return "now";
+  if (d) return std::to_string(d) + "d" + (h ? " " + std::to_string(h) + "h" : "");
+  if (h) return std::to_string(h) + "h" + (m ? " " + std::to_string(m) + "m" : "");
+  return std::to_string(m) + "m";
+}
+inline const char *netDayName(int day) {
+  static const char *const DAYS[] = {"Every day", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
+  return DAYS[day & 7];
+}
+inline std::string netLine(const NetEntry &e) {
+  char hhmm[8];
+  quietText(e.minute, hhmm, sizeof(hhmm));
+  std::string s = (e.day ? std::string(netDayName(e.day), 3) : "Daily") + " " + hhmm;
+  if (e.where[0]) { s += " "; s += e.where; }
+  return s + (e.before ? ", " + std::to_string(e.before) + " min before" : ", at the start");
+}
+
+// One click of the knob: the next choice for "minutes before", as on the web page
+inline uint8_t netBeforeTurn(uint8_t before, int dir) {
+  static const uint8_t CHOICES[] = {0, 5, 10, 15, 30, 60};
+  const int n = sizeof(CHOICES);
+  if (dir > 0) { for (int i = 0; i < n; i++) if (CHOICES[i] > before) return CHOICES[i]; return CHOICES[0]; }
+  for (int i = n - 1; i >= 0; i--) if (CHOICES[i] < before) return CHOICES[i];
+  return CHOICES[n - 1];
 }
 
 // Looked at again and again: true once for each time the net is on. to = minutes until it starts

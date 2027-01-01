@@ -112,8 +112,8 @@ The menu only shows what works in the active mode. The last choice is always **B
 | **Send a mesh message** | UniversalMesh > Send Ch 1 or Send Home | Menu > Network > UniversalMesh |
 | **Choose the mesh coordinator** | UniversalMesh > Coordinator | Menu > Network > UniversalMesh |
 | **Switch it off** (battery) | System > Switch off, push twice; a push starts it | |
-| **Hear when somebody is on the air** | Watch list: push a caller | the star at a call, or Menu > Messaging |
-| **Get a reminder before a net starts** | | Menu > Messaging > Net Reminder |
+| **Hear when somebody is on the air** | Alerts > Watch list: push a caller | the star at a call, or Menu > Messaging |
+| **Get a reminder before a net starts** | Alerts > Net reminder > Add a net | Menu > Messaging > Net Reminder |
 | **See how good the HF bands are** | Settings > Conditions: on, then turn the knob | Menu > Information > Band Conditions |
 | **Have it dark and quiet at night** | Settings > Quiet hours | Menu > Settings > Hotspot Config |
 | **Read the caller from a distance** | Settings > Call screen: big text | |

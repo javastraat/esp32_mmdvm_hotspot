@@ -104,6 +104,18 @@ int main() {
   NetEntry m[NETS_MAX];
   CHECK(netParse(many.c_str(), m, 1) == NETS_MAX && m[9].id == 10 && netParse(nullptr, m, 1) == 0);
 
+  // The list on the small screen: first the net that starts first
+  NetEntry o[4] = {net(7, "12:00"), net(3, "17:00", 0, "91"), net(0, "13:00"), net(5, "14:00", 10, "", "Club")};
+  netSort(o, 4, 5, 13 * 60 + 53);                  // Friday 13:53
+  CHECK(!strcmp(o[0].name, "Club") && o[1].day == 0 && o[2].day == 7 && o[3].day == 3);
+  CHECK(netSoonText(0) == "now" && netSoonText(7) == "7m" && netSoonText(60) == "1h" && netSoonText(185) == "3h 5m" && netSoonText(1439) == "23h 59m");
+  CHECK(netSoonText(1440) == "1d" && netSoonText(netMinutesTo(o[2], 5, 13 * 60 + 53)) == "1d 22h" && netSoonText(1441) == "1d");
+  CHECK(netLine(o[2]) == "Sun 12:00 TG 204, 10 min before" && netLine(o[3]) == "Wed 17:00 TG 91, at the start" &&
+        netLine(o[0]) == "Fri 14:00, 10 min before" && netLine(o[1]) == "Daily 13:00 TG 204, 10 min before");
+
+  CHECK(netBeforeTurn(10, 1) == 15 && netBeforeTurn(10, -1) == 5 && netBeforeTurn(60, 1) == 0 && netBeforeTurn(0, -1) == 60 && netBeforeTurn(20, 1) == 30 && netBeforeTurn(20, -1) == 15);
+  CHECK(!strcmp(netDayName(0), "Every day") && !strcmp(netDayName(7), "Sunday"));
+
   // The message
   CHECK(netMessage(net(7, "20:00"), 10) == "Net at 20:00 on TG 204, in 10 minutes");
   CHECK(netMessage(net(7, "20:00", 10, "", "Club net"), 1) == "Club net at 20:00, in 1 minute");
