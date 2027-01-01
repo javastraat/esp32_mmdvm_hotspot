@@ -64,8 +64,14 @@ Firmware for the separate MMDVM modem chip (STM32), offered for flashing to
 the modem from the web interface. These are independent programs, not part of
 the ESP32 firmware.
 
-- Authors: Jonathan Naylor (G4KLX), Andy Uribe (CA6JAU) and contributors
+- Authors: Jonathan Naylor (G4KLX), Andy Uribe (CA6JAU) and contributors: Colin Durbridge (G4EML), Florian Wolters (DF2ET),
+  Jim McLaughlin (KI6ZUM), Danilo (DB4PLE), Mathis Schmieder (DB9MAT), and for v1.6.2 to v1.6.6 Chipster (W0CHP), Andy Taylor
+  (MW0MWZ), Ivan Kasatenko, DO2BBC, Jim Ancona (based on work of KD0OSS), BG4TGO, radongc, Clint Chance, KC1AWV and Mark Baseggio.
+  Who did what: [Credits](firmware/mmdvm/source/README.md#credits)
 - License: GNU General Public License v2.0 or later (full text in `firmware/mmdvm/source/LICENCE`)
+- Also in the files: parts of the STM32 chip library (STMicroelectronics, ARM Limited, Coocox) and, in the files for USB boards, the
+  Maple USB code (Perry Hung, LeafLabs LLC; MIT), each with its own terms:
+  [the list](firmware/mmdvm/source/README.md#the-chip-library-in-these-files)
 - Source code:
   - https://github.com/juribeparada/MMDVM_HS
   - https://github.com/g4klx/MMDVM

@@ -5,6 +5,7 @@ These files are **MMDVM_HS**, the firmware of the modem chip (STM32) on the hots
 - Copyright (C) Jonathan Naylor (G4KLX), Andy Uribe (CA6JAU) and contributors, see the headers of the source files
 - License: GNU General Public License v2.0 or later, full text in [LICENCE](LICENCE)
 - Original source: https://github.com/juribeparada/MMDVM_HS
+- All names, and the chip library that is in the files too: see [Credits](#credits)
 
 ## What we built and what we changed
 
@@ -89,3 +90,62 @@ For the files marked "USB" use `make bl` in place of `make`; the result is `bin/
 Checked on 2026-12-30: `mmdvm_hs_hat_fw.bin`, `mmdvm_hs_dual_hat_fw-12mhz.bin`, `nano_hotspot_fw.bin`,
 `nanodv_npi_fw.bin` and `zumspot_usb_fw.bin`, built this way, are the same as the files here, byte for byte.
 `mmdvm_hs_hat_fw-v1.6.6.bin` was checked the same way on 2027-01-01.
+
+## Credits
+
+**Copyright holders named in the source files:** Jonathan Naylor (G4KLX), Andy Uribe (CA6JAU), Colin Durbridge (G4EML),
+Florian Wolters (DF2ET), Jim McLaughlin (KI6ZUM), Danilo (DB4PLE) and Mathis Schmieder (DB9MAT).
+
+**Who made the changes between our v1.6.1 and v1.6.6** (from the history of MMDVM_HS, put together by G4KLX and CA6JAU):
+
+| Who | What |
+|---|---|
+| Chipster (W0CHP) | Setting the LEDs at any time (`MMDVM_SET_LIGHTS`), RX and TX offsets for each mode, the receivers start again after a configuration, EuroNode board |
+| Andy Taylor (MW0MWZ) | Speed of the display port, smaller firmware, flash size check, duplex Nano hotSPOT |
+| Ivan Kasatenko (SkyWriter) | Transmit bits stay in step when two clock edges merge |
+| DO2BBC | YSF start sync tolerance, high-linearity AGC on the Dual Hat |
+| Jim Ancona, based on work of KD0OSS | M17 packets, clean M17 preamble |
+| BG4TGO (Tom) | The COS LED goes out after a call in P25-only mode |
+| radongc | Shorter P25 delay before transmitting |
+| Clint Chance | Flushing the serial ports really waits until all is sent |
+| KC1AWV, Mark Baseggio | Makefile for aarch64, build notes |
+
+### The chip library in these files
+
+The files also have parts of [STM32F10X_Lib](https://github.com/juribeparada/STM32F10X_Lib), the library for the STM32 chip. Its
+parts have their own terms:
+
+| Part | Copyright | Terms |
+|---|---|---|
+| Standard Peripheral Library V3.5.0 and device files | (C) 2011 STMicroelectronics | The notice of ST in the source files: as is, no liability. It names no license |
+| CMSIS Cortex-M3 (`core_cm3.h`) | (C) 2009 ARM Limited | License of ARM, [`CMSIS/License.doc`](https://github.com/juribeparada/STM32F10X_Lib/tree/master/CMSIS) |
+| Start-up code | Coocox (2009), changed by CA6JAU | No license in the file |
+| USB library V4.0.0, only in the files marked "USB" | (C) 2012 STMicroelectronics | [MCD-ST Liberty SW License Agreement V2](http://www.st.com/software_license_agreement_liberty_v2) |
+| Maple USB serial port, only in the files marked "USB" | (C) 2010 Perry Hung, (C) 2010-2012 LeafLabs LLC | MIT, text below. Came by way of STM32duino (Roger Clark) |
+
+```
+The MIT License
+
+Copyright (c) 2010 Perry Hung.
+Copyright (c) 2010, 2011, 2012 LeafLabs LLC.
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

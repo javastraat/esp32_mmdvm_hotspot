@@ -17,7 +17,9 @@ for what's actually running, and the Firmware page for an update check.
 
 - **New on the Firmware page: modem firmware 1.6.6**, next to 1.6.1. It is for single modems with a 14.7456 MHz
   crystal (MMDVM_HS_Hat). There are no LED versions of it: choose what the LED does with Modem LED. For dual and 12 MHz modems 1.6.1 stays the newest one here, and the page says so.
-- 1.6.6 is the work of the MMDVM_HS authors, G4KLX and CA6JAU. What we changed and how to build it is in `firmware/mmdvm/source/`.
+- 1.6.6 is the work of the MMDVM_HS authors, G4KLX and CA6JAU, with changes by W0CHP (the LED command), MW0MWZ, Ivan Kasatenko
+  (the transmit fix), DO2BBC, Jim Ancona, BG4TGO, radongc, Clint Chance and others. Who did what, what we changed and how to build
+  it is in `firmware/mmdvm/source/`.
 
 ## 2026-12-31
 

@@ -170,7 +170,7 @@ String getSystemLicensePageHTML()
   html += "<li><strong>mbedTLS</strong> &mdash; Apache-2.0: encryption</li>";
   html += "<li><strong>mbelib</strong> (mbelib Author) &mdash; ISC: parts of the voice decoders</li>";
   html += "<li><strong>miniz</strong> &mdash; MIT: ZIP files</li>";
-  html += "<li><strong>MMDVM_HS modem firmware</strong> (Jonathan Naylor, G4KLX, Andy Uribe, CA6JAU, and contributors) &mdash; GPL-2.0-or-later: for the modem chip. Source: <a href='https://github.com/juribeparada/MMDVM_HS' target='_blank'>github.com/juribeparada/MMDVM_HS</a>, <a href='https://github.com/g4klx/MMDVM' target='_blank'>github.com/g4klx/MMDVM</a>. Our changes and how to build it: <a href='" ORIGIN_URL "/tree/main/firmware/mmdvm/source' target='_blank'>firmware/mmdvm/source</a></li>";
+  html += "<li><strong>MMDVM_HS modem firmware</strong> (Jonathan Naylor, G4KLX, Andy Uribe, CA6JAU, and contributors, among them W0CHP, MW0MWZ and DO2BBC) &mdash; GPL-2.0-or-later: for the modem chip. Source: <a href='https://github.com/juribeparada/MMDVM_HS' target='_blank'>github.com/juribeparada/MMDVM_HS</a>, <a href='https://github.com/g4klx/MMDVM' target='_blank'>github.com/g4klx/MMDVM</a>. All names, our changes and how to build it: <a href='" ORIGIN_URL "/tree/main/firmware/mmdvm/source' target='_blank'>firmware/mmdvm/source</a></li>";
 #if BOARD_HAS_TFT
   html += "<li><strong>Natural Earth</strong> &mdash; public domain: world map on the screen</li>";
 #endif
