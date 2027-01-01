@@ -8,6 +8,20 @@ These files are **MMDVM_HS**, the firmware of the modem chip (STM32) on the hots
 
 ## What we built and what we changed
 
+### v1.6.6
+
+`mmdvm_hs_hat_fw-v1.6.6.bin` (v1.6.6 20261220) is built on 2027-01-01 from commit
+[`3a3a60d`](https://github.com/juribeparada/MMDVM_HS/tree/3a3a60d) with
+[`mmdvm_hs-3a3a60d-pd2emc.patch`](mmdvm_hs-3a3a60d-pd2emc.patch). The patch is everything we changed:
+
+- `version.h`: the name text ("FW by CA6JAU, G4KLX, PD2EMC")
+- `configs/MMDVM_HS_Hat.h`: `DISABLE_FREQ_CHECK` and `DISABLE_FREQ_BAN` are on
+
+There are no LED versions of it: this firmware knows the command `MMDVM_SET_LIGHTS`, so the hotspot sets the LED (Modem LED on the
+Modem Settings page).
+
+### v1.6.1 and v1.5.2
+
 The 18 files with version **v1.6.1 20260130** are built from commit
 [`192cba3`](https://github.com/juribeparada/MMDVM_HS/tree/192cba3ecc092b3a3ccffc032dabc8604efd9c2a) with
 [`mmdvm_hs-192cba3-pd2emc.patch`](mmdvm_hs-192cba3-pd2emc.patch) (2026-01-30, PD2EMC). The patch is everything we changed:
@@ -45,6 +59,8 @@ make clean
 make                                   # result: bin/mmdvm_f1.bin
 ```
 
+This is for v1.6.1. For v1.6.6 use commit `3a3a60d` and `mmdvm_hs-3a3a60d-pd2emc.patch`, with `configs/MMDVM_HS_Hat.h`.
+
 For the files marked "USB" use `make bl` in place of `make`; the result is `bin/mmdvm_f1bl.bin`.
 
 | File in `firmware/mmdvm/` | Config | |
@@ -72,3 +88,4 @@ For the files marked "USB" use `make bl` in place of `make`; the result is `bin/
 
 Checked on 2026-12-30: `mmdvm_hs_hat_fw.bin`, `mmdvm_hs_dual_hat_fw-12mhz.bin`, `nano_hotspot_fw.bin`,
 `nanodv_npi_fw.bin` and `zumspot_usb_fw.bin`, built this way, are the same as the files here, byte for byte.
+`mmdvm_hs_hat_fw-v1.6.6.bin` was checked the same way on 2027-01-01.

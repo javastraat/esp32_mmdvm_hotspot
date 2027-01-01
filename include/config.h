@@ -288,6 +288,8 @@ const int MMDVM_ENC_A_PIN = BOARD.encoderAPin;   // rotary encoder A (-1 = no kn
 const int MMDVM_ENC_B_PIN = BOARD.encoderBPin;   // rotary encoder B
 
 // MMDVM Modem Firmware URLs
+// 1.6.6 is built for the single MMDVM_HS_Hat with a 14.7456 MHz crystal; the newest for other modems is 1.6.1
+#define MMDVM_FIRMWARE_SINGLE_V166_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw-v1.6.6.bin"
 #define MMDVM_FIRMWARE_SINGLE_V161_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw.bin"
 // The same, but the blinking service LED of the modem is always on / always off (14.7456 MHz, MMDVM_HS_Hat)
 #define MMDVM_FIRMWARE_SINGLE_V161_LED_ON_URL "https://github.com/javastraat/esp32_mmdvm_hotspot/raw/refs/heads/main/firmware/mmdvm/mmdvm_hs_hat_fw-led-on.bin"

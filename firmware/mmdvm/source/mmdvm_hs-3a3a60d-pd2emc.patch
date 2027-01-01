@@ -1,0 +1,35 @@
+diff --git a/configs/MMDVM_HS_Hat.h b/configs/MMDVM_HS_Hat.h
+index 0d29edd..f9fda57 100644
+--- a/configs/MMDVM_HS_Hat.h
++++ b/configs/MMDVM_HS_Hat.h
+@@ -111,10 +111,10 @@
+ #define ENABLE_DEBUG
+ 
+ // Disable frequency bands check
+-// #define DISABLE_FREQ_CHECK
++#define DISABLE_FREQ_CHECK
+ 
+ // Disable frequency restrictions (satellite, ISS, etc)
+-// #define DISABLE_FREQ_BAN
++#define DISABLE_FREQ_BAN
+ 
+ // Enable UDID feature
+ #define ENABLE_UDID
+diff --git a/version.h b/version.h
+index 2737e65..e57d895 100644
+--- a/version.h
++++ b/version.h
+@@ -84,7 +84,12 @@
+ #define FEATURES        " Lights ModeOffsets"
+ #endif
+ 
+-#define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " FW by CA6JAU" FEATURES
++// The service LED always on or off, see configs/MMDVM_HS_Hat-led-*.h
++#if !defined(LED_INFO)
++#define LED_INFO        ""
++#endif
++
++#define DESCRIPTION     BOARD_INFO "-" FW_VERSION " " TCXO_FREQ "MHz " RF_DUAL RF_CHIP " " LED_INFO "FW by CA6JAU, G4KLX, PD2EMC" FEATURES
+ 
+ #if defined(MADEBYMAKEFILE)
+ #include "GitVersion.h"

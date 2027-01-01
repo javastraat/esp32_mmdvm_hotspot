@@ -581,11 +581,14 @@ The other LEDs show transmit, receive and the mode. With more than one mode on, 
 
 Is the blinking annoying, for example in a see-through case? With modem firmware **1.6.2 or newer**, open **Modem Settings** and choose under **Modem LED**: blinking, a short blink every 20 seconds, always on or always off. Click **Apply now**: it is saved and works at once, without a restart. **As the modem firmware** leaves it as it was made. Until the hotspot has started the modem, the LED still blinks slowly.
 
-With older modem firmware the choice is grey. Then choose one of these on the Firmware page, under **Update Options**, and click **Download & Flash**:
+With older modem firmware the choice is grey. For a single modem with a **14.7456 MHz** crystal (MMDVM_HS_Hat, check the card first), choose **Single MMDVM Modem v1.6.6** on the Firmware page, under **Update Options**, and click **Download & Flash**. After that the choice works.
+
+If you want to stay on 1.6.1, there are two versions of it with a fixed LED:
 - **Single MMDVM Modem v1.6.1, LED always on:** a power light. It still blinks slowly until the hotspot has started the modem.
 - **Single MMDVM Modem v1.6.1, LED always off.**
 
-When the LED is not blinking all the time, the mode LEDs only light up during a call. These two are for single modems with a **14.7456 MHz** crystal (MMDVM_HS_Hat): check the card first. If on and off are swapped on your board, choose the other one. To go back, choose **Single MMDVM Modem v1.6.1**.
+When the LED is not blinking all the time, the mode LEDs only light up during a call. These two are for single modems with a **14.7456 MHz** crystal (MMDVM_HS_Hat): check the card first. If on and off are swapped on your board, choose the other one. To go back, choose **Single MMDVM Modem v1.6.1**, the one without an LED text.
+
 **Example Scenario:**
 After a firmware update, modem fails to initialize; check Modem Information Card for mismatched versions.
 

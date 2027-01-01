@@ -189,7 +189,7 @@ An ESP32-S3 board with 16 MB flash (8 MB for two devkit builds) and PSRAM, plus 
 
 Choose the devkit build by **flash size and PSRAM type**. Boards sold as N16R8 can have Quad or Octal PSRAM: the name alone does not tell, we have seen both. If yours does not start, or reports `wrong PSRAM line mode`, install the other build for the same flash size. A Quad (QSPI) build on an Octal (OPI) board can leave PSRAM unavailable and the web interface unreachable. If you built the 16 MB OPI firmware before it had its own board marker, install the Octal image over USB once to switch to the [OPI update channel](HARDWARE.md#4-generic-esp32-s3-devkit--mmdvm-board).
 
-Modem firmware: MMDVM_HS_Hat v1.6.1 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).
+Modem firmware: MMDVM_HS_Hat v1.6.1 or v1.6.6 (v1.5.2 also works). All pins are listed in [HARDWARE.md](HARDWARE.md).
 
 
 ## Default Pin Configuration

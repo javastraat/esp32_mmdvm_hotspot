@@ -270,7 +270,9 @@ String getSystemFirmwarePageHTML()
         html += "<div class='metric'><span class='metric-label'>Features:</span><span class='metric-value'>" + modemFeatures + "</span></div>";
       if (modemGitId.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Git ID:</span><span class='metric-value'>" + modemGitId + "</span></div>";
-      html += "<div class='metric'><span class='metric-label'>Latest Version:</span><span class='metric-value'>1.6.1</span></div>";
+      // 1.6.6 is there for the single hat with a 14.7456 MHz crystal, 1.6.1 for the other modems
+      const int latestPatch = (modemHw == "MMDVM_HS_Hat" && modemCrystal.startsWith("14.7456")) ? 6 : 1;
+      html += "<div class='metric'><span class='metric-label'>Latest Version:</span><span class='metric-value'>1.6." + String(latestPatch) + "</span></div>";
       // Compare version: extract numeric part from e.g. "v1.6.1"
       String verNum = modemVer;
       if (verNum.startsWith("v")) verNum = verNum.substring(1);
@@ -287,8 +289,8 @@ String getSystemFirmwarePageHTML()
           curMinor = verNum.substring(dot1 + 1).toInt();
         }
       }
-      // Latest is 1.6.1
-      if (curMajor > 1 || (curMajor == 1 && curMinor > 6) || (curMajor == 1 && curMinor == 6 && curPatch >= 1)) {
+      // Latest is 1.6.<latestPatch>
+      if (curMajor > 1 || (curMajor == 1 && curMinor > 6) || (curMajor == 1 && curMinor == 6 && curPatch >= latestPatch)) {
         html += "<div class='status-badge-wrap'><div class='status-badge badge-success'>Modem firmware up to date</div></div>";
         html += "<details style='margin-top:10px;'>";
       } else {
@@ -297,12 +299,10 @@ String getSystemFirmwarePageHTML()
       }
     } else {
       html += "<div class='metric'><span class='metric-label'>Firmware:</span><span class='metric-value'>" + fw + "</span></div>";
-      html += "<div class='metric'><span class='metric-label'>Latest Version:</span><span class='metric-value'>1.6.1</span></div>";
       html += "<details style='margin-top:10px;' open>";
     }
   } else {
     html += "<div class='metric'><span class='metric-label'>Firmware:</span><span class='metric-value'>Not detected</span></div>";
-    html += "<div class='metric'><span class='metric-label'>Latest Version:</span><span class='metric-value'>1.6.1</span></div>";
     html += "<div class='status-badge-wrap'><div class='status-badge badge-warning'>Modem not detected</div></div>";
     html += "<details style='margin-top:10px;' open>";
   }
@@ -314,6 +314,7 @@ String getSystemFirmwarePageHTML()
   html += "<label for='modem-firmware-select' style='display: block; margin-bottom: 5px; font-weight: bold;'>Firmware Version:</label>";
   html += "<select id='modem-firmware-select' style='width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--input-bg); color: var(--text-color);'>";
   html += "<option value=''>Select firmware version...</option>";
+  html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V166_URL) + "'>Single MMDVM Modem v1.6.6</option>";
   html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V161_URL) + "'>Single MMDVM Modem v1.6.1</option>";
   html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V161_LED_ON_URL) + "'>Single MMDVM Modem v1.6.1, LED always on</option>";
   html += "<option value='" + String(MMDVM_FIRMWARE_SINGLE_V161_LED_OFF_URL) + "'>Single MMDVM Modem v1.6.1, LED always off</option>";

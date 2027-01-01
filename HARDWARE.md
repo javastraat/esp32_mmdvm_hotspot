@@ -36,7 +36,7 @@ All pins in the official firmware can be changed in the web interface (**Hardwar
 | Flash / PSRAM | 16 MB flash, OPI PSRAM |
 | Ethernet | W5500 (SPI), optional; can run alongside WiFi |
 | Modem | JumboSPOT MMDVM_HS-compatible hotspot board, ADF7021 RF chip, STM32 MCU, 14.7456 MHz clock |
-| Modem firmware | MMDVM_HS_Hat v1.6.1 (GPL, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)); v1.5.2 is also supported |
+| Modem firmware | MMDVM_HS_Hat v1.6.1 or v1.6.6 (GPL, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)); v1.5.2 is also supported |
 | Display | SSD1306 OLED, 128×64, I2C (address 0x3C) |
 | Storage | microSD card (SPI), optional |
 

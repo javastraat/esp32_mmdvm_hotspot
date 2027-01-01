@@ -9,9 +9,15 @@ for what's actually running, and the Firmware page for an update check.
 **The LED on the modem**
 
 - **New on the Modem Settings page: Modem LED.** Choose blinking, a short blink every 20 seconds, always on or always off, and click
-  **Apply now**. It works at once, without a restart and without other modem firmware. With the last three, the LEDs of the modes only light up during a call.
+  **Apply now**. It works at once, without a restart. With the last three, the LEDs of the modes only light up during a call.
 - The modem needs firmware 1.6.2 or newer for this. With older firmware the choice is grey.
 - The Firmware and Status pages show what newer modem firmware can do on its own line, "Features", and no longer behind the callsigns.
+
+**Modem firmware 1.6.6**
+
+- **New on the Firmware page: modem firmware 1.6.6**, next to 1.6.1. It is for single modems with a 14.7456 MHz
+  crystal (MMDVM_HS_Hat). There are no LED versions of it: choose what the LED does with Modem LED. For dual and 12 MHz modems 1.6.1 stays the newest one here, and the page says so.
+- 1.6.6 is the work of the MMDVM_HS authors, G4KLX and CA6JAU. What we changed and how to build it is in `firmware/mmdvm/source/`.
 
 ## 2026-12-31
 
