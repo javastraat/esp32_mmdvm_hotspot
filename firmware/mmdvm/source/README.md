@@ -10,11 +10,11 @@ These files are **MMDVM_HS**, the firmware of the modem chip (STM32) on the hots
 
 ### v1.6.6
 
-`mmdvm_hs_hat_fw-v1.6.6.bin` (v1.6.6 20261220) is built on 2027-01-01 from commit
+`mmdvm_hs_hat_fw-v1.6.6.bin` (v1.6.6 20270101) is built on 2027-01-01 from commit
 [`3a3a60d`](https://github.com/juribeparada/MMDVM_HS/tree/3a3a60d) with
 [`mmdvm_hs-3a3a60d-pd2emc.patch`](mmdvm_hs-3a3a60d-pd2emc.patch). The patch is everything we changed:
 
-- `version.h`: the name text ("FW by CA6JAU, G4KLX, PD2EMC")
+- `version.h`: the date (the official one is 20261220) and the name text ("FW by CA6JAU, G4KLX, PD2EMC")
 - `configs/MMDVM_HS_Hat.h`: `DISABLE_FREQ_CHECK` and `DISABLE_FREQ_BAN` are on
 
 There are no LED versions of it: this firmware knows the command `MMDVM_SET_LIGHTS`, so the hotspot sets the LED (Modem LED on the
