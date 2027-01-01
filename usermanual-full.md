@@ -1744,14 +1744,15 @@ After 15 seconds without input the screen goes back to the main page by itself. 
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/notice-pocsag.png" width="250" alt="A POCSAG page is sent"><br><sub>A POCSAG page is sent</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/notice-linking.png" width="250" alt="A talkgroup is being linked"><br><sub>A talkgroup is being linked</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/notice-112.png" width="250" alt="UniversalMesh 112 message"><br><sub>UniversalMesh 112 message</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-net.png" width="250" alt="Net reminder: a net starts soon"><br><sub>Net reminder: a net starts soon</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-112.png" width="250" alt="UniversalMesh 112 message"><br><sub>UniversalMesh 112 message</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/notice-mesh-chat.png" width="250" alt="UniversalMesh Channel 1 message"><br><sub>UniversalMesh Channel 1 message</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/notice-update.png" width="250" alt="Firmware update"><br><sub>Firmware update</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/notice-firmware-ready.png" width="250" alt="Update downloaded"><br><sub>Update downloaded</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-firmware-ready.png" width="250" alt="Update downloaded"><br><sub>Update downloaded</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/notice-rebooting.png" width="250" alt="Restart"><br><sub>Restart</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/notice-battery-empty.png" width="250" alt="Battery empty"><br><sub>Battery empty</sub></td>
 </tr>
@@ -1770,7 +1771,7 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 | **Mode: …** | The active voice mode, and POCSAG on / off |
 | **Radio** | Radio setup, Frequency, Color code (DMR), RF power, Calibrate (DMR), TX level, Send CW ID |
 | **Network** | Wi-Fi networks, Set up with phone, Web page (QR code), Services |
-| **Settings** | Brightness, Screen off, Screen timeout, Quiet hours, Call screen, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
+| **Settings** | Brightness, Screen off, Screen timeout, Quiet hours, Call screen, Conditions, Menu style, Rotate 180, Boot logo, Time zone, Power, Battery, Battery saver |
 | **System** | System info, Firmware update, Snapshots, Restart hotspot, Switch off (with a battery), About |
 | **Alerts** | **Watch list**: the last callers, a push puts one on your [watch list](#watch-list-page) or takes it off, and the list itself. **Net reminder**: your [nets](#net-reminder-page), add and change them |
 | **Pager** | Only while POCSAG is on: send a page, the pages received and sent |
@@ -1788,11 +1789,12 @@ Hold to open the menu. The first page has the groups; push one to open its own p
 <td align="center" valign="top" width="260"><img src="images/manual/menu-system.png" width="250" alt="System"><br><sub>System</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="260"><img src="images/manual/menu-universalmesh.png" width="250" alt="UniversalMesh"><br><sub>UniversalMesh</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/menu-new-messages.png" width="250" alt="UniversalMesh with 2 new messages"><br><sub>UniversalMesh with 2 new messages</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-alerts.png" width="250" alt="Alerts"><br><sub>Alerts</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/menu-pager.png" width="250" alt="Pager"><br><sub>Pager</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-universalmesh.png" width="250" alt="UniversalMesh"><br><sub>UniversalMesh</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/menu-new-messages.png" width="250" alt="UniversalMesh with 2 new messages"><br><sub>UniversalMesh with 2 new messages</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/menu-back.png" width="250" alt="Back"><br><sub>Back</sub></td>
 </tr>
 </table>
@@ -1826,7 +1828,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
 | **Watch list** | always | In **Alerts**. The last 10 callers from the network, newest first: a push puts one on your [watch list](#watch-list-page) (yellow star) or takes it off. When others are heard meanwhile, the callsign you chose stays chosen. **My list:** everything you watch, with how long ago it was heard; push one for **Screen**, **Telegram**, **Pager** and **DMR text** on / off, and **Remove**. **Type one:** a callsign, talkgroup or reflector. A new one gets Screen and Telegram. |
 | **Net reminder** | always | In **Alerts**. Your [nets](#net-reminder-page), the one that starts first on top, with how long it takes until it starts; the bottom line has the day, time and talkgroup of the chosen one. Push one for **Change**, **Screen**, **Telegram**, **Pager** and **DMR text** on / off, and **Remove**. **Add a net** is under the list. Adding and changing work like setting an alarm: push a line, turn to change it, push again (hold = undo), and push **Save** at the end. A new net starts with today, the time now and the talkgroup or reflector you are linked to. **On:** push to choose a talkgroup from your favourites or the BrandMeister list, search for one, or type a reflector; the name of the talkgroup is filled in for you, unless you typed a name yourself. On networks without a list you type the number. |
-| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). The last item is **POCSAG: on / off**: paging runs next to the voice mode, a push switches it at once. |
+| **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). **POCSAG: on / off** is the item before Off: paging runs next to the voice mode, a push switches it at once. |
 
 <details>
 <summary><b>Pictures: the Talkgroups page (DMR)</b></summary>
@@ -1845,6 +1847,18 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 </details>
 
 <details>
+<summary><b>Pictures: the Alerts page</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/alerts-watch.png" width="250" alt="Watch list"><br><sub>Watch list</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/alerts-nets.png" width="250" alt="Net reminder"><br><sub>Net reminder</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
 <summary><b>Pictures: the Watch list</b></summary>
 
 <table>
@@ -1852,6 +1866,24 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <td align="center" valign="top" width="260"><img src="images/manual/watch-callers.png" width="250" alt="The last callers: push to watch one"><br><sub>The last callers: push to watch one</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/watch-list.png" width="250" alt="My list"><br><sub>My list</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/watch-entry.png" width="250" alt="Where the message goes"><br><sub>Where the message goes</sub></td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>Pictures: the Net reminder</b></summary>
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/nets-list.png" width="250" alt="Your nets, the next one on top"><br><sub>Your nets, the next one on top</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/nets-net.png" width="250" alt="One net: where the reminder goes"><br><sub>One net: where the reminder goes</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/nets-form.png" width="250" alt="Add a net: today, now, your talkgroup"><br><sub>Add a net: today, now, your talkgroup</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="260"><img src="images/manual/nets-form-time.png" width="250" alt="Push a row, turn to change it, push again"><br><sub>Push a row, turn to change it, push again</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/nets-form-save.png" width="250" alt="Save"><br><sub>Save</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/notice-net.png" width="250" alt="The reminder"><br><sub>The reminder</sub></td>
 </tr>
 </table>
 
@@ -1884,10 +1916,10 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/mode-ysf2p25.png" width="250" alt="C4FM > P25"><br><sub>C4FM > P25</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/mode-p252ysf.png" width="250" alt="P25 > YSF"><br><sub>P25 > YSF</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/mode-off.png" width="250" alt="Off"><br><sub>Off</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-pocsag.png" width="250" alt="POCSAG: on, next to the voice mode"><br><sub>POCSAG: on, next to the voice mode</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="260"><img src="images/manual/mode-pocsag.png" width="250" alt="POCSAG: on, next to the voice mode"><br><sub>POCSAG: on, next to the voice mode</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/mode-off.png" width="250" alt="Off"><br><sub>Off</sub></td>
 </tr>
 </table>
 
@@ -1991,8 +2023,9 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <td align="center" valign="top" width="260"><img src="images/manual/set-timeout.png" width="250" alt="Screen timeout"><br><sub>Screen timeout</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top" width="260"><img src="images/manual/set-timezone.png" width="250" alt="Time zone"><br><sub>Time zone</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-quiet-hours.png" width="250" alt="Quiet hours"><br><sub>Quiet hours</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-call-screen.png" width="250" alt="Call screen"><br><sub>Call screen</sub></td>
+<td align="center" valign="top" width="260"><img src="images/manual/set-conditions.png" width="250" alt="Conditions"><br><sub>Conditions</sub></td>
 </tr>
 <tr>
 <td align="center" valign="top" width="260"><img src="images/manual/set-menu-style.png" width="250" alt="Menu style"><br><sub>Menu style</sub></td>
@@ -2000,11 +2033,12 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 <td align="center" valign="top" width="260"><img src="images/manual/set-boot-logo.png" width="250" alt="Boot logo"><br><sub>Boot logo</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/set-timezone.png" width="250" alt="Time zone"><br><sub>Time zone</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-power.png" width="250" alt="Power"><br><sub>Power</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/set-battery.png" width="250" alt="Battery"><br><sub>Battery</sub></td>
-<td align="center" valign="top" width="260"><img src="images/manual/set-battery-saver.png" width="250" alt="Battery saver"><br><sub>Battery saver</sub></td>
 </tr>
 <tr>
+<td align="center" valign="top" width="260"><img src="images/manual/set-battery-saver.png" width="250" alt="Battery saver"><br><sub>Battery saver</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/quiet-hours.png" width="250" alt="Quiet hours opened"><br><sub>Quiet hours opened</sub></td>
 <td align="center" valign="top" width="260"><img src="images/manual/quiet-hours-time.png" width="250" alt="Quiet hours: turn to change the time"><br><sub>Quiet hours: turn to change the time</sub></td>
 </tr>

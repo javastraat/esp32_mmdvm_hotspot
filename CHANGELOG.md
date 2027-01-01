@@ -13,6 +13,7 @@ for what's actually running, and the Firmware page for an update check.
   on or off, or to remove it.
 - **Add a net** works like setting an alarm: it starts with today, the time now and your talkgroup. Choose another talkgroup from your favourites
   or the list, and its name is filled in for you.
+- In the **Mode** menu, POCSAG now comes before Off.
 
 **Text messages on your DMR radio**
 

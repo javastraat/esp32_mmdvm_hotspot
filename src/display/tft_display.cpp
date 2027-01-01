@@ -2989,8 +2989,8 @@ static const uint8_t MODE_ORDER[] = {MMDVM_MODE_DMR, MMDVM_MODE_YSF, MMDVM_MODE_
 static void modeBuild() {
   modeChoiceCount = 0;
   for (uint8_t m : MODE_ORDER) modeChoices[modeChoiceCount++] = m;
-  modeChoices[modeChoiceCount++] = MMDVM_MODE_NONE;
   modeChoices[modeChoiceCount++] = MODE_PAGES;
+  modeChoices[modeChoiceCount++] = MMDVM_MODE_NONE;
   modeChoices[modeChoiceCount++] = MODE_BACK;
 }
 
