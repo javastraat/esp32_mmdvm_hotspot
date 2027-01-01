@@ -354,6 +354,7 @@ void registerNvsRoutes()
       { "dmr_ssid", DMR_SSID },
       { "dmr_color_code", DMR_COLOR_CODE },
       { "dmr_rf_power", DMR_RF_POWER },
+      { "modem_led",    0 },   // MLED_FIRMWARE
       { "wifi_ap_ch", WIFI_AP_CHANNEL },
       { "wifi_max_ret", WIFI_MAX_RETRIES }
     };

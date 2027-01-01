@@ -300,6 +300,15 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 - **Request:** Form param `level` (1-255).
 - **Response:** The JSON above; 400 `ERROR: TX level must be 1-255`.
 
+### GET `/api/modem-led`
+- **Description:** What the service LED of the modem does, and whether the modem can be told.
+- **Response:** JSON, e.g. `{"led":3,"pending":false,"ack":true,"modem":true,"supported":true}`. `led`: 0 = as the modem firmware was built, 1 = blinking, 2 = short blink every 20 s, 3 = always on, 4 = always off. `supported` = the modem firmware knows the command (1.6.2 and newer); `pending`, `ack` and `modem` as for `/api/tx-level`.
+
+### POST `/api/modem-led`
+- **Description:** Saves it and sends it to the running modem between transmissions, no reboot.
+- **Request:** Form param `led` (0-4).
+- **Response:** The JSON above; 400 for another number, 409 when the modem firmware does not know the command.
+
 ### POST `/api/m17-talk`
 The web player's talk button (M17 mode, linked to a reflector): `s=<session>&d=<hex>[&e=1]`. `d` holds 1-25 Codec 2
 3200 payloads of 16 bytes (32 hex characters, 40 ms each) encoded in the browser; `s` is one id per press of the

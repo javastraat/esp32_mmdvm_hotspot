@@ -23,6 +23,8 @@
 #include "src/web/include/styles.h"
 #include "src/web/include/navigation.h"
 #include "src/web/include/utils.h"
+#include "src/system/system_modem.h"      // modemLedText()
+#include "src/system/system_firmware.h"   // splitModemFeatures()
 
 // WiFi / Network
 extern bool softAPActive;
@@ -198,6 +200,7 @@ String getSystemStatusPageHTML()
   html += "    if (data.mmdvm.modemCrystal) html += '<div class=\"metric\"><span class=\"metric-label\">Crystal:</span><span class=\"metric-value\">' + data.mmdvm.modemCrystal + '</span></div>';";
   html += "    if (data.mmdvm.modemChip) html += '<div class=\"metric\"><span class=\"metric-label\">Chip:</span><span class=\"metric-value\">' + data.mmdvm.modemChip + '</span></div>';";
   html += "    if (data.mmdvm.modemFwBy) html += '<div class=\"metric\"><span class=\"metric-label\">FW by:</span><span class=\"metric-value\">' + data.mmdvm.modemFwBy + '</span></div>';";
+  html += "    if (data.mmdvm.modemFeatures) html += '<div class=\"metric\"><span class=\"metric-label\">Features:</span><span class=\"metric-value\">' + data.mmdvm.modemFeatures + '</span></div>';";
   html += "    if (data.mmdvm.modemGitId) html += '<div class=\"metric\"><span class=\"metric-label\">Git ID:</span><span class=\"metric-value\">' + data.mmdvm.modemGitId + '</span></div>';";
   html += "  } else if (noModem) {";
   html += "    html += '<div class=\"metric\"><span class=\"metric-label\">Modem Firmware:</span><span class=\"metric-value\">no response (check wiring / Modem Settings)</span></div>';";
@@ -438,8 +441,8 @@ String getSystemStatusPageHTML()
         html += "<div class='metric'><span class='metric-label'>Crystal:</span><span class='metric-value'>" + crystal + "</span></div>";
       if (chip.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Chip:</span><span class='metric-value'>" + chip + "</span></div>";
-      if (fw.indexOf(" LED on ") > 0 || fw.indexOf(" LED off ") > 0)
-        html += "<div class='metric'><span class='metric-label'>Modem LED:</span><span class='metric-value'>" + String(fw.indexOf(" LED on ") > 0 ? "always on" : "always off") + "</span></div>";
+      if (modemLedText().length() > 0)
+        html += "<div class='metric'><span class='metric-label'>Modem LED:</span><span class='metric-value'>" + modemLedText() + "</span></div>";
       if (gitId.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Git ID:</span><span class='metric-value'>" + gitId + "</span></div>";
     }
@@ -698,6 +701,8 @@ String getSystemStatusAPIJSON()
         int fwByEnd = (gi > fwBy) ? gi : fw.length();
         String fwByStr = fw.substring(fwBy + 6, fwByEnd);
         fwByStr.trim();
+        String features = splitModemFeatures(fwByStr);
+        if (features.length() > 0) json += ",\"modemFeatures\":\"" + features + "\"";
         json += ",\"modemFwBy\":\"" + fwByStr + "\"";
       }
       if (gi > 0)

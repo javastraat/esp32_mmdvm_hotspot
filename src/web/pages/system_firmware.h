@@ -28,6 +28,8 @@
 #include "include/config.h"
 #include "src/system/system_fwcheck.h"
 #include "src/system/build_info.h"
+#include "src/system/system_modem.h"      // modemLedText()
+#include "src/system/system_firmware.h"   // splitModemFeatures()
 
 // External references
 extern String firmwareVersion;
@@ -248,6 +250,7 @@ String getSystemFirmwarePageHTML()
         modemFwBy = fw.substring(fwBy + 6, fwByEnd);
         modemFwBy.trim();
       }
+      String modemFeatures = splitModemFeatures(modemFwBy);
       String modemGitId = "";
       if (gi > 0) { modemGitId = fw.substring(gi + 6); }
 
@@ -259,11 +262,12 @@ String getSystemFirmwarePageHTML()
         html += "<div class='metric'><span class='metric-label'>Crystal:</span><span class='metric-value'>" + modemCrystal + "</span></div>";
       if (modemChip.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Chip:</span><span class='metric-value'>" + modemChip + "</span></div>";
-      // Our versions with a quiet service LED say so between the chip and "FW by"
-      if (fw.indexOf(" LED on ") > 0 || fw.indexOf(" LED off ") > 0)
-        html += "<div class='metric'><span class='metric-label'>Modem LED:</span><span class='metric-value'>" + String(fw.indexOf(" LED on ") > 0 ? "always on" : "always off") + "</span></div>";
+      if (modemLedText().length() > 0)
+        html += "<div class='metric'><span class='metric-label'>Modem LED:</span><span class='metric-value'>" + modemLedText() + "</span></div>";
       if (modemFwBy.length() > 0)
         html += "<div class='metric'><span class='metric-label'>FW by:</span><span class='metric-value'>" + modemFwBy + "</span></div>";
+      if (modemFeatures.length() > 0)
+        html += "<div class='metric'><span class='metric-label'>Features:</span><span class='metric-value'>" + modemFeatures + "</span></div>";
       if (modemGitId.length() > 0)
         html += "<div class='metric'><span class='metric-label'>Git ID:</span><span class='metric-value'>" + modemGitId + "</span></div>";
       html += "<div class='metric'><span class='metric-label'>Latest Version:</span><span class='metric-value'>1.6.1</span></div>";

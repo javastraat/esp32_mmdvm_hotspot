@@ -568,22 +568,24 @@ Device resets every hour; Reset Reason shows Watchdog, indicating a stuck task.
 - Use Git ID for precise bug tracking and support requests.
 
 **The LEDs on the modem:**
-The modem firmware controls these, not the hotspot. The one that blinks all the time is the service LED:
+The one that blinks all the time is the service LED:
 
 | Service LED | Meaning |
 |---|---|
 | A few quick blinks together with the other LEDs | The modem starts (self-test) |
 | Slow blinking | The modem has power, but the hotspot has not started it yet |
 | Fast blinking | The modem is started, all OK |
-| No blinking | The modem hangs or is in update mode, or it has the firmware with a quiet LED |
+| No blinking | The modem hangs or is in update mode, or the LED is set to always on or off (below) |
 
 The other LEDs show transmit, receive and the mode. With more than one mode on, the mode LEDs blink in turn while the modem scans.
 
-Is the blinking annoying, for example in a see-through case? On the Firmware page, under **Update Options**, choose one of these and click **Download & Flash**:
+Is the blinking annoying, for example in a see-through case? With modem firmware **1.6.2 or newer**, open **Modem Settings** and choose under **Modem LED**: blinking, a short blink every 20 seconds, always on or always off. Click **Apply now**: it is saved and works at once, without a restart. **As the modem firmware** leaves it as it was made. Until the hotspot has started the modem, the LED still blinks slowly.
+
+With older modem firmware the choice is grey. Then choose one of these on the Firmware page, under **Update Options**, and click **Download & Flash**:
 - **Single MMDVM Modem v1.6.1, LED always on:** a power light. It still blinks slowly until the hotspot has started the modem.
 - **Single MMDVM Modem v1.6.1, LED always off.**
 
-With both, the mode LEDs only light up during a call. They are for single modems with a **14.7456 MHz** crystal (MMDVM_HS_Hat): check the card first. If on and off are swapped on your board, choose the other one. To go back, choose **Single MMDVM Modem v1.6.1**.
+When the LED is not blinking all the time, the mode LEDs only light up during a call. These two are for single modems with a **14.7456 MHz** crystal (MMDVM_HS_Hat): check the card first. If on and off are swapped on your board, choose the other one. To go back, choose **Single MMDVM Modem v1.6.1**.
 **Example Scenario:**
 After a firmware update, modem fails to initialize; check Modem Information Card for mismatched versions.
 

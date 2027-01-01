@@ -16,12 +16,14 @@
  * Routes:
  *   /api/save-rf-settings + reset  - RX/TX frequency, color code, RF power, TX level
  *   /api/tx-level (GET, POST)      - TX level, sent to the running modem without a reboot
+ *   /api/modem-led (GET, POST)     - service LED of the modem, the same way
  */
 
 #include "src/web/handlers/web_handlers_radio.h"
 #include "src/system/system_webserver.h"   // extern WebServer server
 #include "src/system/system_logger.h"      // addLogMessage()
 #include "src/system/system_modem.h"       // modemRetuneRequested, modemPresent
+#include "src/system/system_firmware.h"    // modemFwLights
 #include "src/mmdvm/mmdvm_mode.h"          // mmdvmActiveTxLevel()
 #include "include/config.h"            // DMR_RX_FREQ, DMR_TX_FREQ, DMR_COLOR_CODE, DMR_RF_POWER
 
@@ -61,8 +63,32 @@ static void sendTxLevelState()
               ",\"mode_own\":" + (own ? "true" : "false") + "}");
 }
 
+static void sendModemLedState()
+{
+  server.send(200, "application/json",
+              "{\"led\":" + String(modemLed) + ",\"pending\":" + (modemLedPending() ? "true" : "false") +
+              ",\"ack\":" + (modemLedAck ? "true" : "false") + ",\"modem\":" + (modemPresent ? "true" : "false") +
+              ",\"supported\":" + (modemFwLights ? "true" : "false") + "}");
+}
+
 void registerRadioRoutes()
 {
+  // Service LED of the modem, live: saved, and sent to the modem by the modem task between transmissions
+  server.on("/api/modem-led", HTTP_GET, []() { sendModemLedState(); });
+  server.on("/api/modem-led", HTTP_POST, []()
+            {
+    String v = server.arg("led");
+    if (v.length() != 1 || v[0] < '0' || v[0] >= '0' + MLED_COUNT) {
+      server.send(400, "text/plain", "ERROR: led must be 0-" + String(MLED_COUNT - 1));
+      return;
+    }
+    if (!modemFwLights) {
+      server.send(409, "text/plain", "ERROR: this needs modem firmware 1.6.2 or newer");
+      return;
+    }
+    modemSetLed(v[0] - '0');
+    sendModemLedState(); });
+
   // TX level (deviation), live: saved, and sent to the modem by the modem task between transmissions
   server.on("/api/tx-level", HTTP_GET, []() { sendTxLevelState(); });
   server.on("/api/tx-level", HTTP_POST, []()

@@ -36,12 +36,29 @@ String modemFwCrystal  = "";
 String modemFwChip     = "";
 String modemFwAuthors  = "";
 String modemFwGitId    = "";
+volatile bool modemFwLights = false;
+
+String splitModemFeatures(String &authors)
+{
+  static const char *const known[] = {" Lights", " ModeOffsets", " SerialSpeed"};
+  int at = -1;
+  for (const char *k : known)
+  {
+    int i = authors.indexOf(k);
+    if (i >= 0 && (at < 0 || i < at)) at = i;
+  }
+  if (at < 0) return "";
+  String features = authors.substring(at + 1);
+  features.trim();
+  authors = authors.substring(0, at);
+  return features;
+}
 
 /*
  * Parse modemFirmwareVersion into its component fields.
  *
  * Expected format:
- *   HARDWARE-vVERSION DATE CRYSTAL CHIP FW by AUTHORS GitID #GITID
+ *   HARDWARE-vVERSION DATE CRYSTAL CHIP FW by AUTHORS [FEATURES] GitID #GITID
  * Example:
  *   MMDVM_HS_Hat-v1.6.1 20260130 14.7456MHz ADF7021 FW by CA6JAU, G4KLX, PD2EMC GitID #192cba3
  */
@@ -50,6 +67,7 @@ void parseModemFirmwareVersion()
   // Reset fields
   modemFwHardware = modemFwVersion = modemFwDate = "";
   modemFwCrystal  = modemFwChip   = modemFwAuthors = modemFwGitId = "";
+  modemFwLights = modemFirmwareVersion.indexOf(" Lights") > 0;
 
   const String &s = modemFirmwareVersion;
   if (s.length() == 0 || s == "Unknown") return;
@@ -90,6 +108,7 @@ void parseModemFirmwareVersion()
   {
     modemFwAuthors = rest.substring(fwByIdx + 6);
     modemFwAuthors.trim();
+    splitModemFeatures(modemFwAuthors);
     rest = rest.substring(0, fwByIdx);
     rest.trim();
   }
@@ -127,6 +146,7 @@ void initFirmwareVersions()
     String cached = prefs.getString("modem_fw", "");
     prefs.end();
     modemFirmwareVersion = (cached.length() > 0) ? cached : "Unknown";
+    parseModemFirmwareVersion();
   }
 
   // Store current ESP firmware version in NVS (only if changed)

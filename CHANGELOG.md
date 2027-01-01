@@ -4,6 +4,15 @@ Notable changes to the ESP32 MMDVM Hotspot firmware. Versions are dated `YYYYMMD
 or `YYYYMMDD_ESP32_BETA` (beta) - see [`version.txt`](version.txt) / [`version_beta.txt`](version_beta.txt)
 for what's actually running, and the Firmware page for an update check.
 
+## 2027-01-01
+
+**The LED on the modem**
+
+- **New on the Modem Settings page: Modem LED.** Choose blinking, a short blink every 20 seconds, always on or always off, and click
+  **Apply now**. It works at once, without a restart and without other modem firmware. With the last three, the LEDs of the modes only light up during a call.
+- The modem needs firmware 1.6.2 or newer for this. With older firmware the choice is grey.
+- The Firmware and Status pages show what newer modem firmware can do on its own line, "Features", and no longer behind the callsigns.
+
 ## 2026-12-31
 
 **Backup server for DMR**

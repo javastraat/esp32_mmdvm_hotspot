@@ -30,6 +30,11 @@ extern String modemFwCrystal;    // e.g. "14.7456MHz"
 extern String modemFwChip;       // e.g. "ADF7021"
 extern String modemFwAuthors;    // e.g. "CA6JAU, G4KLX, PD2EMC"
 extern String modemFwGitId;      // e.g. "#192cba3"
+extern volatile bool modemFwLights;   // it takes CMD_SET_LIGHTS
+
+// Newer modem firmware lists what it can do after the authors ("... CA6JAU Lights ModeOffsets SerialSpeed"):
+// cuts that off the authors and returns it, empty = nothing listed
+String splitModemFeatures(String &authors);
 
 // Initialize firmware versions
 void initFirmwareVersions();

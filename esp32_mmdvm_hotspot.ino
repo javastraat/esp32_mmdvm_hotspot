@@ -627,6 +627,8 @@ void loadSettings()
     mmdvmWakeupPin = preferences.getInt("mmdvm_wakeup", MMDVM_WAKEUP_PIN);
     mmdvmBaudrate = preferences.getInt("mmdvm_baud", MMDVM_SERIAL_BAUD);
     mmdvmDebug = preferences.getBool("modem_debug", MMDVM_DEBUG);
+    modemLed = preferences.getUChar("modem_led", MLED_FIRMWARE);
+    if (modemLed >= MLED_COUNT) modemLed = MLED_FIRMWARE;
     mmdvmRxOffset = preferences.getInt("rx_offset", MMDVM_RX_FREQ_OFFSET);
     mmdvmTxOffset = preferences.getInt("tx_offset", MMDVM_TX_FREQ_OFFSET);
     rfTotSeconds = preferences.getUShort("rf_tot", 180);              // TX time limit, every mode (0 = off)
@@ -782,6 +784,7 @@ void loadSettings()
     preferences.putInt("mmdvm_wakeup", MMDVM_WAKEUP_PIN);
     preferences.putInt("mmdvm_baud", MMDVM_SERIAL_BAUD);
     preferences.putBool("modem_debug", MMDVM_DEBUG);
+    preferences.putUChar("modem_led", MLED_FIRMWARE);
     preferences.putInt("rx_offset", MMDVM_RX_FREQ_OFFSET);
     preferences.putInt("tx_offset", MMDVM_TX_FREQ_OFFSET);
 
@@ -1081,6 +1084,7 @@ void saveSettings()
   nvsCheck(preferences.putInt("mmdvm_wakeup", mmdvmWakeupPin), "mmdvm_wakeup");
   nvsCheck(preferences.putInt("mmdvm_baud", mmdvmBaudrate), "mmdvm_baud");
   nvsCheck(preferences.putBool("modem_debug", mmdvmDebug), "modem_debug");
+  nvsCheck(preferences.putUChar("modem_led", modemLed), "modem_led");
   nvsCheck(preferences.putInt("rx_offset", mmdvmRxOffset), "rx_offset");
   nvsCheck(preferences.putInt("tx_offset", mmdvmTxOffset), "tx_offset");
   nvsCheck(preferences.putUShort("rf_tot", rfTotSeconds), "rf_tot");

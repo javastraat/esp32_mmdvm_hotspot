@@ -24,6 +24,8 @@
 #include "src/web/include/utils.h"
 #include "src/web/include/board_presets.h"
 #include "src/boards/board.h"
+#include "src/system/system_modem.h"      // modemLed
+#include "src/system/system_firmware.h"   // modemFwLights
 
 extern String userCallsign;
 extern uint32_t dmrRxFreq;
@@ -181,7 +183,29 @@ String getSystemModemPageHTML()
   html += "</div>";
   html += "</div>";
 
-  // Card 3: CW ID
+  // Card 3: Modem LED, live: its own button, no Save and no reboot
+  {
+    static const char *const ledNames[MLED_COUNT] = {"As the modem firmware", "Blinking", "Short blink every 20 s", "Always on", "Always off"};
+    const String off = modemFwLights ? "" : " disabled";
+    html += "<div class='card'>";
+    html += "<h3>Modem LED</h3>";
+    html += "<div class='metric'>";
+    html += "<span class='metric-label'>Service LED:</span>";
+    html += "<select id='modem-led' style='max-width:60%;'" + off + ">";
+    for (uint8_t i = 0; i < MLED_COUNT; i++)
+      html += "<option value='" + String(i) + "'" + (modemLed == i ? " selected" : "") + ">" + ledNames[i] + "</option>";
+    html += "</select>";
+    html += "</div>";
+    html += "<p id='modem-led-state' style='font-size:0.85em;color:var(--text-muted);margin-top:10px;'>" +
+            String(modemFwLights ? "The LED on the modem that blinks all the time. Apply now saves the choice and uses it at once, no reboot needed."
+                                 : "The LED on the modem that blinks all the time. To choose this, the modem needs firmware 1.6.2 or newer.") + "</p>";
+    html += "<div class='action-buttons-vertical' style='margin-top:15px;'>";
+    html += "<button class='btn btn-primary' id='modem-led-btn' onclick='applyModemLed()'" + off + ">Apply now</button>";
+    html += "</div>";
+    html += "</div>";
+  }
+
+  // Card 4: CW ID
   html += "<div class='card'>";
   html += "<h3>CW ID</h3>";
   html += "<div class='metric'>";
@@ -281,6 +305,26 @@ String getSystemModemPageHTML()
   html += "    else b.disabled = false;\n";
   html += "  };\n";
   html += "  fetch('/api/tx-level', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'level=' + v})\n";
+  html += "    .then(json).then(function(d) { show(d, true); }).catch(fail);\n";
+  html += "}\n";
+
+  // Modem LED, live: the same way
+  html += "function modemLedState(d) {\n";
+  html += "  if (!d.modem) return 'Saved. The modem does not answer, it gets the setting when it starts.';\n";
+  html += "  if (d.pending) return 'Saved, waiting for the end of the transmission...';\n";
+  html += "  return d.ack ? 'Saved and in use.' : 'Saved, but the modem did not confirm it. Try Apply now again.';\n";
+  html += "}\n";
+  html += "function applyModemLed() {\n";
+  html += "  var sel = document.getElementById('modem-led'), st = document.getElementById('modem-led-state'), b = document.getElementById('modem-led-btn');\n";
+  html += "  sel.disabled = b.disabled = true; st.textContent = 'Sending...';\n";
+  html += "  var fail = function(e) { sel.disabled = b.disabled = false; st.textContent = 'Not done: ' + (e && e.message ? e.message : e); };\n";
+  html += "  var json = function(r) { return r.ok ? r.json() : r.text().then(function(t) { throw new Error(t); }); };\n";
+  html += "  var show = function(d, first) {\n";
+  html += "    if (!(first && d.modem && d.pending)) st.textContent = modemLedState(d);\n";
+  html += "    if (d.modem && d.pending) setTimeout(function() { fetch('/api/modem-led').then(json).then(show).catch(fail); }, 700);\n";
+  html += "    else sel.disabled = b.disabled = false;\n";
+  html += "  };\n";
+  html += "  fetch('/api/modem-led', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'led=' + sel.value})\n";
   html += "    .then(json).then(function(d) { show(d, true); }).catch(fail);\n";
   html += "}\n";
 

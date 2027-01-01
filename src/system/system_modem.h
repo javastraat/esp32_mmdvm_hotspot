@@ -42,6 +42,7 @@ uint8_t modemTxLevelByte();   // TX level for SET_CONFIG, from Modem Settings (1
 #define CMD_SET_MODE 0x03
 #define CMD_SET_FREQ 0x04
 #define CMD_CAL_DATA 0x08
+#define CMD_SET_LIGHTS 0x0F   // modem firmware 1.6.2 and newer ("Lights" in its version text)
 #define CMD_DMR_DATA1 0x18
 #define CMD_DMR_LOST1 0x19
 #define CMD_DMR_DATA2 0x1A
@@ -95,6 +96,16 @@ void modemSetTxLevel(int level);
 enum ModemRadioState : uint8_t { MRS_IDLE, MRS_WAITING, MRS_OK, MRS_REFUSED, MRS_NO_ANSWER };
 void modemSetRadio(uint32_t rxFreq, uint32_t txFreq, uint8_t colorCode, uint8_t rfPower);
 ModemRadioState modemRadioState();
+
+// Service LED of the modem ("Modem LED" in Modem Settings, NVS modem_led), for modem firmware that takes SET_LIGHTS.
+// MLED_FIRMWARE = as the modem firmware was built. modemSetLed() saves it and has the modem task send it between two
+// transmissions, without a restart; then follow modemLedPending() / modemLedAck.
+enum ModemLed : uint8_t { MLED_FIRMWARE, MLED_BLINK, MLED_SHORT, MLED_ON, MLED_OFF, MLED_COUNT };
+extern uint8_t modemLed;
+extern volatile bool modemLedAck;      // the last one was acknowledged by the modem
+bool modemLedPending();                // requested or being sent right now
+void modemSetLed(uint8_t led);
+String modemLedText();                 // what the LED does, for the web pages; empty = nothing special to say
 extern bool mmdvmWakeupActive;
 extern String modemFirmwareVersion;
 

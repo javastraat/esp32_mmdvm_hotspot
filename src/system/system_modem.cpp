@@ -96,6 +96,7 @@ static const char *modemCommandName(uint8_t command) {
     case CMD_SET_MODE:    return "SET_MODE";
     case CMD_SET_FREQ:    return "SET_FREQ";
     case CMD_CAL_DATA:    return "CAL_DATA";
+    case CMD_SET_LIGHTS:  return "SET_LIGHTS";
     case CMD_SEND_CWID:   return "SEND_CWID";
     case CMD_DMR_START:   return "DMR_START";
     case CMD_DMR_ABORT:   return "DMR_ABORT";
@@ -269,6 +270,54 @@ bool waitForModemAck(unsigned long timeout, bool *nak)
   }
 
   return false;
+}
+
+// Service LED of the modem, see system_modem.h
+uint8_t modemLed = MLED_FIRMWARE;
+volatile bool modemLedAck = false;
+static volatile bool modemLedRequested = false, modemLedRunning = false;
+bool modemLedPending() { return modemLedRequested || modemLedRunning; }
+
+void modemSetLed(uint8_t led) {
+  if (led >= MLED_COUNT) return;
+  if (led != modemLed) {
+    extern void saveSettings();
+    modemLed = led;
+    saveSettings();
+  }
+  modemLedAck = false;
+  modemLedRequested = true;
+}
+
+// Our modem firmware "LED always off" is built with the LED the other way round: on would be off there
+static bool modemLedReversed() { return modemFirmwareVersion.indexOf(" LED off ") > 0; }
+
+String modemLedText() {
+  if (modemFwLights) switch (modemLed) {
+    case MLED_BLINK: return "blinking";
+    case MLED_SHORT: return "short blink every 20 s";
+    case MLED_ON:    return "always on";
+    case MLED_OFF:   return "always off";
+  }
+  // Our modem firmware with a quiet LED says so in its version text
+  if (modemFirmwareVersion.indexOf(" LED on ") > 0) return "always on";
+  if (modemLedReversed()) return "always off";
+  return "";
+}
+
+// Send the LED setting; only for a modem that knows the command, and with nobody else reading the serial port
+static bool sendModemLed() {
+  const uint8_t AS_BUILT = 0xFF;
+  static const uint8_t style[MLED_COUNT] = {AS_BUILT, 0, 1, 2, 3};
+  uint8_t d[9] = {0,                                   // 1 = every LED dark
+                  style[modemLed < MLED_COUNT ? modemLed : MLED_FIRMWARE],
+                  modemLed == MLED_FIRMWARE ? AS_BUILT : (uint8_t)(modemLed != MLED_BLINK),   // mode LEDs while idle: 1 = dark
+                  1, 1,                                // mode LEDs during a call, RX and TX LEDs: on
+                  AS_BUILT, AS_BUILT, AS_BUILT,        // which LEDs show NXDN, M17 and POCSAG
+                  (uint8_t)(modemLed != MLED_FIRMWARE && modemLedReversed())};
+  while (MMDVM_SERIAL.available()) MMDVM_SERIAL.read();
+  sendMMDVMCommand(CMD_SET_LIGHTS, d, sizeof(d));
+  return waitForModemAck(500);
 }
 
 /*
@@ -698,6 +747,13 @@ void setupMMDVM()
 
     // Parse the version string into individual fields for MQTT / UI use.
     parseModemFirmwareVersion();
+
+    // The modem was just reset, so its LED works as its firmware was built
+    if (modemFwLights && modemLed != MLED_FIRMWARE)
+    {
+      modemLedAck = sendModemLed();
+      addLogMessage("[MODEM Task] Modem LED: " + modemLedText() + (modemLedAck ? "" : " (no ACK from the modem)"));
+    }
   }
 
   // Mark modem as ready (even without version, commands are working)
@@ -1032,7 +1088,28 @@ void modemTask(void *parameter)
                     (ack ? "" : " (no ACK from the modem)"));
     }
 
+    // New setting for the modem's LED (web page), also between transmissions. No modem, or one that does not know
+    // the command: nothing to send, the setting is used when there is one.
+    if (modemLedRequested && !pocsagTxInProgress && mmdvmReady)
+    {
+      if (!modemPresent || !modemFwLights)
+        modemLedRequested = false;
+      else if (!dmrTxActive && !dmrRfRxActive)
+      {
+        modemLedRunning = true;                  // before the request is cleared: modemLedPending() has no gap
+        modemLedRequested = false;
+        pocsagTxInProgress = true;               // gate the DMR serial reads meanwhile
+        vTaskDelay(50 / portTICK_PERIOD_MS);
+        modemLedAck = sendModemLed();
+        pocsagTxInProgress = false;
+        modemLedRunning = false;
+        String now = modemLedText();
+        addLogMessage("[MODEM Task] Modem LED: " + (now.length() ? now : String("as the modem firmware")) +
+                      (modemLedAck ? "" : " (no ACK from the modem)"));
+      }
+    }
+
     // quicker while calibrating, and while new settings wait for the gap between two transmissions
-    vTaskDelay((dmrCalibActive || modemRetuneRequested ? 200 : 1000) / portTICK_PERIOD_MS);
+    vTaskDelay((dmrCalibActive || modemRetuneRequested || modemLedRequested ? 200 : 1000) / portTICK_PERIOD_MS);
   }
 }
