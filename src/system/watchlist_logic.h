@@ -31,7 +31,7 @@ static const uint32_t WATCH_RECENT = 120;          // s: an older call is not to
 static const uint32_t WATCH_NAME_WAIT = 8;         // s to wait for the callsign of a DMR ID
 static const uint32_t WATCH_CLOCK_SET = 1600000000;   // an earlier time = no clock yet
 
-enum WatchWay : uint8_t { WATCH_SCREEN = 1, WATCH_TELEGRAM = 2, WATCH_PAGER = 4, WATCH_WAYS = 7 };
+enum WatchWay : uint8_t { WATCH_SCREEN = 1, WATCH_TELEGRAM = 2, WATCH_PAGER = 4, WATCH_DMR = 8, WATCH_WAYS = 15 };
 static const uint8_t WATCH_DEFAULT = WATCH_SCREEN | WATCH_TELEGRAM;
 
 enum WatchResult : uint8_t { WLR_ADDED, WLR_SAVED, WLR_BAD, WLR_OWN, WLR_FULL, WLR_UNKNOWN, WLR_NOT_SAVED };
@@ -298,6 +298,22 @@ inline std::string watchMessage(const WatchCall &c, const char *modeName) {
   if (c.talkgroup) return s + " is on TG " + std::to_string(c.talkgroup) + mode;
   if (!c.dest[0] || !strcmp(c.dest, "-") || !strcmp(c.dest, "not linked")) return s + " is on the air" + mode;
   return s + " is on " + c.dest + mode;
+}
+
+// For the log: " (to Telegram, pager and DMR radio)", the ways that worked; "" = none
+inline std::string watchSentTo(bool telegram, bool pager, bool dmr) {
+  std::string s;
+  int left = telegram + pager + dmr;
+  auto add = [&](bool yes, const char *name) {
+    if (!yes) return;
+    s += s.empty() ? "" : left == 1 ? " and " : ", ";
+    s += name;
+    left--;
+  };
+  add(telegram, "Telegram");
+  add(pager, "pager");
+  add(dmr, "DMR radio");
+  return s.empty() ? s : " (to " + s + ")";
 }
 
 // The same for a pager, short: "N0CALL TG 91", "N0CALL REF001 C"; the time is added by the caller

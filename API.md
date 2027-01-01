@@ -138,8 +138,8 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 
 ### GET `/api/watchlist`
 - **Description:** The watch list: callsigns, talkgroups and reflectors to get a message about.
-- **Response:** JSON: `max` (20), `telegram` (is Telegram on), `pager` (`0` ready, `1` POCSAG is off, `2` no pager number) and `items`: `t` (the entry), `w` (where the message goes, bits:
-  `1` screen, `2` Telegram, `4` pager), `ago` (seconds since it was last heard, `-1` = not since
+- **Response:** JSON: `max` (20), `telegram` (is Telegram on), `pager` (`0` ready, `1` POCSAG is off, `2` no pager number), `dmr` (texts to the own radio: `0` ready, `1` not in DMR mode, `2` no callsign or DMR ID) and `items`: `t` (the entry), `w` (where the message goes, bits:
+  `1` screen, `2` Telegram, `4` pager, `8` DMR text), `ago` (seconds since it was last heard, `-1` = not since
   the start), `who` and `where` (that call).
 
 ### POST `/api/watchlist-add`
@@ -159,7 +159,7 @@ Channel 1 chat and 112 emergency messages. The inbox keeps the last 20 messages 
 
 ### GET `/api/nets`
 - **Description:** The net reminder: nets to get a message about before they start.
-- **Response:** JSON: `max` (10), `telegram` (is Telegram on), `pager` (as in `/api/watchlist`), `clock` (is the clock set; without it there are no reminders),
+- **Response:** JSON: `max` (10), `telegram` (is Telegram on), `pager` and `dmr` (as in `/api/watchlist`), `clock` (is the clock set; without it there are no reminders),
   `day` and `time` (now, local time) and `items`: `id`, `day` (`0` every day, `1`-`7` Monday-Sunday), `time` (`hh:mm`),
   `before` (minutes), `w` (where the message goes, bits as in `/api/watchlist`), `in` (minutes until
   it starts, `-1` = no clock), `where` and `name`.
@@ -396,6 +396,11 @@ DMR > YSF cross mode: reflector, link state, the talkgroup the radio hears it on
 ### POST `/api/dmr-single?on=0|1`
 - **Description:** One talkgroup at a time: when the radio calls a different talkgroup, the old ones are dropped (4000) after that call and the new one is linked again. Saved (NVS `dmr_single`), off by default.
 - **Response:** JSON: `{"on":true}`
+
+### POST `/api/dmr-text`
+- **Description:** Send a DMR text message to your own radio (your DMR ID). It goes out on the radio only, when that is quiet; at most 4 wait.
+- **Request:** Form param: `text`, up to 63 characters, the rest is cut off. Letters with accents become plain ones.
+- **Response:** Plain text; 400 with the reason when it cannot be sent, for example when the hotspot is not in DMR mode.
 
 ## WiFi
 

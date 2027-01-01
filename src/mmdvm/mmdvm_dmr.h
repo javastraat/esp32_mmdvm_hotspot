@@ -74,6 +74,13 @@ extern volatile bool dmrRfRxActive;
 // ~2 s from the user's own DMR ID to TG 9 on TS2 (silent voice), see mmdvm_dmr.cpp
 extern volatile bool dmrTestTxRequested;
 
+// A text message to the user's own radio (private, to the own DMR ID), see dmr_text.h. Safe from any task: the
+// DMR task sends it when the radio is quiet. A text that does not fit (DMR_TEXT_MAX) goes as the shorter one,
+// or is cut off. false = not now (see dmrTextState()), no text, or too many waiting.
+enum DmrTextState : uint8_t { DMR_TEXT_READY, DMR_TEXT_NOT_DMR, DMR_TEXT_NO_ID };   // NO_ID: callsign or DMR ID not set
+DmrTextState dmrTextState();
+bool dmrSendText(const String &text, const String &shorter = "");
+
 // Disconnect talkgroups: the DMR task sends a call to 4000 to the master (private call on
 // BrandMeister/TGIF/XLX, group call on FreeDMR/ADN/SystemX). Safe to call from any task (web, menu).
 void dmrRequestUnlink();

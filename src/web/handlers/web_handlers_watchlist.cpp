@@ -13,6 +13,7 @@
  */
 #include "src/web/handlers/web_handlers_watchlist.h"
 #include <vector>
+#include "src/mmdvm/mmdvm_dmr.h"             // dmrTextState()
 #include "src/services/service_telegram.h"
 #include "src/system/system_watchlist.h"
 #include "src/system/system_webserver.h"
@@ -36,7 +37,7 @@ void registerWatchListRoutes() {
     String j;
     j.reserve(80 + n * 130);
     j = "{\"max\":" + String(WATCH_MAX) + ",\"telegram\":" + (telegramEnabled ? "true" : "false") + ",\"pager\":" +
-        String((int)watchListPager()) + ",\"items\":[";
+        String((int)watchListPager()) + ",\"dmr\":" + String((int)dmrTextState()) + ",\"items\":[";
     for (int i = 0; i < n; i++) {
       if (i) j += ',';
       long ago = !e[i].heardAt ? -1 : now > e[i].heardAt ? (long)(now - e[i].heardAt) : 0;

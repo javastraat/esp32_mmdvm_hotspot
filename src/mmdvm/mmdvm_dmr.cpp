@@ -40,6 +40,7 @@
 #include "src/mmdvm/dmr_backup.h"
 #include "src/mmdvm/dmr_lc.h"
 #include "src/mmdvm/dmr_encode.h"
+#include "src/mmdvm/dmr_text.h"            // text messages to the own radio
 #include "src/mmdvm/dmr_ambe.h"            // BER of the RF voice for the network (DMRD byte 53)
 #include "src/mmdvm/xlx_logic.h"
 #include "src/mmdvm/mmdvm_mode.h"          // multi-mode core: DMR parks while another mode is active
@@ -226,7 +227,7 @@ static bool     rfCallGroup[3] = {true, true, true};
 // are measured the same way. Headers are not counted (a garbled one is reported as a bad header).
 // No RSSI: the 2 extra bytes MMDVM_HS appends are a constant (0x002F).
 static bool rfEmbeddedLc(uint8_t slot, const uint8_t *frame33, uint32_t &src, uint32_t &dst, bool &group);
-static bool dmrTestTxActive = false;   // DMR test transmission running (see startDmrTestTx)
+static bool dmrTestTxActive = false;   // the hotspot's own transmission: a test (startDmrTestTx) or a text (dmrTextTick)
 static void rfEmbeddedLcReset();
 static uint32_t rfQBits = 0, rfQErrs = 0, rfQBadHdr = 0;
 static uint32_t rfQSrc = 0;           // caller of the measured call
@@ -892,6 +893,83 @@ static void startDmrTestTx() {
   dmrTestTxActive = true;
   addLogMessage("[DMR] Test transmission: " + String(userDmrId) + "→TG" + String(DMR_TEST_TG) +
                 " slot=" + String(DMR_TEST_SLOT) + " CC" + String(dmrColorCode) + " (2 s, silence)");
+}
+
+// ===== DMR text messages to the own radio =====
+// As the test transmission: on TS2, only when nothing else uses the modem. They come from ID 9999, not from the
+// user's own ID: that is the radio's ID too, and a radio can ignore a message from itself.
+static const uint32_t DMR_TEXT_FROM = 9999;
+static const int DMR_TEXT_QUEUE = 4;
+static const unsigned long DMR_TEXT_QUIET_MS = 2000;            // the radio is quiet for so long first
+static const unsigned long DMR_TEXT_TOO_OLD_MS = 10 * 60000UL;  // still waiting: old news
+struct DmrWaitingText { char text[DMR_TEXT_MAX + 1]; unsigned long ms; };
+static DmrWaitingText dmrTexts[DMR_TEXT_QUEUE];                 // the oldest first
+static volatile int dmrTextCount = 0;
+static portMUX_TYPE dmrTextMux = portMUX_INITIALIZER_UNLOCKED;
+
+DmrTextState dmrTextState() {
+  if (mmdvmActiveMode != MMDVM_MODE_DMR && !dmrLocal()) return DMR_TEXT_NOT_DMR;
+  String cs = userCallsign;
+  cs.trim();
+  cs.toUpperCase();
+  bool named = cs.length() >= 3 && cs != "N0CALL" && cs != "NOCALL";
+  return named && userDmrId != 0 && userDmrId <= 16776415 ? DMR_TEXT_READY : DMR_TEXT_NO_ID;
+}
+
+bool dmrSendText(const String &text, const String &shorter) {
+  if (dmrTextState() != DMR_TEXT_READY) return false;
+  String t = screenText(text, true);                            // a radio shows ASCII
+  if (t.length() > DMR_TEXT_MAX && shorter.length()) t = screenText(shorter, true);
+  t.trim();
+  if (!t.length()) return false;
+  bool room;
+  portENTER_CRITICAL(&dmrTextMux);
+  room = dmrTextCount < DMR_TEXT_QUEUE;
+  if (room) {
+    DmrWaitingText &w = dmrTexts[dmrTextCount];
+    strlcpy(w.text, t.c_str(), sizeof(w.text));
+    w.ms = millis();
+    dmrTextCount = dmrTextCount + 1;
+  }
+  portEXIT_CRITICAL(&dmrTextMux);
+  if (!room) addLogMessage("[DMR] Text not sent, too many waiting: " + t);
+  return room;
+}
+
+// In the DMR task: send the oldest text when the radio is quiet
+static void dmrTextTick(bool modemOurs) {
+  static unsigned long busyMs = 0;
+  static uint8_t id = 0;
+  if (!dmrTextCount) { busyMs = millis(); return; }
+  const DmrTextState state = dmrTextState();
+  const bool tooOld = millis() - dmrTexts[0].ms > DMR_TEXT_TOO_OLD_MS;   // only this task takes one out
+  const bool drop = state != DMR_TEXT_READY || tooOld;
+  if (!drop) {
+    if (!modemOurs || !mmdvmReady || dmrTestTxActive || dmrTxActive || netRxActive || dmrRfRxActive || rfCallBusy() ||
+        pocsagTxInProgress || dmrCalibActive || dmrTxHead != dmrTxTail) busyMs = millis();
+    if (millis() - busyMs < DMR_TEXT_QUIET_MS) return;
+  }
+  char text[DMR_TEXT_MAX + 1];
+  portENTER_CRITICAL(&dmrTextMux);
+  memcpy(text, dmrTexts[0].text, sizeof(text));
+  dmrTextCount = dmrTextCount - 1;
+  memmove(&dmrTexts[0], &dmrTexts[1], dmrTextCount * sizeof(dmrTexts[0]));
+  portEXIT_CRITICAL(&dmrTextMux);
+  if (drop) {
+    addLogMessage(String("[DMR] Text not sent, ") + (state == DMR_TEXT_NOT_DMR ? "not in DMR mode any more" :
+                  state == DMR_TEXT_NO_ID ? "no callsign or DMR ID" : "the radio was busy for 10 minutes") + ": " + text);
+    return;
+  }
+  DmrTextUnit units[DMR_TEXT_UNITS];
+  const int n = dmrBuildText(text, DMR_TEXT_FROM, userDmrId, ++id, units);
+  uint8_t burst[33];
+  for (int i = 0; i < n; i++) {
+    dmrBuildDataBurst(units[i].dataType, dmrColorCode, units[i].data, burst);
+    enqueueTxFrame(CMD_DMR_DATA2, 0x40 | units[i].dataType, burst);
+  }
+  dmrTestTxActive = true;
+  busyMs = millis();
+  addLogMessage("[DMR] Text to your radio (" + String(userDmrId) + "): " + text);
 }
 
 // ===== Helper: get the DMR ID to send (with ESSID if set) =====
@@ -1816,6 +1894,10 @@ static uint8_t  mdmTxStateSeen = 0xFF, mdmTxSpaceMin = 0xFF;
 // (= the size of the empty queue).
 static uint32_t mdmStatusCount = 0;
 static uint8_t  mdmLastSpace = 0, mdmEmptySpace = 0;
+// Played out, by a fresh status reply (the keepalive asks every 250 ms); from = mdmStatusCount at the end
+static bool modemQueueDone(uint32_t from) {
+  return mdmStatusCount - from >= 2 && (!(mdmFlags & 0x01) || (mdmEmptySpace && mdmLastSpace >= mdmEmptySpace));
+}
 
 static const char *mdmStateName(uint8_t s) {
   switch (s) { case 0: return "idle"; case 1: return "D-Star"; case 2: return "DMR"; case 3: return "YSF";
@@ -1987,6 +2069,7 @@ static void dmrReconnectStep(bool netOnly)
   endRfToNet("network settings changed");
   netRxActive = false;
   if (dmrTxActive) { writeDMRStart(false); dmrTxActive = false; }
+  dmrTestTxActive = false;
   dmrRfRxActive = false;
   dmrTxHead = 0;
   dmrTxTail = 0;
@@ -2050,6 +2133,7 @@ static DmrRun dmrParkStep()
     endRfToNet("mode change");
     netRxActive = false;
     if (dmrTxActive) { writeDMRStart(false); dmrTxActive = false; }
+    dmrTestTxActive = false;
     dmrRfRxActive = false;
     dmrTxHead = 0;
     dmrTxTail = 0;
@@ -2273,12 +2357,9 @@ void dmrTask(void *parameter)
     static uint32_t txStopStatusFrom = 0;
     if (txStopPending) {
       unsigned long waited = millis() - txStopSinceMs;
-      // a fresh status reply (the keepalive asks every 250 ms) after the call ended
-      bool fresh = mdmStatusCount - txStopStatusFrom >= 2;
-      bool modemDone = fresh && (!(mdmFlags & 0x01) || (mdmEmptySpace && mdmLastSpace >= mdmEmptySpace));
       if (!dmrTxActive || netRxActive || dmrTxTail != dmrTxHead) {
         txStopPending = false;                     // stopped elsewhere, or the next call goes on in this TX
-      } else if (modemDone || waited > 5000) {
+      } else if (modemQueueDone(txStopStatusFrom) || waited > 5000) {
         txStopPending = false;
         if (waited > 5000) addLogMessage("[DMR] Modem queue not empty after 5 s (space " + String(mdmLastSpace) +
                                          " of " + String(mdmEmptySpace) + ") - TX STOP anyway");
@@ -2351,6 +2432,7 @@ void dmrTask(void *parameter)
       if (netOnly) addLogMessage(String("[DMR] Test transmission refused: the modem is in ") + mmdvmModeName(mmdvmActiveMode) + " mode");
       else startDmrTestTx();
     }
+    dmrTextTick(!netOnly);
     if (netOnly) { vTaskDelay(10 / portTICK_PERIOD_MS); continue; }   // the modem belongs to the mode core
 
     // ===== 5. DMR TX to modem (skip if POCSAG owns modem) =====
@@ -2459,14 +2541,20 @@ void dmrTask(void *parameter)
       }
     }
 #endif
-    // Test transmission: all frames handed to the modem → let it finish on air, then stop TX
-    if (dmrTestTxActive && dmrTxTail == dmrTxHead && millis() - lastTxPaced > 500) {
+    // Test transmission or text: all frames handed to the modem → let it finish on air, then stop TX.
+    // A STOP too early cuts off the end, and a radio drops a text that is not complete.
+    static bool ownTxEnding = false;
+    static uint32_t ownTxStatusFrom = 0;
+    if (!dmrTestTxActive || dmrTxTail != dmrTxHead) ownTxEnding = false;
+    else if (!ownTxEnding) { ownTxEnding = true; ownTxStatusFrom = mdmStatusCount; }
+    else if (millis() - lastTxPaced > 5000 || (millis() - lastTxPaced > 500 && modemQueueDone(ownTxStatusFrom))) {
+      ownTxEnding = false;
       dmrTestTxActive = false;
       if (dmrTxActive) {
         writeDMRStart(false);
         dmrTxActive = false;
       }
-      addLogMessage("[DMR] Test transmission done");
+      addLogMessage("[DMR] Own transmission done");
     }
 
     // ===== 5b. Modem watchdog keepalive =====

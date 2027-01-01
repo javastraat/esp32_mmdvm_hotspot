@@ -6,6 +6,15 @@ for what's actually running, and the Firmware page for an update check.
 
 ## 2027-01-01
 
+**Text messages on your DMR radio**
+
+- **The Watch List and the Net Reminder can send a text to your own DMR radio.** Tick **DMR text**, next to Screen, Telegram and Pager. Your radio
+  shows "N0CALL is on TG 91 14:32" as a normal text message. On TFT boards it is in the Watch list menu too.
+- **New on the DMR page: Send Text to My Radio**, for a message you type yourself, up to 63 characters.
+- The hotspot must be in DMR mode, and your radio must have the DMR ID of Hotspot Config. The text goes out when the radio is quiet, and only
+  from your own hotspot: it does not go to the network.
+- The test transmission on the DMR page now waits until the modem has sent everything before it stops.
+
 **The LED on the modem**
 
 - **New on the Modem Settings page: Modem LED.** Choose blinking, a short blink every 20 seconds, always on or always off, and click

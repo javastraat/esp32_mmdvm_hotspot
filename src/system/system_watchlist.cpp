@@ -15,6 +15,7 @@
 #include <Preferences.h>
 #include <esp_heap_caps.h>
 #include <time.h>
+#include "src/mmdvm/mmdvm_dmr.h"             // dmrSendText()
 #include "src/mmdvm/mmdvm_mode_logic.h"
 #include "src/mmdvm/mmdvm_pocsag.h"          // queuePocsagMessage()
 #include "src/mmdvm/pocsag_codec.h"          // POCSAG_RIC_MAX
@@ -160,7 +161,9 @@ static void tellWatch(const String &msg, const String &page, uint8_t ways) {
   bool paged = false;
   if ((ways & WATCH_PAGER) && watchListPager() == WATCH_PAGER_READY)
     paged = queuePocsagMessage(watchListRic(), hhmm[0] ? page + " " + hhmm : page) != 0;
-  addLogMessage("[Watch] " + msg + (sent && paged ? " (to Telegram and pager)" : sent ? " (to Telegram)" : paged ? " (to pager)" : ""));
+  const String at = hhmm[0] ? String(" ") + hhmm : String("");   // it can wait for the end of a long call
+  bool texted = (ways & WATCH_DMR) && dmrSendText(msg + at, page + at);
+  addLogMessage("[Watch] " + msg + watchSentTo(sent, paged, texted).c_str());
 }
 
 void processWatchList() {

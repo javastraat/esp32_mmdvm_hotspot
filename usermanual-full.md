@@ -1211,6 +1211,14 @@ You change DMR frequency; update the field and click Save to apply.
 
 ---
 
+#### DMR Page: Send Text to My Radio Card
+Type a message of up to 63 characters and click **Send**: your DMR radio shows it as a text message, as one from another radio. The [Watch List](#watch-list-page) and the [Net Reminder](#net-reminder-page) can send such a text too.
+- It goes to the DMR ID of Hotspot Config, so your radio must have that same ID. It comes from 9999.
+- Only your own hotspot sends it, on the DMR channel you use with the hotspot (TS2). It does not go to BrandMeister or another network.
+- The hotspot must be in DMR mode, or in DMR > YSF or DMR > NXDN. It waits until the radio is quiet and then sends for about 2 seconds. A call from the network that starts in those seconds loses its first words.
+- Letters with accents become plain ones.
+- The hotspot does not know if your radio got the text. When your radio is off or out of range, the text is lost.
+
 #### DMR Page: XLX Reflector Card
 **Header:** `<h3>XLX Reflector</h3>`
 **Purpose:** Use an XLX reflector as the DMR network, by number and module, instead of typing a custom server.
@@ -1492,17 +1500,18 @@ Settings > **Hotspot Config**, card **Quiet Hours**. Every day between the two t
 It applies at once, without a reboot. The hotspot needs the right time for it (Network Config: time server and time zone): without a clock it is never quiet. The hours are in your backup and snapshots.
 
 #### Watch List Page
-Messaging > **Watch List**. You get a Telegram message when somebody you want to hear comes on the air, for example "N0CALL is on TG 91". It works in every mode.
+Messaging > **Watch List**. You get a message when somebody you want to hear comes on the air, for example "N0CALL is on TG 91". It works in every mode.
 
 **Adding:** click the star next to a call on the main page, use **Watch list** in the menu of a TFT board, or type here:
 - **A callsign:** `N0CALL` is also N0CALL-7 and N0CALL/P. Type `N0CALL-7` to watch only that one.
 - **A talkgroup:** the number, for example `91`. You get a message when anybody starts talking on it.
 - **A reflector:** the name as the main page shows it. `REF001` is every module, `REF001 C` only that one.
 
-**In the list:** when each one was last heard, by whom and where (since the hotspot started), three ticks, and a button to remove it. Without ticks there is no message, but the page still shows when it was heard.
+**In the list:** when each one was last heard, by whom and where (since the hotspot started), four ticks, and a button to remove it. Without ticks there is no message, but the page still shows when it was heard.
 - **Screen:** TFT boards show a yellow star on the call screen, in the caller's corner for a callsign, in front of the talkgroup or reflector for one of those. OLED boards show a notice for 10 seconds when the call has ended. A screen that you switched off stays off.
 - **Telegram:** a message at once.
 - **Pager** (off until you tick it): a page to your own number, for example "N0CALL TG 91 14:32". It goes out when the call is over and the radio is quiet. POCSAG must be on. It is sent as your other pages are, so it also goes into the mesh when you forward POCSAG there, and to Telegram when you forward pages to your own number.
+- **DMR text** (off until you tick it): a text message on your own DMR radio, for example "N0CALL is on TG 91 14:32". The hotspot must be in DMR mode. It goes out when the radio is quiet, so on a busy talkgroup it can come late; after 10 minutes of waiting it is dropped. See [Send Text to My Radio](#dmr-page-send-text-to-my-radio-card).
 
 **Good to know:**
 - At most 20 entries, and at most one message per entry in 30 minutes. The star on the TFT shows during every call.
@@ -1525,7 +1534,7 @@ The hotspot gets the data every 3 hours, when the radio is quiet, and keeps it a
 The data comes from [HAMQSL.com](https://www.hamqsl.com/solar.html), by Paul Herrman, N0NBH. The warnings come from the [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/).
 
 #### Net Reminder Page
-Messaging > **Net Reminder**. You get a reminder a few minutes before a net starts, on the screen, in Telegram or on your pager, for example "Sunday net at 20:00 on TG 204, in 10 minutes".
+Messaging > **Net Reminder**. You get a reminder a few minutes before a net starts, on the screen, in Telegram, on your pager or as a text on your DMR radio, for example "Sunday net at 20:00 on TG 204, in 10 minutes".
 
 **Adding:**
 - **Day and time:** one day of the week or every day, in the local time of the hotspot. The page shows what time it is there.
@@ -1537,6 +1546,7 @@ Messaging > **Net Reminder**. You get a reminder a few minutes before a net star
 - **Screen:** a notice with the name, the time, the talkgroup and the minutes left, for 10 seconds, also during a call (you keep hearing it). While you are in the menu of a TFT board it waits. The TFT screen switches on for it when it timed out. A screen that you switched off stays off.
 - **Telegram:** a message at once.
 - **Pager** (off until you tick it): a page to your own number, for example "Sunday net 20:00 TG 204". It goes out when the radio is quiet, so on a busy talkgroup it can come late. POCSAG must be on.
+- **DMR text** (off until you tick it): the reminder as a text message on your own DMR radio. The hotspot must be in DMR mode. It goes out when the radio is quiet, so on a busy talkgroup it can come late; after 10 minutes of waiting it is dropped. See [Send Text to My Radio](#dmr-page-send-text-to-my-radio-card).
 
 **Good to know:**
 - At most 10 nets, and one reminder for each time a net is on. After a restart in the last minutes before a net it can come a second time.
@@ -1813,7 +1823,7 @@ The idea of a menu that only offers what applies comes from Fernando's (PU2TQF) 
 | **C4FM > DMR: TG …** / **NXDN > DMR: TG …** | those cross modes | The DMR talkgroup the cross mode calls, from the BrandMeister list (below). |
 | **Static talkgroups** | DMR | On BrandMeister or TGIF, once the API key is saved on the DMR web page. The static talkgroups of your hotspot: add one from the talkgroup list or by its number, make the linked talkgroup static, or remove one (below). From Fernando's Community Edition. |
 | **Disconnect TG …** | DMR | Sends the 4000 call (see "Talkgroups Card" in section 11). Shows the talkgroup it drops when known, and "sent (4000)" for a few seconds after a push. |
-| **Watch list** | always | On the first page. The last 10 callers from the network, newest first: a push puts one on your [watch list](#watch-list-page) (yellow star) or takes it off. When others are heard meanwhile, the callsign you chose stays chosen. **My list:** everything you watch, with how long ago it was heard; push one for **Screen**, **Telegram** and **Pager** on / off, and **Remove**. **Type one:** a callsign, talkgroup or reflector. A new one gets Screen and Telegram. |
+| **Watch list** | always | On the first page. The last 10 callers from the network, newest first: a push puts one on your [watch list](#watch-list-page) (yellow star) or takes it off. When others are heard meanwhile, the callsign you chose stays chosen. **My list:** everything you watch, with how long ago it was heard; push one for **Screen**, **Telegram**, **Pager** and **DMR text** on / off, and **Remove**. **Type one:** a callsign, talkgroup or reflector. A new one gets Screen and Telegram. |
 | **Mode: …** | always | The active voice mode: **DMR**, **YSF**, **D-Star**, **P25**, **NXDN**, **M17**, a cross mode, or **Off**. Push one to switch at once, no reboot (the old mode leaves its network, the new one connects). The last item is **POCSAG: on / off**: paging runs next to the voice mode, a push switches it at once. |
 
 <details>

@@ -20,10 +20,12 @@
   *   /api/save-station + reset
   *   /api/save-dmr-network + reset
   *   /api/save-hotspot + reset
+  *   /api/dmr-text          - text message to the own radio
   *   /api/dmr-favs, /api/dmr-fav-add, /api/dmr-fav-del, /api/dmr-link  - favourite talkgroups
  */
 
 #include "src/web/handlers/web_handlers_dmr_settings.h"
+#include "src/mmdvm/mmdvm_dmr.h"             // dmrSendText()
 #include "src/system/system_webserver.h"
 #include "src/system/system_logger.h"
 #include "include/config.h"
@@ -410,6 +412,17 @@ void registerDmrSettingsRoutes()
     addLogMessage("[Settings] DMR test transmission requested");
     server.send(200, "text/plain", "DMR test transmission queued: " + userCallsign + " (" + String(userDmrId) +
                 ") to TG 9, TS2. If the modem is busy, the log says so."); });
+
+  // A text message to the own radio; the DMR task sends it when the radio is quiet
+  server.on("/api/dmr-text", HTTP_POST, []() {
+    String text = server.arg("text");
+    text.trim();
+    DmrTextState state = dmrTextState();
+    const char *why = !text.length() ? "Type a text first" : state == DMR_TEXT_NOT_DMR ? "The hotspot is not in DMR mode now"
+                    : state == DMR_TEXT_NO_ID ? "Set your callsign and DMR ID first (Hotspot Config)"
+                    : !dmrSendText(text) ? "Not sent: no letters a radio can show, or too many texts waiting" : nullptr;
+    server.send(why ? 400 : 200, "text/plain", why ? why : "The text goes out as soon as the radio is quiet.");
+  });
 
   // Hotspot Info Settings
   server.on("/api/save-hotspot", HTTP_POST, []()

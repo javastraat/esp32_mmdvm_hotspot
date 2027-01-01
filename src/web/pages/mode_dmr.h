@@ -24,6 +24,7 @@
 #include "src/web/include/utils.h"
 #include "src/web/include/mode_bar.h"
 #include "src/web/include/bm_servers.h"
+#include "src/mmdvm/dmr_text.h"             // DMR_TEXT_MAX
 #include "src/system/system_dmrhostdir.h"   // downloaded master list (built-in list as fallback)
 #include "src/system/system_tgdir.h"        // BrandMeister talkgroup names
 #include "src/web/pages/mode_dmr_favs.h"   // Favourite talkgroups card
@@ -214,6 +215,18 @@ String getModeDmrPageHTML()
   html += "</div>";
   html += "</div>";
 
+  // Card 4: a text message to the own radio
+  html += "<div class='card'>";
+  html += "<h3>Send Text to My Radio</h3>";
+  html += "<p>A DMR text message to your own DMR ID (" + String(userDmrId) + "), only from this hotspot: it does not go to the network. "
+          "It comes from 9999 and goes out when the radio is quiet.</p>";
+  html += "<form onsubmit='dmrText();return false;'>";
+  html += "<input type='text' id='dmr-text' maxlength='" + String(DMR_TEXT_MAX) + "' autocomplete='off' placeholder='Up to " + String(DMR_TEXT_MAX) +
+          " characters' style='width:100%;box-sizing:border-box;margin-bottom:10px'>";
+  html += "<button class='btn btn-primary' type='submit'>Send</button>";
+  html += "</form>";
+  html += "</div>";
+
   html += "</div>"; // close admin-grid
 
 
@@ -380,6 +393,13 @@ String getModeDmrPageHTML()
   html += "  showConfirm('Transmit a DMR test now?<br><br>From " + userCallsign + " (" + String(userDmrId) + ") to TG 9, TS2, about 2 seconds.<br><br>Set your radio to TS2 / TG 9 and listen.', function() {\n";
   html += "    fetch('/api/dmr-test-tx', {method: 'POST'}).then(r => r.text()).then(msg => { showAlert(msg); });\n";
   html += "  });\n";
+  html += "}\n";
+
+  html += "function dmrText() {\n";
+  html += "  var i = document.getElementById('dmr-text');\n";
+  html += "  fetch('/api/dmr-text', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'text=' + encodeURIComponent(i.value)})\n";
+  html += "    .then(function(r) { return r.text().then(function(t) { if (r.ok) i.value = ''; showAlert(t); }); })\n";
+  html += "    .catch(function() { showAlert('No answer from the hotspot.'); });\n";
   html += "}\n";
 
   // XLX reflector

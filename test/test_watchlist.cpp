@@ -59,10 +59,12 @@ int main() {
   WatchEntry e[WATCH_MAX], g[WATCH_MAX];
   int n = 0;
   CHECK(watchAdd(e, n, "pu2tqf", 3, T, OWN) == WLR_ADDED && watchAdd(e, n, "91", 2, T, OWN) == WLR_ADDED && n == 2);
-  CHECK(watchAdd(e, n, "PU2TQF", 255, T, OWN) == WLR_SAVED && n == 2 && e[0].ways == 7);
+  CHECK(watchAdd(e, n, "PU2TQF", 255, T, OWN) == WLR_SAVED && n == 2 && e[0].ways == 15);
+  CHECK(watchSentTo(0, 0, 0) == "" && watchSentTo(0, 0, 1) == " (to DMR radio)" && watchSentTo(1, 1, 0) == " (to Telegram and pager)" &&
+        watchSentTo(1, 1, 1) == " (to Telegram, pager and DMR radio)");
   CHECK(watchAdd(e, n, "x", 2, T, OWN) == WLR_BAD && watchAdd(e, n, "pd2emc", 2, T, OWN) == WLR_OWN && watchAdd(e, n, "PD2EMC-99", 2, T, OWN) == WLR_OWN && n == 2);
   std::string s = watchFormat(e, n);
-  CHECK(s == "PU2TQF|7;TG 91|2" && watchParse(s.c_str(), g) == 2 && watchFormat(g, 2) == s);
+  CHECK(s == "PU2TQF|15;TG 91|2" && watchParse(s.c_str(), g) == 2 && watchFormat(g, 2) == s);
   CHECK(watchParse("", g) == 0 && watchParse(nullptr, g) == 0);
   CHECK(watchParse(";;x|1;PD8JO;|3;PD8JO|0;TG abc|2;TG 0|1;", g) == 2 && watchFormat(g, 2) == "PD8JO|0;TG ABC|2");   // damaged text
   CHECK(watchRemove(e, n, "PU2TQF") && !watchRemove(e, n, "PU2TQF") && n == 1 && !strcmp(e[0].text, "TG 91"));

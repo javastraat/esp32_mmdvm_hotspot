@@ -16,6 +16,7 @@
 #include <esp_heap_caps.h>
 #include <time.h>
 #include "src/display/tft_display.h"         // tftNetReminder()
+#include "src/mmdvm/mmdvm_dmr.h"             // dmrSendText()
 #include "src/mmdvm/mmdvm_pocsag.h"          // queuePocsagMessage()
 #include "src/services/service_telegram.h"
 #include "src/system/system_logger.h"
@@ -190,5 +191,6 @@ void processNets() {
   bool paged = false;
   if ((ways & WATCH_PAGER) && watchListPager() == WATCH_PAGER_READY)
     paged = queuePocsagMessage(watchListRic(), pocsagChinesePager ? page : screenText(page, true)) != 0;
-  addLogMessage("[Nets] " + msg + (sent && paged ? " (to Telegram and pager)" : sent ? " (to Telegram)" : paged ? " (to pager)" : ""));
+  bool texted = (ways & WATCH_DMR) && dmrSendText(msg, page);
+  addLogMessage("[Nets] " + msg + watchSentTo(sent, paged, texted).c_str());
 }
